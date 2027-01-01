@@ -147,7 +147,7 @@ func _init() -> void:
 
 
 func _build() -> void:
-	_rules = _HOODS.get(int(_RIDE.hood), _HOODS[2000])
+	_rules = _HOODS.get(_RIDE.like_hood(), _HOODS[2000])
 	var wall := _show("res://assets/minigames/vine_background.glb")
 	if wall != null:
 		_set_layers(wall, _WALL_LAYER)

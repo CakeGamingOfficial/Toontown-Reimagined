@@ -93,6 +93,13 @@ func layout(view: Vector2) -> void:
 	var aside := _push("battle_buttons", Rect2(right, high - gap - 50.0 * _u, side * 2.0 + gap, view.y - edge - high + gap + 50.0 * _u), view)
 	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock]:
 		button.position += aside
+	# Over the commands and the button to lock in, whether it is there or not, so they never jump.
+	# They go along when the commands are moved, and under them when there is no room above.
+	var medals := Rect2(Vector2(right, high - gap * 2.0 - 230.0 * _u) + aside, Vector2(side * 2.0 + gap, 180.0 * _u))
+	var under := medals.position.y < 0.0
+	if under:
+		medals.position.y = view.y - edge + aside.y + gap
+	menu._seat_boosts(medals, 1.0, not under)
 	var left := edge if menu._tutorial else edge + toon_card(_u).x + 14.0 * _u
 	var lane := maxf(right - 14.0 * _u - left, 1.0)
 	var tracks: Array[int] = []
@@ -147,8 +154,13 @@ func layout(view: Vector2) -> void:
 		var stamped := menu._track_picks[menu.denied]
 		menu._put_mark(_LEVELS, stamped.position, Vector2(stamped.size.x, stamped.size.y * 0.8), -0.08)
 	var over := _row if _row.size.x > 0.0 else _tray
+	# It ends before the boosts over the commands.
 	var span := minf(500.0 * _u, view.x - edge * 2.0)
-	_round = Rect2(clampf(over.get_center().x - span * 0.5, edge, maxf(view.x - span - edge, edge)), over.position.y - 82.0 * _u, span, 48.0 * _u)
+	var from := left + push.x
+	if clampf(over.get_center().x - span * 0.5, edge, maxf(view.x - span - edge, edge)) + span > from + lane:
+		span = minf(span, lane)
+	var near := clampf(over.get_center().x - span * 0.5, edge if span < lane else from, maxf(from + lane - span, edge))
+	_round = Rect2(clampf(near, edge, maxf(view.x - span - edge, edge)), over.position.y - 82.0 * _u, span, 48.0 * _u)
 	if _round.position.y < 2.0:
 		_round.position.y = _tray.end.y + 8.0 * _u
 	seat_info()
@@ -172,6 +184,7 @@ func _layout_page(view: Vector2) -> void:
 	var step := side + Vector2.ONE * 6.0 * _u
 	_arrow = Rect2(_page.position + Vector2(540.0, 11.0) * _u, Vector2(41.0, 342.0) * _u)
 	_round = Rect2(_page.position.x, _page.end.y + 9.0 * _u, 567.0 * _u, 50.0 * _u)
+	menu._boosts_beside(_page, Rect2(_note.position + Vector2(6.0, 128.0) * _u, Vector2(_note.size.x - 12.0 * _u, 76.0 * _u)))
 	_seat(menu._fire, Rect2(Vector2(x, y), side))
 	_seat(menu._pass, Rect2(Vector2(x + step.x, y), side))
 	_seat(menu._run, Rect2(Vector2(x, y + step.y), side))

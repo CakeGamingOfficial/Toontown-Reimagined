@@ -14,6 +14,7 @@ const _ROW := 82.0
 ## What happens to each kind of thing when it is taken out.
 const _USE := {
 	"clothing": "You'll put it on right away.", "accessory": "You'll put it on right away.",
+	"gloves": "You'll put them on right away.",
 	"emote": "Goes in your SpeedChat.", "phrase": "Goes in your SpeedChat.",
 	"nametag": "Changes your name tag.", "furniture": "Goes in your attic.", "window": "Goes in your attic.",
 	"wallpaper": "Goes on your walls.", "flooring": "Goes on your floor.", "moulding": "Goes on your walls.",
@@ -107,7 +108,7 @@ func _draw_row(row: Control, item: Dictionary) -> void:
 	var room := row.size.x - 220.0 * k
 	LOOK.ART.write(row, _MODEL.title(item), Vector2(90.0, 28.0) * k, int(20.0 * k), room, LOOK.INK, Color.TRANSPARENT, 0, 0.0)
 	var kind := String(item.get("kind", ""))
-	var about := String(_USE.get(kind, "")) if here else _MODEL.kind_name(kind)
+	var about := String(_USE.get(kind, "")) if here else _MODEL.kind_name(kind, item)
 	if here and kind == "garden" and _MODEL.has_model(item):
 		about = "Goes on your garden's statue spot."
 	if String(item.get("gift_from", "")) != "":

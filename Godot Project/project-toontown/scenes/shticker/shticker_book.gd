@@ -74,6 +74,7 @@ const _MOST_TABS := 16
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
 const _GAGS := preload("res://scenes/battle/gag_board.gd")
+const _BOOST_MEDALS := preload("res://scenes/quests/boost_medals.gd")
 const _TRASH_CLOSED := preload("res://assets/toons/gui/TrashCan_CLSD.png")
 const _TRASH_OPEN := preload("res://assets/toons/gui/TrashCan_OPEN.png")
 const _TRASH_HOVER := preload("res://assets/toons/gui/TrashCan_RLVR.png")
@@ -141,6 +142,7 @@ var _tab_name: Label
 var _next: TextureButton
 var _prev: TextureButton
 var _gag_board := _GAGS.new()
+var _gag_boosts := _BOOST_MEDALS.new()
 var _gag_back := Control.new()
 var _detail: Label
 var _totals: Label
@@ -153,6 +155,10 @@ var _trash: TextureButton
 var _trash_caption: Label
 var _deleting := false
 const _SLOT_CARD := preload("res://scenes/quests/task_slot_card.gd")
+const _BOUNTY_CARD := preload("res://scenes/quests/bounty_slot_card.gd")
+const _TASK_ICONS := preload("res://scenes/quests/task_icons.gd")
+const _BOUNTIES := preload("res://scenes/quests/bounties.gd")
+const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
 const _LINE_PROGRESS := preload("res://scenes/quests/line_progress.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
@@ -164,6 +170,8 @@ var _go_home: TextureButton
 var _go_back: TextureButton
 var _options: OptionsPanel
 var _exit_dialog: Control
+## The three tasks a reset can bring, over the open book.
+var _swap: QuestChoice
 var _exit_accept: Callable
 var _map: _MAP
 var _page := 0
@@ -199,6 +207,13 @@ func setup(tasks: ToonTasks, loadout: ToonLoadout) -> void:
 	_build_sounds()
 	_build_button()
 	_build_book()
+	if _tasks != null:
+		var bosses: Array[String] = []
+		for slot: String in _BOUNTIES.SLOTS:
+			var boss := String(_tasks._bounty_row(slot).get("boss", ""))
+			if boss != "":
+				bosses.append(boss)
+		_TASK_ICONS.read_ahead(bosses)
 	var pop := _ACHIEVEMENT_POP.new()
 	pop.tasks = _tasks
 	pop.loadout = _loadout
@@ -591,6 +606,7 @@ func _build_gags() -> Control:
 	_gag_board.pointed.connect(_on_gag)
 	_gag_board.pressed.connect(_click_gag)
 	sheet.add_child(_gag_board)
+	sheet.add_child(_gag_boosts)
 	_detail = _cream_label()
 	_detail.name = "Detail"
 	_detail.visible = false
@@ -857,6 +873,7 @@ func close() -> void:
 func _close() -> void:
 	_set_deleting(false)
 	_close_exit()
+	_close_swap()
 	var was_open := _presented
 	_open = false
 	_presented = false
@@ -943,8 +960,10 @@ func _show_page(index: int) -> void:
 	_apply_arrows()
 
 
+## The page is filled again whenever it is shown, so nothing is drawn while it is out of sight.
 func refresh_tasks() -> void:
-	_fill_tasks()
+	if _pages[PAGE_TASKS].is_visible_in_tree():
+		_fill_tasks()
 	if _tracks_page != null:
 		_tracks_page.refresh()
 
@@ -1019,7 +1038,7 @@ func _on_gag(track: int, level: int) -> void:
 		bonus,
 		accuracy,
 		ToonLoadout.affects_label(track),
-		ToonLoadout.experience_line(level, credit),
+		ToonLoadout.experience_line(level, credit * preload("res://scenes/quests/toon_boosts.gd").gags(track)),
 	])
 
 
@@ -1244,7 +1263,8 @@ func _process(delta: float) -> void:
 			(child as _GUILD_CARD).show_task(shared[slot] if slot < shared.size() else {}, false, "Picked in the Friends list")
 
 
-## The Daily, Weekly and Just for Fun tasks, down the right side of the page.
+## The Daily, Weekly and Just for Fun tasks, down the right side of the page, and the Bounties
+## along the bottom.
 func _fill_specials(sheet: Control, chosen: int) -> void:
 	var found: Dictionary = {}
 	for task: Dictionary in _tasks.special_cards():
@@ -1254,19 +1274,64 @@ func _fill_specials(sheet: Control, chosen: int) -> void:
 		var task: Dictionary = found.get(slot, {})
 		var card := _SLOT_CARD.new()
 		card.set_meta("row", row)
-		var the_ready := bool(task.get("ready", false)) and not bool(task["collected"])
-		card.show_special(slot, task, int(task.get("id", -1)) == chosen, _pill("Collect!") if the_ready else null)
+		var resets := _tasks.resets_left(slot) if _peek == "" else -1
+		card.show_special(slot, task, int(task.get("id", -1)) == chosen, resets, _tasks.in_playground)
 		card.track_pressed.connect(_pick_task)
-		card.collect_pressed.connect(_collect_special)
+		card.reset_pressed.connect(_ask_reset)
+		card.drop_pressed.connect(_ask_drop)
+		card.day_changed.connect(refresh_tasks, CONNECT_DEFERRED)
+		sheet.add_child(card)
+	for at: int in _BOUNTIES.SLOTS.size():
+		var bounty := _tasks.bounty_card(_BOUNTIES.SLOTS[at])
+		var card := _BOUNTY_CARD.new()
+		card.set_meta("bounty", at)
+		card.show_bounty(bounty, int(bounty["id"]) == chosen)
+		card.track_pressed.connect(_pick_task)
 		sheet.add_child(card)
 
 
-func _collect_special(quest_id: int) -> void:
-	var paid := _tasks.collect_special(quest_id)
-	if paid > 0:
+## A reset is only used up once one of the new tasks is picked.
+func _ask_reset(slot: String) -> void:
+	var name_of := String(_SPECIAL.NAMES[slot])
+	var left := _tasks.resets_left(slot)
+	if left <= 0:
+		_ask_confirm("You are out of resets for your %s.\nYou get a new one every %s!" % [name_of, "day" if slot == _SPECIAL.DAILY else "week"], Callable())
+		return
+	var cost := "your last reset" if left == 1 else "1 of your %d resets" % left
+	_ask_confirm("Swap your %s for a new one?\nYou will start over from 0.\nThis uses %s." % [name_of, cost], _open_swap.bind(slot))
+
+
+func _open_swap(slot: String) -> void:
+	_close_swap()
+	var offers: Array = _tasks.reset_choices(slot).map(func(id: int) -> Dictionary: return {"id": id})
+	if not _open or offers.is_empty():
+		call_deferred("_fill_tasks")
+		return
+	_swap = _QUEST_CHOICE.new() as QuestChoice
+	_swap.name = "SwapChoice"
+	_swap.over_book()
+	_swap.chosen.connect(_swap_picked.bind(slot))
+	add_child(_swap)
+	_swap.show_quests(_QUEST_CHOICE.special_cards(_tasks, offers), "Pick a new %s!" % _SPECIAL.NAMES[slot])
+
+
+func _swap_picked(quest_id: int, slot: String) -> void:
+	_close_swap()
+	if quest_id != 0 and _tasks.use_reset(slot, quest_id):
 		ToonGui.play_sfx(self, "res://assets/audio/sfx/tick_counter.ogg")
-		refresh_jar()
 	call_deferred("_fill_tasks")
+
+
+func _close_swap() -> void:
+	var panel := _swap
+	_swap = null
+	ToonGui.dismiss_after_click(panel)
+
+
+func _ask_drop() -> void:
+	_ask_confirm("Give up this Just for Fun task?\nAn HQ Officer still has the same three for you.", func() -> void:
+		_tasks.drop_fun()
+		call_deferred("_fill_tasks"))
 
 
 ## A task with somebody to see gets a Teleport button, paid in jellybeans.
@@ -1659,6 +1724,7 @@ func _layout_gags(page_size: Vector2, body_px: int) -> void:
 	_gag_title.visible = false
 	var row_w := page_size.x * 0.95
 	_gag_board.fit(Rect2((page_size.x - row_w) * 0.5, page_size.y * 0.075, row_w, page_size.y * 0.655))
+	_gag_boosts.fit(Rect2((page_size.x - row_w) * 0.5, page_size.y * 0.004, row_w, page_size.y * 0.064))
 	_gag_back.size = page_size
 	_gag_back.queue_redraw()
 	var row_h := page_size.y * 0.09
@@ -1711,14 +1777,18 @@ func _layout_tasks(page_size: Vector2) -> void:
 	# Three across and three down, in line with the three special tasks beside them.
 	var top := page_size.y * 0.125
 	var gap := Vector2(page_size.x * 0.0095, page_size.y * 0.016)
-	var card := Vector2(page_size.x * 0.236, page_size.y * 0.276)
-	var side := Vector2(page_size.x * 0.262, page_size.y * 0.276)
+	var card := Vector2(page_size.x * 0.236, page_size.y * 0.212)
+	var side := Vector2(page_size.x * 0.262, card.y)
+	# The three Bounties go under everything else.
+	var wanted := Vector2((page_size.x - gap.x * 2.0) / 3.0, page_size.y * 0.176)
 	var poster := Vector2(page_size.x * 0.4, page_size.x * 0.4 * 0.704)
 	# Held up by its hotkey, the page leaves room at the bottom for the guild's four tasks.
 	var strip := _peek != "" and not _GUILD.mine().is_empty()
 	if strip:
-		card.y = page_size.y * 0.228
+		card.y = page_size.y * 0.185
 		side.y = card.y
+		wanted.y = page_size.y * 0.125
+	var low := top + 3.0 * (card.y + gap.y)
 	for child in sheet.get_children():
 		var box := child as Control
 		if box.has_meta("spot"):
@@ -1729,11 +1799,14 @@ func _layout_tasks(page_size: Vector2) -> void:
 		elif box.has_meta("row"):
 			box.position = Vector2(page_size.x - side.x, top + int(box.get_meta("row")) * (side.y + gap.y))
 			box.call("layout", side)
+		elif box.has_meta("bounty"):
+			box.position = Vector2(int(box.get_meta("bounty")) * (wanted.x + gap.x), low)
+			box.call("layout", wanted)
 		elif box.has_meta("guild"):
 			var slot := int(box.get_meta("guild"))
 			if strip:
 				var each := (page_size.x - gap.x * 3.0) / 4.0
-				box.position = Vector2(slot * (each + gap.x), top + 3.0 * (card.y + gap.y))
+				box.position = Vector2(slot * (each + gap.x), low + wanted.y + gap.y)
 				box.size = Vector2(each, page_size.y * 0.985 - box.position.y)
 			else:
 				var each := Vector2(page_size.x * 0.49, page_size.y * 0.33)

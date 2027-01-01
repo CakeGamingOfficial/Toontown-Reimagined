@@ -12,6 +12,7 @@ const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
 const _FARM := preload("res://scenes/interiors/farm_room.gd")
 const _PLAQUE := preload("res://scenes/interiors/rescue_plaque.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ROOM := "res://assets/interiors/shops/shop_%d.glb"
 # ToonInterior.enter plays TownLoader.activityMusic. Daisy Gardens uses its
 # street theme for that track. The others have a separate activity file.
@@ -125,7 +126,7 @@ func _place_keepers() -> void:
 		var actor := ToonActor.new()
 		actor.name = String(npc.get("name", "Shopkeeper"))
 		body.add_child(actor)
-		actor.show_style(_style(npc, dna))
+		_NPC_LOOKS.show(actor, _style(npc, dna), str(npc_id))
 		_face(actor, origin)
 		var shape := CapsuleShape3D.new()
 		shape.radius = 0.6

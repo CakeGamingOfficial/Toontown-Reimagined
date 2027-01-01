@@ -13,6 +13,7 @@ const _CLOCK_SCALE := 0.26
 const _CLOCK_W := 0.7417 * _CLOCK_SCALE
 const _CLOCK_H := 0.7292 * _CLOCK_SCALE
 const _TIMEOUT := 20.0
+const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 
 var _tasks: Array[Dictionary] = []
 var _dialog: Control
@@ -27,6 +28,10 @@ var _timer_z := -0.35
 var _left := _TIMEOUT
 var _shown := -1
 var _sent := false
+var _title := "Choose a ToonTask!"
+## Opened over the Shticker Book, where there is no hurry: it is in the middle of a dark
+## screen and has no clock.
+var _in_book := false
 
 
 func _init() -> void:
@@ -52,8 +57,30 @@ func _init() -> void:
 	add_child(_timer)
 
 
-func show_quests(tasks: Array[Dictionary]) -> void:
+## The posters of special tasks that can be picked. offers are the rows of ToonTasks.fun_offers,
+## or {"id"} for a task without an extra.
+static func special_cards(tasks: ToonTasks, offers: Array) -> Array[Dictionary]:
+	var cards: Array[Dictionary] = []
+	for offer: Dictionary in offers:
+		var card := _SPECIAL.info(int(offer["id"])).duplicate()
+		if card.is_empty():
+			continue
+		card.merge({"id": int(offer["id"]), "progress": 0, "ready": false, "bonus_beans": int(card["prize"])}, true)
+		card["reward_line"] = tasks.extra_words(offer.get("extra", {}))
+		cards.append(card)
+	return cards
+
+
+func over_book() -> void:
+	_in_book = true
+	_clock.visible = false
+	_timer.visible = false
+	set_process(false)
+
+
+func show_quests(tasks: Array[Dictionary], title := "Choose a ToonTask!") -> void:
 	_tasks = tasks
+	_title = title
 	for poster in _posters:
 		poster.queue_free()
 	for button in _chooses:
@@ -120,21 +147,24 @@ func _layout() -> void:
 	var card_h := 0.58 * poster_scale
 	var tall := 0.2 + count * (card_h + 0.025) + 0.2
 	var top := tall * 0.5
-	ToonGui.place(_dialog, view, -0.85, 0.0, 0.9, tall)
+	var across := 0.0 if _in_book else -0.85
+	ToonGui.place(_dialog, view, across, 0.0, 0.9, tall)
+	queue_redraw()
 	_dialog.queue_redraw()
 	for index in count:
 		var z := top - 0.18 - card_h * 0.5 - index * (card_h + 0.025)
-		ToonGui.place(_posters[index], view, -0.85, z, card_w, card_h)
+		ToonGui.place(_posters[index], view, across, z, card_w, card_h)
 		_posters[index].layout(_posters[index].size)
 		# Choose sits at the right end of the poster's band.
-		var spot := Vector2(-0.85 + 0.27 * poster_scale, z + 0.221 * poster_scale)
+		var spot := Vector2(across + 0.27 * poster_scale, z + 0.221 * poster_scale)
 		ToonGui.place(_chooses[index], view, spot.x, spot.y, 0.21 * poster_scale, 0.078 * poster_scale)
 		ToonGui.pill_fit(_chooses[index])
 		_place_ink(_captions[index], view, spot.x, spot.y, 0.048 * poster_scale)
 	var foot := -top + 0.125
-	ToonGui.place(_cancel, view, -0.7, foot, 0.32, 0.105)
+	var out := across if _in_book else -0.7
+	ToonGui.place(_cancel, view, out, foot, 0.32, 0.105)
 	ToonGui.pill_fit(_cancel)
-	_place_ink(_cancel_caption, view, -0.7, foot, 0.06)
+	_place_ink(_cancel_caption, view, out, foot, 0.06)
 	var timer_z := foot
 	# The clock is parented to the choice frame, so its screen spot is (-0.85, 0) plus the timer pos.
 	_timer_z = timer_z
@@ -168,6 +198,11 @@ func _place_ink(label: Label, view: Vector2, x: float, z: float, text_scale: flo
 	ToonGui.place(label, view, x, z, text_scale * 8.0, text_scale * 1.6)
 
 
+func _draw() -> void:
+	if _in_book:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, 0.5))
+
+
 func _draw_dialog() -> void:
 	var unit := _dialog.size.x
 	var area := Rect2(Vector2.ZERO, _dialog.size)
@@ -175,7 +210,7 @@ func _draw_dialog() -> void:
 	var band := Rect2(unit * 0.09, unit * 0.045, unit * 0.82, unit * 0.115)
 	_ART.blob(_dialog, band.grow(unit * 0.006), unit * 0.05, _ART.INK, _ART.INK)
 	_ART.blob(_dialog, band, unit * 0.045, _ART.GOLD.lightened(0.3), Color(1.0, 0.6, 0.12))
-	_ART.write(_dialog, "Choose a ToonTask!", band.get_center(), int(unit * 0.072), band.size.x * 0.92, Color.WHITE, _ART.INK, int(unit * 0.022), 0.5, ToonGui.sign_font())
+	_ART.write(_dialog, _title, band.get_center(), int(unit * 0.072), band.size.x * 0.92, Color.WHITE, _ART.INK, int(unit * 0.022), 0.5, ToonGui.sign_font())
 
 
 func _paint_timer(whole: int) -> void:

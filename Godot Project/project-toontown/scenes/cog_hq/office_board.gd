@@ -3,6 +3,7 @@ extends Node
 ## Picks the Cogs for one floor. facility_trips.gd keeps them.
 
 const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 const _LAWBOTS: PackedStringArray = ["bf", "b", "dt", "ac", "bs", "sd", "le", "bw"]
@@ -35,7 +36,7 @@ func roll(plan: Dictionary, toons: int) -> Array:
 			var cog: Dictionary = cog_item
 			var boss := int(cog.get("boss", 0)) == 1
 			# He was always a Skelecog, and his outfit needs a suit to go on.
-			var suit := _suit(by_code, int(cog.get("level", 1)), int(cog.get("skeleton", 0)) == 1 and not boss)
+			var suit := _suit(by_code, int(cog.get("level", 1)), int(cog.get("skeleton", 0)) == 1 and not boss, boss)
 			if suit.is_empty():
 				continue
 			suit["level"] = _SCALE.level(int(suit.get("level", 1)), toons)
@@ -65,12 +66,10 @@ func roll(plan: Dictionary, toons: int) -> Array:
 	return roster
 
 
-func _suit(by_code: Dictionary, level: int, skeleton: bool) -> Dictionary:
-	var low := maxi(level - 4, 1)
-	var high := mini(level, 8)
-	if high < low:
-		high = low
-	var code := _LAWBOTS[randi_range(low, high) - 1]
+## The one in charge can be any Cog that is able to reach his level.
+func _suit(by_code: Dictionary, level: int, skeleton: bool, boss := false) -> Dictionary:
+	var type: int = _COG_LEVELS.pick_lead(level) if boss else _COG_LEVELS.pick_type(level)
+	var code := _LAWBOTS[type - 1]
 	var row: Variant = by_code.get(code)
 	if not (row is Dictionary):
 		return {}

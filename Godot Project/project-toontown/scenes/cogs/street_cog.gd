@@ -259,7 +259,7 @@ static func full_size(cog: Dictionary) -> float:
 	var small := preload("res://scenes/battle/prototypes.gd").SHRUNK if bool(cog.get("shrunk", false)) else 1.0
 	if bool(cog.get("skeleton", false)) and cog.has("scale"):
 		return float(cog["scale"]) * float(cog.get("size", 1.0)) * small
-	# The Blueprint Hall's Lab Warden is a Rough Draft drawn too big.
+	# The Lab Wardens are drawn too big.
 	return float(cog.get("size", 1.0)) * small
 
 
@@ -1541,7 +1541,9 @@ func set_walking(moving: bool) -> void:
 func play_step(moving: bool, delta: float) -> void:
 	set_meta("disguise", true)
 	_detail = 2
-	if bool(get_meta("tray", false)) and _pose_tray(moving, delta):
+	if bool(get_meta("tray", false)) and _pose_tray("tray_walk" if moving else "tray_neutral", delta):
+		pass
+	elif moving and bool(get_meta("push", false)) and _pose_tray("push_walk", delta):
 		pass
 	elif moving:
 		_march(delta)
@@ -2210,8 +2212,8 @@ func _face(toward: Vector2) -> void:
 	rotation.y = atan2(-toward.x, -toward.y)
 
 
-func _pose_tray(moving: bool, delta: float) -> bool:
-	var clip := "tray_walk" if moving else "tray_neutral"
+## A walk with the hands full: a food tray, or the handle of a cart.
+func _pose_tray(clip: String, delta: float) -> bool:
 	var path := "res://assets/cogs/anims/%s/%s.walk" % [body, clip]
 	if not FileAccess.file_exists(path):
 		return false

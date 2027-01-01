@@ -5,6 +5,7 @@ extends Control
 
 const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _TAGS := preload("res://scenes/toons/tag_looks.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
@@ -24,6 +25,10 @@ var item: Dictionary = {}
 var _window: _SharpView
 var _table: Node3D
 var _seen: Texture2D
+## Files of a pair of gloves that are still being read, and the ones that are here. A page full of
+## gloves would hold up the game if they were all read at once.
+var _coming: Array[String] = []
+var _here: Array[Resource] = []
 
 
 func _init() -> void:
@@ -43,15 +48,50 @@ func show_item(what: Dictionary) -> void:
 	if _window != null:
 		_window.visible = live
 	if live:
-		_table.rotation.y = 0.35 + (PI if String(item.get("kind", "")) == "clothing" or (String(item.get("kind", "")) == "doodle" and int(item.get("id", 0)) < 200) else 0.0)
-		var model := _MODEL.make(item)
-		if model != null:
-			_table.add_child(model)
-			_center(model)
+		match String(item.get("kind", "")):
+			"clothing":
+				_table.rotation.y = 0.35 + PI
+			"gloves":
+				_table.rotation.y = -0.6  # The back of the hand comes around first.
+			"doodle":
+				_table.rotation.y = 0.35 + (PI if int(item.get("id", 0)) < 200 else 0.0)
+			_:
+				_table.rotation.y = 0.35
+	_here.clear()
+	_coming.clear()
+	if String(item.get("kind", "")) == "gloves":
+		_coming = _MODEL.files(item)
+		for path in _coming:
+			_AHEAD.ask(path)
+	if live and _arrived():
+		_stand()
 	queue_redraw()
 
 
+func _stand() -> void:
+	var model := _MODEL.make(item)
+	if model != null:
+		_table.add_child(model)
+		_center(model)
+
+
+## Whether every file the item needs is here.
+func _arrived() -> bool:
+	for path in _coming:
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+	for path in _coming:
+		_here.append(_AHEAD.take(path))
+	_coming.clear()
+	return true
+
+
 func _process(delta: float) -> void:
+	if not _coming.is_empty():
+		if not is_visible_in_tree() or not _arrived():
+			return
+		if _window != null and _window.visible:
+			_stand()
 	if _window != null and _window.visible:
 		_table.rotation.y += delta * _TURN
 	elif _seen == null and booth != null and _MODEL.has_model(item) and is_visible_in_tree():
@@ -104,6 +144,8 @@ func _center(model: Node3D) -> void:
 	var half := bounds.size * 0.5
 	var reach := maxf(Vector2(half.x, half.z).length(), half.y * cos(0.35) + Vector2(half.x, half.z).length() * sin(0.35))
 	var small := 1.0 / maxf(reach, 0.001)
+	if String(item.get("kind", "")) == "gloves":
+		small *= 1.18  # Fingers are round, so the corners of the box around them stay empty.
 	model.transform = Transform3D(Basis.from_scale(Vector3.ONE * small), -hub * small) * model.transform
 
 

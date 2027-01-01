@@ -3,6 +3,7 @@ extends RefCounted
 ## Doctor Dimm, Doctor Surlee and Professor Prepostera: how they look, and what they say in
 ## Toon Hall while the Silly Meter is stuck. The ToonTasks are in taskline/silly_meter.json.
 
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _CLOTHES := "res://assets/toons/clothes/"
 const IDS: Array[int] = [2018, 2019, 2020]
 const LANE := "silly.meter"
@@ -47,6 +48,7 @@ static func style(npc_id: int) -> ToonStyle:
 	made.top_map = "%stt_t_chr_shirt_scientist%s.png" % [_CLOTHES, row[9]]
 	made.sleeve_map = _CLOTHES + "tt_t_chr_shirtSleeve_scientist.png"
 	made.bottom_map = "%stt_t_chr_shorts_scientist%s.png" % [_CLOTHES, row[10]]
+	_NPC_LOOKS.dress(made, str(npc_id))
 	return made
 
 

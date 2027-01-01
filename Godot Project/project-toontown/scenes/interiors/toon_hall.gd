@@ -8,6 +8,7 @@ const _DOOR := preload("res://scenes/interiors/toon_hall_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ROOM := "res://assets/interiors/toon_hall/toon_hall.glb"
 const _MUSIC := "res://assets/neighborhoods/toontown_central/audio/TC_SZ_activity.mp3"
 const MUSIC_VOLUME := 0.8
@@ -55,7 +56,7 @@ func _place_flippy() -> void:
 	body.add_child(actor)
 	var clothes := _style(_FLIPPY)
 	clothes.dress_as_flippy()
-	actor.show_style(clothes)
+	_NPC_LOOKS.show(actor, clothes, "2001")
 	_face(actor, origin)
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6

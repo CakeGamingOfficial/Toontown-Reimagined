@@ -2,7 +2,8 @@ extends Node
 
 ## The locks of a Golf Course and what opens them. A tee-off room has mole_field.gd and a
 ## green has putting_green.gd, both played in the room. Their door opens either way, matching
-## the server. A battle blocker is the lock a row of Cogs keeps shut. It never stops a toon.
+## the server. A battle blocker is the lock a row of Cogs keeps shut. It never stops a toon,
+## and walking into it is the same as walking into its row of Cogs.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
 const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
@@ -120,7 +121,7 @@ func _physics_process(delta: float) -> void:
 		here = toon.call("battle_point")
 	_poll_shared()
 	_poll_doors(here)
-	_poll_blockers()
+	_poll_blockers(here)
 	_poll_mazes(toon, here, delta)
 	for item: Dictionary in _games:
 		(item["game"] as _GAME).toon = toon
@@ -136,7 +137,7 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 				_doors.append(_make_door(node, piece_index, spec))
 		"battleBlocker":
 			if node != null:
-				_blockers.append({"id": ent_id, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false})
+				_blockers.append({"id": ent_id, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "open": false, "node": node, "radius": float(spec.get("radius", 10.0))})
 		"moleField", "golfGreenGame":
 			if node != null:
 				var game: _GAME = null
@@ -210,7 +211,7 @@ func _poll_doors(here: Vector3) -> void:
 		_DOOR.open(node, false)
 
 
-func _poll_blockers() -> void:
+func _poll_blockers(here: Vector3) -> void:
 	var cogs := get_parent().get_node_or_null("StreetSuits")
 	if cogs == null or not cogs.has_method("cell_clear"):
 		return
@@ -218,6 +219,10 @@ func _poll_blockers() -> void:
 		if bool(blocker["open"]):
 			continue
 		if not bool(cogs.call("cell_clear", int(blocker["piece"]), int(blocker["cell"]))):
+			var node := blocker.get("node") as Node3D
+			var fight := get_parent().get_node_or_null("StreetFight")
+			if fight != null and node != null and node.is_visible_in_tree() and node.to_local(here).length() <= float(blocker["radius"]):
+				fight.call("touch_cell", int(blocker["cell"]), int(blocker["piece"]))
 			continue
 		blocker["open"] = true
 		_fire(int(blocker["piece"]), int(blocker["id"]))

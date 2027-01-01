@@ -8,6 +8,7 @@ extends Node3D
 
 const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON := preload("res://scenes/friends/friend_button.gd")
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _PANEL := preload("res://scenes/estate/garden_panel.gd")
@@ -277,7 +278,8 @@ func _planks() -> StandardMaterial3D:
 func _place_prompt() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var k := _LOOK.step(view, 720.0)
-	_prompt.call("seat", view.x * 0.5 / k - 125.0, view.y * 0.83 / k - 24.0, 250.0, 48.0, k)
+	# In Handheld Mode the task tracker below it is taller.
+	_prompt.call("seat", view.x * 0.5 / k - 125.0, view.y * (0.79 if _UI.handheld_on() else 0.83) / k - 24.0, 250.0, 48.0, k)
 
 
 func _process(delta: float) -> void:
@@ -299,6 +301,7 @@ func _process(delta: float) -> void:
 	if near != _spot:
 		_spot = near
 		if near >= 0:
+			_place_prompt()
 			_prompt.call("change", "", _offer(near), _LOOK.GREEN, false)
 	_prompt.visible = near >= 0
 

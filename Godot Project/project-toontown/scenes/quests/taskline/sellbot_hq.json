@@ -494,8 +494,8 @@
 							"n": 8015,
 							"sort": "finish",
 							"lines": [
-								"The last one is the Body Factory. It's the big one. Bring friends if you can. I'd bring all of them.",
-								"Finish it, and look for the paperwork. There's always paperwork."
+								"The last one is the Body Factory. It's the big one. If it's too big, the Gear and Wire Factories keep copies of the same paperwork.",
+								"Finish any of the three, and look for that paperwork. Bring friends if you can. I'd bring all of them."
 							],
 							"after": [
 								"You came out! I had a speech ready in case you didn't. It wasn't very good.",
@@ -506,18 +506,22 @@
 							"parts": [
 								{
 									"kind": "factory",
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								}
 							],
-							"speech": "I need to finish the Body Factory.",
-							"caption": "Finish the Body Factory"
+							"speech": "I need to finish the Gear, Wire or Body Factory.",
+							"caption": "Finish the Gear, Wire or Body Factory"
 						},
 						{
 							"n": 8016,
 							"sort": "item",
 							"lines": [
-								"Somebody is ordering whatever the Body Factory makes. A salesman always keeps the order form.",
-								"Get 3 Protobot order forms from Cogs in there, then finish it. Bring friends if you can."
+								"Somebody is ordering whatever the Body Factory makes. The Gear and Wire Factories are in on it. A salesman always keeps the order form.",
+								"Get 3 Protobot order forms from Cogs in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Three forms, and all in triplicate. That's nine. I counted twice.",
@@ -531,22 +535,30 @@
 									"goal": 3,
 									"item": "Protobot Order Form",
 									"chance": 75,
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								},
 								{
 									"kind": "factory",
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to get 3 Protobot order forms from Cogs in the Body Factory, then finish it."
+							"speech": "I need to get 3 Protobot order forms from Cogs in the Gear, Wire or Body Factory, then finish one."
 						},
 						{
 							"n": 8017,
 							"sort": "tough",
 							"lines": [
-								"The Body Factory only lets its best Cogs see the order book. I tried to get in. They said I wasn't on the list.",
-								"Defeat 4 of the tough ones, then finish it. Bring friends if you can."
+								"The Gear, Wire and Body Factories only let their best Cogs see the order book. I tried to get in. They said I wasn't on the list.",
+								"Defeat 4 of the tough ones in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"They dropped the whole order book! It landed on my foot.",
@@ -559,27 +571,35 @@
 									"kind": "cog",
 									"goal": 4,
 									"tough": [
+										3,
+										4,
 										5,
-										6,
-										7,
-										8
+										6
 									],
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								},
 								{
 									"kind": "factory",
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to defeat 4 tough Cogs in the Body Factory, then finish it."
+							"speech": "I need to defeat 4 tough Cogs in the Gear, Wire or Body Factory, then finish one."
 						},
 						{
 							"n": 8018,
 							"sort": "find",
 							"lines": [
-								"There are boxes in the Body Factory marked \"Protobot\". The Cogs won't say what's in them. They got very shy about it.",
-								"Find 3 boxed-up Protobot parts, then finish it. Bring friends if you can."
+								"The Gear, Wire and Body Factories have boxes marked \"Protobot\". The Cogs won't say what's in them. They got very shy about it.",
+								"Find 3 boxed-up Protobot parts in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Batteries not included. They never are. And look what was stuck to the lid.",
@@ -593,15 +613,23 @@
 									"goal": 3,
 									"item": "Boxed-Up Protobot Part",
 									"look": "crate",
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								},
 								{
 									"kind": "factory",
-									"zone": 11800
+									"zones": [
+										11600,
+										11700,
+										11800
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to find 3 boxed-up Protobot parts in the Body Factory, then finish it."
+							"speech": "I need to find 3 boxed-up Protobot parts in the Gear, Wire or Body Factory, then finish one."
 						}
 					]
 				},

@@ -18,6 +18,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const HALF := 0.5
 const TRACKS := 2
 const GAP := 2
@@ -137,7 +138,7 @@ static func beside(fight: Dictionary) -> int:
 
 
 static func blizzard_damage(fight: Dictionary) -> int:
-	return BLOWS + EACH_TOON * clampi(_standing(fight), 1, 4) + EACH_COG * beside(fight)
+	return _SCALE.hit(judge(fight), BLOWS + EACH_TOON * clampi(_standing(fight), 1, 4) + EACH_COG * beside(fight))
 
 
 static func end_round(fight: Dictionary, beats: Array) -> void:

@@ -5,7 +5,9 @@ extends CanvasLayer
 ## CogdoElevatorMovie and CogdoExecutiveSuiteIntro add the riveted panel,
 ## with a dark window for his head and a speech bubble.
 
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const _SharpView := preload("res://scenes/gui/sharp_view.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _PANEL := "res://assets/buildings/field_office/field_flythru.glb"
 const _BARK := "res://assets/audio/dial/AV_dog_long.mp3"
 const _TITLE_INK := Color(1.0, 0.33, 0.33)
@@ -18,6 +20,11 @@ const _DOG_AT := Vector2(-0.73, -1.27)
 const _DOG_BOX := Vector2(0.7, 0.4)
 # How wide a line can be inside the bubble.
 const _BUBBLE_ROOM := 1.45
+## The office's stars, across and down, over the words on the plain card.
+const _STAR_ROOM := 0.13
+## Bronze, silver and gold, and the darker line around each.
+const _STAR_FILL: Array[Color] = [Color(0.82, 0.48, 0.22), Color(0.66, 0.7, 0.76), Color(1.0, 0.8, 0.12)]
+const _STAR_EDGE: Array[Color] = [Color(0.42, 0.2, 0.06), Color(0.27, 0.3, 0.37), Color(0.55, 0.33, 0.0)]
 
 var _board: _SharpView
 var _bubble: Control
@@ -25,6 +32,9 @@ var _title: Label
 var _card: ColorRect
 var _line: Label
 var _portrait: _SharpView
+var _suit: StreetCog
+var _star_row: Control
+var _stars := 0
 var _said := ""
 var _framed := false
 
@@ -38,8 +48,26 @@ func _ready() -> void:
 	add_child(_card)
 	_title = _words()
 	_line = _words()
-	_build_portrait()
+	_star_row = Control.new()
+	_star_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_row.draw.connect(_draw_stars)
+	_star_row.resized.connect(_star_row.queue_redraw)
+	add_child(_star_row)
 	visible = false
+
+
+## What the card is made of, for whoever wants to read it ahead of time.
+static func files() -> PackedStringArray:
+	var found := PackedStringArray([_PANEL, "res://assets/cogs/suits/sc.glb", "res://assets/toons/parts/legs_m.glb", "res://assets/toons/parts/torso_ss.glb", "res://assets/toons/heads/dss.glb"])
+	found.append_array(_LOOKS.files("field.ranger"))
+	return found
+
+
+## The dog takes longer to put together than the rest of the card, so whoever makes the
+## card ahead of time can leave him for another frame.
+func finish() -> void:
+	if _portrait == null:
+		_build_portrait()
 
 
 ## tt_m_gui_csa_flyThru. The panel is a model with its picture folded over it, so
@@ -124,9 +152,13 @@ func _words() -> Label:
 	return label
 
 
-## A title puts the line on the wooden panel. Without one it is the plain card.
-func say(text: String, title: String = "", framed: bool = false) -> void:
+## A title puts the line on the wooden panel. Without one it is the plain card, which
+## can have a row of gold stars over the words.
+func say(text: String, title: String = "", framed: bool = false, stars: int = 0) -> void:
+	finish()
 	_framed = framed
+	_stars = 0 if framed else stars
+	_star_row.queue_redraw()
 	_title.text = title
 	_line.text = text
 	visible = true
@@ -134,6 +166,22 @@ func say(text: String, title: String = "", framed: bool = false) -> void:
 		_said = text
 		_bark()
 	_lay_out()
+
+
+func _draw_stars() -> void:
+	if _stars <= 0:
+		return
+	var wide := _star_row.size.x / float(_stars)
+	for index in _stars:
+		var metal: int = _RULES.star_metal(index + 1)
+		var middle := Vector2(wide * (float(index) + 0.5), _star_row.size.y * 0.54)
+		var shape := PackedVector2Array()
+		for point in 10:
+			var reach := _star_row.size.y * (0.46 if point % 2 == 0 else 0.2)
+			shape.append(middle + Vector2.from_angle(-PI * 0.5 + PI * 0.2 * float(point)) * reach)
+		_star_row.draw_colored_polygon(shape, _STAR_FILL[metal])
+		shape.append(shape[0])
+		_star_row.draw_polyline(shape, _STAR_EDGE[metal], maxf(_star_row.size.y * 0.05, 1.0), true)
 
 
 func quiet() -> void:
@@ -152,9 +200,11 @@ func _bark() -> void:
 	player.play()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if visible:
 		_lay_out()
+		if _suit != null:
+			_suit.play_step(false, delta)
 
 
 ## The numbers are aspect2d places from the original: up is one unit from the
@@ -183,12 +233,17 @@ func _lay_out() -> void:
 	var middle := -0.765 if _framed else -0.76
 	var across := 0.32
 	ToonGui.place(_line, view, across, middle, words.x + 0.04, words.y)
-	ToonGui.place(_card, view, across, middle, words.x + 0.06, words.y + 0.02)
+	var top := _STAR_ROOM if _stars > 0 else 0.0
+	ToonGui.place(_card, view, across, middle + top * 0.5, words.x + 0.06, words.y + 0.02 + top)
+	_star_row.visible = _stars > 0
+	ToonGui.place(_star_row, view, across, middle + words.y * 0.5 + top * 0.5, _STAR_ROOM * float(maxi(_stars, 1)), _STAR_ROOM)
 	ToonGui.place(_portrait, view, _DOG_AT.x, _DOG_AT.y + _DOG_CUT * _DOG_SCALE + _DOG_BOX.y * 0.5, _DOG_BOX.x, _DOG_BOX.y)
 
 
 func _measure(px: int) -> Vector2:
-	return _line.get_theme_font("font").get_multiline_string_size(_line.text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, px)
+	var size := _line.get_theme_font("font").get_multiline_string_size(_line.text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, px)
+	size.y += float(_line.get_theme_constant("line_spacing") * _line.text.count("\n"))
+	return size
 
 
 func _build_portrait() -> void:
@@ -238,7 +293,7 @@ func _build_portrait() -> void:
 	style.top_color = 8
 	style.bot_tex = 1
 	style.bot_color = 14
-	actor.show_style(style)
+	_LOOKS.show(actor, style, "field.ranger")
 	actor.set_locomotion(0.0, false, false, 0.0)
 	var neck := suit.find_child("joint_head", true, false)
 	if neck != null:
@@ -256,6 +311,7 @@ func _build_portrait() -> void:
 	fill.rotation_degrees = Vector3(-8.0, 180.0, 0.0)
 	fill.light_energy = 1.2
 	stage.add_child(fill)
+	_suit = suit
 	_portrait = box
 
 

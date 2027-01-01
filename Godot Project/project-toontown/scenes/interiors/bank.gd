@@ -17,6 +17,7 @@ const _DOOR := preload("res://scenes/interiors/bank_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _LANDMARK := preload("res://scenes/interiors/landmark_room.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ROOM := "res://assets/interiors/bank/bank.glb"
 const _MUSIC := "res://assets/neighborhoods/toontown_central/audio/TC_SZ_activity.mp3"
 const MUSIC_VOLUME := 0.7
@@ -361,7 +362,7 @@ func _place_bob() -> void:
 	var actor := ToonActor.new()
 	actor.name = "Banker Bob"
 	body.add_child(actor)
-	actor.show_style(_style(_BOB))
+	_NPC_LOOKS.show(actor, _style(_BOB), "2002")
 	_face(actor, origin)
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6

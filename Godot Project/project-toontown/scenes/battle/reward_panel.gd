@@ -6,6 +6,7 @@ extends Control
 ## _draw_board draws it all in the bright card look the rest of the screen uses.
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
+const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _DIALOG := preload("res://assets/gui/tutorial/dialog/dialog_box.png")
 const _OK_UP := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_UP.png")
 const _OK_DOWN := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_DN.png")
@@ -242,6 +243,9 @@ func present(toon_name: String, loadout: ToonLoadout, before: Dictionary, earned
 			_show_bars()
 	if not _skip and not parts.is_empty():
 		await _show_parts(parts)
+	var sprockets := int(suit.get("sprockets", 0))
+	if not _skip and sprockets > 0:
+		await _show_sprockets(sprockets)
 	if not _skip and not quest_line.is_empty():
 		_show_quest(quest_line)
 		await _wait(2.0)
@@ -682,6 +686,20 @@ func _show_parts(parts: Array) -> void:
 		_tasks.assign([[String(item), 0, 0, true]])
 		await _wait(1.0)
 	_quest_title.visible = false
+
+
+## A beaten Field Office pays these. They are already saved.
+func _show_sprockets(count: int) -> void:
+	_hide_track_bars()
+	_new_title.text = "You earned %d %s!" % [count, "Sprocket" if count == 1 else "Sprockets"]
+	_new_icon.texture = _FORM.icon("sprocket")
+	_new_left.text = ""
+	_new_right.text = ""
+	for part: CanvasItem in [_new_title, _new_icon, _new_left, _new_right]:
+		part.visible = true
+	_layout()
+	await _wait(2.5)
+	_hide_new_gag()
 
 
 func _paint(track: int, shown: int, hot: bool) -> void:

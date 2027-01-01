@@ -41,6 +41,7 @@ static func set_slot(index: int, style: ToonStyle) -> void:
 	CogGallery.reset_slot(index)
 	load("res://scenes/shticker/chat_settings.gd").reset_slot(index)
 	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
+	load("res://scenes/quests/toon_boosts.gd").reset_slot(index)
 	if style.av_id <= 0:
 		style.av_id = _fresh_id()
 	var before := get_slot(index)
@@ -80,6 +81,7 @@ static func clear_slot(index: int) -> void:
 	CogGallery.reset_slot(index)
 	load("res://scenes/shticker/chat_settings.gd").reset_slot(index)
 	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
+	load("res://scenes/quests/toon_boosts.gd").reset_slot(index)
 	var before := get_slot(index)
 	_slots[index] = null
 	if _selected == index:

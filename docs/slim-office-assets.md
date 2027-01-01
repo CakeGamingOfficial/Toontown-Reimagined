@@ -2,7 +2,7 @@
 
 This is the art list for the new street fronts of the five Field Offices. They are the same offices as today, at the width of their elevator. All five designs are approved, and they will replace the wide fronts on every street. It is a handoff for whoever makes the final models, with Meshy or by hand.
 
-**Status on 1 January 2027:** all five rows are Final. The models are in place, but the game doesn't use them yet. This is the whole list: five models.
+**Status on 1 January 2027:** all five rows are Final. The models are in place, and the game uses them on every street. This is the whole list: five models.
 
 ## Hand-off message for the artist's Claude Code
 

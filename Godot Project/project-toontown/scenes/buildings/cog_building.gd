@@ -7,6 +7,7 @@ extends Node
 const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
 ## How far in the back wall of a boss's own lift starts.
 const _BACK_AT := 5.6
+static var _collar: ArrayMesh
 const _LOBBY := preload("res://assets/buildings/cog/suit_interior.glb")
 const _HALL := preload("res://assets/buildings/cog/cubicle_room.glb")
 const _OFFICE := preload("res://assets/buildings/cog/boss_suit_office.glb")
@@ -98,6 +99,7 @@ const _DOUBLE_TIME := 1.1
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 ## The building of a taskline mini-boss is a visit with a waiting room and one fight.
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT_WIN := preload("res://scenes/buildings/night_win.gd")
@@ -120,20 +122,23 @@ const _THEATER := preload("res://scenes/battle/theater_show.gd")
 ## A Field Office. DistributedCogdoInterior's penthouse, elevator and paintings.
 const _PENTHOUSE := "res://assets/buildings/field_office/field_penthouse.glb"
 const _SUITE_CAR := "res://assets/buildings/field_office/field_elevator_in.glb"
-const _PAINTING := "res://assets/buildings/field_office/field_painting_mover.glb"
-const _EAGLE := "res://assets/buildings/field_office/field_painting_eagle.glb"
-const _PORTRAITS: Dictionary = {
-	"m": "res://assets/buildings/field_office/field_office_m_portrait.png",
-	"c": "res://assets/buildings/field_office/field_office_c_portrait.png",
-	"p": "res://assets/buildings/field_office/field_office_p_portrait.png",
-}
-## Where the picture sits on the painting's sheet, and how wide the canvas is for its height.
-const _CANVAS := Rect2(0.56, 0.53, 0.27, 0.44)
-const _CANVAS_SHAPE := 0.625
+## A department's own penthouse and elevator, used when there is one.
+const _OWN_PENTHOUSE := "res://assets/buildings/field_office/field_penthouse_%s.glb"
+const _OWN_CAR := "res://assets/buildings/field_office/field_lift_%s.glb"
+## Three loose pieces for each penthouse. Two stand along the window wall and one across from
+## them, more than 12 from the middle, which belongs to the battle and its camera.
+const _DECOR := "res://assets/buildings/field_office/%s/penthouse_props.glb"
+const _DECOR_OF := {"s": "sellbot", "m": "cashbot", "l": "lawbot", "c": "bossbot", "p": "protobot"}
+const _DECOR_SPOTS := {"prop1": Vector4(-16.0, 0.0, -28.0, 90.0), "prop2": Vector4(15.9, 0.0, 13.5, -90.0), "prop3": Vector4(-16.0, 0.0, 24.0, 90.0)}
+## The Cog on the front of a Field Office also hangs on its walls.
+const _PORTRAIT := preload("res://scenes/buildings/mascot_painting.gd")
 const _CAGE_DOOR := "res://assets/cogs/bosses/audio/CHQ_SOS_cage_door.ogg"
 const _CAGE_LOWER := "res://assets/cogs/bosses/audio/CHQ_SOS_cage_lower.ogg"
 const _FIELD_CARD := preload("res://scenes/buildings/field_card.gd")
-const _FIELD_MAZE := preload("res://scenes/buildings/field_maze.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
+const _GAMES := preload("res://scenes/buildings/field_games.gd")
+const _LAYOUTS := preload("res://scenes/buildings/field_maze_layouts.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const _MAZE_AT := Vector3(90.0, 0.0, 90.0)
 ## Panda's axes in Godot: X across, Y into the room, Z up.
 const _PANDA := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
@@ -190,10 +195,6 @@ const _MIXED_STAND: Array[Vector3] = [
 	Vector3(-1.5, 3.7, 0.02), Vector3(1.5, 3.7, 0.02),
 	Vector3(-2.5, 1.9, 0.02), Vector3(2.5, 1.9, 0.02),
 ]
-const _OFF: Array[Vector3] = [
-	Vector3(-1.5, -5.0, 0.1), Vector3(1.5, -5.0, 0.1),
-	Vector3(-2.5, -7.0, 0.1), Vector3(2.5, -7.0, 0.1),
-]
 ## ElevatorOutPoints. The victory run stops facing the shop.
 const _OUT: Array[Vector3] = [
 	Vector3(-4.6, -5.2, 0.1), Vector3(4.6, -5.2, 0.1),
@@ -208,6 +209,8 @@ var _cage_door: Node3D
 var _captive: ToonActor
 var _captive_free := false
 var _rescue_line := ""
+## The Laff this Toon got from the maze, or lost to it.
+var _maze_laff := 0
 var _rescue_said := ""
 var _room_age := 0.0
 var _car: Node3D
@@ -230,6 +233,9 @@ var _harder_asked := 0
 var _harder_picked := 0
 var _inside := false
 var _return := Vector3.ZERO
+## Where each seat comes out of the building being won back, and the run they were found for.
+var _outs: Array[Vector3] = []
+var _outs_run := 0
 var _hidden: Dictionary = {}
 var _hop: TextureButton
 var _clock: Label3D
@@ -257,6 +263,9 @@ var _riders: Dictionary = {}
 var _remote_exits: Dictionary = {}
 var _timing: Dictionary = {}
 var _credited_run := 0
+var _bounty_key := 0
+var _bounty_says := ""
+var _bounty_tag: Label
 var _planted := false
 var _plant := Vector3.ZERO
 var _plant_heading := 0.0
@@ -287,6 +296,9 @@ var _near_path := ""
 var _near_wait := 0.0
 ## What a mini-boss needs later on, by path. It is let go when the visit is over.
 var _warm: Dictionary = {}
+## What the caged shopkeeper wears, and the building it was looked up for.
+var _captive_clothes := PackedStringArray()
+var _captive_block := -1
 
 
 func _ready() -> void:
@@ -304,12 +316,38 @@ func _ready() -> void:
 	ToonGui.style_label(_banner, Color(1, 1, 1), 28, Color(0, 0, 0), 4)
 	_banner.visible = false
 	_layer.add_child(_banner)
+	# How strong a Bounty makes the boss, on a plate of its own so it can be read over any room.
+	_bounty_tag = Label.new()
+	_bounty_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bounty_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ToonGui.style_label(_bounty_tag, Color(1, 1, 1), 26, Color(0, 0, 0), 4)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.09, 0.07, 0.05, 0.82)
+	plate.set_corner_radius_all(12)
+	plate.content_margin_left = 20.0
+	plate.content_margin_right = 20.0
+	plate.content_margin_top = 4.0
+	plate.content_margin_bottom = 4.0
+	_bounty_tag.add_theme_stylebox_override("normal", plate)
+	_bounty_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bounty_tag.visible = false
+	_layer.add_child(_bounty_tag)
 	_build_hop()
 	_build_clock()
-	_maze = load("res://scenes/buildings/field_maze.gd").new()
-	_maze.name = "FieldMaze"
-	add_child(_maze)
+	_use_game("s")
 	set_process(true)
+
+
+## Each department has its own minigame. The one from the visit before is let go of.
+func _use_game(track: String) -> void:
+	var script := _GAMES.client(track)
+	if _maze != null:
+		if _maze.get_script() == script:
+			return
+		_maze.call("clear")
+		_maze.queue_free()
+	_maze = script.new()
+	add_child(_maze)
 
 
 func _process(delta: float) -> void:
@@ -329,6 +367,10 @@ func _process(delta: float) -> void:
 		return
 	var run := _mine()
 	if run.is_empty():
+		# A Toon who is falling down sad goes straight to the playground, not out to the street.
+		var battles := get_parent().get_node_or_null("StreetFight")
+		if _inside and battles != null and bool(battles.get("_dying")):
+			return
 		_leave()
 		_release_riders()
 		_offer(delta)
@@ -465,6 +507,7 @@ func _offer(_delta: float) -> void:
 	var best := 0
 	var best_dist := REACH
 	var field := false
+	var about := ""
 	var shut := false
 	for item in _building_rows():
 		if not (item is Dictionary):
@@ -485,6 +528,7 @@ func _offer(_delta: float) -> void:
 			best = block
 			best_dist = dist
 			field = bool(row.get("cogdo", false))
+			about = _about(row)
 			shut = _BUILDINGS.office_shut(row)
 	if best == 0:
 		_sad_told = 0
@@ -508,17 +552,29 @@ func _offer(_delta: float) -> void:
 	if _refused == best:
 		return
 	if _warned != best:
-		_warn(toon, best, "this Field Office" if field else "this Cog building")
+		_warn(toon, best, "this Field Office" if field else "this Cog building", about)
 		return
 	_return = buildings.call("elevator_spot", best)
+	var door := _street_elevator(best)
+	if door != null:
+		_return = _exit_spots(best, door)[0]
+		_return_heading = _out_heading(door)
 	ToonNet.ask_board(_district(), _slug(), best, str(toon.call("battle_name")), hp.x, hp.y)
+
+
+## What makes this building harder than others. Empty when nothing does.
+func _about(row: Dictionary) -> String:
+	if bool(row.get("cogdo", false)):
+		return "This is a %s Field Office." % _RULES.star_words(_BUILDINGS.office_stars(row, _zone()))
+	var depts := _RULES.departments(String(row.get("mix", "")))
+	return "This building has %s inside." % _RULES.depts_words(depts) if depts > 1 else ""
 
 
 ## Low on laff or without a gag that hurts, a Toon is asked first. Anyone else is
 ## let straight on.
-func _warn(toon: Node, block: int, place: String) -> void:
+func _warn(toon: Node, block: int, place: String, about: String) -> void:
 	_warning = block
-	var ok: bool = await toon.call("confirm_danger", place)
+	var ok: bool = await toon.call("confirm_danger", place, -1, about)
 	if not is_inside_tree():
 		return
 	_warning = 0
@@ -531,6 +587,14 @@ func _warn(toon: Node, block: int, place: String) -> void:
 		_warned = 0
 
 
+## Where on the street the Toon comes out, with the heading last. INF when they are not inside.
+func way_out() -> Vector4:
+	if not _inside:
+		return Vector4.INF
+	var spot := _plant if _planted else _return
+	return Vector4(spot.x, spot.y, spot.z, _plant_heading if _planted else _return_heading)
+
+
 ## In by the front door of a mini-boss's building. back is where the Toon comes out again.
 func visit_place(block: int, back: Vector3, heading: float) -> void:
 	var toon := _toon()
@@ -539,6 +603,10 @@ func visit_place(block: int, back: Vector3, heading: float) -> void:
 	_return = back
 	_return_heading = heading
 	var hp: Vector2i = toon.call("battle_hp")
+	var place := _PLACES.at(_slug(), block)
+	var tasks := ToonTasks.live()
+	if place != "" and tasks != null:
+		ToonNet.facility_act("task_boss", {"place": place, "step": tasks.step(), "bounty": tasks.has_bounty(_PLACES.gallery_id(place))})
 	ToonNet.ask_board(_district(), _slug(), block, str(toon.call("battle_name")), hp.x, hp.y)
 
 
@@ -571,6 +639,7 @@ func _enter(run: Dictionary) -> void:
 	if _inside:
 		return
 	_inside = true
+	_maze_laff = 0
 	var toon := _toon()
 	if toon != null:
 		toon.call("hold_for_battle", true)
@@ -638,6 +707,7 @@ func _keep_held() -> void:
 
 
 func _leave() -> void:
+	_bounty_tag.visible = false
 	if not _inside:
 		_banner.visible = false
 		return
@@ -689,6 +759,7 @@ func _show(run: Dictionary, delta: float) -> void:
 	var office: bool = run.get("cogdo", false) == true
 	if office and _maze.call("busy") and int(run.get("floor", 0)) > 0:
 		_maze.call("settle", run)
+		_maze_laff = int(_maze.get("last_heal"))
 		_maze.call("clear")
 	if state == "exit" or state == "liberating":
 		_present_victory(run, delta)
@@ -807,12 +878,14 @@ func _show(run: Dictionary, delta: float) -> void:
 	else:
 		_quiet()
 	_banner.visible = true
+	if not state in ["resting", "floorboard", "riding"]:
+		_bounty_tag.visible = false
 	if state == "boarding" or state == "closing":
 		_banner.visible = false
 		_present_board(run, delta)
 		return
 	if state == "resting":
-		_banner.visible = false
+		_say_bounty(run)
 		_offer_next(run)
 		if not place.is_empty():
 			_offer_way_out(run)
@@ -820,7 +893,7 @@ func _show(run: Dictionary, delta: float) -> void:
 		_step_far_car(run, delta)
 		return
 	if state == "floorboard":
-		_banner.visible = false
+		_say_bounty(run)
 		if _in_far_car(run, ToonNet.peer_id()):
 			_present_out(run, delta)
 		else:
@@ -837,7 +910,7 @@ func _show(run: Dictionary, delta: float) -> void:
 	_release_riders()
 	if state == "riding":
 		_floor_out = false
-		_banner.visible = false
+		_say_bounty(run)
 		_aim_ride(6.0 - float(run.get("left", 0.0)))
 		_pose_ride(run, delta)
 		return
@@ -901,6 +974,11 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 	var face_out := _out_heading(elevator)
 	var face_in := wrapf(face_out + 180.0, 0.0, 360.0)
 	var run_age := clampf(elapsed - _EXIT_OPEN, 0.0, _EXIT_RUN)
+	# The street around the building is solid again by the time the doors are open.
+	if _outs.is_empty() or (run_age > 0.0 and _outs_run != int(run.get("id", 0))):
+		if run_age > 0.0:
+			_outs_run = int(run.get("id", 0))
+		_outs = _exit_spots(block, elevator)
 	var index := 0
 	for item in run.get("toons", []):
 		if not (item is Dictionary):
@@ -912,7 +990,7 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 			seat = int(rider.get("seat", index))
 		var stands := _street_stand(elevator)
 		var stand: Vector3 = stands[seat % stands.size()]
-		var out_point: Vector3 = _OUT[seat % _OUT.size()]
+		var out_point: Vector3 = frame.affine_inverse() * (_outs[seat % _outs.size()] + Vector3.UP * 0.1)
 		var mid := Vector3(stand.x, stand.y - 5.0, stand.z)
 		var local := stand
 		var heading := face_out
@@ -943,6 +1021,17 @@ func _present_victory(run: Dictionary, delta: float) -> void:
 			_plant_heading = heading
 		index += 1
 	_aim_victory(frame, state == "liberating")
+
+
+## Clear of the shop that is coming back, and on the sidewalk where no Cog can start a battle.
+func _exit_spots(block: int, elevator: Node3D) -> Array[Vector3]:
+	var buildings := _buildings()
+	if buildings != null:
+		return buildings.call("exit_spots", block, elevator)
+	var out: Array[Vector3] = []
+	for spot in _OUT:
+		out.append(elevator.global_transform * spot)
+	return out
 
 
 func _drop_floor() -> void:
@@ -1009,6 +1098,36 @@ func _play_win(run: Dictionary, delta: float) -> void:
 
 
 ## Beating the boss counts for every Toon who is still standing.
+## How strong a mini-boss will be when somebody here has a Bounty on him. The level is only
+## told once it is the same for everyone who may still get into the lift, or has left with it.
+func _say_bounty(run: Dictionary) -> void:
+	var place := String(run.get("place", ""))
+	_banner.visible = false
+	if not _SCALE.HOME.has(place):
+		_bounty_tag.visible = false
+		return
+	var toons: Array = run.get("toons", [])
+	var key := int(run.get("id", 0))
+	var wanted := false
+	for toon: Dictionary in toons:
+		wanted = wanted or bool(toon.get("bounty", false))
+		key = key * 31 + int(toon.get("step", -1)) * 2 + int(bool(toon.get("bounty", false)))
+	if not wanted:
+		_bounty_tag.visible = false
+		return
+	var left := String(run.get("state", "")) == "riding"
+	key = key * 2 + int(left)
+	if key != _bounty_key or _bounty_says == "":
+		_bounty_key = key
+		var level := _SCALE.level_for(place, toons) if left else _SCALE.sure_level(place, toons)
+		_bounty_says = "Bounty: Level %d" % level if level > 0 else "Bounty fight"
+	if _bounty_tag.text != _bounty_says:
+		_bounty_tag.text = _bounty_says
+	var toon := _toon()
+	var book: Variant = toon.get("_book") if toon != null else null
+	_bounty_tag.visible = not (is_instance_valid(book) and bool(book.is_open()))
+
+
 func _credit_place(run: Dictionary) -> void:
 	_keep_held()
 	if _credited_run == int(run.get("id", 0)):
@@ -1022,11 +1141,12 @@ func _credit_place(run: Dictionary) -> void:
 				_credit_deep(run, tasks)
 				return
 			if id == _PLACES.CRITIC:
-				_BEANS.add_beans(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)))
+				_BEANS.earn(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)) * int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("boss")))
 			if bool(run.get("tough", false)):
 				_BEANS.add_beans(_PLACES.hard_beans(id))
 				_toon().call("show_notice", "You beat %s in Hard Mode! Here are %d extra jellybeans." % [String((_PLACES.of(id)["boss"] as Dictionary)["name"]), _PLACES.hard_beans(id)])
 			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
+			tasks.note_bounty(_PLACES.gallery_id(id), run.get("facts", {}))
 			# The victory screen is over by now, and the next battle did not earn this.
 			tasks.take_quest_gains()
 
@@ -1047,7 +1167,16 @@ func _credit_deep(run: Dictionary, tasks: ToonTasks) -> void:
 		_toon().call("show_notice", words)
 
 
-func _credit_building(run: Dictionary) -> void:
+## The last battle is won. Counting the building now puts its ToonTask on this reward card.
+func credit_if_last() -> void:
+	var run := _mine()
+	if not run.is_empty() and String(run.get("place", "")) == "" and int(run.get("floor", 0)) >= int(run.get("floors", 1)) - 1:
+		_credit_building(run, true)
+
+
+## on_card is for a win that the reward card is about to show. Counted any later, the card is over
+## by then, and the next battle did not earn this.
+func _credit_building(run: Dictionary, on_card := false) -> void:
 	var run_id := int(run.get("id", 0))
 	if _credited_run == run_id:
 		return
@@ -1061,27 +1190,34 @@ func _credit_building(run: Dictionary) -> void:
 	var tasks := ToonTasks.live()
 	if tasks == null:
 		return
-	var host := get_parent()
-	var path := ""
-	if host != null:
-		path = host.scene_file_path
-	if path == "" and get_tree().current_scene != null:
-		path = get_tree().current_scene.scene_file_path
-	var zone := int(preload("res://scenes/interiors/shop_door.gd").street_zone(path))
+	var zone := _zone()
 	if bool(run.get("cogdo", false)):
 		var rewards = load("res://scenes/cog_hq/boss_rewards.gd")
-		# chooseSOSCard goes by the playground, not by how tough the building is.
-		_rescue_line = String(rewards.call("grant_field_sos", int(_maze.call("hood_step"))))
+		var stars := int(run.get("office_stars", 1))
+		_rescue_line = String(rewards.call("grant_field_sos", stars))
 		# A field office is its own objective. It does not count as a cog building.
-		tasks.note_field(zone, _victor_laff(run))
-		tasks.take_quest_gains()
+		tasks.note_field(zone, _victor_laff(run), String(run.get("track", "s")), stars)
+		if not on_card:
+			tasks.take_quest_gains()
 		return
 	# A shared building counts for a task about any of its departments.
 	var depts := String(run.get("mix", ""))
 	if depts == "":
 		depts = String(run.get("track", ""))
 	tasks.note_building(depts, int(run.get("floors", 1)), zone, _victor_laff(run))
-	tasks.take_quest_gains()
+	if not on_card:
+		tasks.take_quest_gains()
+
+
+## The number of the street outside.
+func _zone() -> int:
+	var host := get_parent()
+	var path := ""
+	if host != null:
+		path = host.scene_file_path
+	if path == "" and get_tree().current_scene != null:
+		path = get_tree().current_scene.scene_file_path
+	return int(preload("res://scenes/interiors/shop_door.gd").street_zone(path))
 
 
 func _victor_laff(run: Dictionary) -> Array:
@@ -1162,13 +1298,15 @@ func _show_field(run: Dictionary, state: String, delta: float) -> void:
 	_room_age += delta
 	if _cage != null:
 		_tick_penthouse(delta)
+	if int(run.get("floor", 0)) == 0:
+		_use_game(String(run.get("track", "s")))
 	if state == "riding" and int(run.get("floor", 0)) == 0:
-		_maze.call("prepare", run, _RUNS.room_origin(int(run.get("block", 0))) + _MAZE_AT)
+		_maze.call("prepare", run, _RUNS.room_origin(int(run.get("block", 0))) + _MAZE_AT, _field_card())
 	elif state == "maze" or state == "mazeend":
 		_hold_street()
 		_banner.visible = false
 		var walker := _toon()
-		_maze.call("prepare", run, _RUNS.room_origin(int(run.get("block", 0))) + _MAZE_AT)
+		_maze.call("prepare", run, _RUNS.room_origin(int(run.get("block", 0))) + _MAZE_AT, _field_card())
 		_slide(_car, 1.0 - clampf(2.0 - _field_age("maze", delta) * 0.5, 0.0, 1.0))
 		_release_riders()
 		_maze.call("play", run, delta, walker)
@@ -1176,7 +1314,7 @@ func _show_field(run: Dictionary, state: String, delta: float) -> void:
 		# CogdoElevatorMovie, five seconds of the ride up.
 		var since := 6.0 - float(run.get("left", 0.0))
 		if since < 5.0:
-			_say_field("Great job, Toons!\nYou get a Toon-Up from the jokes you saved!")
+			_say_field(_maze_words(run))
 		else:
 			_quiet_field()
 	elif state == "suite":
@@ -1201,11 +1339,27 @@ func _field_age(part: String, delta: float) -> float:
 	return float(get_meta("field_age"))
 
 
-func _say_field(line: String) -> void:
+## The maze and the Executive Suite share one card. Making it twice froze both.
+func _field_card() -> Node:
 	if _field == null:
 		_field = _FIELD_CARD.new()
 		add_child(_field)
-	_field.call("say", line, "Executive Suite", true)
+	return _field
+
+
+func _say_field(line: String) -> void:
+	_field_card().call("say", line, "Executive Suite", true)
+
+
+## What the maze did to this Toon.
+func _maze_words(run: Dictionary) -> String:
+	if (run.get("maze_doors", []) as Array).has(ToonNet.peer_id()):
+		if _maze_laff > 0:
+			return "Great job, Toons!\nThe Jokes you saved gave you %d Laff!" % _maze_laff
+		return "Great job, Toons!\nYou made it out with your Jokes!"
+	if _maze_laff < 0:
+		return "You didn't make it out in time!\nYou lost your Jokes and %d Laff." % -_maze_laff
+	return "You didn't make it out in time!\nYou lost your Jokes."
 
 
 func _quiet_field() -> void:
@@ -1345,7 +1499,7 @@ func _make_captive(block: int) -> void:
 	_captive = ToonActor.new()
 	_captive.name = "Captive"
 	_room.add_child(_captive)
-	_captive.show_style(style)
+	_LOOKS.show(_captive, style, _captive_key(block))
 	_captive.set_meta("tag_name", style.first_name)
 
 
@@ -1380,31 +1534,38 @@ func _drop_room() -> void:
 
 
 ## The first floor is the maze, so its elevator stands at the maze's own door.
-func _build_maze_floor() -> Node3D:
+func _build_maze_floor(track: String) -> Node3D:
 	var room := Node3D.new()
 	var marker := Node3D.new()
 	marker.name = "elevator-in"
 	room.add_child(marker)
-	marker.transform = _FIELD_MAZE.elevator_frame()
+	marker.transform = _GAMES.client(track).call("elevator_frame")
 	return room
 
 
 func _build_penthouse(track: String) -> Node3D:
-	var packed := load(_PENTHOUSE) as PackedScene
+	var packed := load(_penthouse_path(track)) as PackedScene
 	if packed == null:
 		return null
 	var room := packed.instantiate() as Node3D
-	# Nobody walks here outside of a battle, so the floor is all that is solid.
+	# Nobody walks far here outside of a battle, so only the floor and the outer walls are
+	# solid. The walls leave the two elevators open, and those have walls of their own.
 	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(130.0, 2.0, 130.0)
-	shape.shape = box
-	shape.position = Vector3(0.0, -1.0, 0.0)
-	body.add_child(shape)
+	var solids: Array = [[Vector3(130.0, 2.0, 130.0), Vector3(0.0, -1.0, 0.0)]]
+	for side: float in [-1.0, 1.0]:
+		solids.append([Vector3(2.0, 30.0, 102.0), Vector3(23.9 * side, 15.0, 0.0)])
+		for end: float in [-1.0, 1.0]:
+			solids.append([Vector3(21.0, 30.0, 2.0), Vector3(14.8 * side, 15.0, 50.1 * end)])
+	for solid: Array in solids:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = solid[0]
+		shape.shape = box
+		shape.position = solid[1]
+		body.add_child(shape)
 	room.add_child(body)
-	# PAINTING_DICT. Four on the walls: the eagle for a Lawbot office.
-	var art := load(_EAGLE if track == "l" else _PAINTING) as PackedScene
+	# PAINTING_DICT. Four on the walls.
+	var art := load(_PORTRAIT.PAINTING) as PackedScene
 	for index in 4:
 		var hook := _exact_name(room, "loc_painting%d" % (index + 1)) as Node3D
 		if hook == null or art == null:
@@ -1412,29 +1573,40 @@ func _build_penthouse(track: String) -> Node3D:
 		var painting := art.instantiate() as Node3D
 		hook.add_child(painting)
 		_drop_spin(painting)
-		if _PORTRAITS.has(track):
-			_hang_portrait(painting, load(String(_PORTRAITS[track])) as Texture2D)
+		_PORTRAIT.hang(painting, track)
+	_add_decor(room, track)
 	return room
 
 
-## The Cog on the front of a Field Office also hangs on its walls. The picture on the canvas
-## is one corner of a sheet, so the new one is stretched to fill that same corner.
-func _hang_portrait(painting: Node3D, art: Texture2D) -> void:
-	if art == null:
+func _decor_path(track: String) -> String:
+	var path := _DECOR % String(_DECOR_OF.get(track, ""))
+	return path if ResourceLoader.exists(path) else ""
+
+
+func _add_decor(room: Node3D, track: String) -> void:
+	var path := _decor_path(track)
+	var packed := load(path) as PackedScene if path != "" else null
+	if packed == null:
 		return
-	for found: Node in painting.find_children("painting*", "MeshInstance3D", true, false):
-		var frame := found as MeshInstance3D
-		if frame.mesh == null or frame.mesh.get_surface_count() < 2:
+	var decor := packed.instantiate() as Node3D
+	room.add_child(decor)
+	for called: String in _DECOR_SPOTS:
+		var piece := _exact_name(decor, called) as Node3D
+		if piece == null:
 			continue
-		var canvas := frame.get_active_material(1) as StandardMaterial3D
-		if canvas == null:
-			continue
-		var copy := canvas.duplicate() as StandardMaterial3D
-		copy.albedo_texture = art
-		var across := minf(_CANVAS_SHAPE / (float(art.get_width()) / float(art.get_height())), 1.0)
-		copy.uv1_scale = Vector3(across / _CANVAS.size.x, 1.0 / _CANVAS.size.y, 1.0)
-		copy.uv1_offset = Vector3((1.0 - across) * 0.5 - _CANVAS.position.x * across / _CANVAS.size.x, -_CANVAS.position.y / _CANVAS.size.y, 0.0)
-		frame.set_surface_override_material(1, copy)
+		var spot: Vector4 = _DECOR_SPOTS[called]
+		piece.position = Vector3(spot.x, spot.y, spot.z)
+		piece.rotation_degrees = Vector3(0.0, spot.w, 0.0)
+
+
+func _penthouse_path(track: String) -> String:
+	var own := _OWN_PENTHOUSE % track
+	return own if ResourceLoader.exists(own) else _PENTHOUSE
+
+
+func _car_path(track: String) -> String:
+	var own := _OWN_CAR % track
+	return own if ResourceLoader.exists(own) else _SUITE_CAR
 
 
 ## The cage door swings with the cage, and a few cards always face the camera.
@@ -1447,7 +1619,7 @@ func _rig_penthouse(block: int) -> void:
 		_cage_door.reparent(_cage, true)
 	_make_captive(block)
 	var cards: Array[Node3D] = []
-	for wanted: String in ["hook", "floorLamp1", "floorLamp2", "floorLamp3", "floorLamp4"]:
+	for wanted: String in ["hook__billboard", "floorLamp1__billboard", "floorLamp2__billboard", "floorLamp3__billboard", "floorLamp4__billboard"]:
 		var card := _exact_name(_room, wanted) as Node3D
 		if card != null:
 			card.set_meta("rest_basis", card.basis)
@@ -1480,7 +1652,8 @@ func _tick_penthouse(delta: float) -> void:
 		_captive.set_locomotion(0.0, false, false, delta)
 
 
-func _captive_style(block: int) -> ToonStyle:
+## The shopkeeper of this shop, or empty when it has none.
+func _captive_npc(block: int) -> Dictionary:
 	var door := preload("res://scenes/interiors/shop_door.gd")
 	var path := ""
 	var host := get_parent()
@@ -1490,9 +1663,15 @@ func _captive_style(block: int) -> ToonStyle:
 	var zone := street - street % 100 + 500 + block
 	var row: Dictionary = door.record(zone)
 	var npcs: Array = row.get("npcs", [])
-	if npcs.is_empty() or not (npcs[0] is Dictionary):
-		return null
-	var npc: Dictionary = npcs[0]
+	return npcs[0] if not npcs.is_empty() and npcs[0] is Dictionary else {}
+
+
+func _captive_key(block: int) -> String:
+	return str(int(_captive_npc(block).get("id", 0)))
+
+
+func _captive_style(block: int) -> ToonStyle:
+	var npc := _captive_npc(block)
 	var dna: Array = npc.get("dna", [])
 	if dna.size() < 14:
 		return null
@@ -1541,7 +1720,7 @@ func _ensure_room(run: Dictionary) -> void:
 		if shared != null:
 			packed = shared
 	if kind == "maze":
-		_room = _build_maze_floor()
+		_room = _build_maze_floor(String(run.get("track", "s")))
 	elif kind == "penthouse":
 		_room = _build_penthouse(String(run.get("track", "s")))
 	else:
@@ -1581,6 +1760,8 @@ func _ensure_room(run: Dictionary) -> void:
 	var lift := load(String(_PLACES.of(place)["lift"])) as PackedScene if place != "" else _ELEVATOR
 	_car = _park_car("In", _find(_room, "elevator-in"), lift) if kind != "lobby" or place == "" else null
 	_out = _park_car("Out", _find(_room, "elevator-out"), lift)
+	for car: Node3D in [_car, _out]:
+		_car_collar(car)
 	if deep != null:
 		deep.call("paint_lift", _car)
 		deep.call("paint_lift", _out)
@@ -1647,11 +1828,13 @@ func _plaque_posts(plaque: Node3D, high: float) -> void:
 
 
 func _fit_field_room(run: Dictionary, kind: String) -> void:
-	var car := load(_SUITE_CAR) as PackedScene
+	var car := load(_car_path(String(run.get("track", "s")))) as PackedScene
 	if kind == "maze":
 		_room.position += _MAZE_AT
 		_car = _park_car("In", _find(_room, "elevator-in"), car)
 		_out = null
+		_seal_field_car(_car)
+		_BUILDINGS.lift_stars(_car, int(run.get("office_stars", 1)))
 		_slide(_car, 1.0)
 		return
 	_car = _park_car("In", _exact_name(_room, "elevatorIN_node") as Node3D, car)
@@ -1660,9 +1843,22 @@ func _fit_field_room(run: Dictionary, kind: String) -> void:
 		var frame := _exact_name(shaft, "frame") as Node3D
 		if frame != null:
 			frame.visible = false
+		_seal_field_car(shaft)
+		_BUILDINGS.lift_stars(shaft, int(run.get("office_stars", 1)))
 	_slide(_car, 1.0)
 	_slide(_out, 1.0)
 	_rig_penthouse(int(run.get("block", 0)))
+
+
+## A Field Office's car has its doors further out than the others, so it has its own solid ones.
+func _seal_field_car(car: Node3D) -> void:
+	if car == null:
+		return
+	_BUILDINGS.seal_lift(car)
+	var old := car.get_node_or_null("CarDoors")
+	if old != null and car.get_node_or_null("LiftDoors") != null:
+		car.remove_child(old)
+		old.queue_free()
 
 
 ## The rooms of a building that does not use the original three. Empty when it does.
@@ -1683,11 +1879,19 @@ func _load_ahead(run: Dictionary) -> void:
 	if bool(run.get("cogdo", false)):
 		# The maze is read while the party boards, and the penthouse during the maze.
 		if int(run.get("floor", 0)) == 0:
-			var ahead := _FIELD_MAZE.files()
+			var track := String(run.get("track", "s"))
+			var ahead: PackedStringArray = _GAMES.client(track).call("files", _LAYOUTS.of(run))
+			ahead.append(_car_path(track))
 			if String(run.get("state", "")) in ["maze", "mazeend"]:
-				ahead = PackedStringArray([_PENTHOUSE, _EAGLE if String(run.get("track", "")) == "l" else _PAINTING])
-				if _PORTRAITS.has(String(run.get("track", ""))):
-					ahead.append(String(_PORTRAITS[String(run["track"])]))
+				ahead = PackedStringArray(_PORTRAIT.files(track))
+				ahead.append(_penthouse_path(track))
+				if _decor_path(track) != "":
+					ahead.append(_decor_path(track))
+				var block := int(run.get("block", 0))
+				if block != _captive_block:
+					_captive_block = block
+					_captive_clothes = _LOOKS.files(_captive_key(block))
+				ahead.append_array(_captive_clothes)
 			_warm_up({"ahead": Array(ahead)})
 		return
 	var rooms := _own_rooms(run)
@@ -1819,13 +2023,20 @@ func _show_attic(fight: Dictionary) -> void:
 
 
 ## Everything else a mini-boss brings along, loaded quietly before it is needed.
+## One file at a time. Read all at once, their pictures all reached the graphics card on the
+## same frame, and the game froze as the Toons boarded.
 func _warm_up(about: Dictionary) -> void:
 	for path: String in about.get("ahead", []) + about.get("win", []):
 		if not _warm.has(path):
 			_warm[path] = null
 			ResourceLoader.load_threaded_request(path)
-		elif _warm[path] == null and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-			_warm[path] = ResourceLoader.load_threaded_get(path)
+			return
+		if _warm[path] == null:
+			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return
+			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+				_warm[path] = ResourceLoader.load_threaded_get(path)
+				return
 
 
 ## The statues are nearly all metal in the model. Metal only shows what it
@@ -1994,6 +2205,29 @@ func _car_sill(car: Node3D) -> void:
 	car.add_child(sill)
 
 
+## The hole in the room's wall is a hair wider than the frame, so from the side a line of
+## nothing showed next to it. This stands right behind the frame's edge, all the way around.
+func _car_collar(car: Node3D) -> void:
+	if car == null:
+		return
+	if _collar == null:
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color(0.2, 0.22, 0.24)
+		steel.roughness = 1.0
+		var parts := SurfaceTool.new()
+		for item: Array in [[Vector3(0.8, 0.3, 11.6), Vector3(8.15, 0.95, 5.8)], [Vector3(0.8, 0.3, 11.6), Vector3(-8.15, 0.95, 5.8)], [Vector3(17.1, 0.3, 0.8), Vector3(0.0, 0.95, 11.2)]]:
+			var bar := BoxMesh.new()
+			bar.size = item[0]
+			parts.append_from(bar, 0, Transform3D(Basis.IDENTITY, item[1]))
+		parts.set_material(steel)
+		_collar = parts.commit()
+	var collar := MeshInstance3D.new()
+	collar.name = "CarCollar"
+	collar.mesh = _collar
+	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	car.add_child(collar)
+
+
 ## Nothing is under the room past the frame, so a toon who gets behind the doors
 ## falls. The panels beside the doors and the car's own walls are always solid.
 ## The doors have their own body, which _slide turns on while they are shut.
@@ -2027,6 +2261,10 @@ func _car_block(car: Node3D, block_name: String, boxes: Array) -> void:
 ## Shut doors stop a toon in the room. They never close on a toon in the car.
 func _block_doors(car: Node3D, closed: float) -> void:
 	var body := car.get_node_or_null("CarDoors") as StaticBody3D
+	var past := 1.15
+	if body == null:
+		body = car.get_node_or_null("LiftDoors") as StaticBody3D
+		past = 0.55
 	if body == null:
 		return
 	var shut := closed > 0.9
@@ -2034,8 +2272,8 @@ func _block_doors(car: Node3D, closed: float) -> void:
 	if shut and toon != null:
 		var here: Vector3 = car.global_transform.affine_inverse() * (toon.call("battle_point") as Vector3)
 		# The doors stand from Y 0.8 to 1.5. A toon pressed against the front of
-		# them is at about 0.45, and must not count as inside.
-		if absf(here.x) < 4.5 and here.y > 1.15 and here.y < 7.5 and absf(here.z) < 6.0:
+		# them is at about 0.45, and must not count as inside. A Field Office's are at Y 0.1.
+		if absf(here.x) < 4.5 and here.y > past and here.y < 7.5 and absf(here.z) < 6.0:
 			shut = false
 	var layer := 1 if shut else 0
 	if body.collision_layer != layer:
@@ -2504,7 +2742,8 @@ func _start_remote_exit(peer: int, info: Dictionary) -> void:
 	var from: Vector3 = info.get("at", Vector3.ZERO)
 	var dest := from
 	if elevator != null:
-		dest = elevator.global_transform * _OFF[seat % _OFF.size()]
+		var spots := _exit_spots(int(info.get("block", 0)), elevator)
+		dest = spots[seat % spots.size()] + Vector3.UP * 0.1
 	var travel := dest - from
 	travel.y = 0.0
 	var heading := _out_heading(elevator) if elevator != null else 0.0
@@ -2571,7 +2810,8 @@ func _hop_off() -> void:
 	_exit_from = toon.call("battle_point") if toon != null else Vector3.ZERO
 	_exit_to = _exit_from
 	if elevator != null:
-		_exit_to = elevator.global_transform * _OFF[_seat_index(run) % _OFF.size()]
+		var spots := _exit_spots(block, elevator)
+		_exit_to = spots[_seat_index(run) % spots.size()] + Vector3.UP * 0.1
 	var travel := _exit_to - _exit_from
 	travel.y = 0.0
 	if travel.length_squared() > 0.04:
@@ -3008,6 +3248,10 @@ func _place_banner() -> void:
 		return
 	_banner.position = Vector2(view.x * 0.5 - 220.0, view.y * 0.18)
 	_banner.size = Vector2(440.0, 48.0)
+	if _bounty_tag.visible:
+		var wide := _bounty_tag.get_minimum_size()
+		_bounty_tag.size = wide
+		_bounty_tag.position = Vector2((view.x - wide.x) * 0.5, view.y * 0.03)
 
 
 func _buildings() -> Node:

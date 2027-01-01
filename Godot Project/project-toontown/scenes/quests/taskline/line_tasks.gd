@@ -32,11 +32,13 @@ extends RefCounted
 ##             knows: other lines for a Toon who has done one of its tasks. The first that fits is used.
 ##             scene: what is played when the task is handed in. party: the ending, in Toon Hall.
 ##             beside: the battle has to be next to a hydrant, a mailbox or a trash can.
+##             zones: any of these Cog facilities will do, in the order of how hard they are. It takes the place of zone.
 ##             who: the Toon to walk home, when it is somebody special. drips: the Cog leaves puddles.
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
 const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const FIRST := 1000000
 const _PICKS := 100
 ## Hard Mode has the same tasks, and this much is added to their numbers. What is different about
@@ -67,12 +69,12 @@ const _FILES: Array[String] = [
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
 	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser"]
 const _PART_KEYS: Array[String] = [
-	"kind", "goal", "zone", "dept", "cog", "level", "top", "npc", "item", "chance", "tracks", "damage",
+	"kind", "goal", "zone", "zones", "dept", "cog", "level", "top", "npc", "item", "chance", "tracks", "damage",
 	"then_after", "mine", "breaks", "clean", "rounds", "finish", "only", "uses", "lose", "cogs", "depts",
 	"party", "different", "floors", "say", "word",
 	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
-	"mixed", "together", "invasion", "inside",
+	"mixed", "stars", "invasion", "inside",
 	"tough", "upright", "beside", "who", "drips",
 ]
 
@@ -333,10 +335,10 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 	for key in _PART_KEYS:
 		if from.has(key):
 			part[key] = from[key]
-	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq", "mixed", "who"]:
+	for key: String in ["goal", "zone", "level", "top", "npc", "chance", "damage", "then_after", "rounds", "only", "lose", "cogs", "depts", "party", "variety", "floors", "giver", "hot", "stops", "waves", "bring", "bare", "friends", "group", "hq", "mixed", "stars", "who"]:
 		if part.has(key):
 			part[key] = int(part[key])
-	for key: String in ["tracks", "finish", "uses", "fish", "tough"]:
+	for key: String in ["tracks", "finish", "uses", "fish", "tough", "zones"]:
 		if part.has(key):
 			var whole: Array = []
 			for item: Variant in part[key]:
@@ -352,7 +354,9 @@ static func _part(from: Dictionary, choice: Dictionary, hood: int, zone: int) ->
 		part["cog"] = choice["cog"]
 	if String(part["kind"]) == "guard":
 		part["different"] = "spot"
-	if not part.has("zone"):
+	if part.has("zones"):
+		part["zone"] = (part["zones"] as Array)[-1]
+	elif not part.has("zone"):
 		part["zone"] = zone if zone != 0 else (0 if bool(from.get("anywhere", false)) or String(from["kind"]) in _ANYWHERE else hood)
 	return part
 
@@ -409,6 +413,8 @@ static func _fair(number: int, choice: Dictionary) -> bool:
 	if kind == "track" or kind == "visit":
 		return true
 	for part: Dictionary in _parts(row, choice, int(file["hood"])):
+		if String(part["kind"]) == "field" and _PARTS.least_stars(part) > most_stars(int(part["zone"])):
+			return false
 		if not wants_cog(part):
 			continue
 		var zone := int(part["zone"])
@@ -422,6 +428,20 @@ static func _fair(number: int, choice: Dictionary) -> bool:
 		if String(choice["dept"]) != "" and _ODDS.share(zone, String(choice["dept"])) < float(row.get("rare", file.get("rare", 20))):
 			return false
 	return true
+
+
+## The most stars a Field Office can have on this street, or on any street of this playground.
+## The Cog who takes the shop is one level above the strongest one there.
+static func most_stars(zone: int) -> int:
+	if zone == 0:
+		return _RULES.MAX_STARS
+	var most := 0
+	for street: int in (_ODDS.streets(zone) if posmod(zone, 1000) == 0 else [zone] as Array[int]):
+		var levels := _ODDS.levels(street)
+		if not levels.is_empty():
+			var span := _RULES.hood_stars(street)
+			most = maxi(most, clampi(_RULES.most_stars(int(levels.max()) + 1), span.x, span.y))
+	return most
 
 
 static func wants_cog(part: Dictionary) -> bool:

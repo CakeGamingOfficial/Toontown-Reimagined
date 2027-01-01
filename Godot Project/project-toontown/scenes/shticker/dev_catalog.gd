@@ -18,9 +18,9 @@ const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _SURFACES := "res://assets/catalog/surfaces.json"
 const _PAPERS: PackedStringArray = ["wallpaper", "flooring", "moulding", "wainscoting"]
-const _GROUPS: PackedStringArray = ["Clothes", "Extras", "Furniture", "Walls", "Chat", "Fun Stuff", "Houses"]
+const _GROUPS: PackedStringArray = ["Clothes", "Extras", "Gloves", "Furniture", "Walls", "Chat", "Fun Stuff", "Houses"]
 const _KINDS: Array[Array] = [
-	["clothing"], ["accessory"], ["furniture", "window"], ["wallpaper", "flooring", "moulding", "wainscoting"],
+	["clothing"], ["accessory"], ["gloves"], ["furniture", "window"], ["wallpaper", "flooring", "moulding", "wainscoting"],
 	["phrase", "emote", "nametag"], ["pole", "rental", "garden", "trick"], ["house"],
 ]
 const _SHOWN: PackedStringArray = ["All", "On Now", "Changed", "Not Sold"]
@@ -53,7 +53,7 @@ class Shelf extends _PARTS.Grid:
 
 	func words_for(index: int) -> String:
 		var item := _EDITS.applied(goods[index]["item"])
-		return "%s: %s, number %d" % [_MODEL.kind_name(String(item["kind"])), _MODEL.title(item), int(item["id"])]
+		return "%s: %s, number %d" % [_MODEL.kind_name(String(item["kind"]), item), _MODEL.title(item), int(item["id"])]
 
 	func _face(index: int) -> Rect2:
 		var area := box(index).grow(-2.5)
@@ -274,7 +274,7 @@ func _draw() -> void:
 	elif String(_edit().get("when", "")) != "":
 		when = "Changed" if bool(_open["sold"]) else "Added"
 	var room := _name.position.y - top - 8.0
-	for row: Array in [["%s %d" % [_MODEL.kind_name(String(item["kind"])), int(item["id"])], 0.3], [when, 0.72]]:
+	for row: Array in [["%s %d" % [_MODEL.kind_name(String(item["kind"]), item), int(item["id"])], 0.3], [when, 0.72]]:
 		_ART.fit(self, String(row[0]), Vector2(_name.position.x + _name.size.x * 0.5, top + 6.0 + room * float(row[1])), mini(int(_px * 0.9), int(room * 0.42)), _name.size.x, _FORM.INK)
 
 
@@ -304,7 +304,8 @@ static func _gather() -> Array[Dictionary]:
 	var weeks := {}
 	var add := func(item: Dictionary, sold: bool, when: String) -> void:
 		var called := _EDITS.key(item)
-		if at.has(called):
+		# Clarabelle never sells what belongs to one Toon.
+		if at.has(called) or bool(item.get("bounty", false)):
 			return
 		if String(item["kind"]) == "furniture" and (not _FURNITURE.known(str(int(item["id"]))) or _FURNITURE.is_trunk(str(int(item["id"])))):
 			return
@@ -339,7 +340,7 @@ static func _gather() -> Array[Dictionary]:
 	var extras := _CLOSET.every_accessory()
 	for number: int in extras:
 		var record: Dictionary = extras[number]
-		add.call({"kind": "accessory", "id": number, "name": String(record.get("code", "")), "price": 500, "gender": "", "slot": String(record["slot"])}, false, "")
+		add.call({"kind": "accessory", "id": number, "name": String(record.get("code", "")), "price": 500, "gender": "", "slot": String(record["slot"]), "bounty": record.get("bounty", false)}, false, "")
 	add.call({"kind": "trick", "id": 6, "name": "Speak", "price": 500, "gender": ""}, false, "")
 	var papers: Variant = JSON.parse_string(FileAccess.get_file_as_string(_SURFACES))
 	if papers is Dictionary:
@@ -376,7 +377,7 @@ func _fill() -> void:
 		var sells := not bool(edit.get("off", false)) and (bool(good["sold"]) or not edit.is_empty())
 		if (_show == 1 and not _live.has(good["key"])) or (_show == 2 and edit.is_empty()) or (_show == 3 and sells):
 			continue
-		if wanted != "" and not ("%s %s %d" % [_MODEL.title(_EDITS.applied(item)), _MODEL.kind_name(String(item["kind"])), int(item["id"])]).to_lower().contains(wanted):
+		if wanted != "" and not ("%s %s %d" % [_MODEL.title(_EDITS.applied(item)), _MODEL.kind_name(String(item["kind"]), item), int(item["id"])]).to_lower().contains(wanted):
 			continue
 		rows.append(good)
 	_shelf.goods = rows

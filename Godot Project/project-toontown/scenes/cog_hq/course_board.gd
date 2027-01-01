@@ -3,11 +3,9 @@ extends Node
 ## Picks the Cogs for one floor. facility_trips.gd keeps them.
 
 const _RUN := preload("res://scenes/cog_hq/course_run.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 const _BOSSBOTS: PackedStringArray = ["f", "p", "ym", "mm", "ds", "hh", "cr", "tbc"]
-
-## The Club President swings a golf club, and only the tall body knows how.
-const _PRESIDENT := "tbc"
 
 
 func roll(plan: Dictionary, toons: int) -> Array:
@@ -39,7 +37,8 @@ func roll(plan: Dictionary, toons: int) -> Array:
 			var cog: Dictionary = cog_item
 			var boss := int(cog.get("boss", 0)) == 1
 			# His outfit needs a suit to go on.
-			var suit := _suit(by_code, int(cog.get("level", 1)), int(cog.get("skeleton", 0)) == 1 and not boss, _PRESIDENT if boss else "")
+			var level := int(cog.get("level", 1))
+			var suit := _suit(by_code, level, int(cog.get("skeleton", 0)) == 1 and not boss, _BOSSBOTS[_COG_LEVELS.pick_lead(level) - 1] if boss else "")
 			if suit.is_empty():
 				continue
 			suit["level"] = preload("res://scenes/cog_hq/party_scale.gd").level(int(suit.get("level", 1)), toons)
@@ -68,11 +67,7 @@ func roll(plan: Dictionary, toons: int) -> Array:
 
 
 func _suit(by_code: Dictionary, level: int, skeleton: bool, wanted := "") -> Dictionary:
-	var low := maxi(level - 4, 1)
-	var high := mini(level, 8)
-	if high < low:
-		high = low
-	var code := wanted if wanted != "" else _BOSSBOTS[randi_range(low, high) - 1]
+	var code := wanted if wanted != "" else _BOSSBOTS[_COG_LEVELS.pick_type(level) - 1]
 	var row: Variant = by_code.get(code)
 	if not (row is Dictionary):
 		return {}

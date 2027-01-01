@@ -76,6 +76,10 @@ var _unite: Reward
 var _summon: Reward
 var _picker: _PICKER
 var _slips: Sketch
+var _sprockets: Sketch
+## Whose head the suit shows. The one in use has the gold rim.
+var _own_head: FORM.Push
+var _suit_head: FORM.Push
 
 
 func _init() -> void:
@@ -97,7 +101,20 @@ func _init() -> void:
 	_summon = _reward("Summon", "summons", Color(0.98, 0.6, 0.16), "Call Cogs to your street", "Beat the Chief Justice to win one", true)
 	_slips = Sketch.new(_draw_slips)
 	add_child(_slips)
+	_sprockets = Sketch.new(_draw_sprockets)
+	add_child(_sprockets)
+	_own_head = _head_button("Toon Head", false)
+	_suit_head = _head_button("Cog Head", true)
 	open_tab(_SELLBOT)
+
+
+func _head_button(words: String, cog: bool) -> FORM.Push:
+	var made := FORM.Push.new(words)
+	made.pressed.connect(func() -> void:
+		choose_head(cog)
+		fill())
+	add_child(made)
+	return made
 
 
 func _reward(words: String, picture: String, color: Color, does: String, none: String, summons: bool) -> Reward:
@@ -135,13 +152,18 @@ func _notification(what: int) -> void:
 func seat() -> void:
 	var left := room.size.x * 0.4
 	var foot := px * 4.5
-	var note := px * 2.8
+	var note := px * 3.3
 	_suit.put(Rect2(room.position, Vector2(left, room.size.y)))
+	var each := (left - 27.0) * 0.5
+	var row := room.end.y - px * 5.4
+	_own_head.put(Rect2(room.position.x + 10.0, row, each, px * 2.2), px)
+	_suit_head.put(Rect2(room.position.x + 14.0 + each, row, each, px * 2.2), px)
 	var x := room.position.x + left + 6.0
 	var wide := room.size.x - left - 6.0
 	_facts.put(Rect2(x, room.position.y, wide, room.size.y - foot - note - 2.0))
-	_slips.put(Rect2(x, room.end.y - foot - note, wide, note - 5.0))
 	var half := wide * 0.5 - 3.0
+	_slips.put(Rect2(x, room.end.y - foot - note, half, note - 5.0))
+	_sprockets.put(Rect2(x + half + 6.0, room.end.y - foot - note, half, note - 5.0))
 	_unite.put(Rect2(x, room.end.y - foot, half, foot), px)
 	_summon.put(Rect2(x + half + 6.0, room.end.y - foot, half, foot), px)
 
@@ -150,7 +172,11 @@ func fill() -> void:
 	_load_save()
 	_unite.hold(_REWARDS.unite_count())
 	_summon.hold(_REWARDS.summon_count())
-	for sketch: Sketch in [_suit, _facts, _slips]:
+	for button: FORM.Push in [_own_head, _suit_head]:
+		var used := (button == _suit_head) == cog_head()
+		button.mark(used)
+		button.recolor(FORM.YELLOW if used else FORM.GREY.lightened(0.35))
+	for sketch: Sketch in [_suit, _facts, _slips, _sprockets]:
 		sketch.queue_redraw()
 
 
@@ -177,7 +203,7 @@ func _draw_suit(on: Sketch) -> void:
 	_panel(on)
 	var y := px * 1.6
 	line(on, "Cog Suit", y, int(px * 1.25))
-	var view := Rect2(10.0, px * 2.6, on.size.x - 23.0, on.size.y - px * 5.8)
+	var view := Rect2(10.0, px * 2.6, on.size.x - 23.0, on.size.y - px * 8.4)
 	ART.shape(on, view, 10.0, Color(0.36, 0.4, 0.5), Color(0.2, 0.22, 0.3), FORM.INK, 2.4)
 	var by := minf((view.size.x - 14.0) / _SUIT.size.x, (view.size.y - 14.0) / _SUIT.size.y)
 	var from := view.get_center() - _SUIT.get_center() * by
@@ -280,22 +306,38 @@ func _draw_plan(on: Sketch, area: Rect2) -> void:
 ## Pink Slips are used from the battle menu, so this is a card and not a button.
 func _draw_slips(on: Sketch) -> void:
 	var slips := _REWARDS.pink_slips()
-	var some := slips > 0
+	_draw_stock(on, "slip", "Pink Slip" if slips == 1 else "Pink Slips", "Fire a Cog in battle" if slips > 0 else "Beat the C.E.O. for these", slips, Color(1.0, 0.55, 0.75))
+
+
+func _draw_sprockets(on: Sketch) -> void:
+	var count := _REWARDS.sprockets()
+	_draw_stock(on, "sprocket", "Sprocket" if count == 1 else "Sprockets", "Won at Field Offices", count, Color(0.98, 0.76, 0.36))
+
+
+## A small card with a picture, a name, where it is from or what it does, and how many.
+func _draw_stock(on: Sketch, picture: String, called: String, words: String, count: int, color: Color) -> void:
+	var some := count > 0
 	var area := Rect2(1.5, 1.5, on.size.x - 3.0, on.size.y - 3.0)
-	var pink := Color(1.0, 0.55, 0.75) if some else Color(0.8, 0.78, 0.84)
-	ART.shape(on, area, 10.0, pink.lightened(0.75), pink.lightened(0.3), pink.darkened(0.45), 2.0)
+	var face := color if some else Color(0.8, 0.78, 0.84)
+	ART.shape(on, area, 10.0, face.lightened(0.75), face.lightened(0.3), face.darkened(0.45), 2.0)
 	var middle := area.get_center().y
-	var side := area.size.y * 0.86
-	on.draw_texture_rect(FORM.icon("slip"), Rect2(area.position.x + 7.0, middle - side * 0.5, side, side), false, Color(1.0, 1.0, 1.0, 1.0 if some else 0.5))
+	var side := minf(area.size.y * 0.8, area.size.x * 0.22)
+	on.draw_texture_rect(FORM.icon(picture), Rect2(area.position.x + 6.0, middle - side * 0.5, side, side), false, Color(1.0, 1.0, 1.0, 1.0 if some else 0.5))
 	var ink := Color(FORM.INK, 1.0 if some else 0.65)
-	var x := area.position.x + side + 14.0
-	var name_wide := px * 6.2
-	ART.fit(on, "Pink Slip" if slips == 1 else "Pink Slips", Vector2(x, middle), int(px * 1.15), name_wide, ink, 0.0)
-	x += name_wide + px * 0.4
-	var end := area.end.x - (px * 2.9 if some else 10.0)
-	ART.fit(on, "Fire a Cog in battle" if some else "Beat the C.E.O. to win some", Vector2(x, middle), int(px * 0.95), end - x, Color(ink, ink.a * 0.85), 0.0)
+	var x := area.position.x + side + 11.0
+	var end := area.end.x - 7.0
+	var top := area.position.y + area.size.y * 0.31
 	if some:
-		_BADGE.count_badge(on, Vector2(area.end.x - px * 1.5, middle), px, slips)
+		# There is no most for Sprockets, so the sign grows with the number.
+		var letters := int(px * 1.05)
+		var wide := maxf(ToonGui.font().get_string_size(str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x + px * 0.9, px * 1.7)
+		var badge := Rect2(end - wide, top - px * 0.72, wide, px * 1.44)
+		ART.shape(on, badge, px * 0.72, FORM.YELLOW.lightened(0.35), FORM.YELLOW, FORM.INK, 2.0)
+		ART.fit(on, str(count), badge.get_center(), letters, wide, FORM.INK)
+		ART.fit(on, called, Vector2(x, top), int(px * 1.15), badge.position.x - x - 4.0, ink, 0.0)
+	else:
+		ART.fit(on, called, Vector2(x, top), int(px * 1.15), end - x, ink, 0.0)
+	ART.fit(on, words, Vector2(x, area.position.y + area.size.y * 0.74), int(px * 0.88), end - x, Color(ink, ink.a * 0.85), 0.0)
 
 
 ## A big button for a boss reward: its picture, what it does, and how many there are.
@@ -602,9 +644,9 @@ static func count_merits(cogs: Array, multiplier: float, extra: Array, parts: Ar
 		var bonus := int(extra[dept])
 		if bonus > 0 and _wearing(parts, dept):
 			gained[dept] += bonus
-	# A guild's booster doubles all of it, the bonus too.
+	# A guild's booster doubles all of it, the bonus too, and the Toon's own boost adds to that.
 	for dept in gained.size():
-		gained[dept] *= preload("res://scenes/guilds/guild_boosts.gd").times("promotion")
+		gained[dept] = roundi(gained[dept] * preload("res://scenes/guilds/guild_boosts.gd").times("promotion") * preload("res://scenes/quests/toon_boosts.gd").promotion(dept))
 	return gained
 
 
@@ -778,6 +820,21 @@ static func _read_disk(av_id: int = 0) -> Dictionary:
 	if row is Dictionary:
 		return (row as Dictionary).duplicate(true)
 	return {}
+
+
+## Whether this Toon wears the Cog's head on a Cog suit, in place of their own.
+static func cog_head() -> bool:
+	_ensure_book()
+	var row: Variant = _book.get(str(ToonRoster.avatar_id()))
+	return row is Dictionary and bool((row as Dictionary).get("cog_head", false))
+
+
+static func choose_head(cog: bool) -> void:
+	if cog == cog_head():
+		return
+	var record := _read_disk()
+	record["cog_head"] = cog
+	_write_disk(record)
 
 
 static func _write_disk(record: Dictionary, av_id: int = 0) -> void:

@@ -561,8 +561,8 @@
 							"n": 8318,
 							"sort": "finish",
 							"lines": [
-								"The Back Eight is the big one. I've never seen the end of it. I've never seen the middle of it.",
-								"Finish it, and find out who really runs this place. Bring friends. Bring sandwiches."
+								"The Back Eight is the big one. I've never even seen the middle of it. If it's too big, the Middle Four and the Side Six keep the same books.",
+								"Finish any of the three, and find out who really runs this place. Bring friends. Bring sandwiches."
 							],
 							"after": [
 								"You saw the last hole? What's it like? Is it round?",
@@ -573,18 +573,22 @@
 							"parts": [
 								{
 									"kind": "course",
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								}
 							],
-							"speech": "I need to finish the Back Eight.",
-							"caption": "Finish the Back Eight"
+							"speech": "I need to finish the Middle Four, Side Six or Back Eight.",
+							"caption": "Finish the Middle Four, Side Six or Back Eight"
 						},
 						{
 							"n": 8319,
 							"sort": "item",
 							"lines": [
-								"The Bossbots in the Back Eight are always adding things up, and then they look sick. I want to see those numbers.",
-								"Get 5 account books from Cogs in there, then finish it. Bring friends if you can."
+								"The Bossbots in the Middle Four, the Side Six and the Back Eight keep adding things up, and then they look sick. I want to see those numbers.",
+								"Get 5 account books from Cogs in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Five of them! I thought that they were menus.",
@@ -598,22 +602,30 @@
 									"goal": 5,
 									"item": "Account Book",
 									"chance": 75,
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								},
 								{
 									"kind": "course",
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to get 5 account books from Cogs in the Back Eight, then finish it."
+							"speech": "I need to get 5 account books from Cogs in the Middle Four, Side Six or Back Eight, then finish one."
 						},
 						{
 							"n": 8320,
 							"sort": "tough",
 							"lines": [
-								"The biggest Bossbots of all are on the Back Eight. They tell everybody what to do, and then somebody rings, and they say \"Yes, sir\".",
-								"Defeat 5 of the tough ones, then finish it. Bring friends if you can."
+								"The biggest Bossbots tell everybody what to do, and then somebody rings, and they say \"Yes, sir\". They all do it.",
+								"Defeat 5 of the tough ones in the Middle Four, Side Six or Back Eight, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"The phone rang while you were gone. I said \"FORE!\" They hung up.",
@@ -631,22 +643,30 @@
 										10,
 										11
 									],
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								},
 								{
 									"kind": "course",
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to defeat 5 tough Cogs in the Back Eight, then finish it."
+							"speech": "I need to defeat 5 tough Cogs in the Middle Four, Side Six or Back Eight, then finish one."
 						},
 						{
 							"n": 8321,
 							"sort": "find",
 							"lines": [
 								"The Bossbots took the Toon trophies from the MiniGolf. One of them was mine! It says \"Birdie Fore: Please Stop\".",
-								"Find 3 stolen Toon trophies in the Back Eight, then finish it. Bring friends if you can."
+								"Find 3 stolen Toon trophies in the Middle Four, Side Six or Back Eight, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"That's the one! I'm going to put it right by my bed.",
@@ -660,25 +680,33 @@
 									"goal": 3,
 									"item": "Stolen Toon Trophy",
 									"look": "cup",
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								},
 								{
 									"kind": "course",
-									"zone": 10700
+									"zones": [
+										10600,
+										10800,
+										10700
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to find 3 stolen Toon trophies in the Back Eight, then finish it."
+							"speech": "I need to find 3 stolen Toon trophies in the Middle Four, Side Six or Back Eight, then finish one."
 						},
 						{
 							"n": 8322,
 							"sort": "upright",
 							"lines": [
-								"Nobody has ever finished the Back Eight in a good mood. It's in the brochure.",
-								"Do it without going sad. If you do go sad, have a sandwich and try again. Bring friends if you can."
+								"Nobody has ever finished the Middle Four, the Side Six or the Back Eight in a good mood. It's in the brochure.",
+								"Finish any of the three without going sad. If you do go sad, have a sandwich and try again. Bring friends if you can."
 							],
 							"after": [
-								"Still cheerful! After the Back Eight! They'll have to print a new brochure.",
+								"Still cheerful! After all that golf! They'll have to print a new brochure.",
 								"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
 								"They RENT it! All that yelling, and they don't even own the grass.",
 								"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
@@ -686,12 +714,16 @@
 							"parts": [
 								{
 									"kind": "course",
-									"zone": 10700,
+									"zones": [
+										10600,
+										10800,
+										10700
+									],
 									"upright": true
 								}
 							],
-							"speech": "I need to finish the Back Eight without going sad.",
-							"caption": "Finish the Back Eight Without Going Sad"
+							"speech": "I need to finish the Middle Four, Side Six or Back Eight without going sad.",
+							"caption": "Finish the Middle Four, Side Six or Back Eight Without Going Sad"
 						}
 					]
 				},

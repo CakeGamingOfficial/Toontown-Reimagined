@@ -110,17 +110,17 @@ func _letter(geom: Node, gate_name: String, words: String, which := -1) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.no_depth_test = true
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# sign_origin is still Panda: local Y faces out of the board, local Z is up.
 	# Label3D faces its local +Z.
 	label.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
-	label.position = Vector3(0.0, 0.12, -0.25)
+	# Just in front of the board, so whatever stands before the gate hides the letters too.
+	label.position = Vector3(0.0, -0.12, -0.25)
 	origin.add_child(label)
 	# The letters are read from behind that axis, so the plaque turns to the same side.
 	var out := -label.global_basis.z.normalized()
 	var facing := Basis(Vector3.UP.cross(out).normalized(), Vector3.UP, out)
-	preload("res://scenes/cog_hq/facility_rank.gd").hang(geom, "bossbot_country_club.tscn", which, 5.6, Transform3D(facing, label.global_position), Vector3(0.0, 2.2, 0.3))
+	preload("res://scenes/cog_hq/facility_rank.gd").hang(geom, "bossbot_country_club.tscn", which, 5.6, Transform3D(facing, origin.to_global(Vector3(0.0, 0.12, -0.25))), Vector3(0.0, 2.2, 0.3))
 
 
 static func _to_godot(panda: Vector3) -> Vector3:

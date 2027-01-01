@@ -44,6 +44,10 @@ var _shapes: Dictionary[String, Mesh] = {}
 var _host: Node
 
 
+## The ground only shakes for the Toons in the battle.
+var shakes := true
+
+
 func setup(host: Node) -> void:
 	_host = host
 
@@ -55,7 +59,7 @@ func begin(actor: ToonActor, track: int, level: int, hit: bool) -> Dictionary:
 		show["owner"] = actor.get_instance_id()
 		for child: Node in actor.get_children():
 			if child is Node3D and String(child.name).is_valid_int():
-				(show["bodies"] as Array).append({"node": child, "rest": (child as Node3D).transform})
+				(show["bodies"] as Array).append({"node": child, "rest": (child as Node3D).position})
 	match track:
 		0:
 			show["keys"] = _heal_body(level)
@@ -119,7 +123,7 @@ func finish(show: Dictionary) -> void:
 	for item: Dictionary in show["bodies"]:
 		var node: Variant = item["node"]
 		if is_instance_valid(node):
-			(node as Node3D).transform = item["rest"]
+			(node as Node3D).transform = Transform3D(_body_of(show), item["rest"])
 	for item: Dictionary in show["rings"]:
 		if is_instance_valid(item["node"]):
 			(item["node"] as Node).queue_free()
@@ -154,10 +158,17 @@ func _bend_body(show: Dictionary, elapsed: float, cogs: Array) -> void:
 	var bend := Basis(Vector3.UP.cross(ahead).normalized(), deg_to_rad(lean)) * Basis.from_scale(Vector3(1.0 - stretch * 0.55, 1.0 + stretch, 1.0 - stretch * 0.55))
 	var world := actor.global_basis
 	var local := world.inverse() * bend * world
+	var stands := _body_of(show)
 	for item: Dictionary in show["bodies"]:
 		var node: Variant = item["node"]
 		if is_instance_valid(node):
-			(node as Node3D).transform = Transform3D(local, Vector3.ZERO) * (item["rest"] as Transform3D)
+			(node as Node3D).transform = Transform3D(local, Vector3.ZERO) * Transform3D(stands, item["rest"])
+
+
+## A cheesy effect can start or wear off in the middle of a gag.
+func _body_of(show: Dictionary) -> Basis:
+	var actor: Variant = show["actor"]
+	return (actor as ToonActor).effect_body() if is_instance_valid(actor) else Basis.IDENTITY
 
 
 func ahead_of(actor: ToonActor, cogs: Array) -> Vector3:
@@ -756,6 +767,8 @@ func _step_rings(show: Dictionary, elapsed: float) -> void:
 
 
 func _shake(show: Dictionary, elapsed: float, force: float, lasts: float) -> void:
+	if not shakes:
+		return
 	show["shake"] = [elapsed, lasts, force]
 
 

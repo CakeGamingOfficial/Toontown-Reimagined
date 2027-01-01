@@ -10,6 +10,8 @@ signal menu_opened
 signal phrase_said(text: String)
 ## An emotion was picked. The Toon only does it, and says nothing.
 signal emoted
+const _FIRST_NOTE := 25
+const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
@@ -204,6 +206,7 @@ func setup(tasks: ToonTasks) -> void:
 	var social := ToonSocial.live()
 	if social != null and not social.heard.is_connected(_hear):
 		social.heard.connect(_hear)
+		social.emoted.connect(_see_emote)
 		social.guild_heard.connect(_hear_guild)
 	var dev := get_node_or_null("/root/DevConsole")
 	if dev != null and dev.has_signal("changed") and not dev.is_connected("changed", _on_console):
@@ -581,10 +584,19 @@ func _choose(raw: String, trick: int = -1, emote: int = -1) -> void:
 	if _to_guild():
 		_send_guild(spoken, true)
 		return
-	# The Emotions menu only moves the Toon. "Hi!" and the like are said as well.
-	if emote >= 0 and raw.begins_with("%s "):
+	# Emotions and singing notes only move the Toon, and the log says so. "Hi!" and the like are
+	# said as well.
+	if emote >= 0 and (raw.begins_with("%s ") or emote >= _FIRST_NOTE):
 		_play_emote(emote)
-		_publish(spoken, true, emote, true)
+		_log_emote(_speaker_name(), emote, _speaker_color().to_html(false))
+		var line := String(_CLOSET.EMOTE_LINES.get(emote, ""))
+		if line != "":
+			_remember(line)
+			phrase_is_speedchat = true
+			phrase_said.emit(line)
+			_publish(line, true, emote)
+		else:
+			_publish(spoken, true, emote, true)
 		emoted.emit()
 		return
 	_remember(spoken)
@@ -1116,6 +1128,15 @@ func _remember(spoken: String) -> void:
 	var color := _speaker_color().to_html(false)
 	var line := "[color=#7a5a3a]%s[/color] [color=#%s]%s[/color]: %s" % [_clock(), color, _bb(_speaker_name()), _bb(spoken)]
 	_append("player", line, _TAB_MAIN)
+
+
+func _see_emote(from_name: String, emote: int) -> void:
+	_log_emote(from_name, emote, "3a5f9a")
+
+
+func _log_emote(who: String, emote: int, ink: String) -> void:
+	var words: String = _CLOSET.emote_words(who, emote)
+	_append("player", "[color=#7a5a3a]%s[/color] [color=#%s]%s[/color]" % [_clock(), ink, _bb(words)], _TAB_MAIN)
 
 
 func _log_magic(reply: String) -> void:
@@ -1913,6 +1934,70 @@ const _HOLIDAY_TITLES: Array[String] = [
 	"HALLOWEEN", "WINTER", "APRIL TOONS'", "SILLY METER", "VICTORY PARTIES",
 	"STORM SELLBOT", "SELLBOT INVASION", "FIELD OFFICES", "JELLYBEAN WEEK", "GREEN",
 ]
+## What helps in each department's minigame.
+const _OFFICE_TIPS := {
+	"s": [
+		"Clear the map by exploring the maze.",
+		"Destroy the Cogs by hitting them with water balloons!",
+		"Movers & Shakers take two balloons to destroy.",
+		"Look out for falling objects!",
+		"Watch out for the Cogs!",
+		"Collect Jokes to get a Toon-up at the end!",
+		"When the room shakes, a Mover & Shaker is nearby.",
+		"Defeat all four Movers & Shakers to open the exit!",
+		"The exit is open!",
+		"It's the Boss!",
+	],
+	"m": [
+		"Roll the giant coins at the Money Bags!",
+		"I'll get a coin.",
+		"Let's fill this Money Bags together!",
+		"He's full! Push him into a coin slot!",
+		"Jump over the stomps!",
+		"Watch out for the Short Changes!",
+		"Piggy banks give Laff!",
+		"Collect Jokes to get a Toon-up at the end!",
+		"The exit is open!",
+		"It's the Boss!",
+	],
+	"l": [
+		"Fly to the far end!",
+		"Land on the lamps to rest.",
+		"Fly into propellers to refuel!",
+		"Red Tape keeps you safe for a while.",
+		"Watch out for the Legal Eagles!",
+		"Each feather can heal you once!",
+		"Wait for me!",
+		"Collect Jokes to get a Toon-up at the end!",
+		"The exit is open!",
+		"It's the Boss!",
+	],
+	"c": [
+		"Grab a banana from a fruit bowl!",
+		"Throw the peel at his feet!",
+		"Watch out for the cheese wheels!",
+		"Hide behind a wall!",
+		"Run up the ramp!",
+		"The Big Cheese slipped! Take the lift!",
+		"Let's climb the Corporate Ladder!",
+		"Collect Jokes to get a Toon-up at the end!",
+		"The exit is open!",
+		"It's the Boss!",
+	],
+	"p": [
+		"Press all the red buttons!",
+		"I'll get this button.",
+		"Let's split up!",
+		"A Rough Draft saw me!",
+		"Hide behind a wall!",
+		"Hop up the platforms to the buttons!",
+		"Careful, it's slippery!",
+		"Pink bubbles give Laff!",
+		"Collect Jokes to get a Toon-up at the end!",
+		"The exit is open!",
+		"It's the Boss!",
+	],
+}
 const _PLACE_TITLES: Array[String] = ["RACING", "GOLF", "FACTORY", "ELECTION", "PARTIES"]
 const _CFO_CRANES: Array[String] = [
 	"Please operate the crane.",
@@ -2027,7 +2112,10 @@ func _apply_holiday_menus() -> void:
 	var on := _HOLIDAYS._on()
 	var menus: Array = []
 	if on.has(26) or on.has(13):
-		menus.append({"title": "HALLOWEEN", "items": _lines(["Boo!", "Happy Halloween!", "Spooky!"])})
+		var spooky := ["Boo!", "Happy Halloween!", "Spooky!"]
+		if on.has(13):
+			spooky.push_front("Trick or Treat!")
+		menus.append({"title": "HALLOWEEN", "items": _lines(spooky)})
 	if on.has(4) or on.has(57):
 		var winter: Array = []
 		if on.has(57):
@@ -2149,7 +2237,8 @@ func _apply_holiday_menus() -> void:
 			"He's sending the Sellbots in to invade Toontown!",
 			"Let's go fight some Sellbots!",
 		])})
-	if on.has(103) or _inside_field_office():
+	var office_dept := _field_office_dept()
+	if on.has(103) or office_dept != "":
 		var office: Array = _lines([
 			"There's a new kind of building in Toontown!",
 			"Have you seen the Mover & Shaker Field Offices?",
@@ -2158,19 +2247,8 @@ func _apply_holiday_menus() -> void:
 			"I got an SOS Card for defeating a Field Office!",
 		])
 		# STRATEGY is the inside-only page. The holiday shows the five lines outside.
-		if _inside_field_office():
-			office.append({"title": "STRATEGY", "items": _lines([
-				"Clear the map by exploring the maze.",
-				"Destroy the Cogs by hitting them with water balloons!",
-				"Movers & Shakers take two balloons to destroy.",
-				"Look out for falling objects!",
-				"Watch out for the Cogs!",
-				"Collect Jokes to get a Toon-up at the end!",
-				"When the room shakes, a Mover & Shaker is nearby.",
-				"Defeat all four Movers & Shakers to open the exit!",
-				"The exit is open!",
-				"It's the Boss!",
-			])})
+		if office_dept != "":
+			office.append({"title": "STRATEGY", "items": _lines(_OFFICE_TIPS.get(office_dept, _OFFICE_TIPS["s"]))})
 		menus.append({"title": "FIELD OFFICES", "items": office})
 	if on.has(49) or on.has(97) or on.has(98) or on.has(99):
 		menus.append({"title": "JELLYBEAN WEEK", "items": [
@@ -2195,7 +2273,8 @@ func _apply_holiday_menus() -> void:
 		_items.insert(at, menus[index])
 
 
-func _inside_field_office() -> bool:
+## The department of the Field Office this Toon is in, or nothing outside of one.
+func _field_office_dept() -> String:
 	var states := PackedStringArray([
 		"maze", "mazeend", "suite", "rescue", "battle", "resting", "riding",
 		"floorboard", "exit", "liberating", "closing",
@@ -2208,9 +2287,9 @@ func _inside_field_office() -> bool:
 			if run is Dictionary:
 				var row: Dictionary = run
 				if row.get("cogdo", false) == true and states.has(String(row.get("state", ""))):
-					return true
+					return String(row.get("track", "s"))
 		host = host.get_parent()
-	return false
+	return ""
 
 
 ## TTSCSingingMenu links 9000-9007 to emotes 25-32. SpeedChatStaticText never
@@ -2223,7 +2302,7 @@ func _singing_lines() -> Array:
 	var rows: Array = []
 	for index in notes.size():
 		var note := notes[index]
-		rows.append({"text": note, "say": note, "emote": 25 + index})
+		rows.append({"text": note, "say": note, "emote": _FIRST_NOTE + index})
 	return rows
 
 

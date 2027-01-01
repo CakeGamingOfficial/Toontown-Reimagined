@@ -69,7 +69,10 @@ func _ready() -> void:
 			made.name = "Room%d" % room_id
 			pivot.add_child(made)
 		else:
-			pivot.add_child(packed.instantiate())
+			var room := packed.instantiate() as Node3D
+			pivot.add_child(room)
+			if room_id == 7:
+				_fill_under_pipes(room)
 		pivot.set_meta("box", _mesh_box(pivot))
 		_pieces.append(pivot)
 		if piece.has("door"):
@@ -129,6 +132,35 @@ func _process(_delta: float) -> void:
 				best = plan
 	if best != _shown:
 		_show(best)
+
+
+## The gear room's thin pipes hang two feet off the floor. Their round underside pressed a
+## toon who walked against it down through the floor, so the space below them is solid.
+func _fill_under_pipes(room: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "UnderPipes"
+	body.collision_mask = 0
+	var into := room.global_transform.affine_inverse()
+	for found: Node in room.find_children("*", "MeshInstance3D", true, false):
+		var pipe := found as MeshInstance3D
+		if pipe.mesh == null or not String(pipe.get_parent().name).begins_with("SmallPipe"):
+			continue
+		var place := into * pipe.global_transform
+		var box: AABB = place * pipe.get_aabb()
+		if box.position.y < 0.5 or box.position.y > 3.0:
+			continue
+		# The pipe's own outline, from halfway up it to the floor.
+		var points := PackedVector3Array()
+		for point: Vector3 in pipe.mesh.create_convex_shape(true, true).points:
+			var at := place * point
+			points.append(Vector3(at.x, 0.0, at.z))
+			points.append(Vector3(at.x, box.get_center().y, at.z))
+		var solid := ConvexPolygonShape3D.new()
+		solid.points = points
+		var shape := CollisionShape3D.new()
+		shape.shape = solid
+		body.add_child(shape)
+	room.add_child(body)
 
 
 func _show(room_num: int) -> void:

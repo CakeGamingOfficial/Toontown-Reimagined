@@ -6,6 +6,7 @@ extends StaticBody3D
 ## and NPCToonNames. The estate pond has no origin and no fisherman NPC. The ones in
 ## Acorn Acres and Funny Farm are this game's own.
 
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _RATE := 1.05
 
 # name, head, torso, legs, gender, arm, glove, leg, head, shirt, shirt color,
@@ -47,6 +48,16 @@ const _CREW := {
 	"pajama_place.tscn": ["Fisherman Jung", "dls", "ss", "l", "m", 14, 0, 14, 14, 0, 7, 0, 10],
 }
 
+## The numbers of the ones the original game had. Sleep Street has the same Taylor as Lullaby Lane.
+const _NPC_IDS: Dictionary[String, int] = {
+	"toontown_central.tscn": 2012, "silly_street.tscn": 2140, "loopy_lane.tscn": 2225, "punchline_place.tscn": 2321,
+	"donalds_dock.tscn": 1008, "barnacle_boulevard.tscn": 1126, "seaweed_street.tscn": 1228, "lighthouse_lane.tscn": 1332,
+	"the_burrrgh.tscn": 3009, "walrus_way.tscn": 3140, "sleet_street.tscn": 3232, "polar_place.tscn": 3307,
+	"minnies_melodyland.tscn": 4009, "alto_avenue.tscn": 4141, "baritone_boulevard.tscn": 4235, "tenor_terrace.tscn": 4335,
+	"daisy_gardens.tscn": 5008, "elm_street.tscn": 5129, "maple_street.tscn": 5229, "oak_street.tscn": 5322,
+	"donalds_dreamland.tscn": 9011, "lullaby_lane.tscn": 9136, "sleep_street.tscn": 9136, "pajama_place.tscn": 9237,
+}
+
 ## How far from the Cogs' sidewalk a pond's alley starts.
 const _MOUTH := 3.0
 ## The most it reaches from him or a dock. Some ponds are a long way back, and the end
@@ -79,7 +90,7 @@ static func place(host: Node) -> void:
 	var actor := ToonActor.new()
 	actor.name = String(row[0])
 	body.add_child(actor)
-	actor.show_style(_style(row))
+	_NPC_LOOKS.show(actor, _style(row), look_key(host.scene_file_path.get_file()))
 	_face(actor, origin)
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6
@@ -89,6 +100,11 @@ static func place(host: Node) -> void:
 	collision.position = Vector3(0.0, shape.height * 0.5, 0.0)
 	body.add_child(collision)
 	body.call("watch", actor, host)
+
+
+## Who fishes in this scene, for npc_looks.gd.
+static func look_key(file: String) -> String:
+	return str(_NPC_IDS[file]) if _NPC_IDS.has(file) else "fisherman." + file.get_basename()
 
 
 func watch(actor: ToonActor, host: Node) -> void:

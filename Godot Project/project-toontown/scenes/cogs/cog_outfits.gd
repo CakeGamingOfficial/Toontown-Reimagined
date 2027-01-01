@@ -123,10 +123,12 @@ const _HARD_HAT: Dictionary = {
 }
 ## Where the golf cap sits: how high its band is on the head joint, how many degrees it
 ## leans back, how far the crown puffs out past the band, how tall it is and how long the
-## peak is. Only the tall body can swing a golf club, so only those heads have one.
+## peak is. The Downsizer's covers the little hat he already has.
 const _GOLF_CAP: Dictionary = {
 	"ym": [1.2, 8.0, 1.12, 0.62, 0.4],
+	"ds": [1.5, 4.0, 1.75, 0.52, 0.26],
 	"hh": [0.7, 6.0, 1.2, 0.42, 0.36],
+	"cr": [0.7, 8.0, 1.22, 0.44, 0.34],
 	"tbc": [1.42, 6.0, 1.7, 0.72, 0.36],
 }
 const _PLAID := "res://assets/cogs/cloth/president_plaid.png"
@@ -138,11 +140,15 @@ const _GOGGLES: Dictionary = {
 	"mt": [[0.0, 0.965, 0.0, 0.325, 0.27, 1.0, -9.0, 9.0]],
 	"rd": [[0.0, 0.514, 0.0, 0.275, 0.19, 0.78, -9.0, 9.0]],
 	"te": [[0.72, 0.6, 40.0, 0.255, 0.2, 0.62, 0.18, 9.0], [-0.53, 0.51, -30.0, 0.25, 0.2, 0.75, -9.0, 0.25]],
+	"ts": [[0.0, 0.68, 0.0, 0.265, 0.21, 0.76, -9.0, 9.0]],
 	"tk": [[0.0, 0.84, 0.0, 0.285, 0.215, 0.87, -9.0, 9.0]],
+	"cl": [[0.0, 0.65, 0.0, 0.3, 0.22, 0.94, -9.0, 9.0]],
 }
-## The Mastermind's strap stops at the plates on his ears.
+## The Mastermind's strap stops at the plates on his ears, and Classified's at the round ones
+## under his hat.
 const _STRAP_ENDS: Dictionary = {
 	"mt": Vector3(0.84, 0.36, 0.965),
+	"cl": Vector3(0.86, 0.3, 0.65),
 }
 const RUBBER := Color(0.3, 0.82, 0.78)
 const HAT_YELLOW := Color(1.0, 0.8, 0.08)

@@ -9,6 +9,8 @@ class_name ToonSocial
 ## A friend is in a battle and wants this Toon to come.
 signal called_for_help(av: int, called: String)
 signal heard(from_name: String, text: String, whisper: bool)
+## A Toon near this one did an emotion without a word. It goes in the chat log.
+signal emoted(from_name: String, emote: int)
 signal invited(from_av: int, from_name: String, context: int)
 signal invite_note(text: String)
 signal secret_code(code: String)
@@ -29,6 +31,8 @@ const _GROUPS := preload("res://scenes/groups/group_hall.gd")
 const _GROUP_BOOK := preload("res://scenes/groups/group_book.gd")
 const _PARTY_BOOK := preload("res://scenes/parties/party_book.gd")
 const _GUILD_BOOK := preload("res://scenes/guilds/guild_book.gd")
+const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
+const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _POST := preload("res://scenes/gifts/gift_post.gd")
 ## Loaded when they are needed, because they lead back to this script.
 const _CODES := "res://scenes/codes/code_vault.gd"
@@ -306,6 +310,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_BOOSTS.tick()
 	for news in _friend_watch.look(delta):
 		_side_note(String(news["text"]), int(news["av"]))
 	if ToonNet.is_authority():
@@ -803,6 +808,7 @@ func _show_chat(msg: Dictionary) -> void:
 		var mover := _find_actor(get_tree().root, from_av)
 		if mover != null and mover.has_method("play_emote"):
 			mover.call("play_emote", int(msg.get("emote", -1)))
+			emoted.emit(String(msg.get("from_name", "Toon")), int(msg.get("emote", -1)))
 		return
 	var text := String(msg.get("text", ""))
 	if not bool(msg.get("speedchat", false)) and not FriendsBook.true_friend_of(from_av):
@@ -812,6 +818,9 @@ func _show_chat(msg: Dictionary) -> void:
 		chime(WHISPER_SOUND)
 	else:
 		get_tree().call_group("classic_roam", "toon_spoke", from_av)
+		# The salute has words as well, and the log tells about both.
+		if _CLOSET.EMOTE_LINES.has(int(msg.get("emote", -1))):
+			emoted.emit(String(msg.get("from_name", "Toon")), int(msg["emote"]))
 		_bubble(from_av, text, bool(msg.get("speedchat", false)), int(msg.get("emote", -1)))
 	heard.emit(called, text, the_whisper)
 

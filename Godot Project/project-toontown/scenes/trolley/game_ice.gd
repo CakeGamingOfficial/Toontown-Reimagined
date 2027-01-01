@@ -122,7 +122,7 @@ var _rise_sound: AudioStreamPlayer
 func _init() -> void:
 	title = "Ice Slide"
 	duration = _INPUT_TIME
-	_course = _HOODS.get(int(_RIDE.hood), _HOODS[2000])
+	_course = _HOODS.get(_RIDE.like_hood(), _HOODS[2000])
 	instructions = "Get as close to the center by the end of the second round. Use arrow keys to change direction and force. Press Ctrl to launch your toon.  Hit barrels for extra points."
 	if int(_course[1]) > 0:
 		instructions = "Get as close to the center by the end of the second round. Use arrow keys to change direction and force. Press Ctrl to launch your toon.  Hit barrels for extra points and avoid the TNT!"

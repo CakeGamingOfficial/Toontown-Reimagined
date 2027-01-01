@@ -8,6 +8,8 @@ const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
+const _BOUNTIES := preload("res://scenes/quests/bounties.gd")
 const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
@@ -29,8 +31,8 @@ const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 168\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
-~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 168\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100   ~sprockets 10   ~boost throw\n~badges 10   ~bounty daily critic   ~bounty win daily   ~bounty clear daily   ~resets 1   ~newday   ~newweek\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~spawnbuilding fieldoffice sellbot 3   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1   ~effect big head 30   ~effect off\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes   ~gloves cowpoke   ~gloves list\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
 
@@ -73,6 +75,21 @@ const _WORDS: Dictionary = {
 	"jellybeans": "beans",
 	"jellybean": "beans",
 	"jb": "beans",
+	"sprockets": "sprockets",
+	"sprocket": "sprockets",
+	"setsprockets": "sprockets",
+	"boost": "boost",
+	"boosts": "boost",
+	"badges": "badges",
+	"badge": "badges",
+	"setbadges": "badges",
+	"bounty": "bounty",
+	"bounties": "bounty",
+	"resets": "resets",
+	"reset": "resets",
+	"res": "restock",
+	"newday": "newday",
+	"newweek": "newweek",
 	"minigame": "minigame",
 	"mg": "minigame",
 	"trolley": "minigame",
@@ -102,8 +119,12 @@ const _WORDS: Dictionary = {
 	"setbackpack": "accessory",
 	"shoes": "accessory",
 	"setshoes": "accessory",
-	"gloves": "accessory",
-	"setgloves": "accessory",
+	"gloves": "gloves",
+	"glove": "gloves",
+	"setgloves": "gloves",
+	"setglove": "gloves",
+	"effect": "effect",
+	"cheesy": "effect",
 	"nametag": "accessory",
 	"setnametag": "accessory",
 	"namefont": "accessory",
@@ -240,14 +261,23 @@ const _USAGE := {
 	"restock": "~restock",
 	"max": "~max, or ~max all",
 	"beans": "~beans 100",
+	"sprockets": "~sprockets 10, or ~sprockets set 0",
+	"badges": "~badges 10, or ~badges set 0",
+	"bounty": "~bounty daily critic, ~bounty weekly critic rounds, ~bounty mega vp, ~bounty win daily, ~bounty part weekly, or ~bounty clear daily",
+	"resets": "~resets 1, or ~resets 2 weekly",
+	"newday": "~newday",
+	"newweek": "~newweek",
+	"boost": "~boost, ~boost beans, ~boost throw, ~boost gags, ~boost sellbot, ~boost promotion, ~boost throw 5, or ~boost off",
 	"minigame": "~mg maze, or ~mg random",
 	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky v3, ~suit flunky laser, ~suit flunky waiter",
-	"spawnbuilding": "~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice",
+	"spawnbuilding": "~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, ~spawnbuilding fieldoffice, ~spawnbuilding fieldoffice sellbot 3, or ~spawnbuilding fieldoffice sellbot 3 room 2",
 	"freebldg": "~freebldg",
 	"gm": "~togglegm, or ~setgm 1",
 	"districts": "~districts",
 	"district": "~district host, ~district join 127.0.0.1, or ~district open Name",
-	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes, ~gloves, ~hole mot1",
+	"accessory": "~acc hbb1, ~hat 0, ~glasses, ~backpack, ~shoes, ~hole mot1",
+	"gloves": "~gloves cowpoke, ~gloves 41, ~gloves cowpoke 4 25, ~gloves cowpoke ff8800 112233, ~gloves off, ~gloves list, or ~gloves give all",
+	"effect": "~effect big head, ~effect pumpkin 30, or ~effect off",
 	"quest": "~quest finish 164, ~quest finish 1, ~quest set 164, or ~quest set 2 175",
 	"taskcredit": "~taskcredit 5, or ~taskcredit 1 for normal",
 	"taskline": "~taskline on, ~taskline go pete 7, ~taskline go sellhq 2, ~taskline task 227, or ~taskline off",
@@ -305,16 +335,25 @@ const _ABOUT := {
 	"collisions": "Turns collisions on or off. With them off you pass through walls, Jump rises and C sinks.",
 	"noclip": "Lets you pass through walls and float. Jump rises and C sinks. Say it again to turn it off.",
 	"restock": "Empties your gag pouch and fills it again with the best mix of gags you have unlocked.",
-	"max": "Gives the toon you are playing everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits, a full Cog Gallery, and the most of every SOS card, unite, summons, pink slip and Prototype. All does it for every toon on your account, unlocks every item in the wardrobe they share, and asks first.",
+	"max": "Gives the toon you are playing everything: full laff, every gag, full jellybeans, all teleports, maxed Cog suits, a full Cog Gallery, and the most of every SOS card, unite, summons, pink slip and Prototype, plus 1,000 Sprockets. All does it for every toon on your account, unlocks everything in the wardrobe they share that doesn't have to be earned, and asks first.",
 	"beans": "Adds jellybeans to your jar, then your bank and vault. With no number, it tells you how many you have.",
+	"badges": "Adds Bounty Badges, for the Badge Shop at a Bounty Board. Set gives you exactly that many. With no number, it tells you how many you have.",
+	"bounty": "Picks a Bounty for you: daily, weekly or mega, and then the boss. A weekly one can have nosad, rounds, tracks, nohelp or a gag track to finish with. Win beats it, part beats it without its challenge, and clear empties it. With nothing after it, it lists the ones you have.",
+	"resets": "Adds resets for your Daily and Weekly ToonTasks. 3 of each is the most.",
+	"newday": "Your Daily ToonTask and Daily Bounty think that a new day started.",
+	"newweek": "Your Weekly ToonTask and all of your Bounties think that a new week started.",
+	"sprockets": "Adds Sprockets, the pay for beating Field Offices. Set gives you exactly that many. With no number, it tells you how many you have.",
+	"boost": "Gives you a boost for an hour: jellybeans, a gag track, all gags, a Cog suit, or all suits. A number after it is how many minutes instead. Off takes them all away. By itself, it tells you which ones you have.",
 	"minigame": "Picks the next trolley game you will play. Random puts it back to normal.",
 	"suit": "Brings a Cog to the street near you. You can choose its level and version. Only works on a street.",
-	"spawnbuilding": "Turns a building near you into a Cog building or Field Office. Only works on a street.",
+	"spawnbuilding": "Turns a building near you into a Cog building or Field Office. The number is how many floors a Cog building has, or how many stars a Field Office has. Only works on a street.",
 	"freebldg": "Gives a Cog building near you back to the toons. Only works on a street.",
 	"gm": "Puts a staff icon over your name. Use 1 to 4 to choose one, or 0 to remove it.",
 	"districts": "Lists the districts, and tells you which one you are in.",
 	"district": "Hosts, joins, opens or closes a district for playing with other people.",
-	"accessory": "Puts on a hat, glasses, backpack, shoes, gloves, teleport (~hole), name tag (~nametag) or name font (~namefont). Naming the type by itself takes that item off.",
+	"effect": "Gives you a cheesy effect, by name or by a number from 1 to 16, for as many minutes as you say. With no number it lasts an hour. The same one again adds to it. With nothing after it, it tells you which one you have.",
+	"accessory": "Puts on a hat, glasses, backpack, shoes, teleport (~hole), name tag (~nametag) or name font (~namefont). Naming the type by itself takes that item off.",
+	"gloves": "Puts on a pair of gloves, by name or by a number from 1 to 70. After it you can add a main color and a trim color, from 0 to 26 or as six letters and numbers such as ff8800, but pairs 51 to 70 only come in their own colors. Off puts Classic gloves on, list names every pair, and give all puts all 70 in this Toon's wardrobe. A pair that has to be earned is only tried on, unless you use give. With nothing after it, it tells you which ones you have on.",
 	"quest": "Finishes a ToonTask you have so you can turn it in, or swaps in a different one by number.",
 	"taskcredit": "Makes everything you do for a ToonTask count that many times. 1 is normal.",
 	"taskline": "Tries out the new taskline before it is ready. on and off switch it for this Toon, go puts a helper on one of their steps, and task gives you one task by number.",
@@ -728,6 +767,18 @@ static func invoke(scene: Node, text: String) -> String:
 			return _max_word(scene, args, asked)
 		"beans":
 			return _give_beans(scene, args)
+		"sprockets":
+			return _give_sprockets(scene, word, args)
+		"boost":
+			return _give_boost(args)
+		"badges":
+			return _give_badges(scene, word, args)
+		"bounty":
+			return _bounty_word(scene, args)
+		"resets":
+			return _give_task_resets(scene, args)
+		"newday", "newweek":
+			return _new_page(scene, String(_WORDS[word]) == "newweek")
 		"minigame":
 			return _request_trolley(args)
 		"suit":
@@ -744,6 +795,10 @@ static func invoke(scene: Node, text: String) -> String:
 			return _districts_word(args)
 		"accessory":
 			return _accessory(scene, word, args)
+		"gloves":
+			return _gloves_word(scene, args)
+		"effect":
+			return _effect_word(scene, args)
 		"quest":
 			return _quest_word(scene, args)
 		"taskcredit":
@@ -1018,6 +1073,9 @@ static func _teleport_zone(scene: Node, path: String, zone: int) -> String:
 	if title.is_empty():
 		title = "zone %d" % zone
 	var drop := _zone_drop(path)
+	if drop == _NO_ZONES:
+		# This street has no zones to stand in the middle of, so the Toon comes in by its tunnel.
+		_ARRIVAL.by_tunnel = _PLACES.hood_of(zone)
 	var arrival := scene.get_node_or_null("PlaygroundToon")
 	if arrival != null and arrival.has_method("teleport_to_scene"):
 		arrival.call("teleport_to_scene", path, drop, 0.0, _PLACES.hood_of(zone))
@@ -1119,13 +1177,13 @@ static func _max_word(scene: Node, args: PackedStringArray, asked: bool) -> Stri
 			names.append(ToonRoster.get_slot(index).display_name())
 	if not asked:
 		_asked_max_all = true
-		return "WARNING: ~maxtoon all will max EVERY toon on your account: %s. It also unlocks every clothing item and accessory in the wardrobe they share, even the ones Clarabelle never sells. This can't be undone. If you really want that, run ~maxtoon all again." % ", ".join(names)
+		return "WARNING: ~maxtoon all will max EVERY toon on your account: %s. It also unlocks every clothing item and accessory in the wardrobe they share, even the ones Clarabelle never sells, and every pair of gloves she sells. This can't be undone. If you really want that, run ~maxtoon all again." % ", ".join(names)
 	for index: int in ToonRoster.SLOT_COUNT:
 		if index != ToonRoster.selected_index() and ToonRoster.get_slot(index) != null:
 			_max_slot(index)
 	var line := _restock(scene, true)
 	# The wardrobe belongs to the whole account, so ~max on its own leaves it alone.
-	return "Maxed every toon on your account: %s. The wardrobe they share has all %d clothes and accessories. %s" % [", ".join(names), CatalogCloset.own_everything(), line]
+	return "Maxed every toon on your account: %s. The wardrobe they share has all %d clothes, accessories and gloves. %s" % [", ".join(names), CatalogCloset.own_everything(), line]
 
 
 ## What ~max does, for a toon on the account who is not being played.
@@ -1553,6 +1611,196 @@ static func _give_beans(scene: Node, args: PackedStringArray) -> String:
 	return "Added %d jellybeans. Jar %d/%d, bank %d/%d, vault %d/%d." % [amount, _BEANS.pouch(), _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.BANK_MAX, _BEANS.vault(), _BEANS.vault_limit()]
 
 
+## Works for boosts this Toon could not win, such as one for a gag track they do not have.
+static func _give_boost(args: PackedStringArray) -> String:
+	if args.is_empty():
+		var lines: PackedStringArray = []
+		for row: Dictionary in _BOOSTS.rows():
+			lines.append(_BOOSTS.words(row) + ("" if bool(row["on"]) else " (waiting)"))
+		return "You have no boosts. Try ~boost throw." if lines.is_empty() else "\n".join(lines)
+	var minutes := 60
+	var asked := Array(args)
+	if String(asked[-1]).is_valid_int():
+		minutes = int(String(asked.pop_back()))
+		if minutes <= 0:
+			return "Use a number of minutes above 0, like ~boost throw 5."
+	var name := "".join(PackedStringArray(asked)).to_lower().replace("-", "").replace("_", "")
+	if name in ["off", "clear", "none", "stop"]:
+		_BOOSTS.clear()
+		return "Your boosts are gone."
+	var row := _boost_called(name)
+	if row.is_empty():
+		return "Unknown boost. Try beans, gags, promotion, a gag track such as throw, or a department such as sellbot."
+	row["left"] = minutes * 60.0
+	_BOOSTS.start(row)
+	for have: Dictionary in _BOOSTS.rows():
+		if have["kind"] == row["kind"] and have["of"] == row["of"]:
+			if not bool(have["on"]):
+				return "You have a boost: %s. It waits until one of the others runs out." % _BOOSTS.words(have)
+			return "You have a boost: %s!" % _BOOSTS.words(have)
+	return "That boost could not be started."
+
+
+static func _boost_called(name: String) -> Dictionary:
+	if name == "":
+		return {}
+	if name in ["beans", "bean", "jellybeans", "jb"]:
+		return {"kind": _BOOSTS.BEANS, "of": -1}
+	if name in ["gags", "allgags", "gag", "xp", "exp"]:
+		return {"kind": _BOOSTS.GAGS, "of": -1}
+	if name in ["promotion", "suits", "allsuits", "suit", "merits"]:
+		return {"kind": _BOOSTS.PROMOTION, "of": -1}
+	for track: int in ToonLoadout.TRACK_COUNT:
+		if ToonLoadout.TRACK_NAMES[track].to_lower().replace("-", "") == name:
+			return {"kind": _BOOSTS.GAGS, "of": track}
+	var dept := ["bossbot", "lawbot", "cashbot", "sellbot", "protobot"].find(name.trim_suffix("s"))
+	return {} if dept < 0 else {"kind": _BOOSTS.PROMOTION, "of": dept}
+
+
+## A number adds that many. ~badges set 50 makes it exactly 50.
+static func _give_badges(scene: Node, word: String, args: PackedStringArray) -> String:
+	var tasks := ToonTasks.live()
+	if tasks == null:
+		return "No ToonTask journal here."
+	var asked := Array(args)
+	var setting := word == "setbadges" or (not asked.is_empty() and String(asked[0]).to_lower() == "set")
+	if setting and not asked.is_empty() and String(asked[0]).to_lower() == "set":
+		asked.pop_front()
+	if asked.is_empty():
+		return "You have %d Bounty Badge%s. Use ~badges 10 to add some, or ~badges set 50 to have exactly 50." % [tasks.badges, "" if tasks.badges == 1 else "s"]
+	var many := int(String(asked[0])) if String(asked[0]).is_valid_int() else -1
+	if many < 0 or (many == 0 and not setting):
+		return "Use a number above 0. ~badges 10 adds 10 Bounty Badges."
+	if setting:
+		tasks.take_badges(tasks.badges)
+	if many > 0:
+		tasks.add_badges(many)
+	_refresh_tasks(scene)
+	return "You have %d Bounty Badge%s." % [tasks.badges, "" if tasks.badges == 1 else "s"]
+
+
+static func _bounty_word(scene: Node, args: PackedStringArray) -> String:
+	var tasks := ToonTasks.live()
+	if tasks == null:
+		return "No ToonTask journal here."
+	if args.is_empty():
+		var lines: PackedStringArray = []
+		for slot: String in _BOUNTIES.SLOTS:
+			var card := tasks.bounty_card(slot)
+			var about := String(card["words"]) if String(card["boss"]) == "" else String(card["name"]) + " (%s)" % String({"going": "not beaten yet", "ready": "turn it in", "rest": "the challenge is left", "done": "paid"}[card["state"]])
+			lines.append("%s: %s" % [_BOUNTIES.NAMES[slot], about])
+		return "\n".join(lines)
+	var slots := {"daily": _BOUNTIES.DAY, "day": _BOUNTIES.DAY, "weekly": _BOUNTIES.WEEK, "week": _BOUNTIES.WEEK, "mega": _BOUNTIES.MEGA, "megaboss": _BOUNTIES.MEGA}
+	var slot := ""
+	var doing := ""
+	var boss := ""
+	var rule := ""
+	var track := -1
+	for arg: String in args:
+		var said := arg.to_lower().replace("-", "").replace(".", "")
+		var gag := range(ToonLoadout.TRACK_COUNT).filter(func(one: int) -> bool: return ToonLoadout.TRACK_NAMES[one].to_lower().replace("-", "") == said)
+		if slots.has(said):
+			slot = slots[said]
+		elif said in ["win", "part", "clear"]:
+			doing = said
+		elif said in [_BOUNTIES.NOSAD, _BOUNTIES.ROUNDS, _BOUNTIES.TRACKS, _BOUNTIES.NOHELP, _BOUNTIES.FINISH]:
+			rule = said
+		elif not gag.is_empty():
+			rule = _BOUNTIES.FINISH
+			track = int(gag[0])
+		elif _BOUNTIES.MINI.has(said) or _BOUNTIES.MEGAS.has(said):
+			boss = said
+		else:
+			return "Unknown boss. Try %s, %s." % [", ".join(PackedStringArray(_BOUNTIES.MINI.keys())), ", ".join(PackedStringArray(_BOUNTIES.MEGAS.keys()))]
+	if doing != "":
+		var done := 0
+		for one: String in _BOUNTIES.SLOTS:
+			if slot != "" and one != slot:
+				continue
+			if doing == "clear":
+				tasks.clear_bounty(one)
+				done += 1
+			elif tasks.win_bounty(one, doing == "win"):
+				done += 1
+		_refresh_tasks(scene)
+		if done == 0:
+			return "There is no Bounty to beat. Pick one with ~bounty daily critic."
+		return "Emptied. You can pick again." if doing == "clear" else "Beaten! Turn it in at a Bounty Board."
+	if slot == "":
+		slot = _BOUNTIES.MEGA if _BOUNTIES.MEGAS.has(boss) else _BOUNTIES.DAY
+	if boss == "":
+		boss = String((_BOUNTIES.MEGAS if slot == _BOUNTIES.MEGA else _BOUNTIES.MINI).keys().pick_random())
+	if slot != _BOUNTIES.WEEK:
+		rule = ""
+	elif rule == "":
+		rule = [_BOUNTIES.NOSAD, _BOUNTIES.ROUNDS, _BOUNTIES.TRACKS, _BOUNTIES.NOHELP, _BOUNTIES.FINISH].pick_random()
+	if rule == _BOUNTIES.FINISH and track < 0:
+		track = 4
+	if not tasks.pick_bounty(slot, boss, rule, track):
+		return "That boss is no %s." % _BOUNTIES.NAMES[slot]
+	_refresh_tasks(scene)
+	return ("%s: %s! %s" % [_BOUNTIES.NAMES[slot], _BOUNTIES.words(boss), _BOUNTIES.rule_sentence(rule, track, boss)]).strip_edges()
+
+
+static func _give_task_resets(scene: Node, args: PackedStringArray) -> String:
+	var tasks := ToonTasks.live()
+	if tasks == null:
+		return "No ToonTask journal here."
+	var many := 1
+	var slots: Array[String] = ["daily", "weekly"]
+	for arg: String in args:
+		if arg.is_valid_int():
+			many = int(arg)
+		elif arg.to_lower() in slots:
+			slots = [arg.to_lower()]
+		else:
+			return "Use ~resets 1, or ~resets 2 weekly."
+	for slot in slots:
+		tasks.give_resets(slot, many)
+	_refresh_tasks(scene)
+	return "You have %d Daily and %d Weekly ToonTask resets. 3 is the most there can be." % [tasks.resets_left("daily"), tasks.resets_left("weekly")]
+
+
+static func _new_page(scene: Node, week: bool) -> String:
+	var tasks := ToonTasks.live()
+	if tasks == null:
+		return "No ToonTask journal here."
+	if week:
+		tasks.new_week()
+	else:
+		tasks.new_day()
+	_refresh_tasks(scene)
+	return "It's a new week for your ToonTasks and Bounties!" if week else "It's a new day for your ToonTasks and Bounties!"
+
+
+## A number adds that many. ~setsprockets 50 and ~sprockets set 50 make it exactly 50.
+static func _give_sprockets(scene: Node, word: String, args: PackedStringArray) -> String:
+	var setting := word == "setsprockets"
+	var number := "" if args.is_empty() else args[0].to_lower()
+	if number == "set":
+		setting = true
+		number = "" if args.size() < 2 else args[1]
+	if number == "":
+		if setting:
+			return "Add how many you want, like ~sprockets set 50."
+		var held := _REWARDS.sprockets()
+		return "You have %d %s. Use ~sprockets 10 to add some, or ~sprockets set 50 to have exactly 50." % [held, "Sprocket" if held == 1 else "Sprockets"]
+	if not number.is_valid_int():
+		return "That Sprocket amount isn't a number."
+	var amount := int(number)
+	if setting:
+		if amount < 0:
+			return "Sprockets can't be negative."
+		var line := _REWARDS.set_sprockets(amount)
+		_refresh_rewards(scene)
+		return line
+	if amount <= 0:
+		return "Use a number above 0. ~sprockets 10 adds 10 Sprockets."
+	var total := _REWARDS.add_sprockets(amount)
+	_refresh_rewards(scene)
+	return "Added %d %s. You have %d." % [amount, "Sprocket" if amount == 1 else "Sprockets", total]
+
+
 static func _get_pos(scene: Node) -> String:
 	var body := scene.get_node_or_null("Player") as Node3D
 	if body == null:
@@ -1808,6 +2056,9 @@ static func _find_gag(named: String, level: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+const _NO_ZONES := Vector3(0.0, 4.0, 0.0)
+
+
 static func _zone_drop(scene_path: String) -> Vector3:
 	var zones := _zones_from_file(_zones_file(scene_path, ""))
 	var best_area := -1.0
@@ -1829,7 +2080,7 @@ static func _zone_drop(scene_path: String) -> Vector3:
 			best_area = area
 			center = sum / float(polygon.size())
 	if best_area < 0.0:
-		return Vector3(0.0, 4.0, 0.0)
+		return _NO_ZONES
 	return Vector3(center.x, 6.0, center.y)
 
 
@@ -2161,7 +2412,7 @@ static func _spawn_building(scene: Node, args: PackedStringArray) -> String:
 	if suits == null or buildings == null or body == null or not suits.has_method("spawn_building"):
 		return "Cog buildings can only be spawned on a street."
 	if args.is_empty():
-		return "Use ~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, or ~spawnbuilding fieldoffice lawbot."
+		return "Use ~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, ~spawnbuilding fieldoffice, ~spawnbuilding fieldoffice sellbot 3, or ~spawnbuilding fieldoffice sellbot 3 room 2."
 	return String(suits.call("spawn_building", " ".join(args), body.global_position))
 
 
@@ -2593,6 +2844,41 @@ static func _camera(scene: Node) -> Camera3D:
 	return scene.get_node_or_null("Camera") as Camera3D
 
 
+const _CHEESY := preload("res://scenes/toons/cheesy.gd")
+
+
+## ~effect big head 30. It goes in the journal like a reward does, so it is saved, other
+## players see it, and it wears off by itself.
+static func _effect_word(scene: Node, args: PackedStringArray) -> String:
+	var tasks := ToonTasks.live()
+	if args.is_empty():
+		var on := tasks.effect_now()
+		if on == _CHEESY.NORMAL:
+			return "You have no cheesy effect on. Try ~effect big head, or a number from 1 to %d." % _CHEESY.LAST
+		return "%s, for %s more.%s" % [_CHEESY.NAMES[on], _CHEESY.time_words(ceili(tasks.effect_left() / 60.0)), _effect_hidden(scene)]
+	var said := args
+	var minutes := 60
+	if said.size() > 1 and said[-1].is_valid_int():
+		minutes = int(said[-1])
+		said = said.slice(0, -1)
+	var asked := " ".join(said).to_lower()
+	if asked in ["off", "normal", "none", "clear", "0"]:
+		tasks.give_effect(0, 0)
+		return "You are back to normal."
+	var id := _CHEESY.named(asked)
+	if id == _CHEESY.NORMAL:
+		return "There is no effect called %s. The effects are %s." % [asked, ", ".join(PackedStringArray(_CHEESY.NAMES.values()))]
+	if minutes <= 0:
+		return "Use a number of minutes above 0, like ~effect big head 30."
+	tasks.give_effect(id, minutes)
+	return "%s, for %s.%s" % [_CHEESY.NAMES[id], _CHEESY.time_words(ceili(tasks.effect_left() / 60.0)), _effect_hidden(scene)]
+
+
+static func _effect_hidden(scene: Node) -> String:
+	var toon := scene.get_node_or_null("PlaygroundToon")
+	return " Effects don't show in here." if toon != null and not bool(toon.call("effects_show")) else ""
+
+
 static var _acc_items: Dictionary = {}
 static var _acc_loaded := false
 
@@ -2611,8 +2897,6 @@ static func _accessory(scene: Node, word: String, args: PackedStringArray) -> St
 			slot = "backpack"
 		"shoes", "setshoes":
 			slot = "shoes"
-		"gloves", "setgloves":
-			slot = "gloves"
 		"hole", "sethole":
 			slot = "teleport"
 		"nametag", "setnametag":
@@ -2620,7 +2904,7 @@ static func _accessory(scene: Node, word: String, args: PackedStringArray) -> St
 		"namefont", "setnamefont":
 			slot = "font"
 	var rest := args
-	if slot == "" and not rest.is_empty() and ["hat", "glasses", "backpack", "shoes", "gloves", "teleport", "nametag", "font"].has(rest[0].to_lower()):
+	if slot == "" and not rest.is_empty() and ["hat", "glasses", "backpack", "shoes", "teleport", "nametag", "font"].has(rest[0].to_lower()):
 		slot = rest[0].to_lower()
 		rest = rest.slice(1)
 	if rest.is_empty() or rest[0].to_lower() == "off" or rest[0] == "0":
@@ -2695,7 +2979,138 @@ static func _accessory_items() -> Dictionary:
 		var items: Variant = (parsed as Dictionary).get("items", {})
 		if items is Dictionary:
 			_acc_items = items
+			_acc_items.merge(preload("res://scenes/catalog/board_items.gd").accessories())
 	return _acc_items
+
+
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
+
+
+## ~gloves cowpoke 4 25. The name can be more than one word, so the colors are read from the end.
+static func _gloves_word(scene: Node, args: PackedStringArray) -> String:
+	if ToonRoster.avatar_id() <= 0:
+		return "Pick a toon first."
+	if args.is_empty():
+		return "Your gloves are %s. Try ~gloves cowpoke, ~gloves off or ~gloves list." % _gloves_said(CatalogCloset.gloves())
+	var first := args[0].to_lower()
+	if first == "list" and args.size() == 1:
+		var names := PackedStringArray()
+		for row: Dictionary in _GLOVE_BOOK.all():
+			names.append("%d %s" % [int(row["id"]), String(row["name"])])
+		return "0 Classic, " + ", ".join(names)
+	if first == "give":
+		return _give_gloves(" ".join(args.slice(1)))
+	var said := args
+	var colors: Array[String] = []
+	while said.size() > 1 and colors.size() < 2 and _is_glove_color(said[-1]):
+		colors.push_front(said[-1].trim_prefix("#").to_lower())
+		said = said.slice(0, -1)
+	var asked := " ".join(said)
+	var id := _glove_named(asked)
+	if id < 0:
+		return "There are no gloves called %s. ~gloves list names every pair." % asked
+	if id == 0 and colors.size() > 1:
+		return "Classic gloves have only one color, like ~gloves off 4."
+	if _GLOVE_BOOK.is_fixed(id) and not colors.is_empty():
+		return "%s gloves only come in their own colors." % String(_GLOVE_BOOK.by_id(id)["name"])
+	var worn := ToonStyle.fresh_gloves(id)
+	for index: int in colors.size():
+		var part := "main" if index == 0 else "trim"
+		if colors[index].length() == 6:
+			worn[part + "_hex"] = colors[index]
+		elif colors[index].is_valid_int() and int(colors[index]) >= 0 and int(colors[index]) < ToonStyle.FUR.size():
+			worn[part] = int(colors[index])
+		else:
+			return "Colors go from 0 to %d, or are six letters and numbers such as ff8800." % (ToonStyle.FUR.size() - 1)
+	put_on_gloves(ToonRoster.avatar_id(), worn)
+	show_gloves(scene)
+	var had := CatalogCloset.may_wear({"kind": _GLOVE_BOOK.KIND, "id": id})
+	return "Your gloves are %s now.%s" % [_gloves_said(worn), "" if had else " They still have to be earned, so they are not in your wardrobe."]
+
+
+static func _give_gloves(asked: String) -> String:
+	var items: Array[Dictionary] = []
+	if asked.to_lower() == "all":
+		for row: Dictionary in _GLOVE_BOOK.all():
+			items.append(_GLOVE_BOOK.item(int(row["id"])))
+		return "All %d pairs of gloves are in your wardrobe. %d of them are new." % [items.size(), CatalogCloset.earn_all(items).size()]
+	var id := _glove_named(asked)
+	if id == 0:
+		return "Everybody has Classic gloves already."
+	if id < 0:
+		return "Say which pair, like ~gloves give golden gags, or ~gloves give all."
+	items.append(_GLOVE_BOOK.item(id))
+	var new := not CatalogCloset.earn_all(items).is_empty()
+	return "%s %s." % [String(items[0]["name"]), "are in your wardrobe now" if new else "were in your wardrobe already"]
+
+
+static func _is_glove_color(raw: String) -> bool:
+	var word := raw.trim_prefix("#")
+	return word.is_valid_int() or (word.length() == 6 and word.is_valid_html_color())
+
+
+## The number of a pair by its number, name or folder, 0 for Classic, or -1. The start of a name
+## is enough when only one pair begins that way.
+static func _glove_named(asked: String) -> int:
+	if asked.is_valid_int():
+		var number := int(asked)
+		return number if number == 0 or not _GLOVE_BOOK.by_id(number).is_empty() else -1
+	var wanted := _glove_key(asked)
+	if wanted in ["off", "none", "classic", "plain"]:
+		return 0
+	if wanted.is_empty():
+		return -1
+	var starts := PackedInt32Array()
+	for row: Dictionary in _GLOVE_BOOK.all():
+		var called := _glove_key(String(row["name"]))
+		if called == wanted or _glove_key(String(row["design"])) == wanted:
+			return int(row["id"])
+		if called.begins_with(wanted):
+			starts.append(int(row["id"]))
+	return starts[0] if starts.size() == 1 else -1
+
+
+static func _glove_key(raw: String) -> String:
+	var key := ""
+	for letter: String in raw.to_lower():
+		if letter.is_valid_identifier() and letter != "_" or letter.is_valid_int():
+			key += letter
+	return key
+
+
+## "Cowpoke, in 4 and ff8800". The colors are left out when they are the pair's own.
+static func _gloves_said(worn: Dictionary) -> String:
+	var id := int(worn["id"])
+	var called := String(_GLOVE_BOOK.by_id(id).get("name", "Classic"))
+	if worn == ToonStyle.fresh_gloves(id):
+		return called
+	var shades := PackedStringArray()
+	for part: String in ["main", "trim"] if id > 0 else ["main"]:
+		shades.append(String(worn[part + "_hex"]) if String(worn[part + "_hex"]) != "" else str(int(worn[part])))
+	return "%s, in %s," % [called, " and ".join(shades)]
+
+
+## Puts any pair in any colors on a Toon of the account, by avatar id, even one that has to be
+## earned. That one is only tried on. One that Clarabelle sells goes in the wardrobe too, the
+## way ~hat does it. The wardrobe is what counts when the game starts again.
+static func put_on_gloves(owner: int, worn: Dictionary) -> void:
+	if owner <= 0:
+		return
+	for style: ToonStyle in ToonRoster.slots():
+		if style != null and style.av_id == owner:
+			style.put_on_gloves(worn)
+			CatalogCloset._row_of(owner)["gloves"] = style.gloves()
+			CatalogCloset._share(_GLOVE_BOOK.KIND, int(worn["id"]))
+			CatalogCloset._write()
+			return
+
+
+## Shows the gloves of the Toon being played on the Toon in the world.
+static func show_gloves(scene: Node) -> void:
+	var body := _find(scene, "Player")
+	var toon := _toon(body) as ToonActor if body != null else null
+	if toon != null and ToonRoster.selected_style() != null:
+		toon.repaint_gloves(ToonRoster.selected_style())
 
 
 static func _toon(body: Node) -> Node3D:

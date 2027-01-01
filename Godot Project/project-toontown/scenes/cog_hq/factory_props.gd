@@ -986,7 +986,7 @@ func _grab_barrels(body: CharacterBody3D) -> void:
 			loadout.set_hp(mini(loadout.hp + grab, loadout.max_hp), loadout.max_hp)
 			loadout.save()
 		elif kind == "beanBarrel":
-			_BEANS.add_beans(grab * int(_HOLIDAYS.bean_scale("barrel")))
+			_BEANS.earn(grab * int(_HOLIDAYS.bean_scale("barrel")))
 		elif kind == "gagBarrel":
 			# The copy the Toon is using. Gags put in another one would be lost.
 			var loadout := ToonLoadout.in_play()

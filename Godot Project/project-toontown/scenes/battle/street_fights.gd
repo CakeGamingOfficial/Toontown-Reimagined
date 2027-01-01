@@ -10,6 +10,7 @@ const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _LATE := preload("res://scenes/battle/late_cog.gd")
+const _JOIN := preload("res://scenes/battle/join_walk.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
@@ -25,6 +26,11 @@ const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Thro
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
+## The top Cog of each department. The boss of a facility never hits softer than this one would.
+const _TOP_COGS: Dictionary = {"s": "mh", "m": "rb", "l": "bw", "c": "tbc", "p": "cl"}
+const _BUILDING := preload("res://scenes/buildings/building_rules.gd")
+const _SOURCES := preload("res://scenes/quests/boost_sources.gd")
 ## The most Cogs a ToonTask can bring to one battle, and how high their level goes.
 const _MOST_SENT := 16
 const _TOP_SENT := 12
@@ -125,7 +131,7 @@ const _TOON_HEAD: Array = [
 ]
 
 var _fights: Array = []
-## Gag experience from the floors already cleared, paid out on the top floor.
+## Gag experience from the floors already cleared, paid out on the top floor. See _bank_key.
 var _floor_bank: Dictionary = {}
 ## What the Critic's show keeps back from the players, by fight: the Cogs of the six acts, and
 ## the gags each Toon walked in with.
@@ -186,7 +192,7 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 		return
 	var existing := _fight_with(district, slug, peer, cog_id)
 	if not existing.is_empty():
-		_ask_in(existing, peer, toon_name, hp, max_hp)
+		_sign_up(existing, peer, toon_name, hp, max_hp)
 		return
 	var cog := _find_cog(district, slug, cog_id)
 	if cog.is_empty() or int(cog.get("phase", -1)) != 1:
@@ -226,7 +232,9 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 		var flat := Vector2(cog_pos.x - origin.x, cog_pos.z - origin.z)
 		if flat.length() > 0.75:
 			yaw = rad_to_deg(atan2(-flat.x, -flat.y))
-	origin.y = cog_pos.y
+	# The spot can be up on a hill the Cog was still climbing.
+	if not placed or absf(origin.y - cog_pos.y) <= 1.0 or _facility_slug(slug):
+		origin.y = cog_pos.y
 	if placed and _shares_spot(district, slug, origin, cog, peer, toon_name, hp, max_hp):
 		return
 	fight["origin"] = [origin.x, origin.y, origin.z]
@@ -256,52 +264,92 @@ func _shares_spot(district: int, slug: String, origin: Vector3, cog: Dictionary,
 			continue
 		if int(other.get("building", 0)) != 0 or _flat(_point(other.get("origin", [])), origin) > BATTLE_CELL:
 			continue
-		if state in ["faceoff", "input"]:
+		# A Toon who can not join is only walking by, and brings nobody into it.
+		if state in ["faceoff", "input"] and _JOIN.is_open(other):
 			if (other["cogs"] as Array).size() < MAX_COGS and not bool(other.get("closed", false)):
 				_add_cog(other, cog)
-			_add_toon(other, peer, toon_name, hp, max_hp)
-			_place(other)
-			_mark(other)
-		else:
-			_ask_in(other, peer, toon_name, hp, max_hp)
+				_place(other)
+				_mark(other)
+		_sign_up(other, peer, toon_name, hp, max_hp)
 		return true
 	return false
 
 
-## BattleBase keeps a battle open to others the whole time. A Toon who comes along while the
-## attacks play is remembered, and steps in when the next round starts.
-func _ask_in(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
-	var state := String(fight.get("state", ""))
-	if state in ["faceoff", "input"]:
-		_add_toon(fight, peer, toon_name, hp, max_hp)
-		if state == "faceoff":
-			_place(fight)
+## DistributedBattleBaseAI.signupToon. A Toon who bumps into a battle is one of its four at
+## once, and runs round to a place behind the line. See join_walk.gd.
+func _sign_up(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
+	if not _JOIN.is_open(fight) or ToonNet.stored_laff(peer).x == 0 or not _of_this_boss(fight, peer):
+		return
+	for other: Dictionary in _fights:
+		if String(other.get("state", "")) != "gone" and (not _toon(other, peer).is_empty() or not _JOIN.row_of(other, peer).is_empty()):
+			return
+	var origin := _point(fight.get("origin", []))
+	var start := origin
+	var card := ToonNet.latest("toon:%d" % peer)
+	if card.has("x"):
+		start = Vector3(float(card["x"]), float(card["y"]), float(card["z"]))
+	var forward := _battle_forward(float(fight.get("yaw", 180.0)))
+	if start.distance_to(origin) > 30.0 or not card.has("x"):
+		# Nobody has heard where this Toon is yet.
+		start = origin - forward * 10.0
+	if not fight.has("joiners"):
+		fight["joiners"] = []
+	var joiners: Array = fight["joiners"]
+	var place := 0
+	while joiners.any(func(row: Dictionary) -> bool: return int(row["place"]) == place):
+		place += 1
+	var plan := _JOIN.plan(origin, forward, Vector3.UP.cross(forward).normalized(), start, place)
+	joiners.append({
+		"id": peer, "name": toon_name, "hp": hp, "max_hp": max_hp, "place": place, "at": ToonNet.now(),
+		"from": [start.x, start.y, start.z], "path": plan["path"], "h": float(fight.get("yaw", 180.0)) + float(plan["h"]),
+		"walk": float(plan["walk"]), "walked": 0.0,
+	})
+	_mark(fight)
+
+
+## BossCog.hasLocalToon. A boss's battles only take the Toons who came to fight that boss.
+func _of_this_boss(fight: Dictionary, peer: int) -> bool:
+	var slug := String(fight.get("slug", ""))
+	if not slug.begins_with("boss_"):
+		return true
+	var trips := get_node_or_null("../FacilityTrips")
+	return slug.contains(":") and trips != null and String(trips.call("_standing", peer)).get_slice(":", 1) == slug.get_slice(":", 1)
+
+
+## __joinToon and __makeAvPending: the Toons on their way round the battle. While gags are
+## picked, whoever has arrived is brought into the line right away.
+func _age_joiners(fight: Dictionary, delta: float) -> void:
+	var joiners: Array = fight.get("joiners", [])
+	if joiners.is_empty():
+		return
+	if ToonNet.networked():
+		var gone := joiners.filter(func(row: Dictionary) -> bool: return int(row["id"]) != multiplayer.get_unique_id() and not int(row["id"]) in multiplayer.get_peers())
+		for row: Dictionary in gone:
+			joiners.erase(row)
 			_mark(fight)
-		return
-	if not state in ["movie", "reserves"] or int(fight.get("building", 0)) != 0 or not _toon(fight, peer).is_empty():
-		return
-	if not fight.has("waiting"):
-		fight["waiting"] = {}
-	var waiting: Dictionary = fight["waiting"]
-	var fresh := not waiting.has(peer)
-	if fresh and (fight["toons"] as Array).size() + waiting.size() >= MAX_TOONS:
-		return
-	waiting[peer] = {"name": toon_name, "hp": hp, "max_hp": max_hp, "at": ToonNet.now()}
-	if fresh:
-		_mark(fight)
+	for row: Dictionary in joiners:
+		if float(row["walked"]) < float(row["walk"]):
+			row["walked"] = float(row["walked"]) + delta
+			if float(row["walked"]) >= float(row["walk"]):
+				_mark(fight)
+	if String(fight.get("state", "")) == "input" and float(fight.get("adjust", 0.0)) <= 0.0:
+		_bring_in(fight)
 
 
-## They ask again about once a second, so an old one has walked away.
-func _let_in_waiting(fight: Dictionary) -> void:
-	var waiting: Dictionary = fight.get("waiting", {})
-	fight.erase("waiting")
-	for peer: int in waiting:
-		var row: Dictionary = waiting[peer]
-		if ToonNet.now() - float(row["at"]) > STILL_HERE or ToonNet.stored_laff(peer).x == 0:
-			continue
-		if _fights.any(func(other: Dictionary) -> bool: return String(other.get("state", "")) != "gone" and not _toon(other, peer).is_empty()):
-			continue
-		_add_toon(fight, peer, String(row["name"]), int(row["hp"]), int(row["max_hp"]))
+## __adjustDone. Everyone moves over for the ones who are waiting. The clock stops for that,
+## and starts again for them all when they stand in their places. Gags already picked stay picked.
+func _bring_in(fight: Dictionary) -> void:
+	var joiners: Array = fight.get("joiners", [])
+	var ready := joiners.filter(func(row: Dictionary) -> bool: return float(row["walked"]) >= float(row["walk"]))
+	if ready.is_empty():
+		return
+	for row: Dictionary in ready:
+		joiners.erase(row)
+		var member := _add_toon(fight, int(row["id"]), String(row["name"]), int(row["hp"]), int(row["max_hp"]), (row["path"] as Array).back())
+		if not member.is_empty():
+			member["new"] = true
+	_lineup(fight)
+	_mark(fight)
 
 
 ## A Toon who walks up to a battle in a facility. Its Cogs may not be on the floor's own list,
@@ -312,7 +360,7 @@ func join_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 	var fight := _fight_with(district, slug, peer, cog_id)
 	if fight.is_empty():
 		return false
-	_ask_in(fight, peer, toon_name, hp, max_hp)
+	_sign_up(fight, peer, toon_name, hp, max_hp)
 	return true
 
 
@@ -321,7 +369,8 @@ var tough_next := false
 
 
 ## A cog-building floor. The cogs are not on the street; the run already picked them.
-func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0, spawn: Variant = null, boss_line: String = "") -> int:
+## extra goes on the fight as it is: "departments" in the building, and a Field Office's "office_stars".
+func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0, spawn: Variant = null, boss_line: String = "", extra: Dictionary = {}) -> int:
 	if not ToonNet.is_authority() or cogs.is_empty() or riders.is_empty():
 		return 0
 	var exit_at: Array = [origin.x, origin.y, origin.z]
@@ -348,6 +397,9 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		"yaw": yaw,
 		"floor": floor_index,
 	}
+	for key: String in ["departments", "office_stars"]:
+		if extra.has(key):
+			fight[key] = int(extra[key])
 	if tough_next:
 		fight["tough"] = true
 		tough_next = false
@@ -367,10 +419,11 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 	_fights.append(fight)
 	if reserves.any(func(cog: Variant) -> bool: return cog is Dictionary and (cog as Dictionary).has("seat")):
 		_set_backstage(fight)
+	var bank_key := _bank_key(fight)
 	if building != 0 and floor_index <= 0:
-		_floor_bank.erase(building)
-	if building != 0 and _floor_bank.has(building):
-		fight["carried"] = (_floor_bank[building] as Dictionary).duplicate(true)
+		_floor_bank.erase(bank_key)
+	if building != 0 and _floor_bank.has(bank_key):
+		fight["carried"] = (_floor_bank[bank_key] as Dictionary).duplicate(true)
 	for cog in cogs:
 		if cog is Dictionary:
 			_add_cog(fight, cog)
@@ -387,6 +440,7 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		seat_at += 1
 	if _backstage.has(int(fight["id"])):
 		_CROWD.open(fight)
+	_start_facts(fight)
 	_place(fight)
 	_begin_faceoff(fight)
 	return int(fight.get("id", 0))
@@ -401,7 +455,7 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 		lead = int((cogs[0] as Dictionary).get("id", 0))
 	var existing := _fight_with(district, slug, peer, lead)
 	if not existing.is_empty():
-		_ask_in(existing, peer, toon_name, hp, max_hp)
+		_sign_up(existing, peer, toon_name, hp, max_hp)
 		return
 	var fight := {
 		"id": _next,
@@ -420,6 +474,10 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 	}
 	if mint_id != 0:
 		fight["mint"] = mint_id
+	if _factory_slug(slug):
+		# How hard this Factory is. The gag credit goes up with it.
+		var board := get_node_or_null("../FactoryBoard")
+		fight["factory_kind"] = int(board.call("kind_at", slug)) if board != null else 0
 	if not facility.is_empty():
 		fight["facility"] = facility
 	if not waiting.is_empty():
@@ -432,8 +490,37 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 		if cog is Dictionary:
 			_add_cog(fight, cog)
 	_add_toon(fight, peer, toon_name, hp, max_hp)
+	_start_facts(fight)
 	_place(fight)
 	_begin_faceoff(fight)
+
+
+## What a Bounty may ask about a fight with a mini-boss, kept here so every Toon in it is told
+## the same: the rounds so far, whether a Toon went sad, the gag tracks that were used, the SOS
+## cards and Unites, and the track that beat the boss. That is -1 when it was not a Toon's gag.
+## "toons" is the most Toons there were at one time. No other fight has these.
+func _start_facts(fight: Dictionary) -> void:
+	if fight.has("boss_round") or String(fight["slug"]).begins_with("boss_"):
+		return
+	if ((fight["cogs"] as Array) + (fight.get("reserves", []) as Array)).any(_is_mini_boss):
+		fight["facts"] = {"rounds": 0, "sad": false, "tracks": [], "sos": 0, "unites": 0, "finish": -1, "toons": (fight["toons"] as Array).size()}
+
+
+static func _is_mini_boss(cog: Dictionary) -> bool:
+	return bool(cog.get("boss", false)) and String(cog.get("outfit", "")) != ""
+
+
+func facts_of(fight_id: int) -> Dictionary:
+	return _by_id(fight_id).get("facts", {})
+
+
+## Somebody spoke a Unite phrase. It counts for the battle they are in, until it is won.
+func note_unite(peer: int) -> void:
+	for fight: Dictionary in _fights:
+		if fight.has("facts") and not String(fight["state"]) in ["reward", "gone"] and not _toon(fight, peer).is_empty():
+			fight["facts"]["unites"] = int(fight["facts"]["unites"]) + 1
+			_mark(fight)
+			return
 
 
 ## Ends a fight early, the way a finished one ends. Boss rounds call this
@@ -455,7 +542,7 @@ func open_task(district: int, slug: String, peer: int, sent: Dictionary) -> void
 		var other: Dictionary = item
 		if int(other["district"]) != district or String(other["slug"]) != slug or String(other["state"]) == "gone":
 			continue
-		if not _toon(other, peer).is_empty():
+		if not _toon(other, peer).is_empty() or not _JOIN.row_of(other, peer).is_empty():
 			return
 		# There is only room for one battle here, so this Toon helps with that one first.
 		if _flat(_point(other.get("origin", [])), origin) < BATTLE_CELL:
@@ -664,13 +751,19 @@ func can_run(fight: Dictionary) -> bool:
 	return true
 
 
-## How many other Toons are still in the battle.
+## How many other Toons are in the line. The ones still on their way there, and the ones only
+## walking by, can not be healed.
 static func others(fight: Dictionary, peer: int) -> int:
 	var count := 0
 	for body: Dictionary in fight.get("toons", []):
-		if int(body.get("id", 0)) != peer and int(body.get("hp", 0)) > 0 and not bool(body.get("running", false)):
+		if int(body.get("id", 0)) != peer and _in_line(body):
 			count += 1
 	return count
+
+
+## BattleBase.activeToons.
+static func _in_line(body: Dictionary) -> bool:
+	return int(body.get("hp", 0)) > 0 and not bool(body.get("running", false)) and not bool(body.get("new", false))
 
 
 func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_exp: int, locked := true) -> void:
@@ -708,7 +801,7 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 		_mark(fight)
 		return
 	var marked := _toon(fight, target)
-	if target >= 0 and not marked.is_empty() and bool(marked.get("running", false)):
+	if target >= 0 and not marked.is_empty() and (bool(marked.get("running", false)) or bool(marked.get("new", false))):
 		_mark_redo(fight, peer)
 		_mark(fight)
 		return
@@ -845,7 +938,8 @@ func _age_runs(fight: Dictionary, delta: float) -> void:
 		if int((item as Dictionary).get("hp", 0)) > 0:
 			living += 1
 	# __serverRunDone. The last toon ran home, so the battle resumes with no reward.
-	if living == 0 and int(fight.get("building", 0)) == 0:
+	# One who is still joining carries on alone.
+	if living == 0 and int(fight.get("building", 0)) == 0 and (fight.get("joiners", []) as Array).is_empty():
 		fight["state"] = "gone"
 		_cogs_dance(fight)
 		_mark(fight)
@@ -901,8 +995,11 @@ func _lineup(fight: Dictionary) -> void:
 	fight["adjust_for"] = longest
 	fight["adjust_id"] = int(fight.get("adjust_id", 0)) + 1
 	# A toon who was already on their mark still gets a fresh clock, the way exitAdjusting calls startTimer.
-	if longest <= 0.0 and String(fight.get("state", "")) == "input":
-		fight["left"] = INPUT_TIME
+	if longest <= 0.0:
+		for item: Dictionary in fight.get("toons", []):
+			item.erase("new")
+		if String(fight.get("state", "")) == "input":
+			fight["left"] = INPUT_TIME
 
 
 func _finish_adjust(fight: Dictionary) -> void:
@@ -910,6 +1007,7 @@ func _finish_adjust(fight: Dictionary) -> void:
 	for item in fight.get("toons", []):
 		if item is Dictionary:
 			(item as Dictionary).erase("from")
+			(item as Dictionary).erase("new")
 	if String(fight.get("state", "")) == "input":
 		fight["left"] = INPUT_TIME
 	_mark(fight)
@@ -929,6 +1027,7 @@ func _tick(fight: Dictionary, delta: float) -> void:
 	_age_runs(fight, delta)
 	if String(fight.get("state", "")) == "gone":
 		return
+	_age_joiners(fight, delta)
 	# exitAdjusting restarts the choice clock once the lineup has arrived.
 	# __serverRunDone waits out the hole before the next movie can start.
 	if float(fight.get("adjust", 0.0)) > 0.0:
@@ -962,6 +1061,10 @@ func _tick(fight: Dictionary, delta: float) -> void:
 		return
 	if state == "input":
 		_drop_missing(fight)
+		if (fight["toons"] as Array).is_empty() and not (fight.get("joiners", []) as Array).is_empty():
+			# WaitForJoin. The last one is on the way, and nobody else is here to pick a gag.
+			fight["left"] = INPUT_TIME
+			return
 		if (fight["toons"] as Array).is_empty():
 			fight["state"] = "gone"
 			_cogs_dance(fight)
@@ -1039,8 +1142,20 @@ func _reward_rows(fight: Dictionary, roster: Array) -> Array:
 			continue
 		var toon: Dictionary = item
 		var peer := int(toon.get("id", 0))
-		rows.append(_reward_row(fight, peer, String(toon.get("name", "Toon")), toon))
+		var row := _reward_row(fight, peer, String(toon.get("name", "Toon")), toon)
+		var sprockets := _sprockets(fight)
+		if sprockets > 0 and int(toon.get("hp", 0)) > 0:
+			row["sprockets"] = sprockets
+		rows.append(row)
 	return rows
+
+
+## What each Toon still standing gets for a beaten Field Office. Nothing adds to it.
+func _sprockets(fight: Dictionary) -> int:
+	var stars := int(fight.get("office_stars", 0))
+	if stars <= 0 or int(fight.get("building", 0)) == 0 or not bool(fight.get("final_floor", false)):
+		return 0
+	return _BUILDING.sprockets(stars)
 
 
 func _reward_row(fight: Dictionary, peer: int, toon_name: String, toon: Dictionary) -> Dictionary:
@@ -1080,44 +1195,17 @@ func _earned_for(fight: Dictionary, peer: int) -> Array:
 	var row: Variant = book.get(str(peer), [0, 0, 0, 0, 0, 0, 0])
 	var earned: Array = []
 	var source: Array = row if row is Array else []
-	var times := 2.0 if preload("res://scenes/guilds/guild_hall.gd").boosted(ToonNet.avatar_of(peer), "gags") else 1.0
+	var av := ToonNet.avatar_of(peer)
+	var times := 2.0 if preload("res://scenes/guilds/guild_hall.gd").boosted(av, "gags") else 1.0
+	# The Toon's own boost can be for one track only.
+	var own := preload("res://scenes/quests/toon_boosts.gd").told_gags(av)
 	for track in ToonLoadout.TRACK_COUNT:
-		earned.append(int(round(float(source[track]) * times)) if track < source.size() else 0)
+		earned.append(int(round(float(source[track]) * times * own[track])) if track < source.size() else 0)
 	return earned
 
 
 func _credit_mult(fight: Dictionary) -> float:
-	var boss_round := int(fight.get("boss_round", 0))
-	if boss_round > 0:
-		return float(1 + boss_round)
-	var building := int(fight.get("building", 0)) != 0
-	var mult := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
-	if bool(fight.get("tough", false)):
-		mult *= HARD_CREDIT
-	# ToontownBattleGlobals.getFactoryCreditMultiplier. Factory gag credit is doubled.
-	if _factory_slug(String(fight.get("slug", ""))):
-		var board := get_node_or_null("../FactoryBoard")
-		mult *= 2.0 + 0.5 * (int(board.call("kind_at", String(fight["slug"]))) if board != null else 0)
-	# ToontownBattleGlobals.getMintCreditMultiplier.
-	var minted := int(fight.get("mint", 0))
-	if minted == 12600:
-		mult *= 2.5
-	elif minted == 12700:
-		mult *= 3.0
-	elif minted == 12800:
-		mult *= 3.5
-	elif minted == 12500:
-		mult *= 2.0
-	# getStageCreditMultiplier goes by the floor. getCountryClubCreditMultiplier
-	# goes by the course.
-	var facility: Dictionary = fight.get("facility", {})
-	if String(facility.get("kind", "")) == "office":
-		mult *= 1.0 + float(facility["floor"]) * 0.5
-	elif String(facility.get("kind", "")) == "course":
-		mult *= ([2.0, 2.5, 3.0, 2.75] as Array[float])[clampi(int(facility["which"]), 0, 3)]
-	elif String(facility.get("kind", "")) == "blueprint":
-		mult *= _TRIPS.PROTO_CREDIT[clampi(int(facility["which"]), 0, _TRIPS.PROTO_CREDIT.size() - 1)]
-	return mult
+	return _SOURCES.product(_SOURCES.fight_parts(fight))
 
 
 func _grant(fight: Dictionary, peer: int, track: int, level: int, locked := false) -> void:
@@ -1239,8 +1327,8 @@ func _taunt_line(cog: Dictionary, any: bool = false) -> String:
 
 
 func _begin_input(fight: Dictionary) -> void:
-	_let_in_waiting(fight)
-	if (fight["toons"] as Array).is_empty() or (fight["cogs"] as Array).is_empty():
+	_bring_in(fight)
+	if _JOIN.members(fight) == 0 or (fight["cogs"] as Array).is_empty():
 		fight["state"] = "gone"
 		_mark(fight)
 		return
@@ -1292,6 +1380,8 @@ func _resolve(fight: Dictionary) -> void:
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
 		body.erase("killed_track")
+	if fight.has("facts"):
+		fight["facts"]["rounds"] = int(fight["facts"]["rounds"]) + 1
 	# creditLevel is fixed before any gag resolves, so a cog defeated earlier
 	# in this round still counts toward the cap.
 	fight["credit_level"] = ToonLoadout.credit_level(_CROWD.counted(suits))
@@ -1342,7 +1432,11 @@ func _resolve(fight: Dictionary) -> void:
 			var attacker := _toon(fight, int(attack.get("id", 0)))
 			if attacker.is_empty() or int(attacker.get("hp", 0)) <= 0:
 				continue
+			var said := beats.size()
 			_apply_gag(fight, attacker, attack, beats)
+			# A gag nobody was left for was never used.
+			if fight.has("facts") and beats.size() > said and not (fight["facts"]["tracks"] as Array).has(track):
+				(fight["facts"]["tracks"] as Array).append(track)
 		if track == 1:
 			# MovieTrap. Two trap gags in one round collide and neither one stays.
 			_settle_traps(fight, beats)
@@ -1618,6 +1712,8 @@ func _apply_reward(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 	var card := _REWARDS.sos_by_id(npc_id)
 	if card.is_empty():
 		return
+	if fight.has("facts"):
+		fight["facts"]["sos"] = int(fight["facts"]["sos"]) + 1
 	var gag_track := int(card.get("track", -1))
 	var gag_level := int(card.get("level", 0))
 	var npc_hp := int(card.get("hp", 0))
@@ -1736,7 +1832,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 				refused["vanish"] = true
 				beats.append(refused)
 				continue
-			suit["trap"] = {"damage": npc_hp, "gag": gag, "by": npc_name, "owner": int(toon.get("id", 0)), "level": gag_level, "credit": false, "fresh": true}
+			suit["trap"] = {"damage": npc_hp, "gag": gag, "by": npc_name, "owner": int(toon.get("id", 0)), "level": gag_level, "credit": false, "fresh": true, "card": true}
 			beats.append(_beat("%s called %s, who set a %s on the %s." % [who, npc_name, gag, cog_name], gag_track, gag_level, toon, suit, true, 0))
 			continue
 		if gag_track == 2:
@@ -1763,7 +1859,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		var popped := _THINK.in_tube(suit)
 		if popped:
 			npc_hp = maxi(npc_hp, int(suit.get("hp", 0)))
-		_hurt_cog(suit, npc_hp, gag_track)
+		_hurt_cog(suit, npc_hp, gag_track, true)
 		var soaked_through := _GROUND.wash(suit, gag_track)
 		if gag_track == 3 or gag_track == ToonLoadout.THROW or gag_track == ToonLoadout.SQUIRT:
 			_clear_lure(suit)
@@ -2016,7 +2112,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	var soggy := _WET.strike(fight, suit, 1)
 	damage = _WET.cut(soggy, damage)
 	var before_hp := int(suit.get("hp", 0))
-	_hurt_cog(suit, damage, 1)
+	_hurt_cog(suit, damage, 1, bool(laid.get("card", false)))
 	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
 	var revived := _revive_suit(suit)
 	if revived:
@@ -2359,11 +2455,17 @@ func _attack_row(code: String) -> Dictionary:
 
 ## A v3.0 on its last life fights with lasers, whatever Cog it used to be.
 func _attacks_of(suit: Dictionary) -> Dictionary:
-	if bool(suit.get("laser", false)) and int(suit.get("version", 0)) >= 3:
+	if _on_lasers(suit):
 		return ProtoMoves.LASER
 	return _attack_row(String(suit.get("code", "")))
 
 
+func _on_lasers(suit: Dictionary) -> bool:
+	return bool(suit.get("laser", false)) and int(suit.get("version", 0)) >= 3
+
+
+## Which of its five levels a Cog is on, for how often it hits and dodges. Those stop changing
+## at the fifth.
 func _rel_level(suit: Dictionary) -> int:
 	var table := _attacks_of(suit)
 	var base := int(table.get("base", 0))
@@ -2374,6 +2476,38 @@ func _table_at(row: Array, index: int) -> int:
 	if row.is_empty():
 		return 0
 	return int(row[clampi(index, 0, row.size() - 1)])
+
+
+## Damage keeps growing after the Cog's fifth level, and shrinks below its first one.
+func _attack_damage(suit: Dictionary, attack: Dictionary) -> int:
+	var past := int(suit.get("level", 1)) - int(_attacks_of(suit).get("base", 0)) - 1
+	var hit := _COG_LEVELS.hit(attack.get("hp", []), past, not _on_lasers(suit))
+	var share := _boss_share(suit)
+	return hit if share <= 1.0 else maxi(roundi(hit * share), 1)
+
+
+## How much harder the boss of a facility hits than its own Cog would, so that it is never
+## softer than the top Cog of its department at the same level.
+func _boss_share(suit: Dictionary) -> float:
+	if not _MINI.is_facility_boss(suit) or _on_lasers(suit):
+		return 1.0
+	var level := int(suit.get("level", 1))
+	var own := _usual_hit(String(suit.get("code", "")), level)
+	var top := _usual_hit(String(_TOP_COGS.get(String(suit.get("dept", "")), "")), level)
+	return maxf(top / own, 1.0) if own > 0.0 else 1.0
+
+
+## The average hit of a Cog's attacks at this level, by how often it uses each one.
+func _usual_hit(code: String, level: int) -> float:
+	var table := _attack_row(code)
+	var past := level - int(table.get("base", 0)) - 1
+	var sum := 0.0
+	var all := 0.0
+	for attack: Dictionary in table.get("attacks", []):
+		var often := float(_table_at(attack.get("freq", []), clampi(past, 0, 4)))
+		sum += often * _COG_LEVELS.hit(attack.get("hp", []), past)
+		all += often
+	return sum / all if all > 0.0 else 0.0
 
 
 ## pickSuitAttack rolls 0-99 against the frequency column for this level.
@@ -2407,7 +2541,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		return
 	var attack := _pick_attack(suit)
 	var rel := _rel_level(suit)
-	var damage := _table_at(attack.get("hp", []), rel)
+	var damage := _attack_damage(suit, attack)
 	var accuracy := _table_at(attack.get("acc", []), rel)
 	if attack.is_empty():
 		damage = (int(suit.get("level", 1)) + 1) * 2
@@ -2493,6 +2627,8 @@ func _hurt_toon(fight: Dictionary, victim: Dictionary, damage: int, row: Diction
 	row["hp"] = int(victim.get("hp", 0))
 	row["died"] = int(victim.get("hp", 0)) <= 0
 	if bool(row["died"]):
+		if fight.has("facts"):
+			fight["facts"]["sad"] = true
 		_forfeit(fight, victim)
 		ToonNet.persist_zero_gags(_avatar(victim))
 
@@ -2518,7 +2654,7 @@ func _wreck(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 			victims.append(member)
 	if victims.is_empty():
 		return
-	var damage := _GROUND.ball_damage(victims.size())
+	var damage := _GROUND.ball_damage(suit, victims.size())
 	damage = _weighed(suit, damage)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
@@ -2537,7 +2673,7 @@ func _loud_note(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
 	if victims.is_empty():
 		return
-	var damage := _BEAT.note_damage(victims.size())
+	var damage := _BEAT.note_damage(suit, victims.size())
 	damage = _weighed(suit, damage)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
@@ -2555,7 +2691,7 @@ func _final_verdict(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
 	if victims.is_empty():
 		return
-	var damage := _CROWD.verdict_damage(victims.size())
+	var damage := _CROWD.verdict_damage(suit, victims.size())
 	damage = _weighed(suit, damage)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
@@ -2568,7 +2704,7 @@ func _final_verdict(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 func _collect(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var toon := _NIGHT.debtor(fight)
 	var beat := _NIGHT.collect(suit)
-	var damage := _NIGHT.COLLECTS
+	var damage := _NIGHT.bill(suit)
 	damage = _weighed(suit, damage)
 	_hit_everyone(fight, [toon], damage, beat)
 	var who := String(toon.get("name", "A Toon"))
@@ -2689,6 +2825,8 @@ func _finish_movie(fight: Dictionary) -> void:
 		var cog: Dictionary = item
 		if int(cog.get("hp", 0)) <= 0:
 			fight["fallen_max"] = int(fight.get("fallen_max", 0)) + int(cog.get("max_hp", 0))
+			if fight.has("facts") and _is_mini_boss(cog):
+				fight["facts"]["finish"] = -1 if bool(cog.get("by_card", false)) else int(cog.get("killed_track", -1))
 			if _facility_slug(String(fight.get("slug", ""))):
 				if bool(cog.get("boss", false)):
 					boss_down = true
@@ -2733,9 +2871,9 @@ func _finish_movie(fight: Dictionary) -> void:
 			toons.append(toon)
 		_persist_one(toon)
 	fight["toons"] = toons
-	if toons.is_empty() and not kept.is_empty():
-		# Someone who was about to join carries on alone.
-		_let_in_waiting(fight)
+	# localMovieDone only gives up when nobody is left at all, not even a Toon who is still joining.
+	var carry_on := toons.is_empty() and not (fight.get("joiners", []) as Array).is_empty() \
+			and not (kept.is_empty() and (fight.get("reserves", []) as Array).is_empty())
 	if factory and boss_down and kept.is_empty() and not toons.is_empty():
 		fight["factory_won"] = true
 	if mint and boss_down and kept.is_empty() and not toons.is_empty():
@@ -2748,10 +2886,10 @@ func _finish_movie(fight: Dictionary) -> void:
 		_next_act(fight, kept)
 	_place(fight)
 	var building := int(fight.get("building", 0))
-	if toons.is_empty():
+	if toons.is_empty() and not carry_on:
 		fight["merits"] = []
 		if building != 0:
-			_floor_bank.erase(building)
+			_floor_bank.erase(_bank_key(fight))
 			_close_fight(fight)
 			return
 		if not kept.is_empty():
@@ -2778,6 +2916,8 @@ func _finish_movie(fight: Dictionary) -> void:
 
 func _open_reward(fight: Dictionary, toons: Array) -> void:
 	fight["floor_clear"] = false
+	# removeInactiveLocalToon. Who was not in the line yet is let go, and is not paid.
+	fight.erase("joiners")
 	_publish_merits(fight)
 	fight["reward_rows"] = _reward_rows(fight, toons)
 	fight["state"] = "reward"
@@ -2807,6 +2947,7 @@ func _open_floor_clear(fight: Dictionary) -> void:
 
 func _close_fight(fight: Dictionary) -> void:
 	fight["state"] = "gone"
+	fight.erase("joiners")
 	fight["beats"] = []
 	fight["seq"] = int(fight.get("seq", 0)) + 1
 	_mark(fight)
@@ -2826,23 +2967,28 @@ func _cogs_dance(fight: Dictionary) -> void:
 			traffic.call("dance_cog", int(fight.get("district", 0)), String(fight.get("slug", "")), int(cog.get("id", 0)), cog.get("slot", []))
 
 
+## Two streets can both have a building with this number, and so can two districts.
+func _bank_key(fight: Dictionary) -> String:
+	return "%d:%s:%d" % [int(fight.get("district", 0)), String(fight.get("slug", "")), int(fight.get("building", 0))]
+
+
 func _stash_floor(fight: Dictionary) -> void:
-	var block := int(fight.get("building", 0))
-	if block == 0:
+	if int(fight.get("building", 0)) == 0:
 		return
-	var bank: Dictionary = _floor_bank.get(block, {})
+	var bank_key := _bank_key(fight)
+	var bank: Dictionary = _floor_bank.get(bank_key, {})
 	var skill: Dictionary = fight.get("skill", {})
 	for key in skill.keys():
 		bank[str(key)] = _sum_tracks(bank.get(str(key), []), skill[key])
-	_floor_bank[block] = bank
+	_floor_bank[bank_key] = bank
 
 
 func _pour_bank(fight: Dictionary) -> void:
-	var block := int(fight.get("building", 0))
-	if block == 0 or not _floor_bank.has(block):
+	var bank_key := _bank_key(fight)
+	if not _floor_bank.has(bank_key):
 		return
-	var bank: Dictionary = _floor_bank[block]
-	_floor_bank.erase(block)
+	var bank: Dictionary = _floor_bank[bank_key]
+	_floor_bank.erase(bank_key)
 	var skill: Dictionary = fight.get("skill", {})
 	for key in bank.keys():
 		skill[str(key)] = _sum_tracks(skill.get(str(key), []), bank[key])
@@ -2850,10 +2996,10 @@ func _pour_bank(fight: Dictionary) -> void:
 
 
 func _pour_toon(fight: Dictionary, peer: int) -> void:
-	var block := int(fight.get("building", 0))
-	if block == 0 or not _floor_bank.has(block):
+	var bank_key := _bank_key(fight)
+	if not _floor_bank.has(bank_key):
 		return
-	var bank: Dictionary = _floor_bank[block]
+	var bank: Dictionary = _floor_bank[bank_key]
 	var key := str(peer)
 	if not bank.has(key):
 		return
@@ -2861,7 +3007,7 @@ func _pour_toon(fight: Dictionary, peer: int) -> void:
 	skill[key] = _sum_tracks(skill.get(key, []), bank[key])
 	fight["skill"] = skill
 	bank.erase(key)
-	_floor_bank[block] = bank
+	_floor_bank[bank_key] = bank
 
 
 func _sum_tracks(have: Variant, extra: Variant) -> Array:
@@ -3277,13 +3423,16 @@ func _cog_named(fight: Dictionary, cog_id: int) -> Dictionary:
 	return {}
 
 
-func _hurt_cog(suit: Dictionary, damage: int, track := -1) -> void:
+## by_card is for an SOS Toon's gag.
+func _hurt_cog(suit: Dictionary, damage: int, track := -1, by_card := false) -> void:
 	if _CROWD.judging(suit):
 		return
 	var before := int(suit.get("hp", 0))
 	suit["hp"] = maxi(before - maxi(_MINI.soak(suit, damage), 0), 0)
 	if before > 0 and int(suit.get("hp", 0)) <= 0 and track >= 0:
 		suit["killed_track"] = track
+		if by_card:
+			suit["by_card"] = true
 
 
 ## useSkeleRevive. The killing hit plays the lose, then the suit stands back
@@ -3302,6 +3451,7 @@ func _revive_suit(suit: Dictionary) -> bool:
 	suit["had_revives"] = true
 	suit["hp"] = int(suit.get("max_hp", 1))
 	suit.erase("killed_track")
+	suit.erase("by_card")
 	suit["skeleton"] = true
 	# The boss of a building is still the boss.
 	if not bool(suit.get("titled", false)) and not _MINI.is_president(suit):
@@ -3314,26 +3464,32 @@ static func _laser_hp(full: int) -> int:
 	return ceili(full * 0.5)
 
 
-func _add_toon(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
+## slot is where one who joined later has been standing, and then the line does not move yet.
+func _add_toon(fight: Dictionary, peer: int, toon_name: String, hp: int, max_hp: int, slot: Array = []) -> Dictionary:
 	if not _toon(fight, peer).is_empty():
-		return
+		return {}
 	if (fight["toons"] as Array).size() >= MAX_TOONS:
-		return
+		return {}
 	var saved := ToonNet.stored_laff(peer)
 	if saved.x >= 0:
 		hp = saved.x
 		max_hp = saved.y
 	var maximum := maxi(max_hp, 1)
-	(fight["toons"] as Array).append({
+	var member := {
 		"id": peer,
 		"av": ToonNet.avatar_of(peer),
 		"name": toon_name if toon_name != "" else "Toon",
 		"hp": clampi(hp, 1, maximum),
 		"max_hp": maximum,
-		"slot": [0.0, 0.0, 0.0],
-	})
-	_place(fight)
+		"slot": [0.0, 0.0, 0.0] if slot.is_empty() else slot,
+	}
+	(fight["toons"] as Array).append(member)
+	if fight.has("facts"):
+		fight["facts"]["toons"] = maxi(int(fight["facts"]["toons"]), (fight["toons"] as Array).size())
+	if slot.is_empty():
+		_place(fight)
 	_mark(fight)
+	return member
 
 
 ## What each standing Toon still has, less what it used this round.
@@ -3529,7 +3685,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		for key: String in ["size", "head_tall"]:
 			if cog.has(key):
 				row[key] = float(cog[key])
-	for key: String in ["perch", "immune", "seat", "in_tube", "batch"]:
+	for key: String in ["perch", "immune", "seat", "in_tube", "batch", "need_up", "hit_up", "crew_up"]:
 		if cog.has(key):
 			row[key] = cog[key]
 	if bool(cog.get("stunned", false)):
@@ -3817,9 +3973,9 @@ func _fight_with(district: int, slug: String, peer: int, cog_id: int) -> Diction
 			continue
 		if String(fight.get("state", "")) == "gone":
 			continue
-		if not _toon(fight, peer).is_empty():
+		if not _toon(fight, peer).is_empty() or not _JOIN.row_of(fight, peer).is_empty():
 			return fight
-		for cog in fight.get("cogs", []):
+		for cog in (fight.get("cogs", []) as Array) + (fight.get("coming", []) as Array):
 			if int((cog as Dictionary).get("id", 0)) == cog_id:
 				return fight
 	return {}
@@ -3873,8 +4029,6 @@ func cog_paused(cog_id: int) -> bool:
 ## battle joins it if there is room and its roll is good, and otherwise flies away.
 ## Returns "" when no battle is in the way, "joined", or "leave".
 const BATTLE_CELL := 12.0
-## Seconds since a waiting Toon last asked to join.
-const STILL_HERE := 2.5
 ## SUIT_HOOD_INFO_JCHANCE, in percent. The place in the list is the number of Toons, less every
 ## Cog the battle has had so far, plus 2. More Toons bring more Cogs.
 const JOIN_CHANCE: Array[int] = [1, 5, 10, 40, 60, 80]
@@ -3885,7 +4039,7 @@ func _lets_in(fight: Dictionary) -> bool:
 	var coming := (fight.get("coming", []) as Array).size()
 	if (fight.get("cogs", []) as Array).size() + coming >= MAX_COGS or bool(fight.get("closed", false)):
 		return false
-	var at := (fight.get("toons", []) as Array).size() - int(fight.get("ever", 0)) - coming + 2
+	var at := _JOIN.members(fight) - int(fight.get("ever", 0)) - coming + 2
 	if at < 0:
 		return false
 	return at >= JOIN_CHANCE.size() or randi_range(0, 99) < JOIN_CHANCE[at]

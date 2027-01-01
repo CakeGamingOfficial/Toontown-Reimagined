@@ -23,6 +23,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const HALF := 0.5
 const MORE := 1.25
 const GAP := 2
@@ -366,7 +367,7 @@ static func storms(cog: Dictionary) -> bool:
 
 
 static func lightning_damage(fight: Dictionary) -> int:
-	return LIGHTNING + EACH_TOON * clampi(_up(fight).size(), 1, 4)
+	return _SCALE.hit(mastermind(fight), LIGHTNING + EACH_TOON * clampi(_up(fight).size(), 1, 4))
 
 
 ## The Toons who did what he said they would, and those who did nothing.
@@ -391,7 +392,7 @@ static func lightning(boss: Dictionary) -> Dictionary:
 
 static func blow_fuse(fight: Dictionary, boss: Dictionary) -> Dictionary:
 	var before := int(boss["hp"])
-	boss["hp"] = maxi(before - FUSE - FUSE_EACH * (clampi(_up(fight).size(), 1, 4) - 1), 1)
+	boss["hp"] = maxi(before - _SCALE.need(boss, FUSE + FUSE_EACH * (clampi(_up(fight).size(), 1, 4) - 1)), 1)
 	var beat := _beat(boss, "short_out", FUSE_NAME, "Nobody did what he thought! %s blew a fuse!" % _name(boss), "fuses")
 	beat["fuse"] = before - int(boss["hp"])
 	beat["fuse_hp"] = int(boss["hp"])

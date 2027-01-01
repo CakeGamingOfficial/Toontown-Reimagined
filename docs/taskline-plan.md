@@ -121,11 +121,11 @@ Each Cog HQ, with its facilities and its boss, has its own supporting taskline, 
 
 | Cog HQ | Its door today | Laff Don recommends |
 | --- | --- | --- |
-| Sellbot | Oak Street, Daisy Gardens | Up to 50 |
-| Cashbot | Pajama Place, Donald’s Dreamland | 60 to 75 |
-| Lawbot | Polar Place, The Brrrgh | 80 to 95 |
-| Bossbot | Chip ’n Dale’s MiniGolf | 100 to 106 |
-| Protobot | Pitchfork Place, Funny Farm | 106 to 121 |
+| Sellbot | Oak Street, Daisy Gardens | Up to 80 |
+| Cashbot | Pajama Place, Donald’s Dreamland | 60 to 90 |
+| Lawbot | Polar Place, The Brrrgh | 80 to 105 |
+| Bossbot | Chip ’n Dale’s MiniGolf | 100 to 115 |
+| Protobot | Pitchfork Place, Funny Farm | 106 to 130 |
 
 The doors stay where they are, and Bossbot HQ stays behind the MiniGolf, which is reached through Chip ’n Dale’s Park. Because Donald’s Dreamland comes before The Brrrgh, Toons reach Cashbot HQ before Lawbot HQ, which matches Don’s difficulty order.
 
@@ -3582,7 +3582,8 @@ Minnie’s Melodyland has no HQ, but the Critic is a Lawbot, so his trail is pic
 | Step | What happens |
 | --- | --- |
 | 1. Welcome | Meet the leader, who explains the suit |
-| 2 to 5. Four facilities | Easiest to hardest. Each one turns up a clue |
+| 2 to 4. Three facilities | Easiest first. Each one turns up a clue |
+| 5. The last clue | Kai’s decision: any facility of that HQ except its easiest one counts. The hardest one gives nothing extra, and a Toon alone can finish it in an easier one |
 | 6. Promotion | Wear the finished suit and earn enough to see the boss. By my rough math that is about one more trip |
 | 7. The boss | Beat him, tell the leader, then report to Lord Lowden Clear in Toon Hall |
 
@@ -3599,7 +3600,7 @@ The stolen punchlines are being delivered to the Factories, and that is where Pr
 2. **Oil Factory.** Finish it. They use far more oil than Sellbots need, and it matches the oil cans from the flower beds in Daisy Gardens. Prize: the name tag title “Factory Wrecker”.
 3. **Gear Factory.** Finish it. The gears don’t fit any Sellbot. Prize: the Factory outfit.
 4. **Wire Factory.** Finish it. The wiring has extra plugs right where the ears would go. Prize: a gag training boost.
-5. **Body Factory.** Finish it and find the order forms, all signed only “C.R.D.” Prize: +1 Laff.
+5. **Gear, Wire or Body Factory.** Finish any of them and find the order forms, all signed only “C.R.D.” Prize: +1 Laff.
 6. **First promotion.** With your suit complete, earn enough Merits to see the V.P. Prize: jellybeans.
 7. **The V.P.** Beat him and free the Toon he has caged. He lets slip that even he answers to whoever signs those orders. Prize: +2 Laff.
 
@@ -3610,7 +3611,7 @@ The stolen punchlines are being delivered to the Factories, and that is where Pr
 | Wire | 3 | 40 |
 | Body | 4 | 50 |
 
-A Toon starts Daisy Gardens with 34 Laff and ends it with 40, so the Body Factory is a stretch at first. It is fine to leave it until Minnie’s Melodyland. Making it easier for a Toon who is alone is only an idea.
+A Toon starts Daisy Gardens with 34 Laff and ends it with 40, so the Body Factory is a stretch at first. Step 5 can be done in the Gear or Wire Factory instead.
 
 ### The story: “No sale!”
 
@@ -3647,7 +3648,7 @@ Somebody is paying for all of this, and the money comes from the Mints.
 2. **Coin Mint.** Finish it. The coins are brand new and already spent. Prize: the name tag title “Mint Breaker”.
 3. **Dollar Mint.** Finish it. There are two sets of books, and one has a page torn out. Prize: the Mint outfit.
 4. **Bullion Mint.** Finish it. You find a gold shipment with the address scratched off. Prize: a gag training boost.
-5. **Gemstone Mint.** Finish it and find the invoices for the humming machines in Donald’s Dreamland, made out to “Research”. That is the R. Prize: +2 Laff.
+5. **Dollar, Bullion or Gemstone Mint.** Finish any of them and find the invoices for the humming machines in Donald’s Dreamland, made out to “Research”. That is the R. Prize: +2 Laff.
 6. **Paid in full.** With your suit complete, earn enough Cogbucks to see the C.F.O. Prize: jellybeans.
 7. **The C.F.O.** Beat him and open his safe. He complains that the Director never explains where the money goes. That is the D. Prize: +3 Laff.
 
@@ -3667,7 +3668,7 @@ Somebody is paying for all of this, and the money comes from the Mints.
 
 - **Nat’s Mint map.** If you have it, you bring it to her: “You got my note! Sorry it was sticky. I wrote it on a toffee.” If you haven’t, she uses her own map, drawn on a napkin with a hole in it. Nat’s map fills the hole later.
 - **The trains.** They are the whistles that keep Pajama Place awake.
-- **The humming machines.** The Gemstone Mint invoices pay for them, and for the bed bugs. Loosie: “Four hundred bugs, one bulk discount. Who buys bugs in bulk?”
+- **The humming machines.** The invoices from step 5 pay for them, and for the bed bugs. Loosie: “Four hundred bugs, one bulk discount. Who buys bugs in bulk?”
 - **The Night Auditor.** After the C.F.O., Loosie shows you that he only passed the money along. If you haven’t met him yet, she just says somebody in Dreamland signs for it.
 
 ### Sample lines
@@ -3694,7 +3695,7 @@ The Lawbots have made every stolen punchline illegal to tell. Their contracts sa
 2. **A Office.** Finish it. You find a list of jokes that are now against the law, and the stamp from the freeze orders in The Brrrgh. Prize: the name tag title “Paper Shredder”.
 3. **B Office.** Finish it. The evidence is every joke you got back, labeled and numbered. Prize: the Office outfit.
 4. **C Office.** Finish it. You find a court date with no Toons invited. Prize: a gag training boost.
-5. **D Office.** Finish it and find the contracts: once the machine has learned every joke, all jokes belong to the Cogs. One line is still blank. Prize: +3 Laff.
+5. **B, C or D Office.** Finish any of them and find the contracts: once the machine has learned every joke, all jokes belong to the Cogs. One line is still blank. Prize: +3 Laff.
 6. **Jury duty.** With your suit complete, earn enough Jury Notices to see the Chief Justice. Prize: jellybeans.
 7. **The Chief Justice.** Beat him, search his bench and tear up the contracts. Prize: +3 Laff.
 
@@ -3714,7 +3715,7 @@ The Lawbots have made every stolen punchline illegal to tell. Their contracts sa
 
 - **Justin’s letters.** The Chattering Chronicle prints them, and Blake Ice tells you where they come from. Justin: “He printed all of them? Even the one about the ice?”
 - **The courthouse stamp.** It is on every freeze order. You find the stamp itself in the A Office, still wet.
-- **The patents.** The main story shows that they belong to “the Director”. The D Office contracts show why he wants them. By now a Toon has met the Director at Cashbot HQ, so the two clues join up.
+- **The patents.** The main story shows that they belong to “the Director”. The contracts from step 5 show why he wants them. By now a Toon has met the Director at Cashbot HQ, so the two clues join up.
 - **The Critic.** The B Office evidence is graded in red pen, just like the labels in the Metronome’s tape library. He worked for the courthouse, and only the jokes he picked were worth a patent. Justin: “Two stars. Two stars. One star. I know that pen! He used to practice his bow in our elevator.”
 - **The Abominable Lawbot.** He signs the orders, but the courthouse writes the rules. That is why there is still work to do here after he is beaten.
 
@@ -3742,7 +3743,7 @@ The Bossbots act as if they run everything. Their own books say they only rent t
 2. **Front Two.** Finish it. Every scorecard has a second score, sent to somebody else. Prize: the name tag title “Hole in One”.
 3. **Middle Four.** Finish it. The Bossbots have to ask before they cut the grass. Prize: the Golf outfit.
 4. **Side Six.** Finish it. You find a buried sign with the name scratched off, and a crate of hollow acorns. Prize: a gag training boost.
-5. **Back Eight.** Finish it and find the Bossbots’ books. They only pay rent, and the order to cut down the woods came from their landlord. Prize: +1 Laff.
+5. **Middle Four, Side Six or Back Eight.** Finish any of them and find the Bossbots’ books. They only pay rent, and the order to cut down the woods came from their landlord. Prize: +1 Laff.
 6. **Moving up.** With your suit complete, earn enough Stock Options to see the C.E.O. Prize: jellybeans.
 7. **The C.E.O.** Beat him. He is furious that there is another Chief. That is the C, and now the whole name is known: the Chief Research Director. Prize: +2 Laff.
 
@@ -3792,7 +3793,7 @@ This is a first outline. It is the end of the whole story for now.
 2. **Concept Lab.** Finish it. You find the first sketch of the machine, with “What is funny?” on every page. Prize: the name tag title “Back to the Drawing Board”.
 3. **Blueprint Hall.** Finish it. You find the full plan with eight pieces torn out, and the ones you have fit the gaps. Prize: the Lab outfit.
 4. **Prototype Works.** Finish it. Hundreds of Protobots are telling jokes, all of them wrong. Prize: the biggest gag training boost.
-5. **Test Chamber.** Finish it and find the machine that is learning the jokes, where every wire from Funny Farm ends. It is stuck on one joke. Prize: +1 Laff.
+5. **Blueprint Hall, Prototype Works or Test Chamber.** Finish any of them and bring back a picture of the machine in the Test Chamber. It is learning the jokes, and every wire from Funny Farm runs into it. It is stuck on one joke. Prize: +1 Laff.
 6. **Peer review.** With your suit complete, earn enough schematics to see the C.R.D. Prize: jellybeans.
 7. **The C.R.D.** Beat the Chief Research Director and give Toontown its punchlines back. Prize: +3 Laff, the last of the taskline.
 
@@ -3813,8 +3814,8 @@ This is a first outline. It is the end of the whole story for now.
 ### How it ties into the main story
 
 - **The radio.** Tess’s gadgets keep landing in the fields, and Watson Watts fixes one. If you have spoken to her on it: “It’s you! You sound much shorter on the radio.”
-- **The wires.** You follow them to the machine in the Test Chamber. If you have already beaten the Mastermind, they are cut: “It’s not getting any new jokes. It’s still thinking about the old ones, though.”
-- **The Mastermind.** He used to run the Test Chamber. His desk is still there, with a note on it: “Gone farming.” If you have beaten him, Tess has a bag of popcorn.
+- **The wires.** The picture shows them running into the machine in the Test Chamber. If you have already beaten the Mastermind, they are cut: “It’s not getting any new jokes. It’s still thinking about the old ones, though.”
+- **The Mastermind.** He used to run the Test Chamber. His desk is still there in the picture, with a note on it: “Gone farming.” If you have beaten him, Tess has a bag of popcorn.
 - **The blueprint.** Tess pins copies of your pieces to her wall and leaves gaps for the ones you still need. The eighth, from the Mastermind, shows the way in to the C.R.D.
 - **The Critic’s last label.** The joke the machine is stuck on has one of his labels: “One star. I nearly smiled. Never play this again.” Tess: “He nearly got it! Out of all of them, HE nearly got it.”
 - **The loudspeaker.** The wires are cut by the time you face the C.R.D., so Tess’s gadget sends the punchlines home by radio.
@@ -3875,18 +3876,20 @@ Cogs in a facility drop one level for each Toon missing from a group of four. So
 
 | Facility | Alone | 2 Toons | 3 Toons | 4 Toons |
 | --- | --- | --- | --- | --- |
-| Gear Factory | 2 | 3 | 4 | 5 |
-| Body Factory | 3 | 4 | 5 | 6 |
+| Gear Factory | 3 | 4 | 5 | 6 |
+| Gear, Wire or Body Factory | 3 | 4 | 5 | 6 |
 | Dollar Mint | 6 | 7 | 8 | 9 |
-| Gemstone Mint | 7 | 8 | 9 | 10 |
+| Dollar, Bullion or Gemstone Mint | 6 | 7 | 8 | 9 |
 | B Office | 8 | 9 | 10 | 11 |
-| D Office | 9 | 10 | 11 | 12 |
+| B, C or D Office | 8 | 9 | 10 | 11 |
 | Middle Four | 8 | 9 | 10 | 11 |
-| Back Eight | 9 | 10 | 11 | 12 |
+| Middle Four, Side Six or Back Eight | 8 | 9 | 10 | 11 |
 | Blueprint Hall | 8 | 9 | 10 | 11 |
-| Test Chamber | 9 | 10 | 11 | 12 |
+| Blueprint Hall, Prototype Works or Test Chamber | 8 | 9 | 10 | 11 |
 
-Each number is the lowest level that counts.
+Each number is the lowest level that counts. When the Toon can choose, the numbers suit the easiest of the three. Before, only the boss of the Gear Factory was tough enough.
+
+The Cogs, the things to find and the finish can each be in a different one of the three.
 
 ## Sellbot HQ
 
@@ -3911,12 +3914,12 @@ Each number is the lowest level that counts.
 - Win 3 battles in a row in the Wire Factory, then finish it
 - Switch off 3 power boxes in the Wire Factory, then finish it
 
-### Body Factory (4 versions)
+### Gear, Wire or Body Factory (4 versions)
 
-- Finish the Body Factory
-- Get 3 Protobot order forms from Cogs in the Body Factory, then finish it
-- Defeat 4 tough Cogs in the Body Factory, then finish it
-- Find 3 boxed-up Protobot parts in the Body Factory, then finish it
+- Finish the Gear, Wire or Body Factory
+- Get 3 Protobot order forms from Cogs in the Gear, Wire or Body Factory, then finish any of them
+- Defeat 4 tough Cogs in the Gear, Wire or Body Factory, then finish any of them
+- Find 3 boxed-up Protobot parts in the Gear, Wire or Body Factory, then finish any of them
 
 ## Cashbot HQ
 
@@ -3944,13 +3947,13 @@ Each number is the lowest level that counts.
 - Win 3 battles in 4 turns or fewer in the Bullion Mint, then finish it
 - Find 3 bars of stolen Toon gold in the Bullion Mint, then finish it
 
-### Gemstone Mint (5 versions)
+### Dollar, Bullion or Gemstone Mint (5 versions)
 
-- Finish the Gemstone Mint
-- Get 5 research invoices from Cogs in the Gemstone Mint, then finish it
-- Defeat 5 tough Cogs in the Gemstone Mint, then finish it
-- Find 3 stolen gems in the Gemstone Mint, then finish it
-- Finish the Gemstone Mint without going sad, or finish it twice
+- Finish the Dollar, Bullion or Gemstone Mint
+- Get 5 research invoices from Cogs in the Dollar, Bullion or Gemstone Mint, then finish any of them
+- Defeat 5 tough Cogs in the Dollar, Bullion or Gemstone Mint, then finish any of them
+- Find 3 stolen gems in the Dollar, Bullion or Gemstone Mint, then finish any of them
+- Finish the Dollar, Bullion or Gemstone Mint without going sad, or finish twice
 
 ## Lawbot HQ
 
@@ -3978,13 +3981,13 @@ Each number is the lowest level that counts.
 - Win 3 battles in 4 turns or fewer in the C Office, then finish it
 - Find 3 hidden gavels in the C Office, then finish it
 
-### D Office (5 versions)
+### B, C or D Office (5 versions)
 
-- Finish the D Office
-- Get 5 signed contracts from Cogs in the D Office, then finish it
-- Defeat 6 tough Cogs in the D Office, then finish it
-- Find 3 frozen punchlines in the D Office, then finish it
-- Finish the D Office without going sad
+- Finish the B, C or D Office
+- Get 5 signed contracts from Cogs in the B, C or D Office, then finish any of them
+- Defeat 6 tough Cogs in the B, C or D Office, then finish any of them
+- Find 3 frozen punchlines in the B, C or D Office, then finish any of them
+- Finish the B, C or D Office without going sad
 
 ## Bossbot HQ
 
@@ -4012,13 +4015,13 @@ Each number is the lowest level that counts.
 - Win 3 battles in 4 turns or fewer in the Side Six, then finish it
 - Find 3 buried signs in the Side Six, then finish it
 
-### Back Eight (5 versions)
+### Middle Four, Side Six or Back Eight (5 versions)
 
-- Finish the Back Eight
-- Get 5 account books from Cogs in the Back Eight, then finish it
-- Defeat 6 tough Cogs in the Back Eight, then finish it
-- Find 3 stolen Toon trophies in the Back Eight, then finish it
-- Finish the Back Eight without going sad
+- Finish the Middle Four, Side Six or Back Eight
+- Get 5 account books from Cogs in the Middle Four, Side Six or Back Eight, then finish any of them
+- Defeat 5 tough Cogs in the Middle Four, Side Six or Back Eight, then finish any of them
+- Find 3 stolen Toon trophies in the Middle Four, Side Six or Back Eight, then finish any of them
+- Finish the Middle Four, Side Six or Back Eight without going sad
 
 ## Protobot HQ
 
@@ -4046,10 +4049,10 @@ Each number is the lowest level that counts.
 - Win 3 battles in 4 turns or fewer in the Prototype Works, then finish it
 - Find 3 half-built Protobots in the Prototype Works, then finish it
 
-### Test Chamber (5 versions)
+### Blueprint Hall, Prototype Works or Test Chamber (5 versions)
 
-- Finish the Test Chamber
-- Get 5 test results from Cogs in the Test Chamber, then finish it
-- Defeat 6 tough Cogs in the Test Chamber, then finish it
-- Find 3 jars of bottled laughter in the Test Chamber, then finish it
-- Finish the Test Chamber without going sad
+- Finish the Blueprint Hall, Prototype Works or Test Chamber
+- Get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish any of them
+- Defeat 6 tough Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish any of them
+- Find 3 jars of bottled laughter in the Blueprint Hall, Prototype Works or Test Chamber, then finish any of them
+- Finish the Blueprint Hall, Prototype Works or Test Chamber without going sad

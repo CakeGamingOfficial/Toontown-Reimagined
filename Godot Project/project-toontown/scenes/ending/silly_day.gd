@@ -198,12 +198,12 @@ func _hide(node: Node3D) -> void:
 
 
 func _build_set() -> void:
-	_add("surlee", _TEAM.style(2019), Vector3(-8.0, 0.0, 4.6), {}, "")
-	_add("dimm", _TEAM.style(2018), Vector3(-6.0, 0.0, 6.4), {}, "")
-	_add("prepostera", _TEAM.style(2020), Vector3(3.6, 0.0, 5.4), {}, "")
-	_add("planner", _from_shop(PLANNERS), _PUNCH_AT, {}, "")
+	_add("surlee", _TEAM.style(2019), Vector3(-8.0, 0.0, 4.6), {}, "", "2019")
+	_add("dimm", _TEAM.style(2018), Vector3(-6.0, 0.0, 6.4), {}, "", "2018")
+	_add("prepostera", _TEAM.style(2020), Vector3(3.6, 0.0, 5.4), {}, "", "2020")
+	_add("planner", _from_shop(PLANNERS), _PUNCH_AT, {}, "", _shop_key(PLANNERS))
 	_who("planner").visible = false
-	_add("flippy", _hall_style("_FLIPPY"), _FLIPPY_SPOT, {}, "")
+	_add("flippy", _hall_style("_FLIPPY"), _FLIPPY_SPOT, {}, "", "2001")
 	var me := ToonRoster.selected_style()
 	if me == null:
 		me = ToonStyle.new()

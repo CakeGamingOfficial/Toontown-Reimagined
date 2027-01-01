@@ -9,6 +9,7 @@ const _BLACK := Color(0.08, 0.08, 0.1)
 const _TEAL := Color(0.0, 0.58, 0.64)
 const _LOOK := preload("res://scenes/interiors/tutorial_book_look.gd")
 const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 
 var _host: Node
 var _harry: ToonActor
@@ -354,7 +355,7 @@ func _build_look() -> void:
 	var book := _book()
 	if book == null or _look != null:
 		return
-	var face := await _LOOK.face(self, _harry_style())
+	var face := await _LOOK.face(self, _harry_style(), _NPC_LOOKS.worn("tutorial.harry"))
 	_look = _LOOK.new()
 	_look.portrait = face
 	_look.z_index = 40
@@ -386,6 +387,7 @@ func _harry_style() -> ToonStyle:
 	style.top_color = 10
 	style.bot_tex = 2
 	style.bot_color = 9
+	_NPC_LOOKS.dress(style, "tutorial.harry")
 	return style
 
 

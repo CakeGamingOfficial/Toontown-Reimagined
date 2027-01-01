@@ -19,6 +19,10 @@ const _DONE := Color(0.25, 0.75, 0.35)
 const _RANGERS := preload("res://scenes/resistance/resistance_toon.gd")
 const _INK := Color(0.16, 0.12, 0.3)
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
+const _WATCH := preload("res://scenes/quests/shop_watch.gd")
+## How far the red note reaches below the poster, as part of its height.
+const NOTE_TALL := 0.2
 
 ## The place on its own, and the line on how the task is done that goes under it.
 ## How far to each side of the middle two pictures stand.
@@ -72,6 +76,8 @@ var _head_code := ""
 var _icon_fit := 0.8
 var _right_fit := 0.8
 var _complete := false
+## This task leaves the choice between three Cog facilities to the Toon.
+var _choices := false
 var _split := false
 var _hovered := false
 var _trackable := false
@@ -82,6 +88,8 @@ var _tracking: Label
 var _hover_tween: Tween
 ## Where the caption ends, so the place never runs into it.
 var _caption_low := 0.0
+## The Cogs have the building this task leads to: the districts where it is open.
+var _held: Dictionary = {}
 
 
 func _init() -> void:
@@ -237,7 +245,10 @@ func layout(card: Vector2) -> void:
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
 		_where.position.y = maxf(_where.position.y, _caption_low)
 	_place_bar(card)
-	_fit_how(card)
+	if _choices and not _complete:
+		_where_on_one_line(card)
+	else:
+		_fit_how(card)
 	_headline.self_modulate = Color.TRANSPARENT
 	_tracking.self_modulate = Color.TRANSPARENT
 	# The picture square is image_scale 0.15. Open tasks center it at z 0.13. Our band is
@@ -291,6 +302,8 @@ func _draw_card() -> void:
 	var tint := _tint()
 	var edge := tall * 0.024
 	var area := Rect2(Vector2.ONE * edge, size - Vector2.ONE * edge * 2.0)
+	if not _held.is_empty() and not _choosing:
+		_draw_note(area)
 	if _tracked:
 		_ART.blob(_card, area.grow(edge * 0.8), tall * 0.1, _ART.GOLD.lightened(0.3), Color(1.0, 0.65, 0.1))
 	_ART.card(_card, area, tall * 0.085, tint, edge)
@@ -317,6 +330,29 @@ func _draw_card() -> void:
 		_ART.blob(_card, cup, tall * 0.045, Color.WHITE, _ART.PAPER)
 	if not _reward_text.is_empty():
 		_RIBBON.draw(_card, Rect2(size.x * 0.13, tall * 0.825, size.x * 0.75, tall * 0.115), _reward_text, _reward_text.trim_prefix("Reward: "))
+	if not _held.is_empty() and _choosing:
+		# The posters to choose from stand close together, so it goes on the lower edge.
+		var tag := Rect2(size.x * 0.06, tall * 0.9, size.x * 0.88, tall * 0.13)
+		_ART.blob(_card, tag.grow(tall * 0.008), tag.size.y * 0.5, Color.WHITE, Color.WHITE)
+		_ART.blob(_card, tag, tag.size.y * 0.5, _WATCH.RED.lightened(0.15), _WATCH.RED)
+		_ART.write(_card, _WATCH.brief(_held), tag.get_center(), int(tall * 0.085), tag.size.x * 0.92, Color.WHITE)
+
+
+## A red note that hangs out from under the poster, so nothing on the poster is covered.
+func _draw_note(area: Rect2) -> void:
+	var tall := size.y
+	var note := Rect2(area.position.x + tall * 0.05, area.end.y - tall * 0.1, area.size.x - tall * 0.1, tall * (NOTE_TALL + 0.1))
+	_ART.blob(_card, note.grow(tall * 0.012), tall * 0.07, Color.WHITE, Color.WHITE)
+	_ART.blob(_card, note, tall * 0.06, _WATCH.RED.lightened(0.12), _WATCH.RED)
+	var lines: PackedStringArray = _WATCH.words(_held)
+	for index: int in lines.size():
+		_ART.write(_card, lines[index], Vector2(size.x * 0.5, area.end.y + tall * (0.058 + index * 0.078)), int(tall * (0.072 if index == 0 else 0.06)), note.size.x * 0.93, Color.WHITE)
+
+
+func show_taken(held: Dictionary) -> void:
+	if held != _held:
+		_held = held
+		_card.queue_redraw()
 
 
 signal track_pressed(quest_id: int)
@@ -385,6 +421,7 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_choosing = choosing
 	var quest_id := int(task.get("id", 0))
 	_task_id = quest_id
+	_held = _WATCH.look(task)
 	_line_mark = _ICONS.line(task)
 	_quest_id.text = str(quest_id) if quest_id > 0 else ""
 	_quest_id.visible = quest_id > 0
@@ -434,6 +471,7 @@ func show_task(task: Dictionary, choosing := false) -> void:
 		_headline.text = String(task.get("headline", ""))
 		_caption.text = String(task.get("caption", ""))
 		_where.text = String(task.get("where", ""))
+	_choices = task.has("parts") and (task["parts"][0] as Dictionary).has("zones")
 	_place = _where.text
 	_how = "" if _complete else String(task.get("how", ""))
 	_show_activity(task)
@@ -519,7 +557,7 @@ func _show_activity(task: Dictionary) -> void:
 	elif kind == "rescue":
 		_frame.modulate = _BLUE
 		_icon_fit = 0.13 / 0.15
-		_show_portrait(_npc_style(2001))
+		_show_portrait(_npc_style(2001), _LOOKS.worn("2001"))
 	elif not _show_later(task):
 		_frame.visible = false
 		_icon.visible = false
@@ -604,17 +642,17 @@ func _show_recover_holder(task: Dictionary) -> void:
 
 func _show_visit(npc_id: int) -> void:
 	if npc_id == 0 or npc_id == 1000:
-		_show_portrait(_officer_style())
+		_show_portrait(_officer_style(), _LOOKS.worn("poster.officer"))
 		return
 	var leader: Array = _RANGERS.leader_row(npc_id)
 	if not leader.is_empty():
-		_show_portrait(_RANGERS.style_of(leader), leader[8])
+		_show_portrait(_RANGERS.style_of(leader), _LOOKS.worn(_LOOKS.resistance_key(String(leader[0])), leader[8]))
 		return
 	var style := _npc_style(npc_id)
 	if style == null:
 		_icon.visible = false
 		return
-	_show_portrait(style)
+	_show_portrait(style, _LOOKS.worn(str(npc_id)))
 
 
 func _show_later(task: Dictionary) -> bool:
@@ -824,7 +862,7 @@ func _show_officer() -> void:
 	if _officer_port != null and is_instance_valid(_officer_port):
 		_right_icon.texture = _officer_port.get_texture()
 		return
-	var shot := _head_shot(_officer_style())
+	var shot := _head_shot(_officer_style(), _LOOKS.worn("poster.officer"))
 	_officer_port = shot["port"]
 	_right_icon.texture = _officer_port.get_texture()
 	_frame_head(shot["port"], shot["actor"], shot["camera"])
@@ -832,7 +870,11 @@ func _show_officer() -> void:
 
 ## QuestPoster.createNpcToonHead uses ToonHead with forGui, then fitGeometry.
 ## A close perspective lens sits inside the skull and shows the body.
+## Only the head shows, so the pictures of the clothes are not loaded.
 func _head_shot(style: ToonStyle, worn := {}) -> Dictionary:
+	style.top_map = ""
+	style.sleeve_map = ""
+	style.bottom_map = ""
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
@@ -881,10 +923,25 @@ func _frame_head(port: SubViewport, actor: ToonActor, camera: Camera3D) -> void:
 		return
 	if not is_instance_valid(actor) or not is_instance_valid(camera):
 		return
+	aim_at_head(actor, camera)
+
+
+## Points the camera of a portrait at the head. It backs up for a hat that is taller than the picture.
+static func aim_at_head(actor: ToonActor, camera: Camera3D) -> void:
 	var focus := actor.global_position + Vector3(0.0, 3.2, 0.0)
 	var neck := actor.find_child("def_head", true, false) as Node3D
 	if neck != null:
 		focus = neck.global_position + Vector3(0.0, 0.24, 0.0)
+	var top := focus.y + camera.size * 0.5
+	for hat: Node in actor.find_children("catalog_hat*", "", true, false):
+		var parts := hat.find_children("*", "MeshInstance3D", true, false)
+		if hat is MeshInstance3D:
+			parts.append(hat)
+		for part: MeshInstance3D in parts:
+			top = maxf(top, (part.global_transform * part.get_aabb()).end.y + 0.04)
+	var taller := top - focus.y - camera.size * 0.5
+	camera.size += taller
+	focus.y += taller * 0.5
 	camera.global_position = focus + Vector3(0.0, 0.0, 4.0)
 	camera.look_at(focus, Vector3.UP)
 
@@ -977,6 +1034,20 @@ func _label() -> Label:
 ## The location starts under the caption, or lower when the caption takes two lines.
 func _where_z() -> float:
 	return -0.08 if _caption_wraps() else -0.045
+
+
+## The names of three facilities go on one line across the card, right above the bar.
+func _where_on_one_line(card: Vector2) -> void:
+	var face := _where.get_theme_font("font")
+	var px := _where.get_theme_font_size("font_size")
+	var wide := card.x * 0.93
+	while px > 7 and face.get_string_size(_where.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > wide:
+		px -= 1
+	_where.add_theme_font_size_override("font_size", px)
+	_where.position.x = (card.x - wide) * 0.5
+	_where.size.x = wide
+	if _bar_on:
+		_where.position.y = _bar.position.y - face.get_height(px) - card.y * 0.012
 
 
 func _where_scale() -> float:
@@ -1081,6 +1152,9 @@ func _widen_caption(card: Vector2) -> void:
 	_caption.add_theme_font_size_override("font_size", px)
 	_caption.position.x = (card.x - wide) * 0.5
 	_caption.size.x = wide
+	# A long line would run into the jellybeans above its end.
+	if _beans.visible and face.get_multiline_string_size(_caption.text, HORIZONTAL_ALIGNMENT_CENTER, wide, px).x > card.x * 0.7:
+		_caption.position.y += card.y * 0.022
 	_caption_low = _caption.position.y + _tall(face, _caption.text, px, wide, _caption)
 
 

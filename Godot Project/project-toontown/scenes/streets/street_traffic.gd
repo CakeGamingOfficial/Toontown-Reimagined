@@ -23,11 +23,17 @@ const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 ## Cogs on a street with nobody on it only move this often, in seconds. They
 ## still walk just as far. Every street moving on every frame was a quarter of the work.
 const _QUIET_STEP := 0.1
+## How many streets get their building plan on each frame after the game starts.
+const _PLAN_STEP := 3
+## How often a district that is still missing its first shared buildings is looked at, in seconds.
+const _SEED_STEP := 3.0
 
 var _streets: Dictionary = {}
 ## How long each quiet street has been waiting for its next move.
@@ -35,7 +41,14 @@ var _late: Dictionary = {}
 var _turn := 0
 var _blocks: Dictionary = {}
 var _plans: Dictionary = {}
-var _pending: Dictionary = {}
+## The streets that still have to be planned after the start, as [district, slug].
+var _plan_left: Array = []
+var _plans_begun := false
+## Districts that have not been given their first shared buildings yet.
+var _unseeded: Array[int] = []
+var _seed_wait := 0.0
+## The street files that say which shops there are, by street.
+static var _street_files: Dictionary = {}
 var _doors: Dictionary = {}
 var _actors: Dictionary = {}
 ## A street the local scene is showing. The data sim must not plan that one too.
@@ -67,9 +80,6 @@ func _ready() -> void:
 	var sim := Node.new()
 	sim.name = "SuitSim"
 	add_child(sim)
-	var buildings := Node.new()
-	buildings.name = "BuildingSim"
-	add_child(buildings)
 	var fights: Node = load("res://scenes/battle/street_fights.gd").new()
 	fights.name = "StreetFights"
 	add_child(fights)
@@ -193,7 +203,7 @@ func summon(district: int, slug: String, query: String, level: int, near: Vector
 		rolled = level
 	elif not levels.is_empty():
 		rolled = int(levels[randi() % levels.size()])
-	cog["level"] = clampi(rolled, cog_type, cog_type + 4)
+	cog["level"] = _COG_LEVELS.fit(cog_type, rolled)
 	var route: PackedInt32Array = record.get("route", PackedInt32Array())
 	var points: Array = record.get("points", [])
 	if route.size() < 2:
@@ -253,6 +263,8 @@ func ensure(district: int, slug: String, _peer := 0) -> void:
 		get_node("FacilityTrips").call("ensure", slug)
 		return
 	remember_state()
+	if not _real(district):
+		return
 	var key := _key(district, slug)
 	if _live.has(key):
 		return
@@ -274,8 +286,10 @@ func ensure(district: int, slug: String, _peer := 0) -> void:
 	sim.add_child(node)
 
 
-func has_buildings(district: int, slug: String) -> bool:
-	return _blocks.has(_key(district, slug))
+## A player's game sends the number of its district, and one made up would get its own streets.
+func _real(district: int) -> bool:
+	var known := ToonNet.district_ids()
+	return district == 0 or known.is_empty() or known.has(district)
 
 
 func building_rows(district: int, slug: String) -> Array:
@@ -295,8 +309,109 @@ func keep_buildings(district: int, slug: String, rows: Array) -> void:
 		_touch()
 
 
-## The street remembers its quota. Buildings are not taken until a cog arrives.
-func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
+## Plans every street of every district, a few each frame. Without a plan a street that was
+## only read from the save never loses another shop, and the floors and shared buildings are
+## shared out over the whole district.
+func _plan_streets(delta: float) -> void:
+	if not _plans_begun:
+		_plans_begun = true
+		for district in ToonNet.district_ids():
+			for slug: String in StreetSuits.ZONE_SLUG.values():
+				_plan_left.append([district, slug])
+			if not _HOLIDAYS.is_county(district):
+				_unseeded.append(district)
+	if not _plan_left.is_empty():
+		for step in mini(_PLAN_STEP, _plan_left.size()):
+			var next: Array = _plan_left.pop_front()
+			prepare_buildings(int(next[0]), String(next[1]), _street_file(String(next[1])), false)
+		return
+	if _unseeded.is_empty():
+		return
+	_seed_wait -= delta
+	if _seed_wait > 0.0:
+		return
+	for district: int in _unseeded:
+		if _HOLIDAYS.building_track(district) == "":
+			_unseeded.erase(district)
+			_seed_shared(district, true)
+			return
+	_seed_wait = _SEED_STEP
+
+
+## The shared buildings a district always has stand from the start. They go to streets that
+## still want a building, or to the least crowded one when no street does.
+## seen is for when players may be watching: the buildings then drop in like any other.
+func _seed_shared(district: int, seen := false) -> void:
+	var hoods := _hoods()
+	hoods.shuffle()
+	for hood in hoods:
+		for size in _missing_sizes(district, hood):
+			if _RULES.HOOD_SIZES.has(size):
+				_seed_one(district, hood, size, seen)
+	# An area's bigger ones each go to a random playground of it, and not all to the same one.
+	for turn in _RULES.MAX_DEPTS:
+		hoods.shuffle()
+		for hood in hoods:
+			for size in _missing_sizes(district, hood):
+				if not _RULES.HOOD_SIZES.has(size) and _seed_one(district, hood, size, seen):
+					break
+
+
+func _seed_one(district: int, hood: int, size: int, seen: bool) -> bool:
+	var streets := _streets_of(hood)
+	streets.shuffle()
+	var over := {}
+	for slug in streets:
+		var target := int((_plans.get(_key(district, slug), {}) as Dictionary).get("target", 0))
+		over[slug] = maxi(_taken(district, slug).size() + 1 - target, 0)
+	streets.sort_custom(func(a: String, b: String) -> bool: return int(over[a]) < int(over[b]))
+	for slug in streets:
+		var picked := _draft(district, slug, _taken(district, slug), size)
+		if _RULES.departments(String(picked.get("mix", ""))) != size:
+			continue
+		if seen:
+			start_takeover(district, slug, picked)
+			return true
+		var rows: Array = building_rows(district, slug).duplicate()
+		rows.append(_cog_building_row(picked, "suit", _zone_of(slug)))
+		keep_buildings(district, slug, rows)
+		return true
+	return false
+
+
+func _hoods() -> Array[int]:
+	var found: Array[int] = []
+	for zone: int in StreetSuits.ZONE_SLUG:
+		if not found.has(_RULES.hood_of(zone)):
+			found.append(_RULES.hood_of(zone))
+	return found
+
+
+func _streets_of(hood: int) -> Array[String]:
+	var found: Array[String] = []
+	for zone: int in StreetSuits.ZONE_SLUG:
+		if _RULES.hood_of(zone) == hood:
+			found.append(String(StreetSuits.ZONE_SLUG[zone]))
+	return found
+
+
+func _zone_of(slug: String) -> int:
+	var zone: Variant = StreetSuits.ZONE_SLUG.find_key(slug)
+	return int(zone) if zone != null else 0
+
+
+## The shops, Cog levels and number of buildings of a street, from its own file.
+static func _street_file(slug: String) -> Dictionary:
+	if not _street_files.has(slug):
+		var path := str(StreetSuits.STREETS.get(slug, "")).replace("_suits.json", "_buildings.json")
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_street_files[slug] = parsed if parsed is Dictionary else {}
+	return _street_files[slug]
+
+
+## The street remembers its quota. Buildings are not taken until a cog arrives. A Cog
+## District's street fills up when somebody comes to it.
+func prepare_buildings(district: int, slug: String, data: Dictionary, visited := true) -> void:
 	if not ToonNet.is_authority():
 		return
 	remember_state()
@@ -324,6 +439,7 @@ func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
 		saved["target"] = target
 		saved["cogdo_target"] = cogdo_target
 		saved["tracks"] = StreetSuits.shares_of(slug, data.get("tracks", []))
+		saved["levels"] = data.get("levels", [])
 		if (saved.get("blocks", []) as Array).is_empty():
 			saved["blocks"] = blocks
 		saved["blocks"] = _PLACES.free_blocks(slug, saved["blocks"])
@@ -332,7 +448,10 @@ func prepare_buildings(district: int, slug: String, data: Dictionary) -> void:
 		_blocks[key] = []
 	_blocks[key] = _PLACES.free_blocks(slug, _blocks[key])
 	_rename_rows(_blocks[key], blocks)
-	if _HOLIDAYS.is_county(district):
+	for row: Variant in _blocks[key]:
+		if row is Dictionary:
+			(row as Dictionary)["office_stars"] = _BUILDINGS.office_stars(row, _zone_of(slug))
+	if visited and _HOLIDAYS.is_county(district):
 		_fill_cog_district(district, slug)
 	keep_buildings(district, slug, building_rows(district, slug))
 
@@ -365,67 +484,200 @@ func claim_takeover(district: int, slug: String) -> Dictionary:
 		plan["target"] = blocks.size()
 		_plans[key] = plan
 	var target := int(plan.get("target", 0))
+	if _taken(district, slug).size() >= target:
+		return {}
+	return _draft(district, slug, _taken(district, slug))
+
+
+## The plans of the Cogs on their way to take over a shop here. One that is beaten, flies off
+## or dances away no longer counts, so its shop is open again.
+func claims(district: int, slug: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var cogs: Array = (_streets.get(_key(district, slug), {}) as Dictionary).get("cogs", [])
+	var suits := _live_suits()
+	if suits != null and int(suits.get("district_id")) == district and String(suits.get("street_slug")) == slug:
+		cogs = suits.call("roster")
+	for item: Variant in cogs:
+		if not (item is Dictionary):
+			continue
+		var cog: Dictionary = item
+		var take: Variant = cog.get("takeover", {})
+		if not (take is Dictionary) or (take as Dictionary).is_empty() or int(cog.get("phase", 1)) in [2, 4]:
+			continue
+		if String(cog.get("take_stage", "")) != "inside":
+			found.append(take)
+	return found
+
+
+## The shops that are Cog buildings or have a Cog coming for them.
+func _taken(district: int, slug: String) -> Dictionary:
 	var used := {}
-	for item in building_rows(district, slug):
+	for item: Variant in building_rows(district, slug) + claims(district, slug):
 		if item is Dictionary:
 			used[int((item as Dictionary).get("block", 0))] = true
-	var pending: Array = _pending.get(key, [])
-	for block in pending:
-		used[int(block)] = true
-	if used.size() >= target:
-		return {}
-	var picked: Dictionary = _BUILDINGS.plan_one(plan.get("blocks", []), plan.get("tracks", []), plan.get("levels", []), used)
+	return used
+
+
+## Every Cog building on a street that the Toons are not already taking back, and every one
+## that is on its way.
+func _holdings(district: int, slug: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for item: Variant in building_rows(district, slug):
+		if item is Dictionary and String((item as Dictionary).get("state", "suit")) != "liberating":
+			found.append(item)
+	found.append_array(claims(district, slug))
+	return found
+
+
+## How many ordinary buildings of 1 to 5 floors the district has.
+func _floor_counts(district: int) -> Array[int]:
+	var counts: Array[int] = []
+	counts.resize(_RULES.FLOOR_SHARE.size())
+	for slug: String in StreetSuits.ZONE_SLUG.values():
+		for row in _holdings(district, slug):
+			if not bool(row.get("cogdo", false)):
+				counts[clampi(int(row.get("floors", 1)), 1, counts.size()) - 1] += 1
+	return counts
+
+
+## The sizes of shared building this playground should have and doesn't. Four and five
+## departments are for a whole group of playgrounds.
+func _missing_sizes(district: int, hood: int) -> Array[int]:
+	var missing: Array[int] = []
+	if district == 0 or _HOLIDAYS.is_county(district) or _HOLIDAYS.building_track(district) != "":
+		return missing
+	var groups: Array[Dictionary] = [{"hoods": [hood], "sizes": _RULES.HOOD_SIZES}]
+	for area: Dictionary in _RULES.AREAS:
+		if (area["hoods"] as Array).has(hood):
+			groups.append(area)
+	for group in groups:
+		var have := {}
+		for other: int in group["hoods"]:
+			for slug in _streets_of(other):
+				for row in _holdings(district, slug):
+					if not bool(row.get("cogdo", false)):
+						have[_RULES.departments(String(row.get("mix", "")))] = true
+		for size: int in group["sizes"]:
+			if not have.has(size):
+				missing.append(size)
+	return missing
+
+
+## What the Cogs make of the next shop they take on this street: one of the shared buildings
+## the playground should always have, a Field Office, or an ordinary building that may be
+## shared. An invasion keeps every building to itself. A size asks for exactly that many
+## departments. Empty when there is no shop for it.
+func _draft(district: int, slug: String, used: Dictionary, size: int = 0, counts: Array[int] = []) -> Dictionary:
+	var plan: Dictionary = _plans.get(_key(district, slug), {})
+	var levels: Array = plan.get("levels", [])
+	var tracks: Array = plan.get("tracks", [])
+	var picked := _shop_plan(plan, used)
 	if picked.is_empty():
 		return {}
-	_choose_sort(district, slug, picked)
-	pending.append(int(picked.get("block", 0)))
-	_pending[key] = pending
+	var heights := counts if not counts.is_empty() else _floor_counts(district)
+	var forced := _HOLIDAYS.building_track(district)
+	if forced != "":
+		picked["track"] = forced
+		size = 1
+	elif size == 0:
+		var missing := _missing_sizes(district, _RULES.hood_of(_zone_of(slug))).filter(
+			func(wanted: int) -> bool: return _BUILDINGS.pick_height(levels, heights, _RULES.least_floors(wanted)) > 0)
+		if not missing.is_empty():
+			size = missing.pick_random()
+		elif not _HOLIDAYS.is_county(district) and _RULES.office_fits(slug, int(picked["block"])) and _office_next(district, slug):
+			_make_office(picked, levels, _zone_of(slug))
+			return picked
+		else:
+			size = _BUILDINGS.shared_size()
+	picked["mix"] = _BUILDINGS.shared_mix(String(picked["track"]), tracks, size)
+	var floors := _BUILDINGS.pick_height(levels, heights, _RULES.least_floors(_RULES.departments(picked["mix"])))
+	if floors == 0:
+		# The street has no Cog strong enough for that many departments.
+		picked["mix"] = ""
+		floors = _BUILDINGS.pick_height(levels, heights)
+	picked["floors"] = maxi(floors, 1)
+	picked["level"] = _BUILDINGS.level_for(levels, int(picked["floors"]))
+	picked["difficulty"] = int(picked["level"]) - 1
 	return picked
+
+
+## A free shop, and the department that comes for it.
+func _shop_plan(plan: Dictionary, used: Dictionary) -> Dictionary:
+	var shop := _BUILDINGS.open_shop(plan.get("blocks", []), used)
+	if shop.is_empty():
+		return {}
+	var row := StreetSuits.pick_dept(plan.get("tracks", []))
+	return {
+		"block": int(shop.get("block", 0)),
+		"track": _DEPTS[row] if row < _DEPTS.size() else "p",
+		"title": String(shop.get("title", "")),
+		"pos": shop.get("pos", []),
+		"mix": "",
+		"cogdo": false,
+		"office_stars": 0,
+	}
+
+
+## The Cog on its way is not always the level the plan asked for, such as an invading one. The
+## building goes by the Cog's own level.
+func settle_claim(district: int, plan: Dictionary, level: int) -> void:
+	if level < 1 or level == int(plan.get("level", 0)):
+		return
+	plan["level"] = level
+	plan["difficulty"] = level - 1
+	if bool(plan.get("cogdo", false)):
+		return
+	var least := _RULES.least_floors(_RULES.departments(String(plan.get("mix", ""))))
+	var here: Array = [level]
+	if _BUILDINGS.pick_height(here, _floor_counts(district), least) == 0:
+		plan["mix"] = ""
+		least = 1
+	plan["floors"] = _BUILDINGS.pick_height(here, _floor_counts(district), least)
 
 
 ## A ToonTask asks for a Cog building. When the playground has none that would do, the Cogs
 ## take over a small one on the street of the Toon who asked, or one as tall as the task needs.
-func task_building(district: int, slug: String, depts: String, floors: int = 1) -> void:
+## A task about shared buildings gets one with that many departments. here is for a task
+## that only counts on this one street.
+func task_building(district: int, slug: String, depts: String, floors: int = 1, departments: int = 1, here := false) -> void:
 	if not ToonNet.is_authority() or district == 0 or not StreetSuits.STREETS.has(slug):
 		return
 	var key := _key(district, slug)
 	if not _plans.has(key):
 		return
-	var zone := int(StreetSuits.ZONE_SLUG.find_key(slug))
-	for other: int in StreetSuits.ZONE_SLUG:
-		if other - posmod(other, 1000) != zone - posmod(zone, 1000):
-			continue
-		for item: Variant in building_rows(district, String(StreetSuits.ZONE_SLUG[other])):
-			if item is Dictionary and _task_wants(item, depts, floors):
+	if departments > 1 and _HOLIDAYS.building_track(district) != "":
+		return
+	var near: Array = [slug] if here else Array(_streets_of(_RULES.hood_of(_zone_of(slug))))
+	for other: String in near:
+		for item: Variant in building_rows(district, other):
+			if item is Dictionary and _task_wants(item, depts, floors, departments):
 				return
 	var plan: Dictionary = _plans[key]
 	var tracks: Array = plan.get("tracks", [])
 	var fits := ""
 	for index in mini(tracks.size(), _DEPTS.size()):
-		if int(tracks[index]) > 0 and (depts == "" or depts.contains(_DEPTS[index])):
+		if float(tracks[index]) > 0.0 and (depts == "" or depts.contains(_DEPTS[index])):
 			fits += _DEPTS[index]
 	if depts.contains("p"):
 		fits += "p"
-	var used := {}
-	for item: Variant in building_rows(district, slug):
-		if item is Dictionary:
-			used[int((item as Dictionary).get("block", 0))] = true
-	for block: Variant in _pending.get(key, []):
-		used[int(block)] = true
-	var picked: Dictionary = _BUILDINGS.plan_one(plan.get("blocks", []), tracks, plan.get("levels", []), used)
+	var picked := _shop_plan(plan, _taken(district, slug))
 	if picked.is_empty() or fits == "":
 		return
 	if not fits.contains(String(picked["track"])):
 		picked["track"] = fits[randi() % fits.length()]
-	picked["floors"] = randi_range(1, 2) if floors <= 1 else mini(floors, 5)
+	picked["mix"] = _BUILDINGS.shared_mix(String(picked["track"]), tracks, departments)
+	var wanted := randi_range(1, 2) if floors <= 1 else mini(floors, 5)
+	picked["floors"] = maxi(wanted, _RULES.least_floors(departments))
 	picked["difficulty"] = _BUILDINGS.difficulty_for_floors(int(picked["floors"]))
 	start_takeover(district, slug, picked)
 
 
-func _task_wants(row: Dictionary, depts: String, floors: int) -> bool:
+func _task_wants(row: Dictionary, depts: String, floors: int, departments: int = 1) -> bool:
 	if bool(row.get("cogdo", false)) or not String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] or int(row.get("floors", 1)) < floors:
 		return false
 	var has := String(row.get("mix", ""))
+	if _RULES.departments(has) < departments:
+		return false
 	if has == "":
 		has = String(row.get("track", ""))
 	if depts == "":
@@ -478,19 +730,17 @@ func _fill_cog_district(district: int, slug: String) -> void:
 	var blocks: Array = plan.get("blocks", [])
 	if blocks.is_empty():
 		return
-	var used := {}
-	for item in building_rows(district, slug):
-		if item is Dictionary:
-			used[int((item as Dictionary).get("block", 0))] = true
+	var used := _taken(district, slug)
+	var counts := _floor_counts(district)
 	var rows: Array = building_rows(district, slug).duplicate()
 	var added := false
 	while true:
-		var picked: Dictionary = _BUILDINGS.plan_one(blocks, plan.get("tracks", []), plan.get("levels", []), used)
+		var picked := _draft(district, slug, used, 0, counts)
 		if picked.is_empty():
 			break
-		_choose_sort(district, slug, picked)
-		used[int(picked.get("block", 0))] = true
-		rows.append(_cog_building_row(picked, "suit"))
+		used[int(picked["block"])] = true
+		counts[int(picked["floors"]) - 1] += 1
+		rows.append(_cog_building_row(picked, "suit", _zone_of(slug)))
 		added = true
 	if added:
 		keep_buildings(district, slug, rows)
@@ -498,20 +748,17 @@ func _fill_cog_district(district: int, slug: String) -> void:
 
 func _replace_cog_building(district: int, slug: String, block: int) -> void:
 	var plan: Dictionary = _plans.get(_key(district, slug), {})
-	var blocks: Array = plan.get("blocks", [])
 	var used := {}
-	for item in blocks:
-		if item is Dictionary and int((item as Dictionary).get("block", 0)) != block:
-			used[int((item as Dictionary).get("block", 0))] = true
-	for item in building_rows(district, slug):
+	for item: Variant in plan.get("blocks", []) + building_rows(district, slug):
 		if item is Dictionary:
 			used[int((item as Dictionary).get("block", 0))] = true
-	var picked: Dictionary = _BUILDINGS.plan_one(blocks, plan.get("tracks", []), plan.get("levels", []), used)
+	if not building_rows(district, slug).any(func(row: Variant) -> bool: return row is Dictionary and int((row as Dictionary).get("block", 0)) == block):
+		used.erase(block)
+	var picked := _draft(district, slug, used)
 	if picked.is_empty():
 		return
-	_choose_sort(district, slug, picked)
 	var rows: Array = building_rows(district, slug).duplicate()
-	var row := _cog_building_row(picked, "becoming")
+	var row := _cog_building_row(picked, "becoming", _zone_of(slug))
 	row["since"] = int(Time.get_unix_time_from_system() * 1000.0)
 	rows.append(row)
 	keep_buildings(district, slug, rows)
@@ -531,67 +778,81 @@ func _publish_buildings() -> void:
 			keep_buildings(int(the_name.substr(0, at)), the_name.substr(at + 1), rows)
 
 
-## What the Cogs make of a shop they are about to take: a Field Office, a building shared by
-## several departments, or an ordinary one. An invasion keeps every building to itself.
-func _choose_sort(district: int, slug: String, picked: Dictionary) -> void:
-	var forced := _HOLIDAYS.building_track(district)
-	if forced != "":
-		picked["track"] = forced
-		return
-	if not _HOLIDAYS.is_county(district):
-		_maybe_field_office(district, slug, picked)
-	if bool(picked.get("cogdo", false)):
-		return
-	var plan: Dictionary = _plans.get(_key(district, slug), {})
-	picked["mix"] = _BUILDINGS.shared_with(String(picked.get("track", "c")), plan.get("tracks", []), int(picked.get("floors", 1)))
-
-
-func _maybe_field_office(district: int, slug: String, picked: Dictionary) -> void:
-	# CogdoRatio 0.5 of the street's building quota. It belongs to the department of the Cog
-	# that takes the shop, and each department has a Field Office of its own.
-	# FieldOfficeNumFloors is 1 game floor; CogdoLayout adds the executive battle.
-	# A lot marked narrow has a neighbor where the office's wide front would go.
-	if bool(picked.get("narrow", false)):
-		return
-	var plan: Dictionary = _plans.get(_key(district, slug), {})
-	var target := int(plan.get("target", 0))
+## CogdoRatio 0.5 of the street's building quota. FieldOfficeNumFloors is 1 game floor, and
+## CogdoLayout adds the executive battle.
+func _office_next(district: int, slug: String) -> bool:
+	var target := int((_plans.get(_key(district, slug), {}) as Dictionary).get("target", 0))
 	if target <= 0:
-		return
-	var cogdo_target := _BUILDINGS.cogdo_quota(target)
-	var have_cogdo := 0
-	var have_suit := 0
-	for item in building_rows(district, slug):
-		if not (item is Dictionary):
-			continue
-		var row: Dictionary = item
-		var state := String(row.get("state", ""))
-		if state != "suit" and state != "becoming" and state != "clearing":
-			continue
+		return false
+	var wanted := _BUILDINGS.cogdo_quota(target)
+	var offices := 0
+	var ordinary := 0
+	for row in _holdings(district, slug):
 		if bool(row.get("cogdo", false)):
-			have_cogdo += 1
+			offices += 1
 		else:
-			have_suit += 1
-	var need_cogdo := maxi(cogdo_target - have_cogdo, 0)
-	var need_building := maxi(target - cogdo_target - have_suit, 0)
-	var total := need_cogdo + need_building
-	if total <= 0 or randi() % total >= need_cogdo:
-		return
+			ordinary += 1
+	var need_office := maxi(wanted - offices, 0)
+	var need_building := maxi(target - wanted - ordinary, 0)
+	var total := need_office + need_building
+	return total > 0 and randi() % total < need_office
+
+
+## A Field Office belongs to the department of the Cog that takes the shop. That Cog is one
+## level above the street's strongest, and its level says how many stars there can be.
+func _make_office(picked: Dictionary, levels: Array, zone: int) -> void:
+	var level := _BUILDINGS.office_level(levels)
 	picked["cogdo"] = true
 	picked["mix"] = ""
 	picked["floors"] = 2
+	picked["level"] = level
+	picked["difficulty"] = level - 1
+	picked["office_stars"] = _RULES.roll_stars(level, zone)
 
 
-func _cog_building_row(plan: Dictionary, state: String) -> Dictionary:
+func _cog_building_row(plan: Dictionary, state: String, zone: int) -> Dictionary:
+	var mix := String(plan.get("mix", ""))
 	return {
 		"block": int(plan.get("block", 0)),
 		"track": String(plan.get("track", "c")),
 		"difficulty": int(plan.get("difficulty", 0)),
-		"floors": int(plan.get("floors", 1)),
+		"floors": maxi(int(plan.get("floors", 1)), _RULES.least_floors(_RULES.departments(mix))),
 		"title": String(plan.get("title", "")),
 		"cogdo": bool(plan.get("cogdo", false)),
-		"mix": String(plan.get("mix", "")),
+		"mix": mix,
+		"office_stars": _BUILDINGS.office_stars(plan, zone),
+		"layout": int(plan.get("layout", 0)),
 		"state": state,
 	}
+
+
+## A building another player's game asks for. Only what a building can be gets through, and
+## the shop has to be one the Cogs can take. Empty when it isn't. A Cog Summons is only for
+## an ordinary building of one department.
+func clean_plan(slug: String, plan: Dictionary, summons: bool) -> Dictionary:
+	var block := int(plan.get("block", 0))
+	for item: Variant in _PLACES.free_blocks(slug, _street_file(slug).get("blocks", [])):
+		if not (item is Dictionary) or int((item as Dictionary).get("block", 0)) != block:
+			continue
+		var track := _BUILDINGS.track_named(String(plan.get("track", "")).left(1))
+		var mix := String(plan.get("mix", "")).left(_RULES.MAX_DEPTS)
+		var cogdo := not summons and bool(plan.get("cogdo", false))
+		if cogdo and not _RULES.office_fits(slug, block):
+			return {}
+		if cogdo or summons or not _BUILDINGS.is_mix(mix):
+			mix = ""
+		return {
+			"block": block,
+			"track": track if track != "" else "c",
+			"mix": mix,
+			"cogdo": cogdo,
+			"floors": 2 if cogdo else clampi(int(plan.get("floors", 1)), 1, 5),
+			"difficulty": clampi(int(plan.get("difficulty", 0)), 0, 9 if cogdo else 8),
+			"office_stars": clampi(int(plan.get("office_stars", 0)), 0, _RULES.MAX_STARS) if cogdo else 0,
+			"layout": clampi(int(plan.get("layout", 0)), 0, _RULES.LAYOUTS) if cogdo else 0,
+			"title": String((item as Dictionary).get("title", "")),
+		}
+	return {}
 
 
 func block_pos(district: int, slug: String, block: int) -> Array:
@@ -604,16 +865,9 @@ func block_pos(district: int, slug: String, block: int) -> Array:
 	return [0.0, 0.0, 0.0]
 
 
-func release_takeover(district: int, slug: String, block: int) -> void:
-	var key := _key(district, slug)
-	var pending: Array = _pending.get(key, [])
-	pending.erase(block)
-	_pending[key] = pending
-
-
 ## The cog reached the door. The shop locks, then the drop starts 4 seconds later.
 func start_takeover(district: int, slug: String, plan: Dictionary) -> void:
-	if not ToonNet.is_authority():
+	if not ToonNet.is_authority() or not _real(district):
 		return
 	var block := int(plan.get("block", 0))
 	if _PLACES.at(slug, block) != "":
@@ -622,18 +876,9 @@ func start_takeover(district: int, slug: String, plan: Dictionary) -> void:
 	for item in rows:
 		if item is Dictionary and int((item as Dictionary).get("block", 0)) == block:
 			return
-	release_takeover(district, slug, block)
-	rows.append({
-		"block": block,
-		"track": String(plan.get("track", "c")),
-		"difficulty": int(plan.get("difficulty", 0)),
-		"floors": int(plan.get("floors", 1)),
-		"title": String(plan.get("title", "")),
-		"cogdo": bool(plan.get("cogdo", false)),
-		"mix": String(plan.get("mix", "")),
-		"state": "clearing",
-		"clear_left": _CLEAR_OUT,
-	})
+	var row := _cog_building_row(plan, "clearing", _zone_of(slug))
+	row["clear_left"] = _CLEAR_OUT
+	rows.append(row)
 	keep_buildings(district, slug, rows)
 
 
@@ -698,26 +943,10 @@ func ensure_buildings(district: int, slug: String) -> void:
 	if district == 0:
 		keep_buildings(district, slug, [])
 		return
-	if has_buildings(district, slug):
-		keep_buildings(district, slug, building_rows(district, slug))
+	if not _real(district):
 		return
-	if not StreetSuits.STREETS.has(slug):
-		return
-	var sim := get_node_or_null("BuildingSim")
-	var node_name := "%d_%s" % [district, slug]
-	if sim == null or sim.get_node_or_null(node_name) != null:
-		return
-	var path := str(StreetSuits.STREETS[slug]).replace("_suits.json", "_buildings.json")
-	if not FileAccess.file_exists(path):
-		return
-	var script := load("res://scenes/streets/street_buildings.gd") as GDScript
-	var node := script.new() as Node
-	node.name = node_name
-	node.set("json_path", path)
-	node.set("street_slug", slug)
-	node.set("visuals", false)
-	node.set("district_id", district)
-	sim.add_child(node)
+	if StreetSuits.ZONE_SLUG.values().has(slug) and not _street_file(slug).is_empty():
+		prepare_buildings(district, slug, _street_file(slug))
 
 
 func _process(delta: float) -> void:
@@ -726,6 +955,7 @@ func _process(delta: float) -> void:
 	remember_state()
 	if ToonNet.latest(_PLATOON.CHANNEL).is_empty():
 		_PLATOON.share()
+	_plan_streets(delta)
 	_tick_buildings(delta)
 	if not _streets.is_empty():
 		var keys := _streets.keys()
@@ -1284,9 +1514,9 @@ func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: fl
 			break
 		var cog := _pick(record) if plan.is_empty() else _pick_planned(record, plan)
 		if cog.is_empty():
-			if not plan.is_empty():
-				release_takeover(district, slug, int(plan.get("block", 0)))
 			break
+		if not plan.is_empty():
+			settle_claim(district, plan, int(cog.get("level", 0)))
 		var job := _fresh(cog, points, route, cogs)
 		if not plan.is_empty():
 			job["takeover"] = plan
@@ -1349,11 +1579,6 @@ func _retire_dress(record: Dictionary, delta: float) -> void:
 			continue
 		if fights != null and bool(fights.call("cog_paused", int(job.get("do_id", 0)))):
 			continue
-		var take: Dictionary = job.get("takeover", {})
-		if not take.is_empty():
-			release_takeover(district, slug, int(take.get("block", 0)))
-			job["takeover"] = {}
-			job["take_stage"] = "lane"
 		job["phase"] = 2
 		job["fly"] = 0.0
 		job["ground"] = _vec_at(job, "position", Vector3.ZERO)
@@ -1543,12 +1768,7 @@ func _pick(record: Dictionary) -> Dictionary:
 	if levels.is_empty() or catalog.is_empty():
 		return {}
 	var level := int(levels[randi() % levels.size()])
-	var max_type := int(record.get("max_type", 6))
-	var low := maxi(level - 4, 1)
-	var high := mini(level, max_type)
-	if high < low:
-		high = low
-	var cog_type := randi_range(low, high)
+	var cog_type := _COG_LEVELS.pick_type(level, int(record.get("max_type", 6)))
 	var dept := StreetSuits.pick_dept(record.get("tracks", []))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= catalog.size():
@@ -1564,12 +1784,7 @@ func _pick_planned(record: Dictionary, plan: Dictionary) -> Dictionary:
 	if catalog.is_empty():
 		return {}
 	var level := int(plan.get("level", 1))
-	var max_type := int(record.get("max_type", 6))
-	var low := maxi(level - 4, 1)
-	var high := mini(level, max_type)
-	if high < low:
-		high = low
-	var cog_type := randi_range(low, high)
+	var cog_type := _COG_LEVELS.pick_type(level, int(record.get("max_type", 6)))
 	var dept := StreetSuits.dept_row(String(plan.get("track", "c")))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= catalog.size():
@@ -1746,7 +1961,6 @@ func snapshot_spawns() -> Dictionary:
 		"streets": streets,
 		"blocks": _blocks.duplicate(true),
 		"plans": _plans.duplicate(true),
-		"pending": _pending.duplicate(true),
 	}
 
 
@@ -1760,9 +1974,6 @@ func restore_spawns(saved: Dictionary) -> void:
 	var plans: Variant = saved.get("plans", {})
 	if plans is Dictionary:
 		_plans = (plans as Dictionary).duplicate(true)
-	var pending: Variant = saved.get("pending", {})
-	if pending is Dictionary:
-		_pending = (pending as Dictionary).duplicate(true)
 	_live.clear()
 	_remembered = true
 	_keep_spawns = true
@@ -1823,24 +2034,27 @@ func _load_state() -> void:
 	if streets is Dictionary:
 		for key in (streets as Dictionary).keys():
 			var raw: Variant = (streets as Dictionary)[key]
-			if raw is Dictionary:
+			if raw is Dictionary and _real(_district_of(String(key))):
 				var record := _unpack_street(raw)
 				# A save from before the shares changed still has the old ones.
 				var slug := String(record.get("slug", String(key).get_slice(":", 1)))
 				if StreetSuits.SHARES.has(slug):
 					var tuned := CogRules.spawn_for(int(StreetSuits.ZONE_SLUG.find_key(slug)))
 					record["tracks"] = tuned.get("tracks", StreetSuits.shares_of(slug, []))
+					record["levels"] = tuned.get("levels", _street_file(slug).get("levels", record.get("levels", [])))
 				_streets[String(key)] = record
 		_number_cogs()
 	var buildings: Variant = root.get("buildings", {})
 	if buildings is Dictionary:
 		for key in (buildings as Dictionary).keys():
 			var the_name := String(key)
-			if the_name.begins_with("0:"):
+			if the_name.begins_with("0:") or not _real(_district_of(the_name)):
 				continue
 			var rows: Variant = (buildings as Dictionary)[key]
 			if rows is Array:
-				_blocks[the_name] = rows
+				# Nobody is left to finish winning a building back, so its shop simply returns.
+				_blocks[the_name] = (rows as Array).filter(func(row: Variant) -> bool:
+					return row is Dictionary and String((row as Dictionary).get("state", "")) != "liberating")
 	_publish_buildings()
 
 

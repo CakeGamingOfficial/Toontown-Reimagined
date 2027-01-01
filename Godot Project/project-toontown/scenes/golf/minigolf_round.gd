@@ -620,19 +620,23 @@ func _golfer(game: Dictionary, turn: int) -> Node3D:
 	if _golfers.has(av):
 		return _golfers[av]
 	var style: ToonStyle = null
+	var effect := 0
 	if av == ToonRoster.avatar_id():
 		style = ToonRoster.selected_style()
+		effect = ToonTasks.live().effect_now()
 	else:
 		var peers: Array = game.get("peers", [])
 		if turn < peers.size():
-			var worn: Variant = ToonNet.latest("toon:%d" % int(peers[turn])).get("style", {})
+			var seen := ToonNet.latest("toon:%d" % int(peers[turn]))
+			var worn: Variant = seen.get("style", {})
+			effect = preload("res://scenes/toons/cheesy.gd").known(int(seen.get("effect", 0)))
 			if worn is Dictionary and not (worn as Dictionary).is_empty():
 				style = ToonStyle.from_dict(worn)
 	if style == null:
 		return null
 	var golfer: Node3D = _GOLFER.new()
 	add_child(golfer)
-	golfer.call("dress", style)
+	golfer.call("dress", style, effect)
 	_golfers[av] = golfer
 	return golfer
 

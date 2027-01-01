@@ -15,6 +15,7 @@ const _OK_HOVER := preload("res://assets/gui/tutorial/dialog/ChtBx_OKBtn_Rllvr.p
 const _NO_UP := preload("res://assets/toons/gui/CloseBtn_UP.png")
 const _NO_DOWN := preload("res://assets/toons/gui/CloseBtn_DN.png")
 const _NO_HOVER := preload("res://assets/toons/gui/CloseBtn_Rllvr.png")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _RATE := 1.05
 const _REACH := 2.4
 const _WAIT := 30.0
@@ -58,6 +59,12 @@ const _CREW := {
 	},
 }
 
+## The number of the planner on the right. The one on the left is one higher. Acorn Acres' two have none.
+const _NPC_IDS: Dictionary[String, int] = {
+	"toontown_central.tscn": 2016, "donalds_dock.tscn": 1012, "the_burrrgh.tscn": 3013,
+	"minnies_melodyland.tscn": 4013, "daisy_gardens.tscn": 5012, "donalds_dreamland.tscn": 9015,
+}
+
 var _group: Node
 var _actor: ToonActor
 var _origin: Node3D
@@ -85,11 +92,19 @@ static func place(host: Node) -> void:
 	var group := Node3D.new()
 	group.name = "PartyPeople"
 	host.add_child(group)
-	_stand(left, crew["left"], "PartyPersonLeft", group)
-	_stand(right, crew["right"], "PartyPersonRight", group)
+	var file := host.scene_file_path.get_file()
+	_stand(left, crew["left"], "PartyPersonLeft", group, look_key(file, "left"))
+	_stand(right, crew["right"], "PartyPersonRight", group, look_key(file, "right"))
 
 
-static func _stand(origin: Node3D, row: Array, body_name: String, group: Node) -> void:
+## Who stands on this side, for npc_looks.gd.
+static func look_key(file: String, side: String) -> String:
+	if _NPC_IDS.has(file):
+		return str(_NPC_IDS[file] + (1 if side == "left" else 0))
+	return "planner.%s.%s" % [file.get_basename(), side]
+
+
+static func _stand(origin: Node3D, row: Array, body_name: String, group: Node, key: String) -> void:
 	if origin == null or row.is_empty():
 		return
 	var body := (load("res://scenes/playgrounds/party_people.gd") as GDScript).new() as StaticBody3D
@@ -101,7 +116,7 @@ static func _stand(origin: Node3D, row: Array, body_name: String, group: Node) -
 	var actor := ToonActor.new()
 	actor.name = String(row[0])
 	body.add_child(actor)
-	actor.show_style(_style(row))
+	_NPC_LOOKS.show(actor, _style(row), key)
 	_face(actor, origin)
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6

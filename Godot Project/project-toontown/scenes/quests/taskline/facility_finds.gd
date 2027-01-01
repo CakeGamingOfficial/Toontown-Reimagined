@@ -121,7 +121,7 @@ func _refresh() -> void:
 	var wanted: Dictionary = {}
 	for job in _tasks.open_parts(["find"]):
 		var part: Dictionary = job["part"]
-		if not _PARTS.place_ok(int(part["zone"]), _place):
+		if not _PARTS.counts_in(part, _place):
 			continue
 		var out := 0
 		for name_of: String in _things:

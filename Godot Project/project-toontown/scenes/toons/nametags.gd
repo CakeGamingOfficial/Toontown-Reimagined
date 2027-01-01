@@ -30,6 +30,9 @@ signal friend_clicked(actor: Node3D)
 signal toon_clicked(actor: Node3D)
 
 static var picking_friends := false
+## The Toons in this Toon's battle while they pick their gags. Somebody who only walks through is
+## in the way then, so clicks go past their name.
+static var fighters: Array = []
 ## Part of the view, from the top, that a Cog's balloon keeps out of. The name
 ## of its attack is written there.
 static var kept_clear := 0.0
@@ -326,6 +329,8 @@ func place() -> void:
 		var now := actor.global_transform.basis.get_scale().y
 		if born > 0.05 and now > 0.001:
 			lift *= now / born
+		if actor is ToonActor:
+			lift = (actor as ToonActor).effect_lift(lift)
 		if actor.has_method("head_top"):
 			lift = maxf(lift, float(actor.call("head_top")) + 0.6)
 		# A boss whose defeat takes him up off the floor takes his words along.
@@ -466,11 +471,18 @@ func click_toon(actor: Node3D) -> void:
 		toon_clicked.emit(actor)
 
 
+static func walks_by(actor: Variant) -> bool:
+	return not fighters.is_empty() and not picking_friends and not actor in fighters
+
+
 func _arm_friend(item: Dictionary, panel: Control) -> void:
 	var kind := String(item.get("kind", ""))
 	if kind != "player" and kind != "toon":
 		return
 	# Another toon's nametag opens ToonAvatarPanel. Pick-a-friend still wins.
+	if kind == "toon" and walks_by(item.get("actor")):
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
 	if kind == "toon" and not picking_friends:
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -591,7 +603,11 @@ func _lift(actor: Node3D) -> float:
 		var scale := actor.global_transform.basis.get_scale().y
 		if scale < 0.05:
 			scale = 1.0
-		return head.global_position.y - actor.global_position.y + 0.96 * scale
+		var neck := head.global_position.y - actor.global_position.y
+		if actor is ToonActor:
+			# place() adds what a cheesy effect does, so it starts from the plain height.
+			neck = (actor as ToonActor).effect_unlift(neck)
+		return neck + 0.96 * scale
 	var top := -1.0
 	for node in actor.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D

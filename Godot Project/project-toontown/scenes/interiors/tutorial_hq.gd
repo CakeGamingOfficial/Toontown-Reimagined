@@ -11,6 +11,7 @@ const _BOARD := preload("res://scenes/interiors/platoon_board.gd")
 const INTERIOR_PATH := "res://assets/interiors/hq/hq_interior.glb"
 const COLLISION_PATH := "res://assets/interiors/hq/collision.json"
 const _MOTION := preload("res://scenes/interiors/door_motion.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const OPEN_SFX := "res://assets/interiors/hq/Door_Open_1.ogg"
 const CLOSE_SFX := "res://assets/interiors/hq/Door_Close_1.ogg"
 const ROOM_SHIFT := Vector3(0.0, 0.0, 240.0)
@@ -483,7 +484,7 @@ func _spawn_harry() -> void:
 	_harry.name = "HQ Harry"
 	_room.add_child(_harry)
 	_harry.position = HARRY_SPOT
-	_harry.show_style(style)
+	_NPC_LOOKS.show(_harry, style, "tutorial.harry")
 	_harry.follows_ground = true
 	_harry.visible = false
 	if _host.has_method("face_actor"):

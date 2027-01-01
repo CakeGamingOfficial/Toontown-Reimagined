@@ -9,11 +9,10 @@ extends Node
 const _COURT := "res://scenes/cog_hq/sellbot_courtyard.tscn"
 const _LOBBY := "res://scenes/cog_hq/sellbot_lobby.tscn"
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
-const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
 const _OPEN_SFX := "res://assets/cog_hq/audio/CHQ_door_open.ogg"
 const _CLOSE_SFX := "res://assets/cog_hq/audio/CHQ_door_close.ogg"
 const _REACH := 2.4
-const _SELLBOT := 3
+const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
 const _LOCKED := "You'll get caught going in there as a Toon! You need to complete your Sellbot Disguise first!\n\nBuild your Sellbot Disguise out of parts from the Factory."
 
 static var trip := ""
@@ -152,7 +151,7 @@ func _physics_process(_delta: float) -> void:
 			BoardingParty.warn_leave()
 			_told = true
 		return
-	if _dests[pick] == _LOBBY and not _DISGUISE.suit_complete(_SELLBOT):
+	if _WORN_SUIT.kept_out(_dests[pick]) != "":
 		if not _told and toon.has_method("show_popup"):
 			toon.call("show_popup", _LOCKED)
 			_told = true
@@ -360,6 +359,10 @@ func play_exit(toon: Node) -> void:
 		goal.y = _floor_y(origin, goal, start.y, feet)
 		feet.global_position = start
 	var facing := rad_to_deg(atan2(-into.x, -into.z))
+	# The courtyard's Cogs use these doors too, so the Toon ends up beside their way.
+	if feet is CollisionObject3D:
+		var skip: Array[RID] = [(feet as CollisionObject3D).get_rid()]
+		goal = preload("res://scenes/streets/safe_spot.gd").beside(get_parent() as Node3D, goal, facing, skip)
 	if cover != null and is_instance_valid(cover):
 		var fade := create_tween()
 		fade.tween_property(cover, "color:a", 0.0, 0.2)

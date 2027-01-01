@@ -5,6 +5,7 @@ extends "res://scenes/cog_hq/course_game.gd"
 ## the toon across the field. Everyone in the group sees the same moles, since the clock
 ## and the shuffle are shared, and stomps count for the whole group.
 
+const _SAFE_SPOT := preload("res://scenes/streets/safe_spot.gd")
 const _SIZE := 0.75
 const _LOW := -2.5
 ## How near counts as touching: a red mole needs a real stomp, a brown one does not.
@@ -228,9 +229,14 @@ func _move_moles(clock: float, here: Vector3) -> void:
 ## A brown mole sends the toon spinning up into the air, down onto some other hill square.
 func _throw(here: Vector3, clock: float) -> void:
 	var goal := here
-	for _try: int in 12:
+	var space := get_world_3d().direct_space_state
+	for _try: int in 24:
 		var hill := randi() % _hills.size()
-		goal = _hills[hill].global_position + global_basis * Vector3(_gap.x * 0.5, 0.0, _gap.y * 0.5)
+		var next := _hills[hill].global_position + global_basis * Vector3(_gap.x * 0.5, 0.0, _gap.y * 0.5)
+		next.y = here.y
+		if _SAFE_SPOT.touches(space, next) or _SAFE_SPOT.floor_at(space, next) == Vector3.INF:
+			continue
+		goal = next
 		var safe := goal.distance_to(here) > 12.0
 		for pop: Dictionary in _pops:
 			if not bool(pop["red"]) and _hills[int(pop["hill"])].global_position.distance_to(goal) < 4.0 and absf(float(pop["at"]) - clock) < 6.0:

@@ -7,6 +7,11 @@ class_name RemoteToons
 ## them, and a battle call uses the published look. Poses arrive about five times a second, the old smooth-node
 ## broadcast, and this fills in the frames between them.
 
+const _WORN_HEAD := preload("res://scenes/cogs/worn_head.gd")
+const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
+const _CHEESY := preload("res://scenes/toons/cheesy.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
+const _LOAD_AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _PERIOD := 0.2
 ## Render one broadcast behind the newest pose, between the two snapshots
 ## that bracket that time. Chasing the latest packet is what rubber-bands.
@@ -47,6 +52,9 @@ const _IN_OPEN := 0.3
 const _IN_HOLD := 0.6
 const _JUMP_FROM := 0.45
 
+## The Cog suit this player has on in a boss lobby, as [department, rank, level]. playground_toon.gd
+## sets it.
+var worn_suit: Array = []
 var _world: Node
 var _body: Node3D
 var _actor: ToonActor
@@ -72,6 +80,7 @@ var _fishing := false
 var _fish_pose := -1.0
 var _fish_rod := 0
 var _sent_gm := -1
+var _sent_effect := 0
 var _meter: LaffMeter
 var _puppets: Dictionary = {}
 var _pins: Dictionary = {}
@@ -207,6 +216,8 @@ func _process(delta: float) -> void:
 	# setGM is broadcast with the toon. Send the new icon on this frame.
 	if MagicWords.gm_type() != _sent_gm:
 		_wait = 0.0
+	if _actor != null and is_instance_valid(_actor) and _actor.effect() != _sent_effect:
+		_wait = 0.0
 	# A teleport, the shticker book, or an emote replaces the walk the moment it starts.
 	var posed := ""
 	if _actor != null and is_instance_valid(_actor) and not _arrival:
@@ -222,6 +233,8 @@ func _process(delta: float) -> void:
 			_place = _place_of(_world)
 		_send()
 	_move_puppets(delta)
+	if _WORN_SUIT.lobby(_place) != "":
+		_dress_puppets(delta)
 
 
 func _send() -> void:
@@ -235,6 +248,7 @@ func _send() -> void:
 	var gm := MagicWords.gm_type()
 	var laff := _laff()
 	_sent_gm = gm
+	_sent_effect = _actor.effect()
 	_actor.set_meta("av", av)
 	_actor.set_meta("gm", gm)
 	var pet_dna: Array = []
@@ -331,6 +345,8 @@ func _send() -> void:
 			DisguisePage.promotions(4),
 		],
 		"ghost": MagicWords.ghosting(),
+		# What shows, so nobody else has to know where effects are off or when they end.
+		"effect": _sent_effect,
 		"asleep": _actor.asleep(),
 		"away": _AWAY.away(),
 		"instant_kill": MagicWords.instant_kill(),
@@ -355,6 +371,8 @@ func _send() -> void:
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
 		"suit_ready": DisguisePage.suit_complete(3),
 		"proto_suit": _protobot_suit(),
+		"cog_head": DisguisePage.cog_head(),
+		"worn_suit": worn_suit,
 		"exp": _experience(),
 	})
 
@@ -449,11 +467,18 @@ func _apply(channel: String) -> void:
 		if actor != null:
 			puppet["actor"] = actor
 	var style_key := _style_key(state.get("style", {})) + "|" + _worn_key(state.get("accessories", {}))
-	if actor == null or not is_instance_valid(actor):
+	var glove_key := _glove_key(state.get("style", {}))
+	var fresh := actor == null or not is_instance_valid(actor)
+	if fresh:
 		if _await_spawn(peer, puppet):
 			puppet["pending"] = state
 			if int(puppet.get("pending_at", 0)) == 0:
 				puppet["pending_at"] = Time.get_ticks_msec()
+				# The wait is long enough to read their gloves in the background.
+				var look: Variant = state.get("style", {})
+				if look is Dictionary:
+					for path in _GLOVE_BOOK.files(str((look as Dictionary).get("glove", ""))):
+						_LOAD_AHEAD.ask(path)
 			_puppets[peer] = puppet
 			return
 		actor = _create(state)
@@ -467,12 +492,21 @@ func _apply(channel: String) -> void:
 			tag = _tags.add(actor, String(state.get("name", ToonActor.name_of(actor))), "toon")
 		var kept_pet = puppet.get("pet")
 		var kept_key := String(puppet.get("pet_key", ""))
-		puppet = {"actor": actor, "tag": tag, "style": style_key, "pet": kept_pet, "pet_key": kept_key}
+		puppet = {"actor": actor, "tag": tag, "style": style_key, "gloves": glove_key, "pet": kept_pet, "pet_key": kept_key}
 	elif String(puppet.get("style", "")) != style_key:
 		var the_dressed := ToonStyle.from_dict(state.get("style", {}))
+		# The new body needs its own head back. The suit goes on again right after.
+		_undress(puppet)
 		actor.show_style(the_dressed)
 		_wear(actor, state)
 		puppet["style"] = style_key
+		puppet["gloves"] = glove_key
+	elif String(puppet.get("gloves", "")) != glove_key:
+		# Only the paint is new, so the body and what it is doing stay.
+		actor.change_gloves(ToonStyle.from_dict(state.get("style", {})))
+		puppet["gloves"] = glove_key
+	# Somebody who walks into view already has theirs on.
+	actor.set_effect(_CHEESY.known(int(state.get("effect", 0))), not fresh and actor.visible)
 	var target := Vector3(float(state.get("x", 0.0)), float(state.get("y", 0.0)), float(state.get("z", 0.0)))
 	# ~run covers more than a normal step between broadcasts. Snapping that
 	# gap plants the toon on each packet, so the walk never reads. Only a
@@ -496,6 +530,8 @@ func _apply(channel: String) -> void:
 	puppet["pose"] = float(state.get("pose", -1.0))
 	puppet["rod"] = int(state.get("rod", 0))
 	puppet["seen"] = true
+	puppet["worn_suit"] = state.get("worn_suit", [])
+	puppet["cog_head"] = bool(state.get("cog_head", false))
 	var swung := int(state.get("door_stamp", 0))
 	if swung > 0 and swung != int(puppet.get("door_stamp", 0)):
 		puppet["door_stamp"] = swung
@@ -873,6 +909,62 @@ func _move_puppets(delta: float) -> void:
 			actor.set_locomotion(0.0, false, false, delta)
 
 
+## Everybody in a boss lobby is in a Cog suit. Each player's own game says which one.
+func _dress_puppets(delta: float) -> void:
+	for peer: int in _puppets:
+		var puppet: Dictionary = _puppets[peer]
+		var actor := _actor_in(puppet)
+		var told: Variant = puppet.get("worn_suit", [])
+		var anim := String(puppet.get("anim", ""))
+		var wanted: Array = told if told is Array and (told as Array).size() == 3 else []
+		# A Toon jumps into the hole as themselves.
+		if actor == null or anim == "teleport" or anim == "arrival" or bool(puppet.get("departing", false)):
+			wanted = []
+		if wanted != puppet.get("suit_on", []):
+			_undress(puppet)
+			if not wanted.is_empty():
+				_dress(puppet, actor, wanted)
+		var suit: Variant = puppet.get("suit")
+		if actor == null or not is_instance_valid(suit):
+			continue
+		var worn := suit as StreetCog
+		worn.visible = actor.visible
+		if not worn.visible:
+			continue
+		var cog := bool(puppet.get("cog_head", false))
+		if cog != bool(puppet.get("cog_on", false)):
+			puppet["cog_on"] = cog
+			_WORN_HEAD.wear(worn, cog)
+		worn.global_position = actor.global_position
+		worn.rotation = Vector3(0.0, deg_to_rad(facing(actor)), 0.0)
+		worn.play_step(anim in ["walk", "run", "reverse", "turn"], delta)
+
+
+func _dress(puppet: Dictionary, actor: ToonActor, wanted: Array) -> void:
+	puppet["suit_on"] = wanted.duplicate()
+	var spec := _WORN_SUIT.spec(str(wanted[0]), int(wanted[1]), int(wanted[2]))
+	if spec.is_empty():
+		return
+	var suit := _WORN_SUIT.put_on(actor.get_parent(), actor, spec)
+	if suit == null:
+		return
+	puppet["suit"] = suit
+	puppet["cog_on"] = false
+	if _tags != null:
+		_tags.dress_suit(actor, _WORN_SUIT.card(actor, spec), float(spec["height"]) + 1.3, suit.find_child("joint_head", true, false) as Node3D)
+
+
+func _undress(puppet: Dictionary) -> void:
+	var suit: Variant = puppet.get("suit")
+	var actor := _actor_in(puppet)
+	if is_instance_valid(suit):
+		_WORN_SUIT.take_off(suit as Node3D, actor)
+		if _tags != null and actor != null:
+			_tags.undress_suit(actor)
+	puppet["suit"] = null
+	puppet["suit_on"] = []
+
+
 func _held_clip(anim: String) -> bool:
 	return anim != "neutral" and anim != "walk" and anim != "run" and anim != "reverse" and anim != "turn" and anim != "jump" and anim != "sad-walk" and anim != "sad-neutral" and anim != "sit" and anim != "sit-start"
 
@@ -1216,6 +1308,7 @@ func _drop(peer: int) -> void:
 	if _tags != null and actor != null and is_instance_valid(actor):
 		_tags.release(actor)
 	_drop_pole(puppet)
+	_undress(puppet)
 	if actor != null and is_instance_valid(actor):
 		actor.queue_free()
 	_free_pet(puppet)
@@ -1427,6 +1520,17 @@ func _style_key(value: Variant) -> String:
 		data.get("bot_tex", 0), data.get("bot_color", 0), data.get("top_map", ""),
 		data.get("sleeve_map", ""), data.get("bottom_map", ""), data.get("first_name", ""),
 		data.get("last_name", ""),
+	]
+
+
+## Gloves are apart from the rest of the look, because they go on without building the Toon again.
+func _glove_key(value: Variant) -> String:
+	if not (value is Dictionary):
+		return ""
+	var data: Dictionary = value
+	return "%s|%s|%s|%s|%s" % [
+		data.get("glove", ""), data.get("glove_color", 0), data.get("glove_hex", ""),
+		data.get("glove_trim", 0), data.get("glove_trim_hex", ""),
 	]
 
 

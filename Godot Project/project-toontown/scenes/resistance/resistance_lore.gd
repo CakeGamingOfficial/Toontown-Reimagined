@@ -2,7 +2,8 @@ extends RefCounted
 
 ## What the Toon Resistance says when a toon walks up. The leaders say hello and
 ## explain their outpost. One Ranger at each tells stories about the Resistance,
-## and the other talks about that Cog HQ. Every talk is a list of pages, and each
+## and the other talks about that Cog HQ. A third one sells things for Sprockets, and
+## what they say is in SHOP_TALK. Every talk is a list of pages, and each
 ## visit gives the next talk, then starts over so nobody misses one.
 ##
 ## Nothing here gives away who the Cogs answer to. That is for the HQ tasklines.
@@ -10,7 +11,7 @@ extends RefCounted
 const TALKS: Dictionary = {
 	"Lord Lowden Clear": [
 		["AHEM! Is this thing on?", "Lord Lowden Clear, of the Toon Resistance! I am never quiet, and I am always clear.", "We have an outpost at every Cog Headquarters now. Look for the pie on the gold star."],
-		["Five outposts, five leaders, ten Rangers, and one very large megaphone.", "The megaphone is mine.", "If a Cog HQ ever gets too much for you, find our outpost and catch your breath."],
+		["Five outposts, five leaders, fifteen Rangers, and one very large megaphone.", "The megaphone is mine.", "If a Cog HQ ever gets too much for you, find our outpost and catch your breath."],
 		["People ask me, \"Lord Lowden, must you shout?\"", "I tell them, \"PARDON?\"", "Say hello to Noah, Loosie, Justin, Birdie and Tess for me. They can probably hear me from here."],
 	],
 	"Noah Sale": [
@@ -167,6 +168,216 @@ const _NEWS: Dictionary = {
 		["Lord Lowden whispered \"thank you\". I had my needle ready.", "It went off the page, out of the window and into the lake. But it was true!"],
 	]],
 }
+## What the five Rangers with a Sprocket stall say. first_visit is read in order, once for each Toon.
+## The others are taken in turn: greeting as the shop opens, browsing, bought and short while it is
+## open, goodbye as it closes, and idle to somebody who is only standing around.
+const SHOP_TALK: Dictionary = {
+	"Marge Inn": {
+		"first_visit": [
+			"You're new! I'm Marge Inn, and this is my shop. It used to be the back half of a used car.",
+			"I don't take jellybeans. I take Sprockets, the shiny brass wheels that keep a Field Office running.",
+			"Beat a Field Office and every Toon who wins gets some. The more stars it has, the more you get.",
+			"Then bring them to me. They buy things you won't find in any catalog!",
+		],
+		"greeting": [
+			"Welcome, welcome! Marge Inn. No pushy sales here. The Cogs do enough of that.",
+			"Come on in! Well, come on up to the trunk. It's a very roomy trunk.",
+			"Hello, honey! Everything here was a Cog's, and now it's a bargain.",
+			"Step right up! Low prices, high hair. That's the Marge Inn promise.",
+		],
+		"browsing": [
+			"Take your time. The clock in this car hasn't worked in years.",
+			"Go ahead, kick the tires. There are only two, so take turns.",
+			"Looking is free. I checked with the boss. I'm the boss.",
+			"That sales trophy is for Seller of the Month. I'd like to thank the Cog who dropped it.",
+		],
+		"bought": [
+			"Sold! Oh, I do love saying that when a Cog can't.",
+			"Good eye! It drives like a dream. It doesn't drive at all, but I had a nice dream about it.",
+			"All yours, honey! No fees, no forms, and no phone calls at dinner.",
+		],
+		"short": [
+			"You're a few Sprockets shy, honey. A Field Office will fix that.",
+			"Not quite enough. I'd haggle, but there's no margin left. I'm the only Marge Inn here.",
+			"Short on Sprockets? Save your spot, save a shopkeeper, and come right back.",
+		],
+		"goodbye": [
+			"Bye now, honey! Drive safely. Or walk safely. I only have half a car.",
+			"Come back soon! And if a Sellbot calls, you're not home.",
+			"Toodle-oo! Mind the bumper on your way out.",
+		],
+		"idle": [
+			"I keep my spare change in my hair. I also keep a sandwich in there. Somewhere.",
+			"A Glad Hander wanted to buy my car. I told him the front half was extra.",
+			"Noah still says \"No sale!\" every time I say good morning.",
+			"This car had one careful owner. Then it had a Mover & Shaker.",
+		],
+	},
+	"Robin Banks": {
+		"first_visit": [
+			"A new face! I'm Robin Banks. I have never robbed one. People always ask.",
+			"This shop runs on Sprockets. They're brass wheels, and they come out of Field Offices.",
+			"Win at a Field Office and you all get your full share. Nobody has to split it, and more stars pay more.",
+			"The Cashbots think everything should be locked up. I think it should be in your house!",
+		],
+		"greeting": [
+			"Robin Banks. That's my name, not my job!",
+			"Psst! Over here! It's all right, the safe is ours. We found it on its back.",
+			"Hello! Don't mind the mask. It brings out my eyes.",
+			"You've come to the right safe! Mind the bird. The bird is management.",
+		],
+		"browsing": [
+			"Look all you like. I'll be as quiet as a cat. I've had practice.",
+			"The Cashbots locked all this up for years. I say it's nicer out here with you.",
+			"The piggy bank is on your side. It only ever eats coins.",
+			"Take a peek! Nobody has to crack anything. The door is already open.",
+		],
+		"bought": [
+			"It's a steal! No, wait, you paid. It's a purchase!",
+			"Paid in full! That's how you do it. The bird is very proud of you.",
+			"Safe and sound, and all yours. It isn't in the safe anymore, but it still sounds good.",
+		],
+		"short": [
+			"Your pockets are a little light. Mine too. Try a Field Office.",
+			"Not enough Sprockets yet. No, you can't borrow the bird.",
+			"Almost! Beat another Field Office, and this will be right here. It's in a safe place.",
+		],
+		"goodbye": [
+			"Off you go! Walk casually. Look casual. Perfect.",
+			"See you next time! If anybody asks, I was right here all day. I really was.",
+			"Bye! The bird says bye too. It's mostly chirping.",
+		],
+		"idle": [
+			"I tried hiding behind a coin once. It was a big coin. They still saw the bird.",
+			"It took me nine hours to open this safe. Then I found the handle.",
+			"They're called sneakers, so I thought they would help. They squeak.",
+			"Loosie jingles, and I tiptoe. Together we make about the right amount of noise.",
+		],
+	},
+	"Barry Stir": {
+		"first_visit": [
+			"Let the record show that we have a new customer! I'm Barry Stir.",
+			"Exhibit A: a Sprocket. It's a brass wheel from inside a Field Office, and it's the only thing I accept.",
+			"Exhibit B: you! Beat a Field Office and every Toon who wins gets Sprockets. More stars, more Sprockets.",
+			"Bring them here and trade them in. I rest my case. I also rest my feet. It's a long day in a witness stand.",
+		],
+		"greeting": [
+			"All rise for the customer! Barry Stir, at your service.",
+			"Order, order! No, really. What would you like to order?",
+			"Welcome to the stand! Do you promise to browse, the whole browse, and nothing but the browse?",
+			"Hello! You look like somebody with excellent judgment.",
+		],
+		"browsing": [
+			"Take all the time you need. Lawbots take years.",
+			"Please inspect the evidence. It's all for sale.",
+			"I could make a case for that one. I could make a case for all of them.",
+			"No pressure. The jury is still out. They went to get pie.",
+		],
+		"bought": [
+			"I find that purchase... delightful! Case closed!",
+			"Sold! *bonk* I love this gavel.",
+			"The verdict is in, and you have wonderful taste.",
+		],
+		"short": [
+			"I must object! You don't have enough Sprockets. A Field Office can settle that.",
+			"Not enough Sprockets, I'm afraid. We'll take a short recess while you win some more.",
+			"The scale says you're a little light. Try again after your next Field Office.",
+		],
+		"goodbye": [
+			"Court is adjourned! Mind the step.",
+			"You are free to go! You always were. I just like saying it.",
+			"Goodbye! And remember, you have the right to remain silly.",
+		],
+		"idle": [
+			"People ask if this is a wig. It's wool, and it's mine. I have the paperwork.",
+			"I wore oven mitts to court once. It was a hot topic.",
+			"I like to stir the pot. That's the family motto, and also how you make soup.",
+			"A Legal Eagle told me to speak only when spoken to. So I baa'd.",
+		],
+	},
+	"Ty Kuhn": {
+		"first_visit": [
+			"You haven't met me? I'm Ty Kuhn! I run the biggest shop in this cup.",
+			"My business runs on Sprockets, the brass wheels inside every Field Office. No Sprockets, no office!",
+			"So go and beat one. Every Toon who wins gets paid in full, and more stars means more Sprockets.",
+			"Then spend them right here. That's called economics. I looked it up on the way to work.",
+		],
+		"greeting": [
+			"Ty Kuhn, big business! Well, it's a small business. In a big cup.",
+			"Welcome to my empire! It goes from here to about there.",
+			"Ah, a customer! My people will talk to your people. My people is me.",
+			"Come in, come in! This is the finest cup I've ever worked in. It's also the only one.",
+		],
+		"browsing": [
+			"Only the finest! I found it all myself.",
+			"Take a good look. I built this shop from the ground up. Then I fell in the cup.",
+			"The cheese wheel is very popular. Please don't roll it. The last Toon rolled it.",
+			"I'd show you to my office, but you're standing in it.",
+		],
+		"bought": [
+			"A pleasure doing business! I've always wanted to say that and mean it.",
+			"Splendid! At this rate I can buy a second chair.",
+			"Hole in one! That's the most I know about golf.",
+		],
+		"short": [
+			"You need a few more Sprockets. Even I started small. I'm still small.",
+			"Not quite enough! I'd give you a loan, but that's a Cashbot thing.",
+			"Come back with more Sprockets. The Field Offices are full of them, and the Cogs never share.",
+		],
+		"goodbye": [
+			"Good day to you! I have a meeting. It's with lunch.",
+			"Farewell! Tell your friends. Tell your friends to tell their friends.",
+			"Off so soon? I'll put you down as a very important customer. That's all of them.",
+		],
+		"idle": [
+			"I bought the crown so people would ask about it. Go on. Ask.",
+			"They call these shoes loafers. They're the only loafers in this company.",
+			"A Big Cheese offered me a corner office. I'm in a round cup. What would I do with a corner?",
+			"I'm at the top of the ladder! It's a short ladder. I use it for the awning.",
+		],
+	},
+	"Patton Pending": {
+		"first_visit": [
+			"A new recruit! I'm Patton Pending. I have a hundred inventions, and they're all almost official.",
+			"Every one of them needs Sprockets. They're the brass wheels that make a Field Office go around.",
+			"Beat a Field Office and every Toon who wins gets Sprockets. The more stars it has, the more there are.",
+			"Bring me the wheels, and I'll swap you for something clever. That's the whole plan. It fits on a napkin!",
+		],
+		"greeting": [
+			"Attention, inventors! Patton Pending, reporting for doodling!",
+			"At ease! Come and see what's on the drawing board. Some of it is still only a drawing.",
+			"Hello! You're just in time. I'm always just in time. I invented a clock that waits for me.",
+			"Welcome to the tent! Careful, that corner isn't finished.",
+		],
+		"browsing": [
+			"Everything here has been tested. Some of it passed.",
+			"The button is labeled \"Wrong\", so you know what you're getting.",
+			"Look closely! These glasses let me see plans in 3-D. I see you in 3-D too. Very well made!",
+			"If anything floats away, that's the gravity coil. Just wait underneath.",
+		],
+		"bought": [
+			"Mission accomplished! It's yours, and most of it is attached.",
+			"An excellent choice! I'll mark that down as a successful experiment.",
+			"Hooray! That's one less thing for me to trip over.",
+		],
+		"short": [
+			"Back to the drawing board! You need a few more Sprockets.",
+			"Not enough Sprockets. I tried to invent more, but I only got a very round waffle.",
+			"Here's the plan. Step one, beat a Field Office. Step two, come back. I drew arrows.",
+		],
+		"goodbye": [
+			"Dismissed! With honors! And with snacks, if you see any.",
+			"Goodbye! If you hear a bang, that was on purpose.",
+			"Until next time! I'll have it finished by then. I say that every time.",
+		],
+		"idle": [
+			"People say I look like a general. In general, I look like a duck.",
+			"I once drew a door on this tent. I've walked into it twice.",
+			"Measure twice, cut once. Or cut twice and call it two inventions.",
+			"Tess builds things that work the wrong way. I build things that might. We share a fire bucket.",
+		],
+	},
+}
 ## How many new talks each of them had the last time.
 static var _knew: Dictionary = {}
 ## Which talk each of them gives next. It lasts until the game is closed.
@@ -180,6 +391,23 @@ static func next_talk(who: String) -> PackedStringArray:
 	var at := int(_next.get(who, 0)) % talks.size()
 	_next[who] = at + 1
 	return PackedStringArray(talks[at] as Array)
+
+
+## One line from a Ranger with a stall. The first is picked at random, and then they take turns, so
+## nobody hears the same one twice in a row.
+static func shop_line(who: String, kind: String) -> String:
+	var lines: Array = (SHOP_TALK.get(who, {}) as Dictionary).get(kind, [])
+	if lines.is_empty():
+		return ""
+	var turn := who + "." + kind
+	var at := int(_next.get(turn, randi() % lines.size())) % lines.size()
+	_next[turn] = at + 1
+	return String(lines[at])
+
+
+## All the pages for a Toon this Ranger hasn't met.
+static func first_visit(who: String) -> PackedStringArray:
+	return PackedStringArray((SHOP_TALK.get(who, {}) as Dictionary).get("first_visit", []) as Array)
 
 
 static func _news(who: String) -> Array:

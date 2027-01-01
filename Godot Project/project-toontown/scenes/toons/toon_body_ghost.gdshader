@@ -1,11 +1,16 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, specular_disabled, ambient_light_disabled;
+render_mode unshaded, cull_back, specular_disabled, ambient_light_disabled;
 
 // Same fill as toon_body.gdshader, drawn in the transparent pass so the local
 // player can see through their own ghost. Other cameras never get this mesh.
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform float use_albedo_texture = 0.0;
+// Leaves out what is clearer than this in the picture, like the lenses of glasses. 0 is off.
+uniform float clear_parts = 0.0;
+// A cheesy effect that colors the Toon. Its alpha is how much of this color replaces the
+// Toon's own, so 0 is the everyday look. The pictures always stay.
+uniform vec4 effect_tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float shell = 0.0;
 uniform float hole_clip = 0.0;
 uniform float hole_floor = 0.0;
@@ -17,6 +22,8 @@ uniform float pose_blend = 0.0;
 uniform sampler2D fade_from : filter_nearest, repeat_disable;
 uniform float fade_blend = 0.0;
 varying vec3 hole_world;
+
+#include "res://scenes/toons/glove_paint.gdshaderinc"
 
 void vertex() {
 	vec3 pos = VERTEX;
@@ -38,12 +45,18 @@ void fragment() {
 	if (hole_clip > 0.5 && hole_world.y < hole_floor) {
 		discard;
 	}
-	vec3 color = albedo_color.rgb;
-	if (use_albedo_texture > 0.5) {
-		color *= texture(albedo_texture, UV).rgb;
-	}
 	// No lamps, like the original. The soft shading is painted on the pictures.
-	color *= COLOR.rgb;
+	vec3 color = mix(albedo_color.rgb * COLOR.rgb, effect_tint.rgb, effect_tint.a);
+	if (use_albedo_texture > 0.5) {
+		vec4 paint = texture(albedo_texture, UV);
+		if (clear_parts > 0.0 && paint.a < clear_parts) {
+			discard;
+		}
+		color *= paint.rgb;
+	}
+	if (glove > 0.5) {
+		color = glove_fill(texture(albedo_texture, UV).rgb, albedo_color.rgb, effect_tint, UV, VERTEX, normalize(NORMAL), VIEW);
+	}
 	ALBEDO = color;
 	ALPHA = ghost_alpha;
 }

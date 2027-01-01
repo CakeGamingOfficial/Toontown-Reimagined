@@ -61,7 +61,8 @@ static func beans_waiting() -> int:
 	var sum := 0
 	for prize: Dictionary in _prizes:
 		sum += int(prize.get("beans", 0))
-	return sum
+	# A boost pays more when they are collected.
+	return _BEANS.boosted(sum)
 
 
 static func level() -> int:
@@ -199,7 +200,6 @@ static func receive(msg: Dictionary) -> String:
 				return "The guild bank could not take your jellybeans, so you have them back."
 			return "Thank you! You gave %d jellybeans to your guild." % int(msg["kept"])
 		"paid":
-			var beans := int(msg.get("beans", 0))
-			_BEANS.add_beans(beans)
+			var beans := _BEANS.earn(int(msg.get("beans", 0)))
 			return "You collected %d jellybeans from your guild!" % beans
 	return ""

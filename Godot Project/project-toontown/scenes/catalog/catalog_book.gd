@@ -27,15 +27,17 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GIFTS := preload("res://scenes/gifts/gift_book.gd")
 const _FRIENDS := preload("res://scenes/gifts/gift_friends.gd")
 const _EDITS := preload("res://scenes/catalog/catalog_edits.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
 const RODS: PackedStringArray = ["Twig Rod", "Bamboo Rod", "Hardwood Rod", "Steel Rod", "Gold Rod"]
 const _ROD_PRICES: Array[int] = [0, 400, 800, 1200, 2000]
 const _ON_PAGE := 8
 ## Each tab, its color, and the kinds of things under it. The first one has everything
-## that changes from week to week.
+## that changes from week to week, so of the gloves only the weekly ones are in it.
 const _TABS: Array[Array] = [
-	["New This Week", LOOK.RED, ["clothing", "accessory", "furniture", "window", "wallpaper", "flooring", "moulding", "wainscoting", "phrase", "emote", "nametag", "pole", "trick"]],
+	["New This Week", LOOK.RED, ["clothing", "accessory", _GLOVE_BOOK.KIND, "furniture", "window", "wallpaper", "flooring", "moulding", "wainscoting", "phrase", "emote", "nametag", "pole", "trick"]],
 	["Clothes", LOOK.PINK, ["clothing"]],
 	["Accessories", LOOK.PURPLE, ["accessory"]],
+	["Gloves", Color(0.93, 0.68, 0.12), [_GLOVE_BOOK.KIND]],
 	["Furniture", LOOK.ORANGE, ["furniture", "window"]],
 	["Walls & Floors", LOOK.TEAL, ["wallpaper", "flooring", "moulding", "wainscoting"]],
 	["Chat & Names", LOOK.BLUE, ["phrase", "emote", "nametag"]],
@@ -43,11 +45,14 @@ const _TABS: Array[Array] = [
 	["Doodles", Color(0.45, 0.62, 0.95), ["doodle", "trick"]],
 	["Houses", Color(0.8, 0.5, 0.25), ["house"]],
 ]
+## What a clothing ticket pays for.
+const _TICKET_KINDS: Array[String] = ["clothing", _GLOVE_BOOK.KIND]
 const _GREETING := "Hello! Thanks for calling Clarabelle's Cattlelog. Can I help you?"
 const _BROKE := "You don't have enough jellybeans for that."
 const _OWNED := "You already have that."
 const _DOODLES := "Dress up your doodle! Put it on at the dog house by your home."
 const _HOUSES := "Brand new houses! Order one and it moves to your estate when you open your mail."
+const _GLOVES := "Custom gloves! You can change the colors of most pairs in the wardrobe in your house, but the weekly ones only come in their own."
 const _MOVED := "All moved in! Step outside and see your house."
 
 ## The Toon's own ToonTasks, which count its clothing tickets. A separate copy would be
@@ -176,7 +181,8 @@ func _shown() -> Array[Dictionary]:
 	# One of each kind in turn, so the first page has a bit of everything.
 	var piles: Array[Array] = []
 	for kind: String in kinds:
-		piles.append(_items.filter(func(item: Dictionary) -> bool: return _sort(item) == kind))
+		piles.append(_items.filter(func(item: Dictionary) -> bool:
+			return _sort(item) == kind and (kind != _GLOVE_BOOK.KIND or _GLOVE_BOOK.is_weekly(int(item["id"])))))
 	var mixed: Array[Dictionary] = []
 	var deep := 0
 	while piles.any(func(pile: Array) -> bool: return pile.size() > deep):
@@ -223,7 +229,7 @@ func _draw_cell(cell: Control) -> void:
 	var kind := String(item["kind"])
 	var tint := _tint(kind)
 	SHEET.slot(cell, Rect2(Vector2.ZERO, cell.size), tint, k)
-	if kind in ["clothing", "accessory"]:
+	if kind in ["clothing", "accessory", _GLOVE_BOOK.KIND]:
 		_BADGES.draw(cell, item, Vector2(cell.size.x - 19.0 * k, 19.0 * k), 28.0 * k)
 	LOOK.ART.write(cell, _MODEL.kind_name(kind, item), Vector2(84.0, 15.0) * k, int(13.0 * k), 150.0 * k, tint.darkened(0.35))
 	SHEET.wrap(cell, _MODEL.title(item), Rect2(Vector2(9.0, 153.0) * k, Vector2(150.0, 40.0) * k), int(18.0 * k), LOOK.INK)
@@ -273,7 +279,7 @@ func _label_buy(buy: Button, item: Dictionary) -> void:
 		buy.call("change", "", "You Live Here" if here else "Move In", LOOK.BLUE, here)
 	elif _CLOSET.owns(item):
 		buy.call("change", "", "Got It!", LOOK.GREY, true)
-	elif kind == "clothing" and _tickets() > 0:
+	elif kind in _TICKET_KINDS and _tickets() > 0:
 		buy.call("change", "", "Use a Ticket", LOOK.PURPLE, false)
 	else:
 		buy.call("change", "", "Get It" if int(item.get("price", 0)) == 0 else "Buy", LOOK.GREEN, false)
@@ -283,7 +289,7 @@ func _open_tab(index: int) -> void:
 	_armed = ""
 	_tab = index
 	_page = 0
-	_spoken = String({"Houses": _HOUSES, "Doodles": _DOODLES}.get(String(_TABS[index][0]), _GREETING))
+	_spoken = String({"Houses": _HOUSES, "Gloves": _GLOVES, "Doodles": _DOODLES}.get(String(_TABS[index][0]), _GREETING))
 	if not _friend.is_empty():
 		_spoken = "Pick something nice for %s!" % _called()
 	if _shown().is_empty() and not _friend.is_empty():
@@ -445,7 +451,7 @@ func _purchase(item: Dictionary) -> void:
 		return
 	var price := int(item.get("price", 0))
 	var ticket := false
-	if String(item.get("kind", "")) == "clothing":
+	if String(item.get("kind", "")) in _TICKET_KINDS:
 		if tasks != null and tasks.clothing_tickets > 0:
 			ticket = tasks.use_clothing_ticket()
 	if not ticket and not _BEANS.take_beans(price):
@@ -521,7 +527,7 @@ func _issue(style: ToonStyle) -> Array[Dictionary]:
 	return rows
 
 
-## CatalogGenerator's year-round list, and the houses.
+## CatalogGenerator's year-round list, the houses and the gloves.
 static func standing() -> Array[Dictionary]:
 	var bag: Dictionary = _GARDEN.SPECIALS[_GARDEN.FERTILIZER]
 	# 2880 minutes is 48 hours. The fertilizer is one bag at a time, the way
@@ -533,6 +539,7 @@ static func standing() -> Array[Dictionary]:
 	found.append_array(_WEAR.for_sale())
 	for house: Dictionary in _HOUSE.SHOP:
 		found.append({"kind": "house", "id": house["id"], "name": house["name"], "price": house["price"], "gender": ""})
+	found.append_array(_GLOVE_BOOK.for_sale())
 	return found
 
 
@@ -607,7 +614,7 @@ func _take(rows: Array[Dictionary], seen: Dictionary, source: Array, style: Toon
 			continue
 		offered = _EDITS.applied(offered)
 		# Something Toons have to earn is never for sale as well.
-		if String(offered.get("kind", "")) in ["clothing", "accessory"] and _CLOSET.toon_bound(offered):
+		if String(offered.get("kind", "")) in ["clothing", "accessory", _GLOVE_BOOK.KIND] and _CLOSET.toon_bound(offered):
 			continue
 		if String(offered.get("kind", "")) == "furniture":
 			var piece := str(int(offered.get("id", -1)))

@@ -400,6 +400,8 @@ static func above_head(actor: Node3D) -> Vector3:
 	if head != null:
 		var tall := actor.global_basis.get_scale().y
 		high = head.global_position - actor.global_position + Vector3.UP * (tall if tall > 0.05 else 1.0)
+		if actor is ToonActor:
+			high += Vector3.UP * (actor as ToonActor).effect_over_head()
 	var last: Variant = actor.get_meta("speech_spot", high)
 	if last is Vector3 and (last as Vector3).distance_to(high) < 1.5:
 		high = (last as Vector3).lerp(high, 0.08)

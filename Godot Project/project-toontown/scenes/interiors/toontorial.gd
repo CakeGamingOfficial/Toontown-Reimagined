@@ -4,6 +4,7 @@ extends Node3D
 ## the intro: the furnished room, the street outside the window, Tutorial Tom
 ## at the desk, and the toon saved from Make a Toon standing on the rug.
 
+const _SECRETS := preload("res://scenes/interiors/shop_secrets.gd")
 const TOONTOWN_SKY := preload("res://scenes/sky/toontown_sky.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
@@ -17,6 +18,7 @@ const _UI_SETTINGS := preload("res://scenes/shticker/ui_settings.gd")
 const _GUIDE := preload("res://scenes/interiors/tutorial_guide.gd")
 const _DRESS := preload("res://scenes/interiors/tutorial_dress.gd")
 const _RECORD := preload("res://scenes/interiors/tutorial_record.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const MUSIC_PATH := "res://assets/neighborhoods/tutorial_zone/audio/TC_SZ.ogg"
 const MUSIC_VOLUME := 0.8
@@ -253,6 +255,7 @@ func _spawn_toons() -> void:
 		add_child(_remotes)
 		_remotes.bind(self, _body, _player, _nametag_board())
 	var tom := _spawn(_tom_style(), TOM_POSITION, TOM_HEADING, self)
+	tom.wear_accessories(_NPC_LOOKS.worn("20000"))
 	tom.follows_ground = true
 	_add_tag(tom, "Tutorial Tom", "npc")
 	_cache_eye_height()
@@ -287,6 +290,7 @@ func _tom_style() -> ToonStyle:
 	style.top_color = 6
 	style.bot_tex = 2
 	style.bot_color = 16
+	_NPC_LOOKS.dress(style, "20000")
 	return style
 
 
@@ -940,6 +944,7 @@ func _ready_loadout() -> void:
 	_hud().add_child(_speed)
 	_speed.setup(_tasks)
 	_speed.phrase_said.connect(say_line)
+	_speed.phrase_said.connect(_hear_black_cat)
 	var friends := FriendsList.new()
 	friends.name = "FriendsList"
 	_hud().add_child(friends)
@@ -971,6 +976,17 @@ func shticker() -> ShtickerBook:
 
 func speedchat() -> SpeedChat:
 	return _speed
+
+
+func _hear_black_cat(text: String) -> void:
+	var style := _player_style()
+	if _player == null or not _speed.phrase_is_speedchat or not _SECRETS.black_cat(style, text):
+		return
+	_player.puff()
+	# The dust is thickest half a second in.
+	await get_tree().create_timer(0.5).timeout
+	if is_instance_valid(_player):
+		_player.recolor(style)
 
 
 func say_line(text: String) -> void:

@@ -10,6 +10,8 @@ extends Node3D
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _SHOP := preload("res://scenes/interiors/shop_door.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _MENU := preload("res://scenes/battle/battle_menu.gd")
 const _PROPS := "res://assets/buildings/boss/critic_%s.glb"
@@ -130,7 +132,26 @@ func fill(run: Dictionary, timing: Dictionary) -> void:
 		_queue.append([seat, _guests.get(seat, pick)])
 	var fans := _FANS.duplicate()
 	for index: int in _BOXES.size():
-		_queue.append([-1 - index, fans.pop_at(chance.randi() % fans.size())])
+		var zone: int = fans.pop_at(chance.randi() % fans.size())
+		_queue.append([-1 - index, zone])
+		# They sit down after the Cogs. Their clothes are read while the Cogs find their seats.
+		for path: String in _LOOKS.files(_fan_key(zone)):
+			_AHEAD.ask(path)
+
+
+## A crowd that never sat down lets go of the clothes that were read for it.
+func _exit_tree() -> void:
+	for next: Array in _queue:
+		if int(next[0]) < 0:
+			for path: String in _LOOKS.files(_fan_key(int(next[1]))):
+				_AHEAD.take(path)
+	_queue.clear()
+
+
+## The shopkeeper of this shop, on the list of what everybody wears.
+static func _fan_key(zone: int) -> String:
+	var people: Array = _SHOP.record(zone).get("npcs", [])
+	return "" if people.is_empty() else str(int(people[0].get("id", 0)))
 
 
 ## Where the Cog in this seat is right now. or_else is for when there is nobody in it.
@@ -414,7 +435,11 @@ func _add_fan(box: int, zone: int) -> void:
 	style.bot_color = int(dna[13])
 	var fan := ToonActor.new()
 	add_child(fan)
-	fan.show_style(style)
+	var key := _fan_key(zone)
+	var ready_clothes: Array[Resource] = []
+	for path: String in _LOOKS.files(key):
+		ready_clothes.append(_AHEAD.take(path))
+	_LOOKS.show(fan, style, key)
 	fan.position = _BOXES[box]
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	fan.basis = upright.rotated(Vector3.UP, deg_to_rad(_PLACES.SEAT_FACES)).scaled(Vector3.ONE * fan.basis.get_scale().x)

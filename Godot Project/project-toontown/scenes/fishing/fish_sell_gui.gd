@@ -8,6 +8,7 @@ signal finished(reason: String)
 
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
+const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _PHOTO := preload("res://scenes/fishing/fish_photo.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
@@ -88,7 +89,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rows = _TANK.fish()
 	_times = maxi(_HOLIDAYS.bean_scale("fish"), 1)
-	_worth = _TANK.value() * _times
+	_worth = _TANK.worth()
 	_read_news()
 	for at: int in _TANK.max_count():
 		var tile := Tile.new("", _FORM.BLUE)
@@ -97,7 +98,7 @@ func _ready() -> void:
 		tile.disabled = not tile.filled
 		if tile.filled:
 			var row: Dictionary = _rows[at]
-			tile.beans = int(row["value"]) * _times
+			tile.beans = _BEANS.boosted(int(row["value"]) * _times)
 			tile.news = _news[at]
 			tile.gold = _TANK.rarity(int(row["genus"]), int(row["species"])) >= _RARE
 			tile.pressed.connect(_pick.bind(at))
@@ -242,7 +243,7 @@ func _draw_chosen(side: Rect2, row: Dictionary, k: float) -> void:
 			_ART.write(self, _TANK.weight_line(int(row["weight"])).trim_prefix("Weight: "), pill.position + Vector2(64.5, 43.0) * k, int(19.0 * k), 116.0 * k, _ART.INK)
 		else:
 			_BRIGHT.bean(self, pill.position + Vector2(36.0, 43.0) * k, 31.0 * k)
-			_ART.write(self, str(int(row["value"]) * _times), pill.position + Vector2(78.0, 43.0) * k, int(27.0 * k), 56.0 * k, _ART.INK)
+			_ART.write(self, str(_BEANS.boosted(int(row["value"]) * _times)), pill.position + Vector2(78.0, 43.0) * k, int(27.0 * k), 56.0 * k, _ART.INK)
 
 
 ## How full the bucket is, and what selling it does for the album.

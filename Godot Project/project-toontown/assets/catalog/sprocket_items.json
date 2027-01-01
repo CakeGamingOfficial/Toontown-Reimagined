@@ -1,0 +1,732 @@
+{
+	"furniture": {
+		"20001": {
+			"name": "Water Cooler",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/estate/furniture/sprocket_cooler.res",
+					"only": "",
+					"scale": 0.85,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20002": {
+			"name": "Filing Cabinet",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/field_maze_cabinet.glb",
+					"only": "",
+					"scale": 1.0,
+					"at": [
+						0,
+						0,
+						-0.44
+					]
+				}
+			]
+		},
+		"20003": {
+			"name": "Sales Trophy",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/sellbot/penthouse_props.glb",
+					"only": "prop1",
+					"scale": 0.8,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20004": {
+			"name": "Mover & Shaker Portrait",
+			"flags": 8,
+			"portrait": "s",
+			"parts": []
+		},
+		"20011": {
+			"name": "Piggy Bank",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/cashbot/piggy_bank.glb",
+					"only": "",
+					"scale": 0.8,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20012": {
+			"name": "Giant Coin",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/cashbot/giant_coin.glb",
+					"only": "",
+					"scale": 1.0,
+					"at": [
+						0,
+						1.99,
+						0
+					]
+				}
+			]
+		},
+		"20013": {
+			"name": "Open Safe",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/cashbot/penthouse_props.glb",
+					"only": "prop3",
+					"scale": 0.8,
+					"at": [
+						-1.01,
+						0.03,
+						0
+					]
+				}
+			]
+		},
+		"20014": {
+			"name": "Money Bags Portrait",
+			"flags": 8,
+			"portrait": "m",
+			"parts": []
+		},
+		"20021": {
+			"name": "Eagle Nest",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/lawbot/eagle_nest.glb",
+					"only": "",
+					"scale": 0.55,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20022": {
+			"name": "Office Fan",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/lawbot/wall_fan.glb",
+					"only": "",
+					"scale": 0.55,
+					"at": [
+						0,
+						0,
+						-0.81
+					],
+					"move": "blades",
+					"how": "spin"
+				}
+			]
+		},
+		"20023": {
+			"name": "Scale of Justice",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/lawbot/penthouse_props.glb",
+					"only": "prop2",
+					"scale": 0.8,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20024": {
+			"name": "Legal Eagle Portrait",
+			"flags": 8,
+			"portrait": "l",
+			"parts": []
+		},
+		"20031": {
+			"name": "Cheese Wheel",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/bossbot/cheese_wheel.glb",
+					"only": "",
+					"scale": 0.7,
+					"at": [
+						0.05,
+						2.11,
+						0
+					]
+				}
+			]
+		},
+		"20032": {
+			"name": "Fruit Bowl",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/bossbot/fruit_bowl.glb",
+					"only": "",
+					"scale": 1.0,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20033": {
+			"name": "Golf Bag",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/bossbot/penthouse_props.glb",
+					"only": "prop1",
+					"scale": 0.8,
+					"at": [
+						-0.26,
+						-0.12,
+						-0.08
+					]
+				}
+			]
+		},
+		"20034": {
+			"name": "The Big Cheese Portrait",
+			"flags": 8,
+			"portrait": "c",
+			"parts": []
+		},
+		"20041": {
+			"name": "Wrong Button",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/protobot/wrong_button.glb",
+					"only": "",
+					"scale": 0.8,
+					"at": [
+						0,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20042": {
+			"name": "Gravity Coil",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/protobot/gravity_coil.glb",
+					"only": "",
+					"scale": 0.55,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"move": "ring",
+					"how": "bob"
+				}
+			]
+		},
+		"20043": {
+			"name": "Fish Food Dispenser",
+			"flags": 0,
+			"parts": [
+				{
+					"model": "res://assets/buildings/field_office/protobot/penthouse_props.glb",
+					"only": "prop3",
+					"scale": 0.8,
+					"at": [
+						0.07,
+						0,
+						0
+					]
+				}
+			]
+		},
+		"20044": {
+			"name": "Think Tank Portrait",
+			"flags": 8,
+			"portrait": "p",
+			"parts": []
+		}
+	},
+	"clothes": [
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32001,
+			"name": "Showroom Jacket",
+			"piece": "shirt",
+			"tex": 32001,
+			"map": "res://assets/toons/clothes/catalog/sprocket_sell_shirt.png",
+			"sleeve": "res://assets/toons/clothes/catalog/sprocket_sell_sleeve.png",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32002,
+			"name": "Showroom Slacks",
+			"piece": "bottom",
+			"tex": 32002,
+			"map": "res://assets/toons/clothes/catalog/sprocket_sell_shorts.png",
+			"sleeve": "",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32002,
+			"name": "Showroom Skirt",
+			"piece": "bottom",
+			"tex": 32002,
+			"map": "res://assets/toons/clothes/catalog/sprocket_sell_skirt.png",
+			"sleeve": "",
+			"skirt": true,
+			"color_index": 1
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32003,
+			"name": "Bank Teller Vest",
+			"piece": "shirt",
+			"tex": 32003,
+			"map": "res://assets/toons/clothes/catalog/sprocket_cash_shirt.png",
+			"sleeve": "res://assets/toons/clothes/catalog/sprocket_cash_sleeve.png",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32004,
+			"name": "Bank Teller Slacks",
+			"piece": "bottom",
+			"tex": 32004,
+			"map": "res://assets/toons/clothes/catalog/sprocket_cash_shorts.png",
+			"sleeve": "",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32004,
+			"name": "Bank Teller Skirt",
+			"piece": "bottom",
+			"tex": 32004,
+			"map": "res://assets/toons/clothes/catalog/sprocket_cash_skirt.png",
+			"sleeve": "",
+			"skirt": true,
+			"color_index": 1
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32005,
+			"name": "Judge's Robe",
+			"piece": "shirt",
+			"tex": 32005,
+			"map": "res://assets/toons/clothes/catalog/sprocket_law_shirt.png",
+			"sleeve": "res://assets/toons/clothes/catalog/sprocket_law_sleeve.png",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32006,
+			"name": "Courtroom Slacks",
+			"piece": "bottom",
+			"tex": 32006,
+			"map": "res://assets/toons/clothes/catalog/sprocket_law_shorts.png",
+			"sleeve": "",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32006,
+			"name": "Courtroom Skirt",
+			"piece": "bottom",
+			"tex": 32006,
+			"map": "res://assets/toons/clothes/catalog/sprocket_law_skirt.png",
+			"sleeve": "",
+			"skirt": true,
+			"color_index": 1
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32007,
+			"name": "Argyle Golf Sweater",
+			"piece": "shirt",
+			"tex": 32007,
+			"map": "res://assets/toons/clothes/catalog/sprocket_boss_shirt.png",
+			"sleeve": "res://assets/toons/clothes/catalog/sprocket_boss_sleeve.png",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32008,
+			"name": "Clubhouse Slacks",
+			"piece": "bottom",
+			"tex": 32008,
+			"map": "res://assets/toons/clothes/catalog/sprocket_boss_shorts.png",
+			"sleeve": "",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32008,
+			"name": "Clubhouse Skirt",
+			"piece": "bottom",
+			"tex": 32008,
+			"map": "res://assets/toons/clothes/catalog/sprocket_boss_skirt.png",
+			"sleeve": "",
+			"skirt": true,
+			"color_index": 1
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32009,
+			"name": "Blueprint Work Shirt",
+			"piece": "shirt",
+			"tex": 32009,
+			"map": "res://assets/toons/clothes/catalog/sprocket_proto_shirt.png",
+			"sleeve": "res://assets/toons/clothes/catalog/sprocket_proto_sleeve.png",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32010,
+			"name": "Blueprint Slacks",
+			"piece": "bottom",
+			"tex": 32010,
+			"map": "res://assets/toons/clothes/catalog/sprocket_proto_shorts.png",
+			"sleeve": "",
+			"skirt": false,
+			"color_index": 0
+		},
+		{
+			"kind": "clothing",
+			"price": 0,
+			"gender": "",
+			"color": 27,
+			"bounty": true,
+			"id": 32010,
+			"name": "Blueprint Skirt",
+			"piece": "bottom",
+			"tex": 32010,
+			"map": "res://assets/toons/clothes/catalog/sprocket_proto_skirt.png",
+			"sleeve": "",
+			"skirt": true,
+			"color_index": 1
+		}
+	],
+	"shops": {
+		"sellbot": {
+			"ranger": "Marge Inn",
+			"rows": [
+				{
+					"kind": "furniture",
+					"id": 20001,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20002,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20003,
+					"sprockets": 75
+				},
+				{
+					"kind": "furniture",
+					"id": 20004,
+					"sprockets": 40
+				},
+				{
+					"kind": "clothing",
+					"id": 32001,
+					"sprockets": 20
+				},
+				{
+					"kind": "clothing",
+					"id": 32002,
+					"sprockets": 20
+				},
+				{
+					"kind": "gloves",
+					"id": 4
+				},
+				{
+					"kind": "effect",
+					"id": 1,
+					"minutes": 60,
+					"sprockets": 10
+				}
+			]
+		},
+		"cashbot": {
+			"ranger": "Robin Banks",
+			"rows": [
+				{
+					"kind": "furniture",
+					"id": 20011,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20012,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20013,
+					"sprockets": 75
+				},
+				{
+					"kind": "furniture",
+					"id": 20014,
+					"sprockets": 40
+				},
+				{
+					"kind": "clothing",
+					"id": 32003,
+					"sprockets": 20
+				},
+				{
+					"kind": "clothing",
+					"id": 32004,
+					"sprockets": 20
+				},
+				{
+					"kind": "gloves",
+					"id": 9
+				},
+				{
+					"kind": "effect",
+					"id": 7,
+					"minutes": 60,
+					"sprockets": 10
+				}
+			]
+		},
+		"lawbot": {
+			"ranger": "Barry Stir",
+			"rows": [
+				{
+					"kind": "furniture",
+					"id": 20021,
+					"sprockets": 75
+				},
+				{
+					"kind": "furniture",
+					"id": 20022,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20023,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20024,
+					"sprockets": 40
+				},
+				{
+					"kind": "clothing",
+					"id": 32005,
+					"sprockets": 20
+				},
+				{
+					"kind": "clothing",
+					"id": 32006,
+					"sprockets": 20
+				},
+				{
+					"kind": "gloves",
+					"id": 14
+				},
+				{
+					"kind": "effect",
+					"id": 8,
+					"minutes": 60,
+					"sprockets": 10
+				}
+			]
+		},
+		"bossbot": {
+			"ranger": "Ty Kuhn",
+			"rows": [
+				{
+					"kind": "furniture",
+					"id": 20031,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20032,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20033,
+					"sprockets": 75
+				},
+				{
+					"kind": "furniture",
+					"id": 20034,
+					"sprockets": 40
+				},
+				{
+					"kind": "clothing",
+					"id": 32007,
+					"sprockets": 20
+				},
+				{
+					"kind": "clothing",
+					"id": 32008,
+					"sprockets": 20
+				},
+				{
+					"kind": "gloves",
+					"id": 19
+				},
+				{
+					"kind": "effect",
+					"id": 5,
+					"minutes": 60,
+					"sprockets": 10
+				}
+			]
+		},
+		"protobot": {
+			"ranger": "Patton Pending",
+			"rows": [
+				{
+					"kind": "furniture",
+					"id": 20041,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20042,
+					"sprockets": 75
+				},
+				{
+					"kind": "furniture",
+					"id": 20043,
+					"sprockets": 25
+				},
+				{
+					"kind": "furniture",
+					"id": 20044,
+					"sprockets": 40
+				},
+				{
+					"kind": "clothing",
+					"id": 32009,
+					"sprockets": 20
+				},
+				{
+					"kind": "clothing",
+					"id": 32010,
+					"sprockets": 20
+				},
+				{
+					"kind": "gloves",
+					"id": 24
+				},
+				{
+					"kind": "effect",
+					"id": 10,
+					"minutes": 60,
+					"sprockets": 10
+				}
+			]
+		}
+	}
+}

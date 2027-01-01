@@ -18,10 +18,13 @@ extends RefCounted
 ##
 ## "show" keeps "stage", "act", "points" (for one Toon), "stars", "ask" (what he wants to see),
 ## "track" (what a Toon alone used last), and "marks" (the rounds left of each bad review, by
-## Toon). His own row keeps "immune", "perch" (his desk, until the first act starts), "turn", "verdict" and "count".
+## Toon). For a Bounty it also has "up", the levels that every Cog in it is raised by. His own row
+## keeps "immune", "perch" (his desk, until the first act starts), "turn", "verdict" and "count".
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const ACTS := 1
 const BREAK := 2
 const FINALE := 3
@@ -150,6 +153,8 @@ static func open(fight: Dictionary) -> void:
 	if critic(fight).is_empty() or not judging(critic(fight)):
 		return
 	fight["show"] = {"stage": ACTS, "act": 1, "points": 0.0, "stars": 0, "ask": "", "track": -1, "marks": {}}
+	if critic(fight).has("crew_up"):
+		fight["show"]["up"] = int(critic(fight)["crew_up"])
 
 
 ## Before the Toons pick their gags. One Toon can't do some of the things he asks for.
@@ -262,7 +267,7 @@ static func _score(fight: Dictionary, show: Dictionary, beats: Array) -> void:
 		"cheer": done = tracks.has(0)
 	if not tracks.is_empty():
 		show["track"] = int(tracks.keys()[0])
-	var points := (float(harm) + float(shrugged) * PER_SHRUG + float(downs) * PER_DEFEAT + float(tracks.size()) * PER_TRACK) / float(toons)
+	var points := ((float(harm) + float(shrugged) * PER_SHRUG) / _tougher(show, toons) + float(downs) * PER_DEFEAT + float(tracks.size()) * PER_TRACK) / float(toons)
 	if done:
 		points += BONUS
 	show["points"] = float(show["points"]) + points
@@ -275,6 +280,17 @@ static func _score(fight: Dictionary, show: Dictionary, beats: Array) -> void:
 	beat["asked"] = done
 	beat["banner"] = "You did what he asked! Bonus points!" if done else "Act %d of %d is over!" % [int(show["act"]), ACT_COUNT]
 	beats.append(beat)
+
+
+## How much more health the Cogs on the floor have than in the story. Beating one of them is worth
+## as many points as it always was.
+static func _tougher(show: Dictionary, toons: int) -> float:
+	if not show.has("up"):
+		return 1.0
+	var levels := _ACT_LEVELS[_size(toons)]
+	var usual := float(levels.x + levels.y) * 0.5
+	var now := maxf(usual + float(show["up"]), 1.0)
+	return (now + 1.0) * (now + 2.0) / ((usual + 1.0) * (usual + 2.0))
 
 
 static func _age_marks(show: Dictionary) -> void:
@@ -309,7 +325,7 @@ static func _wind_up(fight: Dictionary, beats: Array) -> void:
 	boss["count"] = count - 1
 	if count > 2:
 		return
-	boss["need"] = NEED_EACH * maxi(standing(fight), 1)
+	boss["need"] = _SCALE.need(boss, NEED_EACH * maxi(standing(fight), 1))
 	var beat := _beat(boss, "wind_up", WIND_NAME, "%s is ready to give his Final Verdict!" % _who(boss), "winds")
 	beat["banner"] = "His Final Verdict is coming next round!"
 	beats.append(beat)
@@ -354,8 +370,8 @@ static func thrown_out(cog: Dictionary) -> bool:
 	return int(cog.get("was", 0)) - int(cog.get("hp", 0)) >= int(cog.get("need", 1))
 
 
-static func verdict_damage(toons: int) -> int:
-	return VERDICT_DAMAGE[_size(toons)]
+static func verdict_damage(cog: Dictionary, toons: int) -> int:
+	return _SCALE.hit(cog, VERDICT_DAMAGE[_size(toons)])
 
 
 ## The beat of the round he gives his verdict in. street_fights.gd adds the Toons it hits.
@@ -411,19 +427,22 @@ static func next_cogs(fight: Dictionary, kept: Array, acts: Array, guests: Array
 		while here + joining.size() < _ON_STAGE[size] and not acts.is_empty():
 			var cog: Dictionary = acts.pop_front()
 			var levels := _ACT_LEVELS[size]
-			_set_level(cog, randi_range(levels.x, levels.y))
+			_set_level(cog, randi_range(levels.x, levels.y), show_of(fight))
 			joining.append(cog)
 	elif now == FINALE:
 		while here + joining.size() < _IN_FINALE[size] - 1 and not guests.is_empty():
 			var cog: Dictionary = guests.pop_front()
-			_set_level(cog, _GUEST_LEVELS[size])
+			_set_level(cog, _GUEST_LEVELS[size], show_of(fight))
 			joining.append(cog)
 	return joining
 
 
 ## "least" is the lowest level this kind of Cog can have. The highest is four more.
-static func _set_level(cog: Dictionary, level: int) -> void:
+static func _set_level(cog: Dictionary, level: int, show: Dictionary) -> void:
 	var least := int(cog.get("least", 1))
+	if show.has("up"):
+		cog["level"] = _COG_LEVELS.fit(least, level + int(show["up"]))
+		return
 	cog["level"] = clampi(level, least, least + 4)
 
 

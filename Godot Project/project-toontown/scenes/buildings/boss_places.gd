@@ -15,6 +15,8 @@ const AUDITOR := "night_auditor"
 const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
+## What the Cog Gallery calls them, without its "boss_", where that is not the same.
+const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket"}
 const BLANKET := "wet_blanket"
 ## The Wet Blanket is not on a street. The way to him is a ladder in Toon Hall, and only for Toons
 ## who are at that ToonTask. See attic_hatch.gd.
@@ -314,6 +316,19 @@ static func at(slug: String, block: int) -> String:
 static func for_shop(shop_zone: int) -> String:
 	for id: String in PLACES:
 		if int(PLACES[id]["shop"]) == shop_zone:
+			return id
+	return ""
+
+
+## The Cog Gallery's id of the boss who lives here. Any other id stays as it is.
+static func gallery_id(id: String) -> String:
+	return String(_IN_GALLERY.get(id, id))
+
+
+## The building of a boss from the Cog Gallery, or nothing when he has none of his own.
+static func place_of(in_gallery: String) -> String:
+	for id: String in PLACES:
+		if gallery_id(id) == in_gallery:
 			return id
 	return ""
 

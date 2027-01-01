@@ -10,7 +10,10 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 
 const _LENGTH := 60.0
 const _TYPES: Array[String] = ["ds", "ac", "bc", "ms"]
-const _FLOORS := {2000: "floor_TT", 1000: "floor_DD", 5000: "floor_DG", 4000: "floor_MM", 3000: "floor_BR", 9000: "floor_DL"}
+const _FLOORS := {2000: "floor_TT", 1000: "floor_DD", 5000: "floor_DG", 4000: "floor_MM", 3000: "floor_BR", 9000: "floor_DL",
+	# These two have no floor of their own. The garden has a wooden deck for the woods, and
+	# the plain grass with dirt paths suits the farm.
+	19000: "floor_DG", 7000: "floor_TT"}
 const _SPEEDS := {2000: 6.0, 1000: 6.4, 5000: 6.8, 4000: 7.2, 3000: 7.6, 9000: 8.0}
 const _COG_COUNTS: Array[int] = [5, 7, 9, 11]
 const _PERFECT: Array[int] = [8, 6, 4, 2]
@@ -125,7 +128,7 @@ func _build() -> void:
 			var piece := _ground.find_child(floor_name, true, false) as Node3D
 			if piece != null:
 				piece.visible = floor_name == wanted
-	_cog_speed = float(_SPEEDS.get(int(_RIDE.hood), 6.0))
+	_cog_speed = float(_SPEEDS.get(_RIDE.like_hood(), 6.0))
 	for index in _TANKS.size():
 		var tank := _spawn("res://assets/minigames/gag_tank.glb", _TANKS[index].x, _TANKS[index].y, 0.0, 0.25)
 		if tank == null:

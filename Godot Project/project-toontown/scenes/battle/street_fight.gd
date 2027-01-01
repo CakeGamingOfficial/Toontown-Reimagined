@@ -7,6 +7,8 @@ const _FEATS := preload("res://scenes/achievements/achievements.gd")
 const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
+const _SAFE := preload("res://scenes/streets/safe_spot.gd")
+const _JOIN := preload("res://scenes/battle/join_walk.gd")
 ## BattleBase.suitSpeed. createAdjustInterval times each suit by its own distance.
 const SUIT_SPEED := 4.8
 # A lone Cog farther than this from its place in the line has the camera to itself.
@@ -17,9 +19,8 @@ const _OLD_ASPECT := 4.0 / 3.0
 # How high up on the screen a Cog's head may be, from 0 in the middle to 1 at the edge. The
 # health card and the effects under it go above that.
 const _HEAD_LINE := 0.6
-const JOIN_REACH := 20.0
-## DistributedBattleBase.setupCollisions. The battle is a tube this wide.
-const SIDEWALK_REACH := 9.0
+## How long a Toon who bumped into a battle waits for the server to say yes.
+const _ANSWER_BY := 3.0
 ## Movie.play runs for anyone who can see the battle. The camera track is
 ## added only when the local toon is pending or active.
 const WATCH_REACH := 60.0
@@ -43,10 +44,13 @@ const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
+## Which Facility Boss waits at the end of each kind of trip, as the Cog Gallery calls them.
+const _FACILITY_BOSS: Dictionary = {"factory": "foreman", "mint": "supervisor", "office": "clerk", "course": "president", "blueprint": "warden"}
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
+const _SOURCES := preload("res://scenes/quests/boost_sources.gd")
 ## How long the Toons dance when no card follows.
 const _DANCE_ONLY := 2.4
 const _NOTICE := preload("res://scenes/battle/battle_notice.gd")
@@ -124,7 +128,6 @@ var _task_watch := preload("res://scenes/quests/taskline/battle_watch.gd").new()
 var _credited_fight := -1
 var _credited: Dictionary = {}
 var _cool := 0.0
-var _scan := 0.0
 var _music: AudioStreamPlayer
 var _place: AudioStreamPlayer
 var _in_it := false
@@ -144,10 +147,12 @@ var _saved_fov := -1.0
 var _reward_key := ""
 var _reward_token := 0
 var _unsaid: Array = []
-var _paid_key := ""
+## The finished battles whose rewards are already in the Toon's pockets. Two can be over at once.
+var _paid: Dictionary[String, bool] = {}
 var _factory_key := ""
 var _spoils_key := ""
 var _mint_key := ""
+var _bounty_key := 0
 var _dance := 0.0
 var _win: AudioStreamPlayer
 var _dying := false
@@ -181,8 +186,16 @@ var _unsaved_for := 0
 var _to_ask := PackedStringArray()
 var _helped: Dictionary = {}
 static var sad_fight := -1
-## The last round this Toon was told to wait for.
-var _waiting_key := ""
+## The battle this Toon asked to join, and for how long it has been standing there.
+var _asked_fight := 0
+var _asked_for := 0.0
+## Battles that were already asked when this Toon walked into them, by id.
+var _touching: Dictionary = {}
+## Battles whose blocker this Toon stands in, and on which frame. See touch_cell.
+var _blocked: Dictionary = {}
+var _bump_from := Vector3.INF
+## How far each joining Toon has walked, and where from.
+var _join_walks: Dictionary = {}
 
 
 static func attach(host: Node) -> void:
@@ -202,7 +215,7 @@ var _gag_round := -1
 
 
 func _ready() -> void:
-	# Whatever a trip that was left early still held is already saved.
+	# Whatever a trip that was left early or a lost battle still held is already saved.
 	_SUMMARY.drop_held(false)
 	# Aim after the toon orbit. Same priority lets the orbit cover the fight.
 	process_priority = -8
@@ -254,12 +267,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	Nametags.fighters.clear()
 	_save_now()
 
 
 func _process(delta: float) -> void:
+	_expect_guests()
 	_cool = maxf(_cool - delta, 0.0)
 	_ask_wait = maxf(_ask_wait - delta, 0.0)
+	Nametags.fighters.clear()
 	for index: int in mini(_to_ask.size(), 5):
 		_AHEAD.ask(_to_ask[-1])
 		_to_ask.remove_at(_to_ask.size() - 1)
@@ -280,10 +296,17 @@ func _process(delta: float) -> void:
 		return
 	var fight := _joined(rows)
 	var mine := not fight.is_empty()
+	if mine:
+		_asked_fight = 0
+		_touching[int(fight.get("id", 0))] = true
 	_hold(mine)
 	var toon := _toon()
 	if toon != null:
 		toon.call("unpin_remotes")
+	# A battle that is gone is forgotten, since another server counts them from one again.
+	for key: String in _paid.keys():
+		if not rows.any(func(item: Variant) -> bool: return item is Dictionary and int((item as Dictionary).get("id", 0)) == key.get_slice(":", 0).to_int()):
+			_paid.erase(key)
 	for item in rows:
 		if item is Dictionary:
 			_place_bodies(item, delta)
@@ -302,6 +325,14 @@ func _process(delta: float) -> void:
 		return
 	_fight = fight
 	var battle_state := String(fight.get("state", ""))
+	if _arriving(fight):
+		# The menu, the clock and the movie's own shots are for the Toons in the line.
+		_hide_gag_gui()
+		_stop_win()
+		_start_music()
+		_play(fight, delta)
+		_aim_camera(fight, delta)
+		return
 	# Show the reward before the camera. A camera fault must not skip the card.
 	if battle_state == "reward":
 		_hide_gag_gui()
@@ -328,6 +359,9 @@ func _process(delta: float) -> void:
 		_hide_gag_gui()
 	else:
 		_show_hud(fight, delta)
+		# A name that floats in front of a Cog does not take the click meant for the Cog.
+		for body: Dictionary in fight.get("toons", []):
+			Nametags.fighters.append(_actor_for(int(body.get("id", 0))))
 	_spend(fight)
 	# Close the inventory before the movie starts. The timer runs out while
 	# choose() is still waiting, and cancelling that wait in the same call
@@ -363,13 +397,13 @@ func knows_fights() -> bool:
 	return not ToonNet.latest("fights:%d:%s" % [int(suits.get("district_id")), str(suits.get("street_slug"))]).is_empty()
 
 
-## The middle of a battle that would take in somebody at this spot, or Vector3.INF.
-func fight_by(spot: Vector3, spare: float = 2.0) -> Vector3:
+## The middle of a battle that somebody at this spot touches, or nearly, or Vector3.INF.
+func fight_by(spot: Vector3, spare: float = 4.0) -> Vector3:
 	for item: Variant in _rows():
 		if not (item is Dictionary) or String((item as Dictionary).get("state", "")) == "":
 			continue
 		var origin := _vec((item as Dictionary).get("origin", []))
-		if absf(origin.y - spot.y) < 12.0 and Vector2(origin.x - spot.x, origin.z - spot.z).length() <= JOIN_REACH + spare:
+		if absf(origin.y - spot.y) < 12.0 and Vector2(origin.x - spot.x, origin.z - spot.z).length() <= _JOIN.TUBE_RADIUS + _JOIN.TOON_RADIUS + spare:
 			return origin
 	return Vector3.INF
 
@@ -406,9 +440,19 @@ func battle_view() -> Dictionary:
 func _joined(rows: Array) -> Dictionary:
 	var peer := ToonNet.peer_id()
 	for item in rows:
-		if item is Dictionary and _has_toon(item, peer):
+		if item is Dictionary and (_has_toon(item, peer) or not _JOIN.row_of(item, peer).is_empty()):
 			return item
 	return {}
+
+
+## True from the bump until this Toon stands in the line.
+func _arriving(fight: Dictionary) -> bool:
+	var peer := ToonNet.peer_id()
+	if not _JOIN.row_of(fight, peer).is_empty():
+		return true
+	if float(fight.get("adjust", 0.0)) <= 0.0:
+		return false
+	return (fight.get("toons", []) as Array).any(func(row: Dictionary) -> bool: return int(row.get("id", -1)) == peer and bool(row.get("new", false)))
 
 
 ## A bystander keeps the follow camera and never gets the gag menu. The
@@ -435,18 +479,11 @@ func _watch(rows: Array, delta: float) -> void:
 		_play(watching, delta)
 	# A running toon crosses a whole Cog between two scans, so bumping into one
 	# is looked for on every frame.
-	var opening := _joinable(rows)
-	_tell_waiting(rows)
-	if opening.is_empty() or String(opening.get("state", "")) in ["movie", "reserves"]:
+	_bump(rows, delta)
+	if _asked_fight == 0:
 		_try_start()
 	else:
 		_stood_known = false
-	_scan += delta
-	if _scan < 0.35:
-		return
-	_scan = 0.0
-	if not opening.is_empty():
-		_try_join(opening, false)
 
 
 func _watchable(rows: Array) -> Dictionary:
@@ -468,42 +505,49 @@ func _watchable(rows: Array) -> Dictionary:
 	return best
 
 
-## A battle can be joined at any time until it is won. While the attacks play, the server
-## keeps the place until the next round. A boss's battles only take who they started with then.
-func _open_to_me(fight: Dictionary) -> bool:
-	if (fight.get("toons", []) as Array).size() >= 4 or int(fight.get("building", 0)) != 0:
-		return false
-	var state := String(fight.get("state", ""))
-	return state in ["faceoff", "input"] or state in ["movie", "reserves"] and not String(fight.get("slug", "")).begins_with("boss_")
-
-
-## Tells a Toon who came along in the middle of a round that they have a place.
-func _tell_waiting(rows: Array) -> void:
-	for fight: Variant in rows:
-		if not (fight is Dictionary) or not ((fight as Dictionary).get("waiting", {}) as Dictionary).has(ToonNet.peer_id()):
-			continue
-		var key := "%s:%s" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
-		if key != _waiting_key:
-			_waiting_key = key
-			_toon().call("show_notice", "You will join this battle when the round ends.")
-
-
-func _joinable(rows: Array) -> Dictionary:
+## DistributedBattleBase.__handleLocalToonCollision. A battle takes a Toon who bumps into it,
+## and nobody else. It is not a wall: who can not join walks straight through. Each battle asks
+## once when it is touched, and only again after the Toon has been out of it, the way an enter
+## event works. A Toon who is busy when it touches one is asked as soon as it is free.
+func _bump(rows: Array, delta: float) -> void:
 	var here := _point()
-	var best: Dictionary = {}
-	var best_dist := JOIN_REACH
-	for item in rows:
-		if not (item is Dictionary):
+	var from := _bump_from if _bump_from.distance_squared_to(here) < 144.0 else here
+	_bump_from = here
+	if _asked_fight != 0:
+		_wait_for_answer(rows, delta)
+		return
+	var still: Dictionary = {}
+	var open: Dictionary = {}
+	for item: Variant in rows:
+		if not (item is Dictionary) or int((item as Dictionary).get("building", 0)) != 0:
 			continue
 		var fight: Dictionary = item
-		if not _open_to_me(fight):
+		var id := int(fight.get("id", 0))
+		if not _JOIN.touches(_vec(fight.get("origin", [])), from, here) and Engine.get_process_frames() - int(_blocked.get(id, -9)) > 2:
 			continue
-		var origin := _vec(fight.get("origin", []))
-		var dist := Vector2(origin.x - here.x, origin.z - here.z).length()
-		if dist <= best_dist:
-			best = fight
-			best_dist = dist
-	return best
+		if _touching.has(id):
+			still[id] = true
+		elif not _busy():
+			still[id] = true
+			if open.is_empty() and _JOIN.is_open(fight) and not _too_sad():
+				open = fight
+	_touching = still
+	_blocked.clear()
+	if not open.is_empty():
+		_try_join(open)
+
+
+## WaitForServer. The Toon stands still until it is in, or until it is plain that it is not.
+func _wait_for_answer(rows: Array, delta: float) -> void:
+	_asked_for += delta
+	for item: Variant in rows:
+		if item is Dictionary and int((item as Dictionary).get("id", 0)) == _asked_fight and _JOIN.is_open(item) and _asked_for < _ANSWER_BY:
+			return
+	# denyLocalToonJoin.
+	_asked_fight = 0
+	var toon := _toon()
+	if toon != null:
+		toon.call("hold_for_battle", false)
 
 
 func _release_idle(rows: Array) -> void:
@@ -593,28 +637,23 @@ func _touch_cog(cog: Node, hp: Vector2i) -> void:
 	ToonNet.ask_fight(_street_district(), _street_slug(), cog_id, toon_name, hp.x, hp.y)
 
 
-func _try_join(fight: Dictionary, mine: bool) -> void:
-	if mine or _ask_wait > 0.0 or _busy() or _too_sad() or not _open_to_me(fight):
-		return
-	var origin := _vec(fight.get("origin", []))
-	var here := _point()
-	if absf(origin.y - here.y) > 8.0:
-		return
-	# Someone walking past on the sidewalk is left alone, unless they come right up to it.
-	if Vector2(origin.x - here.x, origin.z - here.z).length() > (SIDEWALK_REACH if _on_sidewalk(here, origin.y) else JOIN_REACH):
-		return
+func _try_join(fight: Dictionary) -> void:
 	var toon := _toon()
 	if toon == null:
 		return
+	var origin := _vec(fight.get("origin", []))
 	var hp: Vector2i = toon.call("battle_hp")
-	_ask_wait = 1.2
+	var named := str(toon.call("battle_name"))
+	_asked_fight = int(fight.get("id", 0))
+	_asked_for = 0.0
+	toon.call("hold_for_battle", true)
+	var slug := String(fight.get("slug", _street_slug()))
 	if _factory_street():
-		ToonNet.ask_factory(_street_district(), _first_cog(fight), origin, 0.0, str(toon.call("battle_name")), hp.x, hp.y)
-		return
-	if _TRIPS.is_slug(_street_slug()):
-		_TRIPS.send("fight", {"cog": _first_cog(fight), "at": origin, "yaw": 0.0, "name": str(toon.call("battle_name")), "hp": hp.x, "max": hp.y})
-		return
-	ToonNet.ask_fight(_street_district(), _street_slug(), _first_cog(fight), str(toon.call("battle_name")), hp.x, hp.y)
+		ToonNet.ask_factory(_street_district(), _first_cog(fight), origin, 0.0, named, hp.x, hp.y)
+	elif _TRIPS.is_slug(slug):
+		_TRIPS.send("fight", {"cog": _first_cog(fight), "at": origin, "yaw": 0.0, "name": named, "hp": hp.x, "max": hp.y})
+	else:
+		ToonNet.ask_fight(int(fight.get("district", _street_district())), slug, _first_cog(fight), named, hp.x, hp.y)
 
 
 func _choose(fight: Dictionary, mine: bool) -> void:
@@ -666,9 +705,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	_asking = true
 	_ask_seq = seq
 	var building := int(fight.get("building", 0)) != 0
-	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0))) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
-	if bool(fight.get("tough", false)):
-		credit *= _FIGHTS.HARD_CREDIT
+	var credit := _SOURCES.product(_SOURCES.fight_parts(fight)) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
 	_menu.denied = _MINI.denied(fight)
 	_menu.heard = _BEAT.heard(_BEAT.keeper(fight), ToonNet.peer_id())
 	_menu.heard_by = "The Metronome remembers this track."
@@ -681,6 +718,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	for track: int in ToonLoadout.TRACK_COUNT:
 		_menu.coming.append(Vector2i(_SUMMARY.held_points(ToonNet.peer_id(), track), _pending_exp(track)))
 	_menu.setup(loadout, false, building, credit, ToonLoadout.credit_level(_CROWD.counted(fight.get("cogs", []))), int(fight.get("bonus", -1)), _fight_can_run(fight))
+	_menu.boosts.fight = fight
 	_menu.hold_choices = preload("res://scenes/shticker/ui_settings.gd").gag_lock_on()
 	if not _menu.drafted.is_connected(_on_draft):
 		_menu.drafted.connect(_on_draft)
@@ -749,7 +787,7 @@ func _only_friend(fight: Dictionary) -> int:
 	if _FIGHTS.others(fight, ToonNet.peer_id()) != 1:
 		return -1
 	for body: Dictionary in fight.get("toons", []):
-		if int(body.get("id", 0)) != ToonNet.peer_id() and int(body.get("hp", 0)) > 0 and not bool(body.get("running", false)):
+		if int(body.get("id", 0)) != ToonNet.peer_id() and _FIGHTS._in_line(body):
 			return int(body["id"])
 	return -1
 
@@ -785,6 +823,8 @@ func _show_targets(fight: Dictionary) -> void:
 			invalid.append(index)
 		elif toons and int(body.get("id", 0)) == ToonNet.peer_id():
 			skip = index
+		elif toons and not _FIGHTS._in_line(body):
+			invalid.append(index)
 	_hud.show_choose(toons, rows.size(), invalid, skip)
 
 
@@ -1056,7 +1096,8 @@ func _exp_for(track: int) -> int:
 ## Points already earned in this battle, and on earlier floors of a building,
 ## count toward the next gag before the reward card plays.
 func _pending_exp(track: int) -> int:
-	return _pending_row(_fight.get("carried", {}), track) + _pending_row(_fight.get("skill", {}), track)
+	var raw := _pending_row(_fight.get("carried", {}), track) + _pending_row(_fight.get("skill", {}), track)
+	return roundi(raw * preload("res://scenes/guilds/guild_boosts.gd").times("gags") * preload("res://scenes/quests/toon_boosts.gd").gags(track))
 
 
 func _pending_row(book: Variant, track: int) -> int:
@@ -1305,6 +1346,9 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 	_banner.text = ""
 	var beats: Array = fight.get("beats", [])
 	_gags.call("ask_props", beats, Callable(self, "_cog_node"))
+	# Only the Toons in the line feel the ground shake.
+	(_gags as GagMovie).shakes = _mine(fight)
+	_gags.call("expect_guests", _guests_in(beats, "npc"))
 	_gags.set("pet_stage", _battle_basis(fight)["origin"])
 	_log_rest()
 	if _mine(fight):
@@ -1879,6 +1923,9 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		_note_gag(beat)
 	if own and kind == "gag" and not bool(beat.get("hit", false)):
 		_FEATS.note("miss")
+	# A Toon-Up is for no Cog at all.
+	if int(beat.get("cog", 0)) <= 0:
+		return
 	# A v2.0 gets back up. That knockdown is not a defeat. The Skelecog
 	# that stays down is the one QuestManagerAI puts in suitsKilled.
 	if bool(beat.get("revived", false)):
@@ -1916,7 +1963,7 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 	if facility and outfit != "":
 		var met := CogGallery.note_mini_boss(outfit, code)
 		# The ones with a building of their own are told about when it is won.
-		if tasks != null and met != "" and not _BOSS_PLACES.PLACES.has(met):
+		if tasks != null and met != "" and _BOSS_PLACES.place_of(met) == "":
 			tasks.note_mini_boss(met, _battle_hood(), _other_laff(fight))
 	if tasks != null:
 		var head := code == "vp" or code == "cfo" or code == "cj" or code == "ceo"
@@ -1972,6 +2019,7 @@ func _sort_of(cog: Dictionary) -> Dictionary:
 	return {
 		"version": int(cog.get("version", 0)), "light": bool(cog.get("light", false)), "serves": bool(cog.get("serves", false)),
 		"inside": _sorts_inside(),
+		"office_stars": int(_fight.get("office_stars", 0)),
 		"invasion": outside and _HOLIDAYS.invasion_sig(_street_district()) != "",
 	}
 
@@ -2430,6 +2478,33 @@ func _pose_local(clip: String, elapsed: float) -> void:
 	actor.pose_action(clip, elapsed)
 
 
+## __createJoinInterval and __makeToonPending. They run round the edge, turn to the middle and wait.
+func _place_joiners(fight: Dictionary, toon: Node, delta: float) -> void:
+	for row: Dictionary in fight["joiners"]:
+		var peer := int(row["id"])
+		var mine := peer == ToonNet.peer_id()
+		var key := "%d:%d:%s" % [int(fight.get("id", 0)), peer, row["at"]]
+		if not _join_walks.has(key):
+			if _join_walks.size() > 40:
+				_join_walks.clear()
+			# This Toon starts where it stands. The server only knows where it was a moment ago.
+			_join_walks[key] = {"far": float(row["walked"]) * _JOIN.SPEED, "from": _point() if mine else _vec(row["from"])}
+		var walk: Dictionary = _join_walks[key]
+		walk["far"] = float(walk["far"]) + _JOIN.SPEED * delta
+		var step := _JOIN.along(walk["from"], row["path"], float(walk["far"]))
+		var moving := step[1] != Vector3.ZERO
+		var facing := _yaw(Vector3.ZERO, step[1]) if moving else float(row["h"])
+		var actor: ToonActor = null
+		if mine:
+			toon.call("place_for_battle", step[0], facing)
+			actor = toon.call("battle_actor")
+		else:
+			toon.call("pin_remote", peer, step[0], facing)
+			actor = toon.call("remote_actor", peer)
+		if actor != null:
+			actor.set_locomotion(9.0 if moving else 0.0, false, false, delta)
+
+
 func _place_bodies(fight: Dictionary, delta: float) -> void:
 	var state := String(fight.get("state", ""))
 	var faceoff := state == "faceoff"
@@ -2476,6 +2551,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				actor.set_locomotion(9.0, false, false, delta)
 			elif row.has("from"):
 				actor.set_locomotion(0.0, false, false, delta)
+	if toon != null and not (fight.get("joiners", []) as Array).is_empty():
+		_place_joiners(fight, toon, delta)
 	for suit_row in fight.get("cogs", []):
 		var suit: Dictionary = suit_row
 		var stand := _vec(suit.get("slot", []))
@@ -3078,6 +3155,31 @@ func _ask_ahead(fight: Dictionary) -> void:
 	for item in fight.get("cogs", []):
 		var suit: Dictionary = item
 		_to_ask.append("res://assets/cogs/heads/%s.glb" % _OUTFITS.face(String(suit.get("outfit", "")), String(suit.get("code", ""))))
+
+
+## An SOS Toon's clothes are read as soon as anyone in the battle picks the card, even before they lock
+## it in. Another choice, a Toon who leaves or goes sad, or the end of the battle lets them go.
+func _expect_guests() -> void:
+	var due: Array[int] = []
+	if not _dying and not _running_home:
+		var state := String(_fight.get("state", ""))
+		if state == "movie" and _movie_seq == int(_fight.get("seq", 0)):
+			# The round itself says who comes. See _show_movie.
+			_gags.call("step_guests")
+			return
+		if state == "input":
+			var calls: Array = _fight.get("choices", []).filter(func(choice: Variant) -> bool: return choice is Dictionary and int((choice as Dictionary).get("track", -1)) == -4)
+			due = _guests_in(calls, "level")
+	_gags.call("expect_guests", due)
+
+
+func _guests_in(rows: Array, field: String) -> Array[int]:
+	var cards: Array[int] = []
+	for row: Dictionary in rows:
+		var card := int(row.get(field, 0))
+		if card > 0 and not cards.has(card):
+			cards.append(card)
+	return cards
 
 
 ## The gag menu is made while the Toon still walks, not at the moment it has to open.
@@ -3862,6 +3964,10 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		return
 	if holds and card:
 		rows = _SUMMARY.with_held(rows)
+	var tower := get_parent().get_node_or_null("CogBuilding")
+	if tower != null and int(fight.get("building", 0)) != 0:
+		tower.call("credit_if_last")
+	_note_bounty(fight, tasks)
 	if tasks != null:
 		var notes := tasks.take_battle_notes()
 		if notes != "":
@@ -3889,6 +3995,7 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 				mine = quests
 				suit = DisguisePage.take_reward()
 				suit["local"] = true
+				suit["sprockets"] = int(row.get("sprockets", 0))
 			await _reward.present(String(row.get("name", "Toon")), display, before, earned, quest_line, false, mine, false, suit)
 		if token != _reward_token or not is_inside_tree():
 			return
@@ -3909,6 +4016,20 @@ func _show_reward(fight: Dictionary, token: int, card: bool) -> void:
 		_ride_factory()
 
 
+## A Facility Boss is beaten when the whole trip is. The mini-bosses with a building of their own
+## are told about there.
+func _note_bounty(fight: Dictionary, tasks: ToonTasks) -> void:
+	var kind := "factory" if bool(fight.get("factory_won", false)) else _TRIPS.kind_of(String(fight.get("slug", "")))
+	var boss := String(_FACILITY_BOSS.get(kind, ""))
+	if tasks == null or boss == "" or not _last_battle(fight) or _bounty_key == int(fight.get("id", 0)):
+		return
+	_bounty_key = int(fight.get("id", 0))
+	for toon: Dictionary in fight.get("toons", []):
+		if int(toon.get("id", 0)) == ToonNet.peer_id() and int(toon.get("hp", 0)) > 0:
+			# An older district sends no facts. The win still counts there, but not the challenge.
+			tasks.note_bounty(boss, fight.get("facts", {}))
+
+
 func _facility_battle(fight: Dictionary) -> bool:
 	return _factory_street() or _TRIPS.kind_of(String(fight.get("slug", ""))) in ["mint", "office", "course", "blueprint"]
 
@@ -3925,7 +4046,7 @@ func _apply_my_reward(fight: Dictionary) -> void:
 	if int(fight.get("id", 0)) == sad_fight and sad_fight != 0:
 		return
 	var key := "%s:%s" % [fight.get("id", 0), fight.get("seq", 0)]
-	if _paid_key == key:
+	if _paid.has(key):
 		return
 	var loadout := _loadout()
 	if loadout == null:
@@ -3941,10 +4062,14 @@ func _apply_my_reward(fight: Dictionary) -> void:
 		var earned: Array = row.get("earned", [])
 		_pay_experience(loadout, earned, row.get("worth", earned))
 		loadout.save()
+		# The server says how many. They are saved before any card is up.
+		var sprockets := int(row.get("sprockets", 0))
+		if sprockets > 0:
+			_REWARDS.add_sprockets(sprockets)
 		applied = true
 		break
 	if applied:
-		_paid_key = key
+		_paid[key] = true
 
 
 func _display_loadout(before: Variant, earned: Variant) -> ToonLoadout:
@@ -4205,8 +4330,9 @@ func _row_spots(cog: Node) -> Array:
 ## cell's battle. The sphere does not stop the toon.
 ## An Office counts its rows from nought in every room, so it says which room.
 func touch_cell(cell: int, piece: int = -1) -> void:
-	if not _TRIPS.kind_of(_street_slug()) in ["mint", "office"]:
+	if not _TRIPS.kind_of(_street_slug()) in ["mint", "office", "course"]:
 		return
+	touch_row(cell, piece)
 	if _cool > 0.0 or _ask_wait > 0.0 or _busy() or _too_sad():
 		return
 	var cog := _cell_cog(cell, piece)
@@ -4218,6 +4344,17 @@ func touch_cell(cell: int, piece: int = -1) -> void:
 	var hp: Vector2i = toon.call("battle_hp")
 	_ask_wait = 1.2
 	_touch_cog(cog, hp)
+
+
+## handleBattleBlockerCollision. When the row is in its battle already, this is a bump into that.
+func touch_row(cell: int, piece: int = -1) -> void:
+	var suits := get_parent().get_node_or_null("StreetSuits")
+	for item: Variant in _rows():
+		for cog: Variant in (item as Dictionary).get("cogs", []):
+			var body: Node = _cog_node(int((cog as Dictionary).get("id", 0)))
+			if body != null and body.get_parent() == suits and int(body.get_meta("cell", -1)) == cell and (piece < 0 or int(body.get_meta("piece", -1)) == piece):
+				_blocked[int((item as Dictionary).get("id", 0))] = Engine.get_process_frames()
+				break
 
 
 func _cell_cog(cell: int, piece: int = -1) -> Node:
@@ -4423,6 +4560,11 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 	var forward: Vector3 = basis["forward"]
 	var right: Vector3 = basis["right"]
 	var state := String(fight.get("state", ""))
+	if _arriving(fight) and not String(fight.get("slug", "")).begins_with("boss_vp"):
+		# camJoinPos and camJoinHpr. In the V.P.'s pit that is up in the ceiling.
+		var above := origin - forward * _JOIN.CAMERA_BACK + Vector3.UP * _JOIN.CAMERA_UP
+		_CAMERA.cut(camera, above, above + forward - Vector3.UP, _JOIN.CAMERA_FOV)
+		return
 	if state == "reserves":
 		var hold := float(fight.get("reserve_hold", 0.0))
 		var elapsed := _reserve_elapsed(fight, delta)
@@ -4779,13 +4921,27 @@ func _vec(value: Variant) -> Vector3:
 	return Vector3.ZERO
 
 
+var _lane: Array[Vector3] = []
+var _verge_at := Vector3.INF
+var _on_verge := false
+
 ## Street curbs rise 0.5. Suit points sit on the road. Feet on the sidewalk
 ## are that step higher, and a fight does not start from there.
 func _on_sidewalk(here: Vector3, street_y: float) -> bool:
 	# Facilities have ramps, decks and crates, and no curb.
 	if _factory_street() or _TRIPS.is_slug(_street_slug()):
 		return false
-	return here.y > street_y + 0.35
+	if here.y > street_y + 0.35:
+		return true
+	if not _SAFE.FLAT.has(_street_slug()):
+		return false
+	# No curb here: off the road counts instead. Asked for every Cog, so it is kept.
+	if _lane.is_empty():
+		_lane = _SAFE.lane_of(get_parent())
+	if here != _verge_at:
+		_verge_at = here
+		_on_verge = _SAFE.on_verge(here, _lane)
+	return _on_verge
 
 
 func _point() -> Vector3:

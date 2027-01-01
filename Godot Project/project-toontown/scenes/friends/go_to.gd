@@ -4,6 +4,7 @@ extends RefCounted
 
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
 
 
 ## Takes this Toon to theirs. Returns what to say when it can't, or "".
@@ -24,6 +25,9 @@ static func friend(av: int, called: String, host: Node) -> String:
 		# A group in a Cog HQ building rode in together. Nobody drops in on them.
 		if _TRIPS.inside(place):
 			return "%s is busy right now; try again later." % called
+		var kept_out := _WORN_SUIT.kept_out(place)
+		if kept_out != "":
+			return kept_out
 		if full.contains("?party="):
 			var party := load("res://scenes/parties/toon_party.gd") as GDScript
 			if not bool(party.call("visit_key", full.get_slice("?party=", 1))):
@@ -35,6 +39,10 @@ static func friend(av: int, called: String, host: Node) -> String:
 				return "%s is busy right now; try again later." % called
 	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
 	var heading := float(where.get("heading", 0.0))
+	# The rooms of a Cog building float far above its street, and The Wet Blanket's attic far
+	# above Toon Hall. Only the Toons inside have them.
+	if (place.begins_with("res://scenes/streets/") or place.ends_with("/toon_hall.tscn")) and point.y > 200.0:
+		return "%s is busy right now; try again later." % called
 	var toon := tree.current_scene.get_node_or_null("PlaygroundToon") if tree != null and tree.current_scene != null else null
 	if toon != null:
 		if bool(toon.call("battle_busy")):

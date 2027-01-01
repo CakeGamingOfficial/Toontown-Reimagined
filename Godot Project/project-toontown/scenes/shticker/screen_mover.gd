@@ -13,6 +13,7 @@ const _PIECES: Dictionary = {
 	"friends": ["FriendsList", "Friends", "_layout"],
 	"unites": ["UniteButton", "Unites", "_layout"],
 	"book": ["ShtickerBook", "Shticker Book", "_place_button"],
+	"boosts": ["BoostHud", "Boosts", "_place"],
 	"tasks": ["TaskTracker", "Task Tracker", "_place"],
 	"map": ["QuestMap", "Map Button", "_layout"],
 	"achievements": ["ShtickerBook/AchievementPop", "Achievements", ""],

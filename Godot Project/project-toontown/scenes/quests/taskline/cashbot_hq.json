@@ -497,11 +497,11 @@
 							"n": 8118,
 							"sort": "finish",
 							"lines": [
-								"The Gemstone Mint is where they keep the very best things, and the very worst Cogs.",
-								"Finish it, and look for a bill. Somebody has to be paying somebody. Bring friends if you can."
+								"The Gemstone Mint has the very best things, and the very worst Cogs. If that's too many, the Dollar and Bullion Mints get the same bills.",
+								"Finish any of the three, and look for a bill. Somebody has to be paying somebody. Bring friends if you can."
 							],
 							"after": [
-								"You sparkle! Oh, that's just gem dust. It'll be in your socks for years.",
+								"You sparkle! Oh, that's just Mint dust. It'll be in your socks for years.",
 								"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
 								"It says \"Research\". They're all made out to Research!",
 								"Cashbots don't research. They don't even look under the sofa."
@@ -509,18 +509,22 @@
 							"parts": [
 								{
 									"kind": "mint",
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								}
 							],
-							"speech": "I need to finish the Gemstone Mint.",
-							"caption": "Finish the Gemstone Mint"
+							"speech": "I need to finish the Dollar, Bullion or Gemstone Mint.",
+							"caption": "Finish the Dollar, Bullion or Gemstone Mint"
 						},
 						{
 							"n": 8119,
 							"sort": "item",
 							"lines": [
-								"The Gemstone Mint pays for something called Research. It's a secret. They only wrote it down eleven times.",
-								"Get 5 research invoices from Cogs in there, then finish it. Bring friends if you can."
+								"The Dollar, Bullion and Gemstone Mints all pay for something called Research. It's a secret. They only wrote it down eleven times.",
+								"Get 5 research invoices from Cogs in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Five of them, and every one says \"Paid in full\". Nobody ever pays in full!",
@@ -534,22 +538,30 @@
 									"goal": 5,
 									"item": "Research Invoice",
 									"chance": 75,
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								},
 								{
 									"kind": "mint",
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to get 5 research invoices from Cogs in the Gemstone Mint, then finish it."
+							"speech": "I need to get 5 research invoices from Cogs in the Dollar, Bullion or Gemstone Mint, then finish one."
 						},
 						{
 							"n": 8120,
 							"sort": "tough",
 							"lines": [
-								"The Cashbots with the keys to the Gemstone Mint's filing cabinet are the biggest ones there. Of course they are.",
-								"Defeat 5 of the tough ones, then finish it. Bring friends if you can."
+								"The Dollar, Bullion and Gemstone Mints each have a filing cabinet. The biggest Cashbots have the keys. Of course they do.",
+								"Defeat 5 of the tough ones in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"You got the keys! They jingle! I may have to keep these.",
@@ -562,27 +574,35 @@
 									"kind": "cog",
 									"goal": 5,
 									"tough": [
+										6,
 										7,
 										8,
-										9,
-										10
+										9
 									],
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								},
 								{
 									"kind": "mint",
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to defeat 5 tough Cogs in the Gemstone Mint, then finish it."
+							"speech": "I need to defeat 5 tough Cogs in the Dollar, Bullion or Gemstone Mint, then finish one."
 						},
 						{
 							"n": 8121,
 							"sort": "find",
 							"lines": [
-								"A Toon in Donald's Dreamland had three lovely gems. She used them as night-lights. Now they're in the Gemstone Mint, and she sleeps with the light on.",
-								"Find the 3 stolen gems, then finish it. Bring friends if you can."
+								"A Toon in Donald's Dreamland had three lovely gems. She used them as night-lights. Now the Cashbots have them, and she sleeps with the light on.",
+								"Find the 3 stolen gems in the Dollar, Bullion or Gemstone Mint, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"There they are! She'll sleep so well tonight. And something was wrapped around this one.",
@@ -596,22 +616,30 @@
 									"goal": 3,
 									"item": "Stolen Gem",
 									"look": "gem",
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								},
 								{
 									"kind": "mint",
-									"zone": 12800
+									"zones": [
+										12600,
+										12700,
+										12800
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to find 3 stolen gems in the Gemstone Mint, then finish it."
+							"speech": "I need to find 3 stolen gems in the Dollar, Bullion or Gemstone Mint, then finish one."
 						},
 						{
 							"n": 8122,
 							"sort": "either",
 							"lines": [
-								"The Gemstone Mint says that nobody gets out of there smiling. Well, I know somebody who might.",
-								"Finish it without going sad, or finish it twice. Bring friends if you can. I'm not fussy, I'm just loud."
+								"The Dollar, Bullion and Gemstone Mints all say that nobody gets out of there smiling. Well, I know somebody who might.",
+								"Finish any of the three without going sad, or just finish twice. Bring friends if you can. I'm not fussy, I'm just loud."
 							],
 							"after": [
 								"You did it! They'll have to paint over the sign.",
@@ -622,18 +650,26 @@
 							"parts": [
 								{
 									"kind": "mint",
-									"zone": 12800,
+									"zones": [
+										12600,
+										12700,
+										12800
+									],
 									"upright": true
 								},
 								{
 									"kind": "mint",
-									"zone": 12800,
+									"zones": [
+										12600,
+										12700,
+										12800
+									],
 									"goal": 2
 								}
 							],
 							"mode": "either",
-							"caption": "Finish the Gemstone Mint Without Going Sad, or Finish It Twice",
-							"speech": "I need to finish the Gemstone Mint without going sad, or finish it twice."
+							"caption": "Finish a Harder Mint Without Going Sad, or Finish Twice",
+							"speech": "I need to finish the Dollar, Bullion or Gemstone Mint without going sad, or finish twice."
 						}
 					]
 				},

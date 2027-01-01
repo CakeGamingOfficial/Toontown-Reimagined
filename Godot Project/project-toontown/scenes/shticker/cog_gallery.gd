@@ -20,6 +20,7 @@ const _ART := preload("res://scenes/shticker/card_art.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s", "p"]
 const _DEPT_NAMES: PackedStringArray = ["Bossbots", "Lawbots", "Cashbots", "Sellbots", "Protobots"]
 const _DEPT_ONE: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
@@ -83,22 +84,22 @@ const _BOSSES: Array[Dictionary] = [
 	},
 	{
 		"id": "boss_president", "dept": "c", "name": "Club President", "place": "Cog Golf Courses", "outfit": _OUTFITS.PRESIDENT,
-		"codes": ["tbc"], "levels": Vector2i(8, 12), "move": "Mulligan",
+		"codes": ["tbc", "hh", "cr", "ds"], "levels": Vector2i(8, 19), "move": "Mulligan",
 		"about": "Once a battle, he brings back the first Cog you beat with half its health.", "tip": "Lure him and he can't swing.",
 	},
 	{
 		"id": "boss_clerk", "dept": "l", "name": "Office Clerk", "place": "D.A. Offices", "outfit": _OUTFITS.CLERK,
-		"codes": ["bw", "le"], "levels": Vector2i(8, 12), "move": "Denied!",
+		"codes": ["bw", "le", "sd", "bs"], "levels": Vector2i(8, 18), "move": "Denied!",
 		"about": "He stamps one Gag track each round, and nobody can use it in the next one.", "tip": "Lure him and he misses his stamp.",
 	},
 	{
 		"id": "boss_supervisor", "dept": "m", "name": "Mint Supervisor", "place": "Cashbot Mints", "outfit": _OUTFITS.SUPERVISOR,
-		"codes": ["mb", "nc", "ls", "rb"], "levels": Vector2i(7, 12), "move": "Coin Shield",
+		"codes": ["rb", "mb", "nc", "ls", "bc", "tw", "pp", "sc"], "levels": Vector2i(7, 17), "move": "Coin Shield",
 		"about": "Coins soak up your hits. After two rounds, any left over heal all of his Cogs.", "tip": "Knock out the coins before he spends them.",
 	},
 	{
 		"id": "boss_foreman", "dept": "s", "name": "Factory Foreman", "place": "Sellbot Factories", "outfit": _OUTFITS.FOREMAN,
-		"codes": ["mh", "ms", "tf", "m"], "levels": Vector2i(6, 10), "move": "Overtime!",
+		"codes": ["mh", "ms", "tf", "m", "gh", "nd", "tm", "cc"], "levels": Vector2i(6, 16), "move": "Overtime!",
 		"about": "Each round he picks one of his Cogs to hit half as hard again.", "tip": "Lure or beat the Cog with the clock.",
 	},
 	{
@@ -109,7 +110,7 @@ const _BOSSES: Array[Dictionary] = [
 	{
 		"id": "boss_warden", "dept": "p", "name": "Lab Warden", "place": "Protobot Labs", "outfit": _OUTFITS.WARDEN,
 		"places": ["Concept Lab, Blueprint Hall,", "Prototype Works and Test Chamber"],
-		"codes": ["tk", "rd", "te", "cl"], "levels": Vector2i(9, 14), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
+		"codes": ["tk", "te", "ts", "cl"], "levels": Vector2i(9, 20), "move": "v2.0 Upgrade", "about": _UPGRADE, "tip": _UPGRADE_TIP,
 	},
 	{
 		"id": "boss_auditor", "dept": "m", "name": "The Night Auditor", "place": "Sleep Street", "outfit": _OUTFITS.AUDITOR,
@@ -418,9 +419,10 @@ class Facts extends Control:
 			return
 		var table := _RULES.attack_table(_CODES[index])
 		var least := int(table.get("base", index % 8)) + 1
-		_ART.fit(self, "%s, Levels %d to %d" % [_DEPT_ONE[dept], least, least + 4], Vector2(middle, y), px, room, _FORM.INK)
+		var most := _COG_LEVELS.top_level(index % 8 + 1)
+		_ART.fit(self, "%s, Levels %d to %d" % [_DEPT_ONE[dept], least, most], Vector2(middle, y), px, room, _FORM.INK)
 		y += px * 1.3
-		_ART.fit(self, "%d to %d health" % [Cog.hp_for_level(least), Cog.hp_for_level(least + 4)], Vector2(middle, y), px, room, _FORM.INK)
+		_ART.fit(self, "%d to %d health" % [Cog.hp_for_level(least), Cog.hp_for_level(most)], Vector2(middle, y), px, room, _FORM.INK)
 		y += px * 1.35
 		var tier := CogGallery._tier(index, count)
 		var goal := CogGallery._goal(index, count)
@@ -445,7 +447,9 @@ class Facts extends Control:
 			var hits: Array = (item as Dictionary).get("hp", [])
 			var reach := ""
 			if not hits.is_empty():
-				reach = "%d" % int(hits.min()) if int(hits.min()) == int(hits.max()) else "%d to %d" % [int(hits.min()), int(hits.max())]
+				var low := int(hits.min())
+				var high := maxi(int(hits.max()), _COG_LEVELS.hit(hits, most - least))
+				reach = "%d" % low if low == high else "%d to %d" % [low, high]
 			_ART.fit(self, String((item as Dictionary).get("name", "")).trim_suffix("!"), Vector2(13.0, y), letters, room * 0.68, _FORM.INK, 0.0)
 			_ART.fit(self, reach, Vector2(size.x - 15.0, y), letters, room * 0.32, _FORM.INK, 1.0)
 			y += step
@@ -483,7 +487,10 @@ static func note(cog: String) -> void:
 ## Which one it was, such as "foreman", or empty for a Cog that is no boss.
 static func note_mini_boss(outfit: String, code: String) -> String:
 	for about: Dictionary in _BOSSES:
-		if String(about.get("outfit", "")) == outfit and (about.get("codes", []) as Array).has(code):
+		if String(about.get("outfit", "")) == outfit:
+			# No two bosses share an outfit, so a Cog left out of the list still counts.
+			if not (about.get("codes", []) as Array).has(code):
+				push_warning("The gallery's %s has no Cog %s." % [String(about["id"]), code])
 			_add_one(String(about["id"]))
 			return String(about["id"]).trim_prefix("boss_")
 	return ""

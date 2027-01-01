@@ -6,6 +6,7 @@ extends Node
 ## camera cuts are MovieCamera's open shot, then the close shot.
 
 const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _SCRAPS := preload("res://scenes/battle/cog_scraps.gd")
 const _FAREWELL := preload("res://scenes/battle/boss_farewell.gd")
@@ -227,6 +228,14 @@ var _toon_moves: _TOON_MOVES
 var _chording := false
 var _sos_busy := false
 var _sos_dna: Dictionary = {}
+## The chosen SOS Toons whose movements are still being read.
+var _sos_moving: Array[ToonStyle] = []
+## The SOS Toons who were chosen but aren't here yet, and what they wear. See expect_guests.
+var _sos_cards: Array[int] = []
+var _sos_wanted: Dictionary[String, bool] = {}
+var _sos_held: Dictionary[String, Resource] = {}
+## Files that are still being read. One that isn't wanted anymore stays here until it can be let go.
+var _sos_reading: Array[String] = []
 var _aiming := false
 var _aim_time := 0.0
 ## A mini-boss starts its last scene, so nothing should be left standing in front of it.
@@ -240,6 +249,8 @@ var _aim_open := 3.0
 var _aim_open_name := "group_low"
 var _aim_close_name := "group_low"
 var _aim_open_on := "battle"
+## Off for somebody who only walks past.
+var shakes := true
 var _aim_close_on := "battle"
 var _aim_flip := 1.0
 var _aim_actor: ToonActor
@@ -1397,6 +1408,7 @@ func _party_has_npc(beats: Array) -> bool:
 ## MovieNPCSOS.doNPCTeleports, then the gag, then the bow and teleport out.
 ## The caller stays in neutral. The card's Toon is the one who throws.
 func _play_sos_gag(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, contact: Callable) -> void:
+	await _guests_dressed(still)
 	var order: Array[int] = []
 	var cards := {}
 	for item in beats:
@@ -1433,6 +1445,7 @@ func _play_sos_gag(beats: Array, actor_of: Callable, cog_of: Callable, still: Ca
 
 
 func _play_sos_special(lead: Dictionary, actor_of: Callable, cog_of: Callable, still: Callable) -> void:
+	await _guests_dressed(still)
 	var who := int(lead.get("toon", 0))
 	var caller: ToonActor = actor_of.call(who)
 	_sos_neutral(caller)
@@ -1485,6 +1498,84 @@ func _sos_neutral(caller: ToonActor) -> void:
 	caller.set_locomotion(0.0, false, false, 0.0)
 
 
+## Every SOS card that is chosen right now, by any Toon in the battle. Their outfits are read in the
+## background and held until they arrive. One that is no longer on the list is let go.
+func expect_guests(cards: Array[int]) -> void:
+	if cards != _sos_cards:
+		_sos_cards = cards.duplicate()
+		_sort_guest_files()
+		_sos_moving.clear()
+		for card: int in cards:
+			var style := _sos_style(card)
+			if style != null:
+				_sos_moving.append(style)
+	step_guests()
+
+
+## Picks up what has been read since the last frame.
+func step_guests() -> void:
+	for index: int in range(_sos_moving.size() - 1, -1, -1):
+		if ToonActor.read_moves(_sos_moving[index]):
+			_sos_moving.remove_at(index)
+	for index: int in range(_sos_reading.size() - 1, -1, -1):
+		var path := _sos_reading[index]
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		_sos_reading.remove_at(index)
+		if _sos_wanted.has(path):
+			_sos_held[path] = _AHEAD.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_LOADED:
+			_AHEAD.take(path)
+
+
+## An SOS Toon's outfit and body.
+func _guest_files(card: int) -> PackedStringArray:
+	var files := _LOOKS.files(str(card))
+	var style := _sos_style(card)
+	if style != null:
+		files.append_array(ToonActor.near_files(style))
+	return files
+
+
+func _sort_guest_files() -> void:
+	_sos_wanted.clear()
+	for card: int in _sos_cards:
+		for path: String in _guest_files(card):
+			_sos_wanted[path] = true
+	for path: String in _sos_held.keys():
+		if not _sos_wanted.has(path):
+			_sos_held.erase(path)
+	for path: String in _sos_wanted:
+		if _sos_held.has(path) or _sos_reading.has(path):
+			continue
+		if ResourceLoader.has_cached(path):
+			_sos_held[path] = load(path)
+			continue
+		_AHEAD.ask(path)
+		_sos_reading.append(path)
+
+
+## A card that was chosen at the last moment may still be reading. Waiting takes no longer than
+## loading it here would, and the game doesn't freeze.
+func _guests_dressed(still: Callable) -> void:
+	var until := Time.get_ticks_msec() + 600
+	var reading := func(path: String) -> bool: return _sos_wanted.has(path)
+	while (_sos_reading.any(reading) or not _sos_moving.is_empty()) and Time.get_ticks_msec() < until and is_inside_tree() and still.call():
+		await get_tree().process_frame
+		step_guests()
+
+
+## A battle that is left early lets go of the outfits that were read for it.
+func _exit_tree() -> void:
+	_sos_cards.clear()
+	_sos_wanted.clear()
+	_sos_held.clear()
+	for path: String in _sos_reading:
+		_AHEAD.take(path)
+	_sos_reading.clear()
+
+
 func _sos_summon(npc_id: int, caller: ToonActor) -> ToonActor:
 	var style := _sos_style(npc_id)
 	if style == null or caller == null:
@@ -1504,7 +1595,14 @@ func _sos_summon(npc_id: int, caller: ToonActor) -> ToonActor:
 	npc.global_position = caller.global_position + ahead * 4.0
 	npc.global_basis = caller.global_basis
 	npc.follows_ground = false
-	npc.show_style(style)
+	# These stay in memory until the Toon has them on.
+	var ready_clothes: Array[Resource] = []
+	for path: String in _guest_files(npc_id):
+		ready_clothes.append(_sos_held[path] if _sos_held.has(path) else _AHEAD.take(path))
+		_sos_reading.erase(path)
+	_LOOKS.show(npc, style, str(npc_id))
+	_sos_cards.erase(npc_id)
+	_sort_guest_files()
 	npc.set_meta("sos_gender", style.gender)
 	var card_name := String(_sos_card(npc_id).get("name", "SOS Toon"))
 	npc.set_meta("sos_name", card_name)
@@ -1981,6 +2079,7 @@ func _mulligan(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable
 	var club: Node3D = null
 	var ball: Node3D = null
 	var clip := "magic1"
+	var start := _MINI.SWING_FROM
 	var spot: Array = lead.get("spot", [])
 	var land := Vector3(float(spot[0]), float(spot[1]), float(spot[2])) if spot.size() >= 3 else Vector3.ZERO
 	if _live(cog):
@@ -1999,10 +2098,16 @@ func _mulligan(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable
 					ball = shown
 				else:
 					club = shown
+		else:
+			# Only the tall body can swing a club. The others wave the floating ball away.
+			start = -2.0
+			var tall := clampf(float(cog.get("height")), 4.5, 9.0)
+			ball = _make("golf-ball")
+			_seat(ball, cog, "", Vector3(tall * 0.27, tall * 0.84, -tall * 0.06), Vector3.ZERO, Vector3.ONE * 1.5)
 	var from := [Vector3.ZERO]
 	await _run(_MINI.SWING_SECONDS, still, func(elapsed: float) -> void:
 		if _live(cog):
-			_react_one(cog, clip, elapsed + _MINI.SWING_FROM)
+			_react_one(cog, clip, maxf(elapsed + start, 0.0))
 		if is_instance_valid(club):
 			club.scale = (club.get_meta("grow") as Vector3) * clampf(elapsed / 0.4, 0.01, 1.0)
 		if is_instance_valid(ball):
@@ -3925,6 +4030,7 @@ func _begin_show(actor: ToonActor, track: int, level: int, marks: Array) -> Dict
 		_toon_moves = _TOON_MOVES.new()
 		add_child(_toon_moves)
 		_toon_moves.setup(self)
+	_toon_moves.shakes = shakes
 	return _toon_moves.begin(actor, track, level, _any_hit(marks))
 
 
@@ -5689,16 +5795,29 @@ func _tint_toon(fx: Dictionary, actor: ToonActor, amount: float, dye: Variant) -
 					continue
 				if rows.any(func(row: Dictionary) -> bool: return row["paint"] == paint):
 					continue
-				rows.append({"paint": paint, "color": paint.get_shader_parameter("albedo_color")})
+				# A cheesy effect that colors the toon is what shows in place of its own color.
+				var cheesy: Variant = paint.get_shader_parameter("effect_tint")
+				var worn_color := "effect_tint" if cheesy is Color and (cheesy as Color).a > 0.0 else "albedo_color"
+				var glove: Variant = paint.get_shader_parameter("glove")
+				if worn_color == "albedo_color" and glove is float and float(glove) > 0.5:
+					# Custom gloves have more than one color, so the dye goes over the whole picture.
+					rows.append({"paint": paint, "key": "effect_tint", "color": Color(1.0, 1.0, 1.0, 0.0), "main": paint.get_shader_parameter("albedo_color")})
+					continue
+				rows.append({"paint": paint, "key": worn_color, "color": paint.get_shader_parameter(worn_color)})
 		tinted[actor] = rows
 	for item in tinted[actor]:
 		var row: Dictionary = item
 		var color: Color = row["color"]
+		if row.has("main"):
+			var gray := (row["main"] as Color).get_luminance()
+			var over: Color = dye if dye is Color else Color(gray, gray, gray)
+			(row["paint"] as ShaderMaterial).set_shader_parameter("effect_tint", Color(over, amount))
+			continue
 		var goal := Color(color.get_luminance(), color.get_luminance(), color.get_luminance())
 		if dye is Color:
 			goal = dye
 		goal.a = color.a
-		(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", color.lerp(goal, amount))
+		(row["paint"] as ShaderMaterial).set_shader_parameter(String(row["key"]), color.lerp(goal, amount))
 
 
 ## The Protobot attacks in proto_moves.gd. Card heights on the cog are a share of
@@ -5901,7 +6020,7 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 	if fx.has("dark"):
 		(fx["dark"] as StandardMaterial3D).albedo_color.a = _ramp(elapsed, move["dark"], 0.0)
 		(fx["dark_floor"] as StandardMaterial3D).albedo_color.a = _ramp(elapsed, move["dark"], 0.0) * 0.8
-	if move.has("shake"):
+	if move.has("shake") and shakes:
 		var shake: Array = move["shake"]
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
@@ -6149,7 +6268,7 @@ func _end_suit_fx(fx: Dictionary) -> void:
 	for rows: Array in tinted.values():
 		for item in rows:
 			var row: Dictionary = item
-			(row["paint"] as ShaderMaterial).set_shader_parameter("albedo_color", row["color"])
+			(row["paint"] as ShaderMaterial).set_shader_parameter(String(row["key"]), row["color"])
 	for parts: Array in (fx.get("erased", {}) as Dictionary).values():
 		for part: Array in parts:
 			if is_instance_valid(part[0]):
@@ -6182,6 +6301,8 @@ func _end_suit_fx(fx: Dictionary) -> void:
 				var mesh := part.get("node") as Node3D
 				if mesh != null and is_instance_valid(mesh):
 					mesh.scale = part.get("scale", mesh.scale)
+		if actor is ToonActor and is_instance_valid(actor):
+			(actor as ToonActor).wear_effect_again()
 	for node in fx.get("free", []):
 		if is_instance_valid(node) and node is Node:
 			(node as Node).queue_free()

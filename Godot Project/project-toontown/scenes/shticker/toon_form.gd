@@ -13,6 +13,9 @@ const BLUE := Color(0.22, 0.6, 0.96)
 const YELLOW := Color(1.0, 0.8, 0.15)
 const GREY := Color(0.66, 0.67, 0.74)
 
+## A photo of the real Sprocket. The drawing below stands in for it when it is missing.
+const _SPROCKET := "res://assets/buildings/field_office/sprocket_icon.png"
+const _BOUNTY_BADGE := "res://assets/gui/bounty/badge.png"
 const _ICONS := {
 	"paw": "<g fill='#c98a4a'><ellipse cx='32' cy='41' rx='15' ry='13'/><ellipse cx='11' cy='29' rx='6' ry='8'/><ellipse cx='24' cy='16' rx='6.500' ry='9'/><ellipse cx='40' cy='16' rx='6.500' ry='9'/><ellipse cx='53' cy='29' rx='6' ry='8'/></g>",
 	"fireworks": "<g stroke-linecap='round' stroke-width='5'><path d='M32 25V7M32 25l13-13M32 25h18M32 25l13 13M32 25L19 12M32 25H14M32 25L19 38' stroke='#ff5a78'/><path d='M32 34q-3 12 2 24' fill='none' stroke='#ffc525'/></g><circle cx='32' cy='25' r='6' fill='#ffe04a'/><circle cx='10' cy='47' r='4' fill='#4aa3ff' stroke-width='2.500'/><circle cx='53' cy='49' r='4' fill='#4cc04c' stroke-width='2.500'/>",
@@ -25,6 +28,8 @@ const _ICONS := {
 	"tools": "<path d='M47 7a14 14 0 0 0-18 17L8 45a7.500 7.500 0 0 0 11 11l21-21A14 14 0 0 0 57 17l-9 8-7-2-2-7z' fill='#fff'/><circle cx='14' cy='50' r='2' fill='#ffc525'/>",
 	"tasks": "<path d='M14 7h31q6 0 6 6v44H20q-6 0-6-6z' fill='#fff6d0'/><path d='M22 20h21M22 30h21M22 40h13' stroke-linecap='round'/><path d='M8 13q0-6 6-6t6 6v6H8z' fill='#ffc525'/>",
 	"cogs": "<path d='M27 5h10l2 8 6 3 7-4 7 8-5 7 2 6 8 2v9l-8 2-3 6 4 7-8 7-7-5-5 2-2 8H27l-2-8-6-3-7 4-7-8 5-7-3-5-7-2v-9l8-2 2-6-4-7 8-7 7 5 5-2z' fill='#c3c9d6' transform='translate(3 3) scale(.9)'/><circle cx='32' cy='33' r='9' fill='#fff'/>",
+	"badge": "<path d='M32 6l7.500 16 17.500 2-13 12 3.500 17.500L32 45l-15.500 8.500L20 36 7 24l17.500-2z' fill='#ffc93c'/><g fill='#ffc93c'><circle cx='32' cy='7' r='5'/><circle cx='56' cy='24' r='5'/><circle cx='47' cy='53' r='5'/><circle cx='17' cy='53' r='5'/><circle cx='8' cy='24' r='5'/></g><circle cx='32' cy='32' r='11' fill='#8a5a2a' stroke-width='2'/><g fill='#fff2d0' stroke='none'><ellipse cx='32' cy='35.500' rx='5' ry='4.200'/><ellipse cx='25.500' cy='31.500' rx='1.900' ry='2.600'/><ellipse cx='29.700' cy='28' rx='2' ry='2.800'/><ellipse cx='34.300' cy='28' rx='2' ry='2.800'/><ellipse cx='38.500' cy='31.500' rx='1.900' ry='2.600'/></g>",
+	"sprocket": "<path d='M25.9 11.4L28.5 9.8L30.3 3.0L33.7 3.0L35.5 9.8L38.1 11.4L41.1 11.4L46.3 6.7L49.0 8.5L46.9 15.2L48.2 17.9L50.8 19.6L57.6 18.5L59.0 21.5L53.7 25.9L53.3 28.9L54.5 31.7L60.9 34.5L60.4 37.8L53.5 38.6L51.6 40.9L51.1 43.9L55.0 49.7L52.8 52.2L46.5 49.2L43.6 50.1L41.6 52.4L41.7 59.3L38.6 60.2L34.9 54.3L32.0 53.5L29.1 54.3L25.4 60.2L22.3 59.3L22.4 52.4L20.4 50.1L17.5 49.2L11.2 52.2L9.0 49.7L12.9 43.9L12.4 40.9L10.5 38.6L3.6 37.8L3.1 34.5L9.5 31.7L10.7 28.9L10.3 25.9L5.0 21.5L6.4 18.5L13.2 19.6L15.8 17.9L17.1 15.2L15.0 8.5L17.7 6.7L22.9 11.4z' fill='#e2a233'/><circle cx='32' cy='32' r='18.500' fill='#ffd873' stroke='#9a6414' stroke-width='2'/><g fill='#6b430d' stroke='#9a6414' stroke-width='1.500'><circle cx='32.0' cy='18.4' r='3.6'/><circle cx='44.9' cy='27.8' r='3.6'/><circle cx='40.0' cy='43.0' r='3.6'/><circle cx='24.0' cy='43.0' r='3.6'/><circle cx='19.1' cy='27.8' r='3.6'/></g><circle cx='32' cy='32' r='7' fill='#e2a233' stroke='#9a6414' stroke-width='2'/><circle cx='32' cy='32' r='3' fill='#6b430d' stroke='none'/><path d='M17 25q4-8 12-9' fill='none' stroke='#fff' stroke-width='2.500' stroke-linecap='round'/>",
 	"toons": "<circle cx='15' cy='15' r='10' fill='#3a3a4a'/><circle cx='49' cy='15' r='10' fill='#3a3a4a'/><circle cx='32' cy='36' r='22' fill='#ffd9a8'/><ellipse cx='25' cy='31' rx='4' ry='6' fill='#fff' stroke-width='2.500'/><ellipse cx='39' cy='31' rx='4' ry='6' fill='#fff' stroke-width='2.500'/><path d='M20 43q12 12 24 0' fill='none' stroke-linecap='round'/><circle cx='32' cy='40' r='3' fill='#3a3a4a'/>",
 	"outfits": "<path d='M22 8q10 8 20 0l16 9-7 14-7-3v28H20V28l-7 3-7-14z' fill='#38d0d6'/><path d='M32 24l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z' fill='#ffe04a' stroke-width='2'/>",
 	"catalog": "<path d='M6 12q14-6 26 3 12-9 26-3v41q-14-5-26 3-12-8-26-3z' fill='#fff'/><path d='M32 15v41' stroke-width='2.500'/><path d='M12 20q6-4 12 1 2 8-6 9-9-1-6-10zM40 36q8-5 12 1 1 8-6 8-8-1-6-9z' fill='#3a3a4a' stroke-width='1.500'/><path d='M40 22q6-3 12 0M12 41q6-3 12 0' stroke-linecap='round'/>",
@@ -59,6 +64,11 @@ static var _themes := {}
 
 
 static func icon(id: String) -> Texture2D:
+	if id == "sprocket" and not _pictures.has(id) and ResourceLoader.exists(_SPROCKET):
+		_pictures[id] = load(_SPROCKET)
+	if id == "badge" and not _pictures.has(id) and ResourceLoader.exists(_BOUNTY_BADGE):
+		# Kept, since a drawing goes blank once its picture is let go.
+		_pictures[id] = load(_BOUNTY_BADGE)
 	if not _pictures.has(id):
 		var image := Image.new()
 		var body := "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='96' height='96'><g stroke='#291f4d' stroke-width='3.500' stroke-linejoin='round'>%s</g></svg>" % String(_ICONS.get(id, ""))

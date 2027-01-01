@@ -1,10 +1,14 @@
 extends Control
 
-## Watches for new achievements and activity levels, and shows each one on a card that slides in under the top of
-## the screen. It waits until the Toon is out of a battle, and while a question or the book is open. The Shticker Book owns it.
+## Watches for new achievements, the gloves that some of them give, and activity levels, and shows each one on a
+## card that slides in under the top of the screen. It waits until the Toon is out of a battle, and while a question or the book is open. The Shticker Book owns it.
 
 const _LIST := preload("res://scenes/achievements/achievements.gd")
 const _PICTURE := preload("res://scenes/achievements/achievement_art.gd")
+const _PRIZES := preload("res://scenes/achievements/glove_prizes.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
+const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
 const _LEVEL_ART := preload("res://scenes/activities/level_art.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
@@ -26,6 +30,8 @@ var _sample := false
 var _age := 0.0
 var _area := Rect2()
 var _voice := AudioStreamPlayer.new()
+## Takes the picture of new gloves. It is only here while there are some to show.
+var _booth: SubViewport
 
 
 func _init() -> void:
@@ -63,6 +69,9 @@ func _process(delta: float) -> void:
 	if not _shown.is_empty():
 		_age += delta
 		if _age > _STAY + _SLIDE * 2.0:
+			if _shown.has("gloves") and _booth != null:
+				_booth.queue_free()
+				_booth = null
 			_shown = {}
 		queue_redraw()
 	_next -= delta
@@ -76,6 +85,8 @@ func _process(delta: float) -> void:
 		_queue.append({"title": "%d Achievements!" % fresh.size(), "words": "See them all in your Shticker Book", "art": "res://assets/gui/quests/icons/laff.png", "tint": _ART.GOLD})
 	else:
 		_queue.append_array(fresh)
+	# The achievements page looks for new ones too, so this does not wait for something fresh here.
+	_tell_gloves(_PRIZES.settle())
 	_LEVELS.settle()
 	for news: Dictionary in _LEVELS.take_news():
 		var laff := int(news["laff"])
@@ -84,6 +95,31 @@ func _process(delta: float) -> void:
 		_shown = _queue.pop_front()
 		_age = 0.0
 		_voice.play()
+
+
+## However many there are, they share one card.
+func _tell_gloves(pairs: Array[Dictionary]) -> void:
+	if pairs.is_empty():
+		return
+	var first := _LIST.by_id(String(_PRIZES.goal_of(int(pairs[0]["id"]))))
+	var many := pairs.size()
+	_queue.append({
+		"head": "New Gloves!", "title": String(pairs[0]["name"]) if many == 1 else "%d Pairs of Gloves" % many,
+		"words": "They're in your Wardrobe!", "gloves": int(pairs[0]["id"]),
+		"art": String(first["art"]), "tint": _ART.GOLD,
+	})
+	# The picture is ready by the time the card is, since the achievement's own card is first.
+	if _booth == null:
+		_booth = _BOOTH.new()
+		add_child(_booth)
+	_picture_of(int(pairs[0]["id"]))
+
+
+func _picture_of(id: int) -> Texture2D:
+	if _booth == null:
+		return null
+	var pair := _GLOVE_BOOK.item(id)
+	return _booth.call("shot", _MODEL.key(pair), _MODEL.make.bind(pair), _MODEL.angle(pair)) as Texture2D
 
 
 ## Where the card is, for Move Screen Items. Empty when there is none.
@@ -136,7 +172,11 @@ func _draw() -> void:
 	_ART.card(self, area, 18.0 * k, _ART.GOLD, 5.0 * k)
 	var hub := area.position + Vector2(46.0, 42.0) * k
 	_ART.medal(self, hub, 31.0 * k, tint.lightened(0.35), null, 0.0)
-	_PICTURE.draw(self, String(card["art"]), hub, 42.0 * k)
+	var gloves := _picture_of(int(_shown["gloves"])) if _shown.has("gloves") else null
+	if gloves != null:
+		draw_texture_rect(gloves, Rect2(hub - Vector2.ONE * 27.0 * k, Vector2.ONE * 54.0 * k), false)
+	else:
+		_PICTURE.draw(self, String(card["art"]), hub, 42.0 * k)
 	var left := area.position.x + 88.0 * k
 	var wide := box.x - 104.0 * k
 	var y := area.position.y

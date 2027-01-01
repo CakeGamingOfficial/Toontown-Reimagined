@@ -10,6 +10,7 @@ extends RefCounted
 ##   item   the whole thing, for one the book does not sell or sells at another time
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
 const _PATH := "user://dev_catalog.json"
 ## Phrases made up on the Developer page are numbered from here.
 const NEW_PHRASES := 90001
@@ -29,8 +30,25 @@ static func table() -> Dictionary:
 			var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
 			if parsed is Dictionary:
 				_edits = parsed
+				_move_old_gloves()
 	var shared: Variant = ToonNet.latest("dev:catalog").get("edits", null)
 	return shared if shared is Dictionary else _edits
+
+
+## Changes to gloves from when they were accessories.
+static func _move_old_gloves() -> void:
+	for called: String in _edits.keys():
+		if not called.begins_with("accessory:"):
+			continue
+		var pair: Dictionary = _GLOVE_BOOK.moved({"kind": "accessory", "id": int(called.get_slice(":", 1))})
+		if String(pair["kind"]) != _GLOVE_BOOK.KIND:
+			continue
+		var edit: Variant = _edits[called]
+		_edits.erase(called)
+		if edit is Dictionary and not _edits.has(key(pair)):
+			if (edit as Dictionary).has("item"):
+				edit["item"] = pair
+			_edits[key(pair)] = edit
 
 
 static func edit_of(called: String) -> Dictionary:

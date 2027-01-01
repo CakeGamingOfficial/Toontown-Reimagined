@@ -21,9 +21,6 @@ func _dress() -> void:
 			_prop = _frying_pan()
 		"pencil":
 			_prop = _pencil()
-		"copies":
-			for index in 4:
-				_loose.append(_copy())
 		"hand":
 			_prop = _glove()
 		"disco":
@@ -370,7 +367,14 @@ func _pencil_back(time: float) -> void:
 
 # One, two, three, four of them, and nobody agrees which way to go.
 
+## One more copy a frame until there are four. All of them at once would hold up the game.
+func _make_copy() -> void:
+	if _loose.size() < 4:
+		_loose.append(_copy())
+
+
 func _copies_away(time: float) -> void:
+	_make_copy()
 	if time < 0.95:
 		var shake := smoothstep(0.2, 0.9, time)
 		_show_copies(false)
@@ -385,7 +389,7 @@ func _copies_away(time: float) -> void:
 		_throw("", 16)
 	var since := time - 0.95
 	_show_copies(true)
-	for index in 4:
+	for index in _loose.size():
 		var little := _loose[index] as ToonActor
 		var turn := TAU * (float(index) + 0.5) / 4.0
 		var out := Vector3(cos(turn), sin(turn), 0.0)
@@ -404,11 +408,12 @@ func _copies_away(time: float) -> void:
 
 
 func _copies_back(time: float) -> void:
+	_make_copy()
 	var left := 1.0 - clampf(time / 0.95, 0.0, 1.0)
 	if left > 0.0:
 		_hide()
 		_show_copies(true)
-		for index in 4:
+		for index in _loose.size():
 			var little := _loose[index] as ToonActor
 			var turn := TAU * (float(index) + 0.5) / 4.0 + left * 1.2
 			_cue("step", time > 0.1 * float(index), index)

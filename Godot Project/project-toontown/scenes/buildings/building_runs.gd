@@ -8,12 +8,17 @@ extends Node
 const BOARD_TIME := 15.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
-const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
+const _PARTY := preload("res://scenes/cog_hq/party_scale.gd")
 const _BOARD := preload("res://scenes/cog_hq/protobot_board.gd")
 const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _GAMES := preload("res://scenes/buildings/field_games.gd")
+const _LEVELS := preload("res://scenes/cogs/cog_levels.gd")
+const _DOORS := preload("res://scenes/interiors/shop_door.gd")
 const CLOSE_TIME := 2.0
 ## getRideElevatorInterval is 4 seconds, then the doors take openTime.
 const RIDE_TIME := 6.0
@@ -34,25 +39,23 @@ const MAZE_SAD := 9.0
 ## __outroPenthouse. The cage, the walk, the thanks and the goodbye.
 const RESCUE_TIME := 16.0
 ## SuitBuildingGlobals.SuitBuildingInfo, street buildings only (index is difficulty).
+## The final floor's boss is in building_rules.gd.
 const _BLDG: Array = [
-	{"suit_min": 1, "suit_max": 3, "boss_min": 4, "boss_max": 4, "pool_min": 8, "pool_max": 10, "mult": [1.0]},
-	{"suit_min": 2, "suit_max": 4, "boss_min": 5, "boss_max": 5, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.2]},
-	{"suit_min": 3, "suit_max": 5, "boss_min": 6, "boss_max": 6, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.3, 1.6]},
-	{"suit_min": 4, "suit_max": 6, "boss_min": 7, "boss_max": 7, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.4, 1.8]},
-	{"suit_min": 5, "suit_max": 7, "boss_min": 8, "boss_max": 8, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.6, 1.8, 2.0]},
-	{"suit_min": 6, "suit_max": 8, "boss_min": 9, "boss_max": 9, "pool_min": 10, "pool_max": 12, "mult": [1.0, 1.6, 2.0, 2.4]},
-	{"suit_min": 7, "suit_max": 9, "boss_min": 10, "boss_max": 10, "pool_min": 10, "pool_max": 14, "mult": [1.0, 1.6, 1.8, 2.2, 2.4]},
-	{"suit_min": 8, "suit_max": 10, "boss_min": 11, "boss_max": 11, "pool_min": 12, "pool_max": 16, "mult": [1.0, 1.8, 2.4, 3.0, 3.2]},
-	{"suit_min": 9, "suit_max": 11, "boss_min": 12, "boss_max": 12, "pool_min": 14, "pool_max": 20, "mult": [1.4, 1.8, 2.6, 3.4, 4.0]},
+	{"suit_min": 1, "suit_max": 3, "pool_min": 8, "pool_max": 10, "mult": [1.0]},
+	{"suit_min": 2, "suit_max": 4, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.2]},
+	{"suit_min": 3, "suit_max": 5, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.3, 1.6]},
+	{"suit_min": 4, "suit_max": 6, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.4, 1.8]},
+	{"suit_min": 5, "suit_max": 7, "pool_min": 8, "pool_max": 10, "mult": [1.0, 1.6, 1.8, 2.0]},
+	{"suit_min": 6, "suit_max": 8, "pool_min": 10, "pool_max": 12, "mult": [1.0, 1.6, 2.0, 2.4]},
+	{"suit_min": 7, "suit_max": 9, "pool_min": 10, "pool_max": 14, "mult": [1.0, 1.6, 1.8, 2.2, 2.4]},
+	{"suit_min": 8, "suit_max": 10, "pool_min": 12, "pool_max": 16, "mult": [1.0, 1.8, 2.4, 3.0, 3.2]},
+	{"suit_min": 9, "suit_max": 11, "pool_min": 14, "pool_max": 20, "mult": [1.4, 1.8, 2.6, 3.4, 4.0]},
 ]
 
-## The four-department building is packed. Its floors draw from a pool this many
-## times bigger, open with a full line of four, and can hold this many Cogs
-## besides the boss. The levels stay the same as in any other building.
-const _CROWD_MIX := "clms"
-const _CROWD_POOL := 2.0
-const _CROWD_LEAST := 4
-const _CROWD_MOST := 10
+## A floor's Cogs have sixteen numbers to share, and the boss needs one of them.
+const _MOST_COGS := 15
+## The maze has nine water coolers. This leaves room for more.
+const _MOST_COOLERS := 64
 
 var _runs: Array = []
 var _next := 1
@@ -127,6 +130,8 @@ func _process(delta: float) -> void:
 		var run: Dictionary = item
 		if String(run.get("state", "")) == "gone":
 			_dirty[_key(run)] = true
+			if run.get("cogdo", false) == true:
+				_forget_cogdo(run)
 			continue
 		kept.append(run)
 	_runs = kept
@@ -144,6 +149,25 @@ func _process(delta: float) -> void:
 static func shown_track(building: Dictionary, district: int) -> String:
 	var forced: String = _HOLIDAYS.building_track(district)
 	return forced if forced != "" else String(building.get("track", "c"))
+
+
+## The room each department's Field Office had last in each district.
+var _last_layouts: Dictionary[String, int] = {}
+
+
+## One of the five, but never the one that department had just before. A Field Office made from
+## the Developer page can ask for one.
+func _pick_layout(building: Dictionary, district: int) -> int:
+	if not bool(building.get("cogdo", false)):
+		return 1
+	var key := "%d:%s" % [district, shown_track(building, district)]
+	var last := int(_last_layouts.get(key, 0))
+	var picked := randi_range(1, _RULES.LAYOUTS) if last == 0 else posmod(last - 1 + randi_range(1, _RULES.LAYOUTS - 1), _RULES.LAYOUTS) + 1
+	var asked := int(building.get("layout", 0))
+	if asked >= 1 and asked <= _RULES.LAYOUTS:
+		picked = asked
+	_last_layouts[key] = picked
+	return picked
 
 
 func board(district: int, slug: String, block: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
@@ -169,6 +193,7 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"difficulty": int(building.get("difficulty", 0)),
 			"floors": maxi(int(building.get("floors", 1)), 1),
 			"cogdo": bool(building.get("cogdo", false)),
+			"office_stars": _BUILDINGS.office_stars(building, _zone_of(slug)),
 			"title": String(building.get("title", "")),
 			"floor": 0,
 			"room": "lobby",
@@ -183,6 +208,8 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 			"fight": 0,
 			# Every client builds the same CogdoMazeFactory layout from this seed.
 			"maze_seed": randi_range(1, 1000000),
+			# Which of the five rooms the minigame has. It goes out with the visit, so every Toon gets the same.
+			"layout": _pick_layout(building, district),
 			"exit": [0.0, 0.0, 0.0],
 		}
 		var traffic := _traffic()
@@ -210,6 +237,23 @@ func board(district: int, slug: String, block: int, peer: int, toon_name: String
 
 
 ## A Toon came in by a mini-boss's front door. Whoever is still in the waiting room shares it.
+## What a Toon's game says about them on the way in to a mini-boss: how far they are in the story,
+## and whether one of their Bounties is for him. It is only good for that one visit.
+var _visitors: Dictionary = {}
+
+
+func note_visitor(peer: int, payload: Dictionary) -> void:
+	var place := String(payload.get("place", ""))
+	if not _SCALE.HOME.has(place):
+		return
+	# Somebody who left the game before going in never comes for theirs.
+	if ToonNet.networked() and multiplayer.multiplayer_peer != null:
+		for other: int in _visitors.keys():
+			if other != multiplayer.get_unique_id() and not multiplayer.get_peers().has(other):
+				_visitors.erase(other)
+	_visitors[peer] = {"place": place, "step": clampi(int(payload.get("step", 0)), 0, _SCALE.LAST_STEP), "bounty": bool(payload.get("bounty", false))}
+
+
 func _visit_place(place: String, district: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
 	var about := _PLACES.of(place)
 	var run := {}
@@ -239,7 +283,13 @@ func _visit_place(place: String, district: int, peer: int, toon_name: String, hp
 		}
 		_next += 1
 		_runs.append(run)
-	(run["toons"] as Array).append({"id": peer, "name": toon_name, "hp": hp, "max_hp": max_hp, "seat": _open_seat(run)})
+	var toon := {"id": peer, "name": toon_name, "hp": hp, "max_hp": max_hp, "seat": _open_seat(run)}
+	var told: Dictionary = _visitors.get(peer, {})
+	_visitors.erase(peer)
+	if String(told.get("place", "")) == place:
+		toon["step"] = int(told["step"])
+		toon["bounty"] = bool(told["bounty"])
+	(run["toons"] as Array).append(toon)
 	_mark(run)
 
 
@@ -414,7 +464,9 @@ func _tick(run: Dictionary, delta: float) -> void:
 	elif state == "closing":
 		run["state"] = "riding"
 		run["left"] = RIDE_TIME
-		if not bool(run.get("cogdo", false)):
+		if bool(run.get("cogdo", false)):
+			run["maze_team"] = (run["toons"] as Array).size()
+		else:
 			_plan_floor(run)
 	elif state == "riding":
 		_begin_floor(run)
@@ -447,7 +499,13 @@ func _finish_maze(run: Dictionary) -> void:
 
 ## DistributedCogdoInteriorAI.enterResting calls handleAllAboard by itself, so
 ## the party goes straight up to the penthouse.
+## A toon who went sad in the last seconds of the maze does not come along.
 func _ride_up(run: Dictionary) -> void:
+	run["toons"] = (run["toons"] as Array).filter(func(toon: Dictionary) -> bool: return int(toon.get("hp", 0)) > 0 and not toon.has("sad_at"))
+	if (run["toons"] as Array).is_empty():
+		run["state"] = "gone"
+		_mark(run)
+		return
 	run["floor"] = int(run.get("floor", 0)) + 1
 	run["room"] = "penthouse"
 	run["fight"] = 0
@@ -486,8 +544,14 @@ func _begin_floor(run: Dictionary) -> void:
 		run["acts"] = []
 		run["maze_hp"] = {}
 		run["maze_doors"] = []
+		run["maze_drinks"] = {}
 		run["maze_memos"] = []
 		run["maze_open"] = -1.0
+		var game := _GAMES.rules(String(run.get("track", "s")))
+		if game != null:
+			game.call("begin", run)
+			run["left"] = float(game.get_script_constant_map().get("LIMIT", MAZE_LIMIT))
+		_publish_acts(run)
 		_mark(run)
 		return
 	if run.get("cogdo", false) == true and int(run.get("floor", 0)) > 0 and run.get("suite_done", false) != true:
@@ -530,7 +594,8 @@ func _begin_floor(run: Dictionary) -> void:
 			story,
 			0,
 			null,
-			_boss_line(run)
+			_boss_line(run),
+			{"departments": _RULES.departments(String(run.get("mix", ""))), "office_stars": int(run.get("office_stars", 0))}
 		))
 	if fight_id == 0:
 		run["state"] = "failed"
@@ -538,6 +603,9 @@ func _begin_floor(run: Dictionary) -> void:
 		_mark(run)
 		return
 	run["fight"] = fight_id
+	if place != "":
+		# The very same list the fight writes in, so the last word is still here when it is gone.
+		run["facts"] = fights.call("facts_of", fight_id)
 	run["state"] = "battle"
 	run["left"] = 0.0
 	_mark(run)
@@ -732,32 +800,21 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 				if bool(row.get("boss", false)):
 					row["harder"] = true
 		return plan
-	var info: Dictionary = _BLDG[clampi(int(run.get("difficulty", 0)), 0, _BLDG.size() - 1)]
-	var mults: Array = info.get("mult", [1.0])
 	var story := int(run.get("floor", 0))
-	var mult := float(mults[mini(story, mults.size() - 1)])
-	var pool := randi_range(int(float(info["pool_min"]) * mult), int(float(info["pool_max"]) * mult))
-	var suit_min := int(info["suit_min"])
-	var suit_max := int(info["suit_max"])
-	var levels: Array = []
-	var crowd := String(run.get("mix", "")) == _CROWD_MIX
-	if crowd:
-		pool = int(float(pool) * _CROWD_POOL)
-	while pool >= suit_min and levels.size() < (_CROWD_MOST if crowd else 99):
-		var picked := randi_range(suit_min, mini(pool, suit_max))
-		levels.append(picked)
-		pool -= picked
-	while crowd and levels.size() < _CROWD_LEAST:
-		levels.append(randi_range(suit_min, suit_max))
 	var top := story + 1 >= int(run.get("floors", 1))
-	if top:
-		levels.append(randi_range(int(info["boss_min"]), int(info["boss_max"])))
+	var office := bool(run.get("cogdo", false))
+	var depts := _RULES.departments(String(run.get("mix", "")))
+	var levels := _office_levels(run, story) if office else _building_levels(run, story, depts, top)
 	levels.sort()
-	var num_active := mini(4, levels.size()) if crowd else randi_range(1, mini(4, levels.size()))
+	if top:
+		levels.append(_RULES.star_boss(int(run.get("office_stars", 1))) if office else _RULES.boss_level(int(run.get("difficulty", 0)), depts))
+	var num_active := randi_range(mini(_RULES.least_at_start(depts), levels.size()), mini(4, levels.size()))
+	# The boss is second in line, or first when it starts alone.
+	var leader := mini(1, num_active - 1) if top else -1
 	if top and levels.size() > 1:
 		var boss_at := levels.size() - 1
-		var spot := 0 if num_active == 1 else maxi(num_active - 2, 0)
-		var swapped: Variant = levels[spot]
+		var spot := num_active - 1 - leader
+		var swapped := levels[spot]
 		levels[spot] = levels[boss_at]
 		levels[boss_at] = swapped
 	var active_levels: Array = []
@@ -770,13 +827,11 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 	for _index in reserve_levels.size():
 		chances.append(randi_range(1, 100))
 	chances.sort()
-	var kind := room_kind(story, int(run.get("floors", 1)))
-	if bool(run.get("cogdo", false)):
-		kind = "penthouse"
+	var kind := "penthouse" if office else room_kind(story, int(run.get("floors", 1)))
 	var origin := room_origin(int(run.get("block", 0)))
 	var active: Array = []
 	for index in active_levels.size():
-		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index, String(run.get("mix", "")) != "", String(run.get("track", "")) == "p"), story)
+		var made := _suit(run, int(active_levels[index]), index, _stand(origin, kind, index, String(run.get("mix", "")) != "", String(run.get("track", "")) == "p"), story, office and index == leader)
 		if not made.is_empty():
 			active.append(made)
 	var heads := _stand_headings(kind, active.size())
@@ -792,6 +847,51 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 		reserves.append(made)
 	var out := origin + Vector3(0.0, 0.0, -_room_depth(kind))
 	return {"active": active, "reserves": reserves, "room": kind, "out": [out.x, out.y, out.z]}
+
+
+## The levels on one floor of a Cog building, before its boss. More departments bring more
+## Cogs, and higher ones.
+func _building_levels(run: Dictionary, story: int, depts: int, top: bool) -> Array[int]:
+	var info: Dictionary = _BLDG[clampi(int(run.get("difficulty", 0)), 0, _BLDG.size() - 1)]
+	var levels := _spend_pool(info, story, _RULES.more_cogs(depts))
+	# A shared building's fight never starts with only a few Cogs.
+	while levels.size() + int(top) < _RULES.least_at_start(depts):
+		levels.append(randi_range(int(info["suit_min"]), int(info["suit_max"])))
+	for index in levels.size():
+		levels[index] = _RULES.floor_level(levels[index], depts, top)
+	return levels
+
+
+## A Field Office has as many Cogs as a Cog building of about its strength. Its stars set
+## their levels.
+func _office_levels(run: Dictionary, story: int) -> Array[int]:
+	var stars := int(run.get("office_stars", 1))
+	var levels := _spend_pool(_BLDG[clampi(_RULES.pool_row(stars), 0, _BLDG.size() - 1)], story, 1.0)
+	var span := _RULES.star_cogs(stars)
+	for index in levels.size():
+		levels[index] = randi_range(span.x, span.y)
+	return levels
+
+
+## Rolls Cogs until the floor's pool of levels runs out.
+func _spend_pool(info: Dictionary, story: int, scale: float) -> Array[int]:
+	var mults: Array = info.get("mult", [1.0])
+	var mult := float(mults[mini(story, mults.size() - 1)])
+	var pool := _round_fairly(float(randi_range(int(float(info["pool_min"]) * mult), int(float(info["pool_max"]) * mult))) * scale)
+	var suit_min := int(info["suit_min"])
+	var suit_max := int(info["suit_max"])
+	var levels: Array[int] = []
+	while pool >= suit_min and levels.size() < _MOST_COGS:
+		var picked := randi_range(suit_min, mini(pool, suit_max))
+		levels.append(picked)
+		pool -= picked
+	return levels
+
+
+## 11.5 is 11 half of the time and 12 the other half, so a small bonus is never lost.
+func _round_fairly(amount: float) -> int:
+	var whole := floori(amount)
+	return whole + int(randf() < amount - float(whole))
 
 
 ## One floor of a Cog Stronghold. See deep_offices.gd for what is on it.
@@ -815,7 +915,7 @@ func _deep_cogs(run: Dictionary) -> Dictionary:
 			continue
 		cog["level"] = int(want["level"])
 		if bool(want["boss"]):
-			cog["level"] = _SCALE.level(int(boss["level"]), party)
+			cog["level"] = _PARTY.level(int(boss["level"]), party)
 		elif bool(want["bare"]):
 			StreetSuits.dress_skeleton(cog)
 		elif bool(want["twice"]):
@@ -851,6 +951,8 @@ func _deep_cog(track: String, type: int) -> Dictionary:
 ## there are Toons, and one more for each friend. Then it comes up itself, with a helper
 ## for each friend.
 func _boss_cogs(run: Dictionary) -> Dictionary:
+	# Only when somebody in the lift has a Bounty on him. Anyone else fights the boss of the story.
+	run["scale"] = _SCALE.of(String(run["place"]), run["toons"])
 	if String(run["place"]) == _PLACES.CRITIC:
 		return _show_cogs(run)
 	if String(run["place"]) == _PLACES.AUDITOR:
@@ -872,11 +974,11 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 	var reserves: Array = []
 	for index in party * 2 + 1:
 		var leads := index == party + 1
-		var cog := _cog_by_code(String(boss["code"])) if leads else _pick_cog(String(about["track"]), randi_range(crew.x, crew.y))
+		var cog := _cog_by_code(String(boss["code"])) if leads else _pick_crew(run, String(about["track"]), randi_range(crew.x, crew.y))
 		if cog.is_empty():
 			continue
 		cog = cog.duplicate()
-		cog["level"] = int(boss["level"]) if leads else clampi(randi_range(crew.x, crew.y), int(cog.get("type", 1)), int(cog.get("type", 1)) + 4)
+		cog["level"] = _boss_level(run, boss) if leads else _crew_level(run, int(cog.get("type", 1)), randi_range(crew.x, crew.y))
 		var first := index < party
 		var spot := _stand(origin, "office", active.size(), false, true) if first else _out_seat(origin, "office", index)
 		var row := _cog_row(cog, 800000 + posmod(int(run["id"]), 9000) * 10 + index, spot)
@@ -887,6 +989,7 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 			row["boss"] = true
 			var more: Vector2i = boss.get("more_hp", Vector2i.ZERO)
 			row["more_hp"] = more.x + more.y * (party - 1)
+			_SCALE.put_on(row, run["scale"])
 		if first:
 			active.append(row)
 			continue
@@ -917,7 +1020,7 @@ func _show_cogs(run: Dictionary) -> Dictionary:
 		var first := index < _CROWD.on_stage(party)
 		var spot := _stand(origin, "office", index, false, true) if first else _out_seat(origin, "office", index)
 		var range_of: Vector2i = levels[0]
-		var row := _show_row(String(about["track"]), randi_range(range_of.x, range_of.y), number + 1 + index, spot)
+		var row := _show_row(run, String(about["track"]), randi_range(range_of.x, range_of.y), number + 1 + index, spot)
 		if first:
 			active.append(row)
 			continue
@@ -930,12 +1033,12 @@ func _show_cogs(run: Dictionary) -> Dictionary:
 	seats.shuffle()
 	for index: int in _CROWD.GUESTS:
 		var seat := int(seats[index])
-		var row := _show_row(String(about["track"]), int(levels[1]), number + 30 + index, origin + _PLACES.seat_at(seat))
+		var row := _show_row(run, String(about["track"]), int(levels[1]), number + 30 + index, origin + _PLACES.seat_at(seat))
 		row["seat"] = seat
 		row["from_h"] = _PLACES.SEAT_FACES
 		reserves.append(row)
 	var star := _cog_by_code(String(boss["code"]))
-	star["level"] = int(boss["level"])
+	star["level"] = _boss_level(run, boss)
 	var desk := origin + _PLACES.DESK
 	var lead := _cog_row(star, number, desk)
 	for key: String in ["name", "outfit"]:
@@ -945,6 +1048,7 @@ func _show_cogs(run: Dictionary) -> Dictionary:
 		"titled": true, "boss": true, "immune": true, "more_hp": more.x + more.y * (party - 1),
 		"perch": [desk.x, desk.y, desk.z, _PLACES.DESK_FACES], "from_h": _PLACES.DESK_FACES,
 	})
+	_SCALE.put_on(lead, run["scale"])
 	active.append(lead)
 	var out := origin + Vector3(0.0, 0.0, -_room_depth("office"))
 	return {"active": active, "reserves": reserves, "room": "office", "out": [out.x, out.y, out.z], "crowd": randi()}
@@ -977,7 +1081,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 		var row: Dictionary
 		if leads:
 			var star: Dictionary = _BOARD.MASTERMIND.duplicate() if String(run["place"]) == _PLACES.MASTERMIND else _cog_by_code(String(boss["code"])).duplicate()
-			star["level"] = int(boss["level"])
+			star["level"] = _boss_level(run, boss)
 			row = _cog_row(star, number + index, spot)
 			if boss.has("size"):
 				row["size"] = float(boss["size"])
@@ -987,6 +1091,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				row[key] = String(boss[key])
 			var more: Vector2i = boss["more_hp"]
 			row.merge({"titled": true, "boss": true, "more_hp": more.x + more.y * (party - 1)}, true)
+			_SCALE.put_on(row, run["scale"])
 			if String(run["place"]) == _PLACES.MANAGER:
 				# He doesn't take the lift. He is in his chair the whole time.
 				var stands := origin + _PLACES.CHAIR_STANDS
@@ -996,7 +1101,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				var hides := origin + _PLACES.CROW_STANDS
 				row["pos"] = [hides.x, hides.y, hides.z]
 		else:
-			row = _show_row(String(about["track"]), randi_range(crew.x, crew.y), number + index, spot)
+			row = _show_row(run, String(about["track"]), randi_range(crew.x, crew.y), number + index, spot)
 		if first:
 			active.append(row)
 			continue
@@ -1022,17 +1127,20 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 
 
 ## "least" is the lowest level this kind of Cog can have, for when the group gets smaller.
-func _show_row(track: String, level: int, number: int, spot: Vector3) -> Dictionary:
-	var cog := _pick_cog(track, level).duplicate()
+func _show_row(run: Dictionary, track: String, level: int, number: int, spot: Vector3) -> Dictionary:
+	var cog := _pick_crew(run, track, level).duplicate()
 	var least := int(cog.get("type", 1))
-	cog["level"] = clampi(level, least, least + 4)
+	cog["level"] = _crew_level(run, least, level)
 	var row := _cog_row(cog, number, spot)
 	row["least"] = least
 	return row
 
 
-func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int) -> Dictionary:
-	var cog := _invade(StreetSuits.row_track(run), int(run.get("district", 0)), level)
+func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int, leads := false) -> Dictionary:
+	var district := int(run.get("district", 0))
+	var cog := _mascot(String(run.get("track", "s")), district, level) if leads else {}
+	if cog.is_empty():
+		cog = _invade(StreetSuits.row_track(run), district, level)
 	if cog.is_empty():
 		return {}
 	return _cog_row(cog, 700000 + int(run.get("block", 0)) * 80 + story * 16 + index, spot)
@@ -1064,6 +1172,19 @@ func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 	return row
 
 
+## The Cog on the front of a department's Field Offices leads the fight in it, even below its
+## usual levels. An invasion can dress it, but never replaces it.
+func _mascot(track: String, district: int, level: int) -> Dictionary:
+	var cog := _cog_by_code(String(_RULES.MASCOTS.get(track, "")))
+	if cog.is_empty():
+		return {}
+	var plan: Dictionary = _HOLIDAYS.plan_for(district)
+	if not plan.is_empty():
+		StreetSuits.dress_plan(cog, plan)
+	cog["level"] = level
+	return cog
+
+
 ## SuitPlannerInteriorAI.__setupSuitInfo. A named invasion replaces every floor
 ## cog with that cog. A department invasion keeps the floor's level and picks
 ## from that department.
@@ -1081,8 +1202,7 @@ func _invade(track: String, district: int, level: int) -> Dictionary:
 			var forced := _cog_by_code(code)
 			if not forced.is_empty():
 				chosen = forced
-				var cog_type := int(forced.get("type", 1))
-				shown = clampi(level, cog_type, cog_type + 4)
+				shown = _LEVELS.fit(int(forced.get("type", 1)), level)
 		elif dept != "":
 			var forced := _pick_cog(dept, level)
 			if not forced.is_empty():
@@ -1139,9 +1259,10 @@ func _stand(origin: Vector3, kind: String, index: int, shared: bool = false, pro
 		]
 		if shared:
 			# The gallery's stairs reach further into the room, so the first
-			# three stand between them. The fourth is on the upper deck.
+			# three stand between them. The fourth is on the upper deck. The boss is
+			# the second, close to the middle so its close-up is clear of the stairs.
 			spots = [
-				Vector3(0.0, 0.0, -15.0), Vector3(5.5, 0.0, -20.0),
+				Vector3(0.0, 0.0, -15.0), Vector3(3.5, 0.0, -20.0),
 				Vector3(-5.5, 0.0, -9.0), Vector3(-16.0, 12.0, -30.0),
 			]
 		elif proto:
@@ -1168,7 +1289,42 @@ func _room_depth(kind: String) -> float:
 	return 30.0
 
 
+## A random Cog of this department for a level. If the department has none of the tier that
+## was picked, it is one of the closest tier it does have.
 func _pick_cog(dept: String, level: int) -> Dictionary:
+	var tier := _LEVELS.pick_type(level)
+	var found: Array = []
+	var gap := 0
+	for item: Variant in _catalog:
+		if not (item is Dictionary) or String((item as Dictionary).get("dept", "")) != dept:
+			continue
+		var off := absi(int((item as Dictionary).get("type", 1)) - tier)
+		if found.is_empty() or off < gap:
+			found.clear()
+			gap = off
+		if off == gap:
+			found.append(item)
+	return {} if found.is_empty() else found.pick_random()
+
+
+func _boss_level(run: Dictionary, boss: Dictionary) -> int:
+	return int((run["scale"] as Dictionary).get("level", boss["level"]))
+
+
+## One of a mini-boss's Cogs. For a Bounty they are raised with him, and any Cog that can be that
+## level may come.
+func _pick_crew(run: Dictionary, dept: String, level: int) -> Dictionary:
+	var scale: Dictionary = run["scale"]
+	return _pick_usual(dept, level) if scale.is_empty() else _pick_cog(dept, maxi(level + int(scale["crew_up"]), 1))
+
+
+func _crew_level(run: Dictionary, type: int, level: int) -> int:
+	var scale: Dictionary = run["scale"]
+	return clampi(level, type, type + 4) if scale.is_empty() else _LEVELS.fit(type, level + int(scale["crew_up"]))
+
+
+## For the mini-bosses' crews, which only have Cogs at their usual levels.
+func _pick_usual(dept: String, level: int) -> Dictionary:
 	var fits: Array = []
 	var same: Array = []
 	for item in _catalog:
@@ -1297,6 +1453,11 @@ func _has(run: Dictionary, peer: int) -> bool:
 	return false
 
 
+## The street's number, which its playground comes from.
+func _zone_of(slug: String) -> int:
+	return _DOORS.street_zone(slug + ".tscn")
+
+
 func _traffic() -> Node:
 	return get_parent()
 
@@ -1322,19 +1483,31 @@ func cogdo_act(district: int, slug: String, run_id: int, peer: int, op: String, 
 	if op == "sad":
 		_note_laff(run, peer, 0, 0)
 		return
-	if op == "hit" and not _take_hit(run, suit):
+	if op == "hit" and (_GAMES.rules(String(run.get("track", "s"))) != null or not _take_hit(run, suit)):
 		return
 	if op == "memo" and not _take_memo(run, suit):
 		return
 	if op == "door" and not _take_door(run, peer):
 		return
-	if op != "hit" and op != "memo" and op != "door" and op != "gag" and op != "throw" and op != "bump":
+	if op == "drink" and not _take_drink(run, peer, suit):
+		return
+	var game := _GAMES.rules(String(run.get("track", "s")))
+	var game_age := maxf(float(run.get("maze_age", 0.0)) - MAZE_INTRO, 0.0)
+	var was_open := float(run.get("maze_open", -1.0)) >= 0.0
+	if game != null:
+		if not op in ["memo", "door", "drink", "bump"] and not bool(game.call("take", run, peer, op, suit, x, y, h, game_age)):
+			return
+	elif op != "hit" and op != "memo" and op != "door" and op != "drink" and op != "gag" and op != "throw" and op != "bump":
 		return
 	var acts: Array = run.get("acts", [])
-	var game_age := maxf(float(run.get("maze_age", 0.0)) - MAZE_INTRO, 0.0)
-	var stamp := float(floor(game_age / 0.05)) * 0.05
+	# The next step, so no screen has played it yet.
+	var stamp := (floorf(game_age / 0.05 + 0.01) + 1.0) * 0.05
 	acts.append([op, peer, suit, stamp, x, y, h])
+	# In Sellbot's maze every screen counts the Big Cogs itself. The others are told.
+	if game != null and not was_open and float(run.get("maze_open", -1.0)) >= 0.0:
+		acts.append(["open", 0, 0, stamp, 0.0, 0.0, 0.0])
 	run["acts"] = acts
+	_publish_acts(run)
 	_publish_cogdo(run)
 	if op == "door":
 		_cogdo_end(run)
@@ -1380,7 +1553,7 @@ func _take_hit(run: Dictionary, suit: int) -> bool:
 	var key := str(suit)
 	var have := 1
 	if suit < 4:
-		have = 2
+		have = _RULES.maze_big_hits(_RULES.maze_team(run))
 	have = int(hp_map.get(key, have))
 	if have <= 0:
 		return false
@@ -1408,15 +1581,32 @@ func _take_memo(run: Dictionary, memo_id: int) -> bool:
 	return true
 
 
+## A water cooler gives each Toon one drink for the whole visit.
+func _take_drink(run: Dictionary, peer: int, cooler: int) -> bool:
+	if cooler < 0 or cooler >= _MOST_COOLERS or not _standing(run, peer):
+		return false
+	var drinks: Dictionary = run.get("maze_drinks", {})
+	var mine: Array = drinks.get(str(peer), [])
+	if mine.has(cooler):
+		return false
+	mine.append(cooler)
+	drinks[str(peer)] = mine
+	run["maze_drinks"] = drinks
+	return true
+
+
+func _standing(run: Dictionary, peer: int) -> bool:
+	return (run.get("toons", []) as Array).any(func(toon: Dictionary) -> bool: return int(toon.get("id", 0)) == peer and int(toon.get("hp", 0)) > 0)
+
+
 func _take_door(run: Dictionary, peer: int) -> bool:
+	# The exit opens when the last big Cog falls.
+	if float(run.get("maze_open", -1.0)) < 0.0:
+		return false
 	var doors: Array = run.get("maze_doors", [])
 	if doors.has(peer):
 		return false
-	var inside := false
-	for item in run.get("toons", []):
-		if item is Dictionary and int((item as Dictionary).get("id", 0)) == peer:
-			inside = true
-	if not inside:
+	if not _standing(run, peer):
 		return false
 	doors.append(peer)
 	run["maze_doors"] = doors
@@ -1464,6 +1654,20 @@ func _publish_cogdos(delta: float) -> void:
 func _publish_cogdo(run: Dictionary) -> void:
 	ToonNet.publish("cogdo:%d:%s:%d" % [int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("id", 0))], {
 		"age": float(run.get("maze_age", 0.0)),
+	})
+
+
+## Once everybody is out, nobody needs the minigame's clock or its list any more.
+func _forget_cogdo(run: Dictionary) -> void:
+	var channel := "cogdo:%d:%s:%d" % [int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("id", 0))]
+	ToonNet.forget(channel)
+	ToonNet.forget(channel + ":acts")
+
+
+## Everything that has happened in a minigame so far, only sent when something is added to it.
+## The clock above goes out twenty times a second, and this list gets long.
+func _publish_acts(run: Dictionary) -> void:
+	ToonNet.publish("cogdo:%d:%s:%d:acts" % [int(run.get("district", 0)), String(run.get("slug", "")), int(run.get("id", 0))], {
 		"acts": run.get("acts", []),
 	})
 

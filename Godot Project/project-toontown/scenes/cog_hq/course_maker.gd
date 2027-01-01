@@ -44,7 +44,7 @@ const _WIDE: Array[int] = [6, 7]
 
 ## For four toons: the lowest and highest Cog in a row and how many of the row come back
 ## as Skelecogs. Then the Club President, the three beside him, and how many of those do.
-const _LEVELS: Array[Array] = [[10, 11, 1, 11, 11, 1], [10, 12, 1, 12, 11, 1], [10, 11, 2, 12, 11, 2], [11, 12, 1, 12, 12, 1]]
+const _LEVELS: Array[Array] = [[10, 11, 1, 11, 11, 1], [10, 12, 1, 12, 11, 1], [10, 11, 2, 19, 11, 2], [11, 12, 1, 12, 12, 1]]
 ## What a bomb mole, a lost green or a late maze takes off.
 const HAZARDS: Array[int] = [12, 14, 16, 15]
 

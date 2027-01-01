@@ -16,6 +16,7 @@ const PLAYER_HEADING := -90.0
 const _ARROW := preload("res://assets/gui/nametag/arrow.png")
 const _ARROW_SCALE := 0.3
 const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _BLACK := Color(0.08, 0.08, 0.1)
 const _TEAL := Color(0.0, 0.58, 0.64)
 
@@ -39,7 +40,7 @@ static func spawn(street: Node3D, host: Node) -> ToonActor:
 	actor.name = "Flippy"
 	street.add_child(actor)
 	actor.global_position = _street(FLIPPY_PANDA)
-	actor.show_style(_style())
+	_NPC_LOOKS.show(actor, _style(), "2001")
 	actor.follows_ground = true
 	if host.has_method("face_actor"):
 		host.call("face_actor", actor, FLIPPY_HEADING)

@@ -51,7 +51,7 @@ const _ROWS: Dictionary = {
 
 ## Cog levels for four toons: the lowest and highest in a row, the Clerk, the three
 ## beside him, and whether he comes back as a Skelecog.
-const _LEVELS: Array[Array] = [[9, 11, 12, 11, 0], [10, 11, 11, 11, 1], [10, 12, 12, 11, 1], [11, 12, 12, 12, 1]]
+const _LEVELS: Array[Array] = [[9, 11, 12, 11, 0], [10, 11, 11, 11, 1], [10, 12, 12, 11, 1], [11, 12, 18, 12, 1]]
 ## What a stomper, a camera or a Goon takes off.
 const HAZARDS: Array[int] = [8, 9, 11, 12]
 

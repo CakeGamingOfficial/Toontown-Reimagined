@@ -9,6 +9,8 @@ extends "res://scenes/streets/farm_street.gd"
 ## somewhere for it to go.
 
 const _GROUND := preload("res://assets/neighborhoods/acorn_playground/pancake/pancake_street.glb")
+## What fills the hairline gaps in the ground. tools/build_ground_seams.gd makes it.
+const _GROUND_SEAMS := preload("res://assets/neighborhoods/acorn_playground/pancake/pancake_street_seams.res")
 const _HQ_MODEL := preload("res://assets/neighborhoods/acorn_playground/pancake/pancake_hq.glb")
 const _HUT := preload("res://assets/neighborhoods/acorn_playground/pancake/hut.glb")
 const _HUT_DOOR := preload("res://assets/neighborhoods/acorn_playground/pancake/hut_door.glb")
@@ -106,6 +108,7 @@ func _dress(ground: Node, plan: Dictionary) -> void:
 	for slot in get_children():
 		if slot is Node3D and String(slot.name).begins_with("sb") and String(slot.name).ends_with("_slot"):
 			(slot as Node3D).position.y += float(heights.get(int(String(slot.name).trim_prefix("sb")), 0.0)) - _DECK_TOP
+	_fill_seams(ground)
 	_FARM._pond(self, plan)
 	_headquarters()
 	for row: Dictionary in plan["label"]:
@@ -114,6 +117,26 @@ func _dress(ground: Node, plan: Dictionary) -> void:
 	if _bottle != null:
 		_bottle_rest = _bottle.position.y
 	_stream = ground.find_child("syrup_fall", true, false) as Node3D
+
+
+## The filling is painted with the model's own grass, path and waffle.
+func _fill_seams(ground: Node) -> void:
+	var paints: Dictionary[String, Material] = {}
+	for part in ground.get_children():
+		var square := part as MeshInstance3D
+		if square == null or square.mesh == null:
+			continue
+		for surface in square.mesh.get_surface_count():
+			var paint := square.get_active_material(surface)
+			if paint != null:
+				paints[paint.resource_name] = paint
+	var seams := MeshInstance3D.new()
+	seams.name = "street_seams"
+	seams.mesh = _GROUND_SEAMS
+	seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for surface in _GROUND_SEAMS.get_surface_count():
+		seams.set_surface_override_material(surface, paints.get(_GROUND_SEAMS.surface_get_name(surface)))
+	ground.add_child(seams)
 
 
 ## Toon HQ. Its own two leaves swing, so the doors are told where they are.

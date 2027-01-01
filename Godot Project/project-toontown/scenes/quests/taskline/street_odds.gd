@@ -6,6 +6,7 @@ extends RefCounted
 ## Cogs that can have that level, then the department.
 
 const _SUITS := preload("res://scenes/streets/street_suits.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 ## A street's list of shares is Bossbot, Lawbot, Cashbot, Sellbot, Protobot.
 const _ORDER: Array[String] = ["c", "l", "m", "s", "p"]
@@ -59,15 +60,14 @@ static func odds(zone: int, part: Dictionary) -> float:
 	for level in spread:
 		if level < least or level > most:
 			continue
-		var low := maxi(level - 4, 1)
-		var high := maxi(mini(level, int(row["max_type"])), low)
-		for type in range(low, high + 1):
+		var chances := _COG_LEVELS.odds(level, int(row["max_type"]))
+		for type: int in chances:
 			for dept: String in ["c", "l", "m", "s", "p"]:
 				if depts != "" and not depts.contains(dept):
 					continue
 				if not codes.is_empty() and not codes.has(String(cog_at(dept, type).get("code", ""))):
 					continue
-				found += share(zone, dept) / float(high - low + 1)
+				found += share(zone, dept) * float(chances[type])
 	return found / maxf(float(spread.size()), 1.0)
 
 

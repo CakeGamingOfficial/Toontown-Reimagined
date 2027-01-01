@@ -30,7 +30,7 @@ const _KIND := 2 * _LAST_MADE
 const _OWN_BATTLES: Array[Array] = [["oil", "boiler", "pipe"], ["gear"], ["duct"], ["warehouse", "racks"]]
 const _OWN_OBSTACLES: Array[String] = ["pump", "climb", "live", "paint"]
 const _LEVELS: Array[Array] = [[], [5, 6], [6, 7], [7, 8]]
-const _FOREMAN: Array[Array] = [[9, 6], [10, 6], [10, 7], [10, 8]]
+const _FOREMAN: Array[Array] = [[9, 6], [10, 6], [10, 7], [16, 8]]
 ## The least Laff a hazard takes in each one.
 const HARM: Array[int] = [0, 5, 6, 8]
 ## What the walls and floors are tinted.

@@ -11,6 +11,7 @@ signal finished
 
 const _SHEET := preload("res://scenes/ending/blueprint_sheet.gd")
 const _SHOP := preload("res://scenes/interiors/shop_door.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _RESISTANCE := preload("res://scenes/resistance/resistance.gd")
 const _RANGER := preload("res://scenes/resistance/resistance_toon.gd")
 const _ART := "res://assets/ending/"
@@ -24,7 +25,6 @@ const _AXLE := 5.4
 const _BOARD := Vector3(0.0, 0.0, -10.5)
 const _TABLE := Vector3(-11.0, 0.0, -8.4)
 const _TABLE_TURN := 0.5
-const _HAT := 118
 ## Over the bookshelf in Flippy's office.
 const _KEPT_AT := Vector3(-76.2, 11.2, -19.55)
 ## Everybody Flippy invited: who, their shop, where they stand, a hat, and what they throw.
@@ -544,9 +544,9 @@ func _build_set() -> void:
 	_model("bunting", Vector3(-13.6, 13.4, -8.6), 0.62)
 	_model("bunting", Vector3(13.6, 13.4, -8.6), -0.62)
 	for row: Array in _GUESTS:
-		_add(String(row[0]), _from_shop(int(row[1])), row[2] as Vector3, {"hat": int(row[3])}, String(row[4]))
+		_add(String(row[0]), _from_shop(int(row[1])), row[2] as Vector3, {"hat": int(row[3])}, String(row[4]), _shop_key(int(row[1])))
 	var flippy := _hall_style("_FLIPPY")
-	_add("flippy", flippy, _FLIPPY_AT, {"hat": _HAT}, "")
+	_add("flippy", flippy, _FLIPPY_AT, {}, "", "2001")
 	var me := ToonRoster.selected_style()
 	if me == null:
 		me = ToonStyle.new()
@@ -586,12 +586,23 @@ func _from_shop(zone: int) -> ToonStyle:
 	return style
 
 
-func _add(id: String, style: ToonStyle, at: Vector3, worn: Dictionary, gag: String) -> void:
+## Who keeps this shop, on the list of what everybody wears.
+func _shop_key(zone: int) -> String:
+	var people: Array = _SHOP.record(zone).get("npcs", [])
+	return "" if people.is_empty() else str(int(people[0].get("id", 0)))
+
+
+## key is who this is on the list of what everybody wears, or empty for the hero. A party hat goes on
+## instead of their own hat, and the rest of the outfit stays.
+func _add(id: String, style: ToonStyle, at: Vector3, worn: Dictionary, gag: String, key := "") -> void:
 	var guest := ToonActor.new()
 	guest.name = id
 	add_child(guest)
+	_LOOKS.dress(style, key)
 	guest.show_style(style)
-	guest.wear_accessories(worn)
+	var outfit := _LOOKS.worn(key)
+	outfit.merge(worn, true)
+	guest.wear_accessories(outfit)
 	guest.set_meta("called", style.first_name)
 	_place(id, guest, at, gag)
 

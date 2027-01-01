@@ -31,7 +31,6 @@ const _SCENES := {
 	4000: "res://assets/neighborhoods/minnies_melodyland/minnies_melodyland.glb",
 	5000: "res://assets/neighborhoods/daisy_gardens/daisy_gardens.glb",
 	9000: "res://assets/neighborhoods/donalds_dreamland/donalds_dreamland.glb",
-	7000: "res://assets/neighborhoods/funny_farm/FF_playground.glb",
 }
 
 var _subjects: Array[ToonActor] = []
@@ -209,8 +208,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_snap()
 
 
+## Acorn Acres and Funny Farm have no camera spots of their own, so their pictures are
+## taken in the playground they play like.
 func _hood_id() -> int:
-	var id := int(_RIDE.hood)
+	var id: int = _RIDE.like_hood()
 	if _SCENES.has(id):
 		return id
 	return 2000
@@ -1211,20 +1212,7 @@ func _portrait(subject: int, pose: String, hole: TextureRect) -> ToonActor:
 
 
 func _mirror_style(style: ToonStyle) -> ToonStyle:
-	var copy := ToonStyle.new()
-	copy.gender = style.gender
-	copy.head = style.head
-	copy.torso = style.torso
-	copy.legs = style.legs
-	copy.head_color = style.head_color
-	copy.arm_color = style.arm_color
-	copy.leg_color = style.leg_color
-	copy.glove_color = style.glove_color
-	copy.top_tex = style.top_tex
-	copy.top_color = style.top_color
-	copy.bot_tex = style.bot_tex
-	copy.bot_color = style.bot_color
-	return copy
+	return ToonStyle.from_dict(style.to_dict())
 
 
 func _layout() -> void:

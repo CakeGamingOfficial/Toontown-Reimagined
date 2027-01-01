@@ -11,6 +11,7 @@ const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
 const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
 const _TEAM := preload("res://scenes/interiors/silly_scientists.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
 ## What a scientist says when somebody finds them.
 const _WET_LINES: Array[String] = ["You found me! I was following a drip, and then I was the drip.", "Is it raining? It has been raining on only me for an hour.", "I know who did it! Walk me home, and I will tell everybody!"]
 const _JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
@@ -24,6 +25,8 @@ const _COG := preload("res://scenes/cogs/street_cog.gd")
 const _PACKAGE := preload("res://scenes/quests/task_icons.gd").PACKAGE
 const _BOSSES := preload("res://scenes/buildings/boss_places.gd")
 const _FRONT := preload("res://scenes/buildings/boss_front.gd")
+const _SHOPS := preload("res://scenes/streets/street_buildings.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const _HQ := preload("res://scenes/interiors/toon_hq_door.gd")
 const _STANDING: Array[String] = ["wanted", "guard", "hold", "follow", "listen"]
 ## How near counts as following or listening, and how long one secret takes.
@@ -69,7 +72,8 @@ var _said := -1
 var _spent: Dictionary = {}
 var _second_count := 0.0
 var _next_ask := 3.0
-var _asked_building := false
+## The task part the Cogs were asked to take a shop for, until they do.
+var _asked_part: Dictionary = {}
 var _ask_again := 0.0
 var _pointed := false
 var _lost: ToonActor
@@ -144,7 +148,7 @@ func _dress_bosses() -> void:
 ## The door opens for a Toon with the boss's ToonTask, and for one who has beaten the boss
 ## and came back to help.
 func _may_visit(id: String) -> bool:
-	return _tasks.lane_done(String(_BOSSES.of(id)["lane"])) or _tasks.has_boss(id)
+	return _tasks.lane_done(String(_BOSSES.of(id)["lane"])) or _tasks.has_boss(id) or _tasks.has_bounty(_BOSSES.gallery_id(id))
 
 
 ## The boss on this street, when this Toon may go in and is by his door.
@@ -233,7 +237,7 @@ func _report(event: Dictionary) -> void:
 
 
 func _here(part: Dictionary) -> bool:
-	return _PARTS.place_ok(int(part.get("zone", 0)), _place)
+	return _PARTS.counts_in(part, _place)
 
 
 # Cogs who wait
@@ -686,65 +690,107 @@ func _say(actor: Node3D, words: String, seconds: float) -> void:
 
 # Cog buildings
 
-## The Cog building rows on this street that would do for a part of a task.
+## The Cog buildings or Field Offices on this street that would do for a part of a task.
 func _towers(part: Dictionary) -> Array[Dictionary]:
 	var street := get_parent().get_node_or_null("StreetBuildings")
-	return _fitting(street.call("_rows") if street != null else [], part)
+	return _fitting(street.call("_rows") if street != null else [], part, _place)
 
 
-func _fitting(rows: Array, part: Dictionary) -> Array[Dictionary]:
+func _fitting(rows: Array, part: Dictionary, zone: int) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for item: Variant in rows:
 		var row: Dictionary = item
-		var depts := String(row.get("mix", ""))
-		if depts == "":
-			depts = String(row.get("track", ""))
-		if not bool(row.get("cogdo", false)) and String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] and _PARTS.building_ok(part, depts) and int(row.get("floors", 1)) >= int(part.get("floors", 1)):
+		if String(row.get("state", "suit")) in ["suit", "becoming", "clearing"] and _would_do(row, part, zone):
 			found.append(row)
 	return found
 
 
-## Says where to find a Cog building on another street of this playground, once a visit.
+func _would_do(row: Dictionary, part: Dictionary, zone: int) -> bool:
+	var office := bool(row.get("cogdo", false))
+	if office != (String(part["kind"]) == "field"):
+		return false
+	if office:
+		return not _SHOPS.office_shut(row) and _PARTS.field_ok(part, {"dept": row.get("track", ""), "stars": _SHOPS.office_stars(row, zone)})
+	var depts := String(row.get("mix", ""))
+	if depts == "":
+		depts = String(row.get("track", ""))
+	return _PARTS.building_ok(part, depts) and int(row.get("floors", 1)) >= int(part.get("floors", 1))
+
+
+## The nearest of them, for the arrow.
+func _nearest_tower(part: Dictionary, here: Vector3) -> Vector3:
+	var best := Vector3.INF
+	if not _here(part):
+		return best
+	var street := get_parent().get_node_or_null("StreetBuildings")
+	for row in _towers(part):
+		var shop: Variant = (street.get("_landmarks") as Dictionary).get(int(row.get("block", 0)))
+		if is_instance_valid(shop) and (not best.is_finite() or (shop as Node3D).global_position.distance_to(here) < best.distance_to(here)):
+			best = (shop as Node3D).global_position
+	return best
+
+
+## Says where to find one on another street of this playground, once a visit.
 func _point_elsewhere(part: Dictionary) -> bool:
 	for zone: int in StreetSuits.ZONE_SLUG:
-		if zone == _place or zone - posmod(zone, 1000) != _place - posmod(_place, 1000):
+		if zone == _place or zone - posmod(zone, 1000) != _place - posmod(_place, 1000) or not _PARTS.place_ok(int(part.get("zone", 0)), zone):
 			continue
 		var snap: Variant = ToonNet.latest("buildings:%d:%s" % [ToonNet.district_id(), StreetSuits.ZONE_SLUG[zone]])
-		var there := _fitting((snap as Dictionary).get("rows", []) if snap is Dictionary else [], part)
+		var there := _fitting((snap as Dictionary).get("rows", []) if snap is Dictionary else [], part, zone)
 		if not there.is_empty():
 			if not _pointed:
 				_pointed = true
-				_tell("There is a Cog building at %s on %s!" % [String(there[0].get("title", "a shop")), _WORDS.street_name(zone)])
+				var what := "Cog building"
+				if String(part["kind"]) == "field":
+					what = _RULES.star_words(_SHOPS.office_stars(there[0], zone)) + " Field Office"
+				if _PARTS.least_depts(part) > 1:
+					what += " with " + _RULES.depts_words(_RULES.departments(String(there[0].get("mix", ""))))
+				# Not every building has a name of its own.
+				var shop_name := String(there[0].get("title", ""))
+				_tell("There is a %s%s on %s!" % [what, " at " + shop_name if shop_name != "" else "", _WORDS.street_name(zone)])
 			return true
 	return false
 
 
 ## A task about a Cog building can't wait for the Cogs to build one. The server looks at the
-## whole playground first.
+## whole playground first. The simpler tasks only ask for buildings with several departments,
+## since there are always plenty of the others. Nobody can ask for a Field Office.
 func _want_building() -> void:
 	_next_ask -= 0.4
 	_ask_again -= 0.4
 	if _next_ask > 0.0:
 		return
 	_next_ask = 2.0
-	for job in _tasks.open_parts(["building"]):
-		var part: Dictionary = job["part"]
+	var missing: Array[Dictionary] = []
+	for part in _wanted_places():
 		if not _here(part):
 			continue
 		var there := _towers(part)
-		if there.is_empty():
-			if _point_elsewhere(part) or _suits == null or _ask_again > 0.0:
-				return
-			# The streets make the shared ones. Asking here only brings one department.
-			if int(part.get("mixed", 0)) > 1:
-				continue
-			_asked_building = true
-			_ask_again = 20.0
-			ToonNet.facility_act("task_building", {"slug": _suits.street_slug, "depts": String(part.get("dept", "")), "floors": int(part.get("floors", 1))})
-		elif _asked_building:
-			_asked_building = false
-			_tell("The Cogs are taking over %s!" % String(there[0].get("title", "a shop")))
+		if not there.is_empty():
+			if part == _asked_part:
+				_asked_part = {}
+				_tell("The Cogs are taking over %s!" % String(there[0].get("title", "a shop")))
+			continue
+		if not _point_elsewhere(part) and String(part["kind"]) != "field":
+			missing.append(part)
+	if missing.is_empty() or _suits == null or _ask_again > 0.0:
 		return
+	# When several tasks are waiting, they take turns.
+	_asked_part = missing[(missing.find(_asked_part) + 1) % missing.size()]
+	_ask_again = 20.0
+	var fewest := _PARTS.least_depts(_asked_part)
+	ToonNet.facility_act("task_building", {"slug": _suits.street_slug, "depts": String(_asked_part.get("dept", "")) if fewest < 2 else "", "floors": int(_asked_part.get("floors", 1)), "departments": maxi(fewest, 1), "here": posmod(int(_asked_part.get("zone", 0)), 1000) != 0})
+
+
+func _wanted_places() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for job in _tasks.open_parts(["building", "field"]):
+		found.append(job["part"])
+	for job in _tasks.simple_places():
+		var part: Dictionary = job["part"]
+		if String(part["kind"]) == "field" or _PARTS.least_depts(part) > 1:
+			found.append(part)
+	return found
 
 
 # Which Cogs, and where
@@ -1226,7 +1272,7 @@ func _escort(here: Vector3, delta: float) -> void:
 			_lost.queue_free()
 			_lost = null
 		elif _lost_id != 0 and gap.length() < _LOST_ZONE_GAP and not bool(_toon.call("battle_busy")):
-			walking = {"id": _lost_id, "style": (_lost.get_meta("style") as Dictionary)}
+			walking = {"id": _lost_id, "style": (_lost.get_meta("style") as Dictionary), "who": String(_lost.get_meta("who"))}
 			_trail = [here]
 			_steps = 0.0
 			_speak(_JOKES.any(_WET_LINES if (_still_lost()["part"] as Dictionary).has("who") else _JOKES.LOST_LINES))
@@ -1290,7 +1336,7 @@ func _find_lost(here: Vector3) -> void:
 		var zone := int(job["part"]["zone"])
 		if int(walking.get("id", 0)) == id:
 			_lost_id = id
-			_show_lost(ToonStyle.from_dict(walking["style"]), here + Vector3(2.5, 0.0, 2.5))
+			_show_lost(ToonStyle.from_dict(walking["style"]), here + Vector3(2.5, 0.0, 2.5), String(walking["who"]))
 			_trail = [here]
 			if _place == zone - zone % 1000:
 				_arrive()
@@ -1304,9 +1350,11 @@ func _find_lost(here: Vector3) -> void:
 		seed(hash("lost%d" % id))
 		var style := ToonStyle.random_named("m" if id % 2 == 0 else "f")
 		randomize()
+		var who := ""
 		if job["part"].has("who"):
-			style = _TEAM.style(int(job["part"]["who"]))
-		_show_lost(style, spot)
+			who = str(int(job["part"]["who"]))
+			style = _TEAM.style(int(who))
+		_show_lost(style, spot, who)
 		return
 
 
@@ -1346,11 +1394,13 @@ func _far_spot(quest_id: int) -> Vector3:
 	return best
 
 
-func _show_lost(style: ToonStyle, at: Vector3) -> void:
+## who is their key on the list of what everybody wears, or empty for a Toon nobody knows.
+func _show_lost(style: ToonStyle, at: Vector3, who: String) -> void:
 	_lost = ToonActor.new()
 	_lost.name = "LostToon"
 	add_child(_lost)
-	_lost.show_style(style)
+	_LOOKS.show(_lost, style, who)
+	_lost.set_meta("who", who)
 	_lost.set_meta("style", style.to_dict())
 	_lost.global_position = at
 	_turn(_lost, 0.0)
@@ -1388,7 +1438,7 @@ func point_for(quest_id: int) -> Vector3:
 		return best
 	if _lost_id == quest_id and is_instance_valid(_lost) and walking.is_empty():
 		return _lost.global_position
-	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "mazeflower", "geyser", "building", "boss"]):
+	for job in _tasks.open_parts(["escort", "joke", "treat", "boat", "mazeflower", "geyser", "building", "field", "boss"]):
 		if int(job["id"]) != quest_id:
 			continue
 		match String(job["part"]["kind"]):
@@ -1405,13 +1455,10 @@ func point_for(quest_id: int) -> Vector3:
 				var home := _BLDG.find_for_zone(int(_BOSSES.of(String(job["part"]["boss"])).get("shop", -1)))
 				if home != null and home.is_inside_tree():
 					return _BLDG.outside_drop(home, _BLDG.find_exterior_door(home))["point"]
-			"building":
-				var street := get_parent().get_node_or_null("StreetBuildings")
-				for row in _towers(job["part"]):
-					var shop: Variant = (street.get("_landmarks") as Dictionary).get(int(row.get("block", 0)))
-					if is_instance_valid(shop) and (not best.is_finite() or (shop as Node3D).global_position.distance_to(here) < best.distance_to(here)):
-						best = (shop as Node3D).global_position
-				return best
+			"building", "field":
+				var tower := _nearest_tower(job["part"], here)
+				if tower.is_finite():
+					return tower
 			"escort":
 				if not walking.is_empty():
 					for entry: Dictionary in _toon.get("_tunnels"):
@@ -1425,4 +1472,7 @@ func point_for(quest_id: int) -> Vector3:
 					if not had.has("%d:%d" % [door["zone"], door["block"]]) and spot.is_finite() and (not best.is_finite() or spot.distance_to(here) < best.distance_to(here)):
 						best = spot
 				return best
+	for job in _tasks.simple_places():
+		if int(job["id"]) == quest_id:
+			return _nearest_tower(job["part"], here)
 	return best

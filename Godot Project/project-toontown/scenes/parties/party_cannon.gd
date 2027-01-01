@@ -5,6 +5,7 @@ extends "res://scenes/parties/party_activity.gd"
 ## CannonMaxTotalReward. One toon fits in each cannon, and everyone at the party
 ## sees it turn.
 
+const _SAFE_SPOT := preload("res://scenes/streets/safe_spot.gd")
 const _SPEED := 80.0
 const _GRAVITY := 32.0
 const _YAW_MIN := -55.0
@@ -228,7 +229,8 @@ func _land(_before: Vector3) -> void:
 	var at := Vector3(body.global_position.x, origin.y + 0.2, body.global_position.z)
 	sound("MG_cannon_hit_dirt")
 	stop_tilt()
-	if _outside(at) or body.global_position.y > 20.0:
+	var skip: Array[RID] = [body.get_rid()]
+	if _outside(at) or body.global_position.y > 20.0 or _SAFE_SPOT.touches(get_world_3d().direct_space_state, at, skip):
 		_beside()
 	else:
 		stand(at, heading)

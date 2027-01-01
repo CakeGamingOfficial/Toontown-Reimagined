@@ -16,6 +16,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const ROUNDS := 2
 const DARK_ROUNDS := 2
 ## From a bill that is settled to the next one.
@@ -64,6 +65,10 @@ static func pay(cog: Dictionary, toon_id: int) -> bool:
 		return false
 	_settle(cog)
 	return true
+
+
+static func bill(boss: Dictionary) -> int:
+	return _SCALE.hit(boss, COLLECTS)
 
 
 static func _settle(boss: Dictionary) -> void:

@@ -33,9 +33,14 @@ const _OFFICE_RUN := preload("res://scenes/cog_hq/office_run.gd")
 const _COURSE := preload("res://scenes/cog_hq/course_kart.gd")
 const _COURSE_RUN := preload("res://scenes/cog_hq/course_run.gd")
 const _BOSS := preload("res://scenes/cog_hq/dept_boss.gd")
+const _WORN_HEAD := preload("res://scenes/cogs/worn_head.gd")
+const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
 const _BOSS_GATE := preload("res://scenes/cog_hq/boss_gate.gd")
 const _LAW_DOORS := preload("res://scenes/cog_hq/lawbot_doors.gd")
+const _CLUB_DOORS := preload("res://scenes/cog_hq/bossbot_doors.gd")
 const _SELL_DOORS := preload("res://scenes/cog_hq/sellbot_hq_doors.gd")
+const _SAFE_SPOT := preload("res://scenes/streets/safe_spot.gd")
+const _VOID_FENCES := preload("res://scenes/playgrounds/void_fences.gd")
 const _PROTO_DOORS := preload("res://scenes/cog_hq/protobot_place.gd")
 const _BANK_GUI := preload("res://scenes/interiors/bank_gui.gd")
 const _CATALOG := preload("res://scenes/catalog/catalog_book.gd")
@@ -57,8 +62,12 @@ const _TASK_EVENTS := preload("res://scenes/quests/taskline/task_events.gd")
 const _QUIZ := preload("res://scenes/quests/taskline/quiz_panel.gd")
 const _TASK_JOKES := preload("res://scenes/quests/taskline/task_jokes.gd")
 const _RESISTANCE := preload("res://scenes/resistance/resistance.gd")
+const _RANGER_LORE := preload("res://scenes/resistance/resistance_lore.gd")
+const _SPROCKET_SHOP := preload("res://scenes/resistance/sprocket_shop.gd")
+const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
+const _SPECIAL_TASKS := preload("res://scenes/quests/special_tasks.gd")
 const _SPEECH_BOX := preload("res://scenes/chat/speech_box.gd")
 const _QUEST_DIALOG := preload("res://scenes/quests/quest_dialog.gd")
 const _RUN_NOTE := preload("res://scenes/gui/run_note.gd")
@@ -104,6 +113,8 @@ const _ESTATE_HEADING: Array[float] = [-90.0, 116.565, 77.1957, 356.6, 248.962, 
 
 static var from_toontorial := false
 static var teleport_in := false
+## Why a boss lobby just sent this Toon back outside, or empty.
+static var turned_away := ""
 ## Welcome Valley is a copy of Toontown Central. Arriving there must not replace lastHood.
 static var keep_last_hood := false
 # Set with teleport_in when the map threw a portal. Arrival then plays
@@ -162,58 +173,11 @@ const BODY_RADIUS := 0.35
 # Street curbs rise 0.5. Plaza stairs rise 0.82, and the top one is 0.90.
 # Cashbot HQ treads rise 1.82, so the step has to clear that riser.
 const STEP_HEIGHT := 1.95
-# SuitDNA sellbot ladder, the same order putOnSuit uses for a finished suit.
-const _SELLBOT_SUITS: Array = [
-	{"code": "cc", "name": "Cold Caller", "body": "c", "height": 4.63},
-	{"code": "tm", "name": "Telemarketer", "body": "b", "height": 5.24},
-	{"code": "nd", "name": "Name Dropper", "body": "a", "height": 5.98},
-	{"code": "gh", "name": "Glad Hander", "body": "c", "height": 6.4},
-	{"code": "ms", "name": "Mover & Shaker", "body": "b", "height": 6.7},
-	{"code": "tf", "name": "Two-Face", "body": "a", "height": 6.95},
-	{"code": "m", "name": "The Mingler", "body": "a", "height": 7.61},
-	{"code": "mh", "name": "Mr. Hollywood", "body": "a", "height": 8.95},
-]
-const _BOSSBOT_SUITS: Array = [
-	{"code": "f", "name": "Flunky", "body": "c", "height": 4.88},
-	{"code": "p", "name": "Pencil Pusher", "body": "b", "height": 5.0},
-	{"code": "ym", "name": "Yesman", "body": "a", "height": 5.28},
-	{"code": "mm", "name": "Micromanager", "body": "c", "height": 3.25},
-	{"code": "ds", "name": "Downsizer", "body": "b", "height": 6.08},
-	{"code": "hh", "name": "Head Hunter", "body": "a", "height": 7.45},
-	{"code": "cr", "name": "Corporate Raider", "body": "c", "height": 8.23},
-	{"code": "tbc", "name": "The Big Cheese", "body": "a", "height": 9.34},
-]
-# Suit.setHeight for the cashbot ladder, the same order putOnSuit uses.
-const _CASHBOT_SUITS: Array = [
-	{"code": "sc", "name": "Short Change", "body": "c", "height": 4.77},
-	{"code": "pp", "name": "Penny Pincher", "body": "a", "height": 5.26},
-	{"code": "tw", "name": "Tightwad", "body": "c", "height": 5.41},
-	{"code": "bc", "name": "Bean Counter", "body": "b", "height": 5.95},
-	{"code": "nc", "name": "Number Cruncher", "body": "a", "height": 7.22},
-	{"code": "mb", "name": "Money Bags", "body": "c", "height": 6.97},
-	{"code": "ls", "name": "Loan Shark", "body": "b", "height": 8.58},
-	{"code": "rb", "name": "Robber Baron", "body": "a", "height": 8.95},
-]
-const _PROTOBOT_SUITS: Array = [
-	{"code": "rd", "name": "Rough Draft", "body": "c", "height": 4.63},
-	{"code": "td", "name": "Test Dummy", "body": "b", "height": 6.17},
-	{"code": "lr", "name": "Lab Rat", "body": "b", "height": 4.8},
-	{"code": "bt", "name": "Beta Tester", "body": "c", "height": 6.4},
-	{"code": "te", "name": "Trial and Error", "body": "a", "height": 6.71},
-	{"code": "ts", "name": "Test Subject", "body": "b", "height": 7.9},
-	{"code": "tk", "name": "Think Tank", "body": "c", "height": 8.23},
-	{"code": "cl", "name": "Classified", "body": "a", "height": 8.95},
-]
-const _LAWBOT_SUITS: Array = [
-	{"code": "bf", "name": "Bottom Feeder", "body": "c", "height": 4.81},
-	{"code": "b", "name": "Bloodsucker", "body": "b", "height": 6.17},
-	{"code": "dt", "name": "Double Talker", "body": "a", "height": 5.63},
-	{"code": "ac", "name": "Ambulance Chaser", "body": "b", "height": 6.39},
-	{"code": "bs", "name": "Back Stabber", "body": "a", "height": 6.71},
-	{"code": "sd", "name": "Spin Doctor", "body": "b", "height": 7.9},
-	{"code": "le", "name": "Legal Eagle", "body": "a", "height": 8.27},
-	{"code": "bw", "name": "Big Wig", "body": "a", "height": 8.69},
-]
+const _SELLBOT_SUITS: Array = _WORN_SUIT.SELLBOT
+const _BOSSBOT_SUITS: Array = _WORN_SUIT.BOSSBOT
+const _CASHBOT_SUITS: Array = _WORN_SUIT.CASHBOT
+const _PROTOBOT_SUITS: Array = _WORN_SUIT.PROTOBOT
+const _LAWBOT_SUITS: Array = _WORN_SUIT.LAWBOT
 const _CAM_PITCH_HOME := 0.0
 const _CAM_PITCH_MIN := -18.0
 const _CAM_PITCH_MAX := 42.0
@@ -240,6 +204,8 @@ var _body: CharacterBody3D
 var _ground_y := 0.0
 var _player: ToonActor
 var _cog_suit: StreetCog
+## True while that suit has the Cog's own head on.
+var _cog_head := false
 var _shown_heading := 0.0
 var _gliding := false
 var _gait_speed := 0.0
@@ -449,7 +415,7 @@ static func expects_avatar() -> bool:
 		return true
 	if String(_SHOP.trip) != "" or String(_PET.trip) != "" or String(_HALL.trip) != "" or String(_LIB.trip) != "" or String(_TELLER.trip) != "":
 		return true
-	if String(_HQ.trip) != "" or String(_BLDG.trip) != "" or String(_FACTORY.trip) != "" or String(_MINT.trip) != "" or String(_OFFICE_RUN.trip) != "" or String(_COURSE_RUN.trip) != "" or String(_BOSS_GATE.trip) != "" or String(_LAW_DOORS.trip) != "" or String(_SELL_DOORS.trip) != "" or String(_PROTO_DOORS.trip) != "":
+	if String(_HQ.trip) != "" or String(_BLDG.trip) != "" or String(_FACTORY.trip) != "" or String(_MINT.trip) != "" or String(_OFFICE_RUN.trip) != "" or String(_COURSE_RUN.trip) != "" or String(_BOSS_GATE.trip) != "" or String(_LAW_DOORS.trip) != "" or String(_SELL_DOORS.trip) != "" or String(_PROTO_DOORS.trip) != "" or String(_CLUB_DOORS.trip) != "":
 		return true
 	return false
 
@@ -654,6 +620,7 @@ func _ready() -> void:
 	var from_law := String(_LAW_DOORS.trip)
 	var from_sell := String(_SELL_DOORS.trip)
 	var from_proto := String(_PROTO_DOORS.trip)
+	var from_club := String(_CLUB_DOORS.trip)
 	var restoring := reload_resume()
 	_VISIT.check(_scene_path())
 	var visiting := ToonSocial.visit_on
@@ -661,7 +628,7 @@ func _ready() -> void:
 	var friend_at := ToonSocial.visit_point
 	var friend_facing := ToonSocial.visit_heading
 	ToonSocial.visit_beside = false
-	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != "" or from_proto != ""
+	var incoming := arriving or logging_in or from_portal or visiting or from_door != "" or from_shop != "" or from_pet != "" or from_kart != "" or from_hall != "" or from_lib != "" or from_teller != "" or from_hq != "" or from_bldg != "" or from_tunnel or from_factory != "" or from_mint != "" or from_office != "" or from_course != "" or from_boss != "" or from_law != "" or from_sell != "" or from_proto != "" or from_club != ""
 	from_toontorial = false
 	teleport_in = false
 	portal_in = false
@@ -763,6 +730,10 @@ func _ready() -> void:
 	add_child(_minigolf)
 	if not _minigolf.setup(self):
 		_minigolf = null
+	if _WORN_SUIT.lobby(_scene_path()) != "":
+		_dress_for_lobby(arriving or logging_in or from_portal)
+	elif turned_away != "":
+		_say_turned_away()
 	# setFactoryInteriorZone. The exterior doors close, then enterTeleportIn
 	# plays on the factory floor. The toon does not ride the interior car.
 	if from_factory == "in" or from_mint == "in" or from_office == "in" or from_course == "in" or (from_boss == "in" and not _boss_intro_scene()) or (from_proto != "" and from_portal):
@@ -775,6 +746,7 @@ func _ready() -> void:
 	# A facility was won. The toon went into its hole inside, and comes out of it here.
 	if from_portal and "out" in [from_factory, from_mint, from_office, from_course]:
 		_tasks.note_hood(_hood)
+		await _step_aside()
 		await _portal_in()
 		if sad_arrival:
 			await _death_ack()
@@ -791,8 +763,6 @@ func _ready() -> void:
 		_locked = false
 		_place_camera()
 		return
-	if _scene_path().ends_with("sellbot_lobby.tscn"):
-		_wear_sellbot_disguise()
 	if from_sell != "":
 		var sell_doors := get_parent().get_node_or_null("SellbotHqDoors")
 		if sell_doors != null and sell_doors.has_method("play_exit"):
@@ -831,6 +801,8 @@ func _ready() -> void:
 			_locked = true
 			await _tunnel_in(origin, float(trip["lateral"]))
 			_filming = false
+		else:
+			await _step_off_path()
 		if sad_arrival:
 			await _death_ack()
 		_locked = false
@@ -844,6 +816,8 @@ func _ready() -> void:
 		else:
 			_tasks.note_hood(_hood)
 	if arriving or logging_in:
+		if task_stop.is_empty():
+			await _step_off_path()
 		if from_portal:
 			if not task_stop.is_empty():
 				await _stand_at_task(task_stop)
@@ -1274,6 +1248,8 @@ func _on_phrase(text: String) -> void:
 		chat.set("said_trick", -1)
 	if from_menu and _body != null:
 		_DOODLE.hear(get_parent(), _body, text, trick)
+	if from_menu:
+		_SECRETS.hear(self, _tasks, text)
 
 
 func say_line(text: String, seconds: float = -1.0) -> void:
@@ -1396,8 +1372,49 @@ func _current_hood() -> int:
 	return hood
 
 
+const _CHEESY := preload("res://scenes/toons/cheesy.gd")
+const _SECRETS := preload("res://scenes/interiors/shop_secrets.gd")
+var _effect_ends: Timer
+
+
+## DistributedToon.setCheesyEffect. Puts on what the journal says, or the everyday look where
+## effects do not show. The Toons other players see are told what came out of this.
+func _show_effect(animate: bool) -> void:
+	if _player == null or _tasks == null:
+		return
+	var id := _tasks.effect_now()
+	if id != 0:
+		_mind_effect_end()
+		if not _CHEESY.shows_in(_scene_path(), _in_field_office()) or not _CHEESY.fits_hood(int(_tasks.effect.get("hood", 0)), _current_hood()):
+			id = 0
+	_player.set_effect(id, animate)
+
+
+## True when an effect would show on this Toon here. For the magic word.
+func effects_show() -> bool:
+	return _CHEESY.shows_in(_scene_path(), _in_field_office())
+
+
+## It wears off by itself. Looking again at least once a minute keeps up with a clock that was
+## set, or a game that was slowed down.
+func _mind_effect_end() -> void:
+	if _effect_ends == null:
+		_effect_ends = Timer.new()
+		_effect_ends.one_shot = true
+		_effect_ends.timeout.connect(_show_effect.bind(true))
+		add_child(_effect_ends)
+	_effect_ends.start(clampf(_tasks.effect_left(), 0.5, 60.0))
+
+
+func _in_field_office() -> bool:
+	var office := get_parent().get_node_or_null("CogBuilding")
+	return office != null and bool(office.call("inside")) and "field" in office.call("sorts_inside")
+
+
 func hold_for_battle(held: bool) -> void:
 	_battle_hold = held
+	# A Field Office holds the Toon as they go in and lets go as they come out.
+	_show_effect(false)
 	if not held or _player == null:
 		return
 	_player.set_locomotion(0.0, false, false, 0.0)
@@ -1485,10 +1502,11 @@ func battle_hp() -> Vector2i:
 ## A Cog building, facility, or boss door. Shops never ask. Empty means it is safe
 ## to walk in.
 ## Laff at a fifth of the meter, or no sound, throw, squirt, or drop. `dest` counts the
-## places in boarding_party.gd, for a place made for more laff than this toon has.
+## places in boarding_party.gd, for a place made for more laff than this toon has. `about`
+## is a line about the place itself, which only shows when there is something to warn about.
 ## A sad toon is turned away from anything that leads to a Cog fight.
-func confirm_danger(place: String, dest := -1) -> bool:
-	return await _confirm_lines(_danger_lines(place, dest))
+func confirm_danger(place: String, dest := -1, about := "") -> bool:
+	return await _confirm_lines(_danger_lines(place, dest, about))
 
 
 ## Asked when a Toon starts a Boarding Group or joins one, so there is still time to get gags.
@@ -1537,11 +1555,13 @@ func tell_too_sad() -> void:
 		_locked = was_locked
 
 
-func _danger_lines(place: String, dest: int) -> PackedStringArray:
+func _danger_lines(place: String, dest: int, about: String) -> PackedStringArray:
 	if _loadout == null or _loadout.max_hp <= 0:
 		return PackedStringArray()
 	var lines := BoardingParty.warnings(dest, _loadout.max_hp) if dest >= 0 else PackedStringArray()
 	lines.append_array(_unready_lines())
+	if about != "" and not lines.is_empty():
+		lines.append(about)
 	if not lines.is_empty():
 		lines.append("Go into %s anyway?" % place)
 	return lines
@@ -1579,6 +1599,7 @@ func adopt_record(record: Dictionary) -> void:
 		_loadout.apply_dict(record)
 	if _tasks != null:
 		_tasks.apply_dict(record)
+	_show_effect(false)
 
 
 func battle_actor() -> ToonActor:
@@ -1660,7 +1681,7 @@ func _arrival_spot() -> Dictionary:
 	if ToonSocial.visit_on and ToonSocial.visit_scene == _scene_path():
 		ToonSocial.visit_on = false
 		return {"point": _snap_drop(ToonSocial.visit_point), "heading": ToonSocial.visit_heading}
-	var club: Dictionary = preload("res://scenes/cog_hq/bossbot_doors.gd").arrival(get_parent())
+	var club: Dictionary = _CLUB_DOORS.arrival(get_parent())
 	if not club.is_empty():
 		return {"point": _snap_drop(club["point"]), "heading": float(club["heading"])}
 	var law: Dictionary = _LAW_DOORS.arrival(get_parent())
@@ -1749,6 +1770,13 @@ func _arrival_spot() -> Dictionary:
 		var tunnel := _match_arrival(_LINKS.code_for_zone(hood_zone), hood_zone)
 		if tunnel != null:
 			return {"point": _snap_drop(_LINKS.world_on(tunnel, Vector3(0.0, 12.0, 0.5))), "heading": _LINKS.heading_of(tunnel.global_basis.y)}
+	if _scene_path().begins_with("res://scenes/streets/"):
+		for found: Node in get_parent().find_children("linktunnel_*", "", true, false):
+			var way_in := _LINKS.origin_under(found)
+			if way_in != null:
+				return {"point": _snap_drop(_LINKS.world_on(way_in, Vector3(0.0, 12.0, 0.5))), "heading": _LINKS.heading_of(way_in.global_basis.y)}
+	if _hood == 18000:
+		return {"point": _snap_drop(_PLACES.drop_for(_hood)), "heading": _PLACES.heading_for(_hood)}
 	if _PLACES.has_random_drops(_hood):
 		# Playground.enterTeleportIn uses HoodMgr.getPlaygroundCenterFromId,
 		# which picks one of that hood's drop points at random. Sellbot HQ
@@ -3206,9 +3234,10 @@ func _try_officer() -> void:
 	var card := _tasks.ready_hq()
 	var offers := _tasks.offers()
 	var choosing := _tasks.hq_track_choice()
+	var won := not _tasks.ready_specials().is_empty() or not _tasks.ready_bounties().is_empty()
 	var pending := 0
 	var spoiled := _tasks.needs_new(0)
-	if not spoiled and card.is_empty() and offers.is_empty() and choosing == 0:
+	if not spoiled and card.is_empty() and offers.is_empty() and choosing == 0 and not won and _tasks.fun_offers().is_empty():
 		pending = _tasks.pending_hq()
 		if pending == 0:
 			_officer_ready = false
@@ -3219,6 +3248,10 @@ func _try_officer() -> void:
 	# setupCamera stays on for the whole visit. Unlocking in the middle
 	# hands the orbit back and the rest of the movie plays on the toon.
 	_start_hq_movie(actor, false)
+	if won:
+		await _speak_pages(actor, _turn_in_extras())
+		if not is_inside_tree():
+			return
 	if spoiled:
 		await _speak_pages(actor, _tasks.renew_carried(0))
 		if _book != null:
@@ -3269,33 +3302,107 @@ func _try_officer() -> void:
 		if not is_inside_tree():
 			return
 		offers = _tasks.offers()
-	if offers.is_empty():
-		_end_hq_movie()
-		return
-	# QuestMovieQuestChoice. The posters stay up until Choose, Cancel, or 20 seconds.
+	var fun := _tasks.fun_offers()
+	if not offers.is_empty():
+		var picked := await _choose_poster(actor, offers, "Choose a ToonTask.", "Choose a ToonTask!")
+		if not is_inside_tree():
+			return
+		if picked != 0:
+			_tasks.assign(picked, 0, _pay_of(offers, picked))
+			if _book != null:
+				_book.refresh_tasks()
+			await _speak_assign(actor, picked)
+		elif fun.is_empty():
+			_say_clerk(actor, "Come back later if you need a ToonTask! Bye!", 1.5)
+			await get_tree().create_timer(1.5).timeout
+	if is_inside_tree() and not fun.is_empty():
+		await _offer_fun(actor, fun, not offers.is_empty())
+	_end_hq_movie()
+
+
+## QuestMovieQuestChoice. The posters stay up until Choose, Cancel, or 20 seconds. 0 is none.
+func _choose_poster(actor: Node3D, cards: Array[Dictionary], words: String, title: String) -> int:
 	_start_hq_movie(actor, true)
 	_pin_for_panel()
-	_say_clerk(actor, "Choose a ToonTask.", 30.0)
+	_say_clerk(actor, words, 30.0)
 	var panel := _QUEST_CHOICE.new() as QuestChoice
 	panel.name = "QuestChoice"
 	_hud().add_child(panel)
-	panel.show_quests(offers)
+	panel.show_quests(cards, title)
 	var picked: int = await panel.chosen
 	if is_instance_valid(panel):
 		panel.queue_free()
 	_say_clerk(null, "", 0.0)
+	if is_inside_tree():
+		_start_hq_movie(actor, false)
+	return picked
+
+
+## Hands in every finished Daily, Weekly and Just for Fun task and every Bounty that was won.
+## Gives back what the officer says about each one.
+func _turn_in_extras() -> PackedStringArray:
+	var said: Array[String] = []
+	_tasks.pay_together(_pay_extras.bind(said))
+	if _book != null:
+		_book.refresh_tasks()
+		_book.refresh_jar()
+	return PackedStringArray(said)
+
+
+func _pay_extras(said: Array[String]) -> void:
+	for card: Dictionary in _tasks.ready_specials():
+		var paid := _tasks.turn_in_special(int(card["id"]))
+		var slot := String(paid["slot"])
+		if slot == "":
+			continue
+		var done := "You finished your %s!" % ("Just for Fun task" if slot == _SPECIAL_TASKS.FUN else String(card["headline"]))
+		said.append("%s %s" % [done, "Here are %s jellybeans." % _bean_words(int(paid["beans"])) if int(paid["beans"]) > 0 else "You have no room for more jellybeans, though."])
+		# The extra is a page of its own, so the bubble stays small enough to see the officer.
+		var extra: Dictionary = card.get("extra", {})
+		match String(extra.get("kind", "")):
+			"":
+				pass
+			"effect":
+				said.append(_CHEESY.given_words(int(extra["id"]), int(extra["minutes"])))
+			"clothing":
+				said.append("You also get a Clothing Ticket!")
+			_:
+				said.append("You also get %s!" % String(paid["extra"]))
+	for card: Dictionary in _tasks.ready_bounties():
+		var paid := _tasks.turn_in_bounty(String(card["slot"]))
+		var many := int(paid["badges"])
+		if many <= 0:
+			continue
+		var badges := "a Bounty Badge" if many == 1 else "%d Bounty Badges" % many
+		var gift := "Here are %s jellybeans and %s." % [_bean_words(int(paid["beans"])), badges] if int(paid["beans"]) > 0 else "Here %s %s. You have no room for more jellybeans, though." % ["is" if many == 1 else "are", badges]
+		said.append("You caught %s! %s" % [String(card["words"]).trim_prefix("Defeat "), gift])
+		if bool(paid["rest"]):
+			said.append("You missed the challenge, though. Try again this week to win the rest!")
+
+
+## Just for Fun tasks can be picked with a full ToonTask page as well.
+func _offer_fun(actor: Node3D, offers: Array[Dictionary], ask: bool) -> void:
+	if ask:
+		_say_clerk(actor, "Would you like something Just for Fun?", 60.0)
+		_pin_for_panel()
+		var yes := await _yes_no(["Would you like something", "Just for Fun?"])
+		if not is_inside_tree():
+			return
+		_say_clerk(null, "", 0.0)
+		if not yes:
+			_say_clerk(actor, "Maybe next time! Bye!", 1.5)
+			await get_tree().create_timer(1.5).timeout
+			return
+	var picked := await _choose_poster(actor, _QUEST_CHOICE.special_cards(_tasks, offers), "Here is something Just for Fun!", "Pick one Just for Fun!")
 	if not is_inside_tree():
 		return
-	_start_hq_movie(actor, false)
-	if picked != 0:
-		_tasks.assign(picked, 0, _pay_of(offers, picked))
+	if picked != 0 and _tasks.take_fun(picked):
 		if _book != null:
 			_book.refresh_tasks()
-		await _speak_assign(actor, picked)
+		_say_clerk(actor, "Have fun! Come back when you are done.", 2.0)
 	else:
-		_say_clerk(actor, "Come back later if you need a ToonTask! Bye!", 1.5)
-		await get_tree().create_timer(1.5).timeout
-	_end_hq_movie()
+		_say_clerk(actor, "Come back any time for something fun! Bye!", 2.0)
+	await get_tree().create_timer(2.0).timeout
 
 
 func _try_quest_npc() -> void:
@@ -3769,7 +3876,7 @@ func _meet_tailor(clerk: Node3D) -> void:
 	var actor := _clerk_actor(clerk)
 	var line := "Welcome to the Clothing Shop!"
 	if _tasks != null and _tasks.clothing_tickets > 0:
-		line = "You have a clothing ticket! Call Clarabelle and pick one outfit. It's on me."
+		line = "You have a clothing ticket! Call Clarabelle and pick a piece of clothing or a pair of gloves. It's on me."
 	_say_clerk(actor, line, 1.6)
 
 
@@ -3993,6 +4100,53 @@ func drop_chat() -> void:
 func end_chat(actor: Node3D) -> void:
 	if _clerk_mouth == actor:
 		_say_clerk(null, "", 0.0)
+
+
+## A Ranger's Sprocket stall. Somebody they haven't met gets to hear about Sprockets first. Gives back
+## the files the shop had asked for and never used.
+func sprocket_shop_with(actor: Node3D, dept: String, leave: float) -> Array[String]:
+	var unread: Array[String] = []
+	var who := String(actor.get_meta("called", ""))
+	var words := ""
+	if _REWARDS.has_met_ranger(dept):
+		words = _RANGER_LORE.shop_line(who, "greeting")
+	else:
+		for page: String in _RANGER_LORE.first_visit(who):
+			if not await chat_line(actor, page, leave):
+				if is_inside_tree():
+					end_chat(actor)
+				return unread
+			words = page
+		_REWARDS.meet_ranger(dept)
+	end_chat(actor)
+	if not can_chat():
+		return unread
+	var toward := actor.global_position - _body.global_position
+	toward.y = 0.0
+	if toward.length_squared() > 0.0001:
+		_heading = _heading_toward(toward)
+		_face(_player, _heading)
+	_pin_for_panel()
+	var panel := _SPROCKET_SHOP.new()
+	panel.name = "SprocketShop"
+	panel.dept = dept
+	panel.greeting = words
+	_hud().add_child(panel)
+	await panel.closed
+	if not is_inside_tree():
+		return unread
+	if is_instance_valid(panel):
+		unread = panel.unread()
+	_locked = false
+	if is_instance_valid(actor):
+		_say_clerk(actor, _RANGER_LORE.shop_line(who, "goodbye"), 2.5)
+	return unread
+
+
+## Something said to nobody in particular. It never cuts off somebody who is talking.
+func say_aside(actor: Node3D, line: String) -> void:
+	if _clerk_left <= 0.0 and line != "":
+		_say_clerk(actor, line, 5.0)
 
 
 ## A shop window, a quest poster, or a yes/no card stops walking. The line
@@ -5127,6 +5281,28 @@ func _hq_outside_drop() -> Dictionary:
 	return {"point": _shop_floor(point), "heading": float(drop["heading"])}
 
 
+## A Toon who arrives in a Cog HQ stands clear of where its Cogs walk. The Cogs' path is
+## only there a moment after the Toon is.
+func _step_off_path() -> void:
+	if not _scene_path().begins_with("res://scenes/cog_hq/"):
+		return
+	await get_tree().physics_frame
+	if is_inside_tree() and get_parent().has_node("StreetSuits"):
+		await _step_aside()
+
+
+## Out of the way of the Cogs on the road, and of anything that stands by the door.
+func _step_aside() -> void:
+	await get_tree().physics_frame
+	var host := get_parent() as Node3D
+	if host == null or _body == null or not is_inside_tree():
+		return
+	var skip: Array[RID] = [_body.get_rid()]
+	var spot: Vector3 = _SAFE_SPOT.beside(host, _body.global_position, _heading, skip)
+	if spot.distance_to(_body.global_position) > 0.3:
+		place_at(spot + Vector3.UP * 0.05, _heading)
+
+
 func _settle_hq_exit() -> void:
 	await get_tree().physics_frame
 	var drop := _hq_outside_drop()
@@ -5289,12 +5465,14 @@ func enter_place(near: Dictionary, go_in: Callable) -> void:
 	var frame: Dictionary = _BLDG.enter_frame(building, door)
 	await _line_up_at_frame(frame)
 	await _walk_into_door(_into_door(frame))
-	var there: bool = await go_in.call(_shop_floor(drop["point"]), float(drop["heading"]))
+	var skip: Array[RID] = [_body.get_rid()]
+	var back: Vector3 = _SAFE_SPOT.beside(get_parent() as Node3D, _shop_floor(drop["point"]), float(drop["heading"]), skip)
+	var there: bool = await go_in.call(back, float(drop["heading"]))
 	if not is_inside_tree():
 		return
 	_BLDG.close(self, door)
 	if not there:
-		visit_friend(_shop_floor(drop["point"]), float(drop["heading"]))
+		visit_friend(back, float(drop["heading"]))
 	_locked = false
 	_lift_blackout()
 
@@ -5459,15 +5637,28 @@ func _step_out() -> void:
 	if _player == null or _body == null or _camera == null:
 		_fade_in()
 		return
+	# A street has no solid ground until the curtain is ready to open, and the spots below need it.
+	_through_door = true
+	_body.velocity = Vector3.ZERO
 	var home := _body.global_position
 	var out := _forward(_heading)
+	# Everyone else can see the Toon while this screen loads, so they wait in the doorway.
+	_body.global_position = home - out * _STEP_OUT
+	await _wait_for_curtain()
+	if not is_inside_tree():
+		return
+	var low := _ground_under(home, 2.0, 6.0)
+	if not is_nan(low):
+		home.y = low + 0.05
 	var door := _door_behind(home)
 	home = _near_door(door, home, out)
 	var start := home - out * _STEP_OUT
+	if "out" in [_from_door, _shop_trip, _pet_trip, _kart_trip, _hall_trip, _lib_trip, _teller_trip, _hq_trip, _bldg_trip]:
+		# They walk on to the sidewalk, clear of the scenery and of the Cogs on the road.
+		var skip: Array[RID] = [_body.get_rid()]
+		home = _SAFE_SPOT.beside(get_parent() as Node3D, home, _heading, skip)
 	var kart := _kart_trip == "out"
 	var swings: bool = _KART.stand_open(door) if kart else _BLDG.stand_open(door)
-	_through_door = true
-	_body.velocity = Vector3.ZERO
 	_place_step(start, home)
 	var tall := _npc_height(_player)
 	var facing_us := _cam_view != _CAM_EYES
@@ -5478,7 +5669,9 @@ func _step_out() -> void:
 	if not is_inside_tree():
 		return
 	var cover := _blackout()
-	var duration := 0.8
+	# The safe spot can be further than the usual one. The legs keep the same pace.
+	var far := start.distance_to(home)
+	var duration := clampf(far / (_STEP_OUT / 0.8), 0.5, 1.6)
 	var clock := 0.0
 	var shut := false
 	while clock < duration:
@@ -5486,9 +5679,9 @@ func _step_out() -> void:
 		clock += delta
 		var along := clampf(clock / duration, 0.0, 1.0)
 		_place_step(start.lerp(home, along), home)
-		_player.set_locomotion(_STEP_OUT / duration, false, false, delta)
+		_player.set_locomotion(far / duration, false, false, delta)
 		if _remotes != null:
-			_remotes.note(_heading, _STEP_OUT / duration, false, false, false)
+			_remotes.note(_heading, far / duration, false, false, false)
 		if is_instance_valid(cover):
 			_aim_iris(cover, _body.global_position + Vector3(0.0, tall * 0.6, 0.0))
 			cover.color.a = clampf(1.0 - along / 0.65, 0.0, 1.0)
@@ -5746,6 +5939,9 @@ func _spawn(underground: bool) -> void:
 	_body.safe_margin = 0.04
 	_body.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	_body.up_direction = Vector3.UP
+	# Where the ground stops over nothing, a toon meets a wall no one sees.
+	_body.collision_mask |= _VOID_FENCES.LAYER
+	_VOID_FENCES.place(get_parent(), get_parent().scene_file_path)
 	var spot: Dictionary = _arrival_spot()
 	var point: Vector3 = spot["point"]
 	_heading = float(spot["heading"])
@@ -5781,6 +5977,9 @@ func _spawn(underground: bool) -> void:
 	_remotes.name = "RemoteToons"
 	add_child(_remotes)
 	_remotes.bind(get_parent(), _body, _player, _nametags)
+	_player.effect_grew.connect(_cache_eye_height)
+	_tasks.effect_changed.connect(_show_effect.bind(true))
+	_show_effect(false)
 	var play := _LIQUID_PLAY.new()
 	play.name = "LiquidPlay"
 	add_child(play)
@@ -5863,21 +6062,11 @@ func clear_disguise() -> void:
 	if _cog_suit == null or not is_instance_valid(_cog_suit):
 		_cog_suit = null
 		return
-	var head := _cog_suit.get_meta("toon_head") as Node3D
-	var neck := _cog_suit.get_meta("toon_neck") as Node3D
-	if head != null and neck != null and is_instance_valid(head) and is_instance_valid(neck):
-		head.reparent(neck)
-		var restored: Variant = _cog_suit.get_meta("toon_head_xform")
-		if restored is Transform3D:
-			head.transform = restored
-	if _player != null:
-		if _player.has_method("drop_disguise"):
-			_player.call("drop_disguise")
-		else:
-			_player.disguised = false
+	_WORN_SUIT.take_off(_cog_suit, _player)
 	if _nametags != null and _player != null:
 		_nametags.undress_suit(_player)
-	_cog_suit.queue_free()
+	if _remotes != null:
+		_remotes.worn_suit = []
 	_cog_suit = null
 	_cache_eye_height()
 
@@ -5893,6 +6082,67 @@ func _bossbot_suit() -> Dictionary:
 	return spec
 
 
+## Every boss lobby does this at its door. A Toon who drops in through a hole climbs out of it
+## first, because the hole is made for a Toon's own body. The event that lends suits can start or
+## end while somebody is inside, so it keeps looking.
+func _dress_for_lobby(by_hole: bool) -> void:
+	var room := _scene_path()
+	# The doors and Go To have already asked. This is for every other way in. Somebody who has just
+	# connected again may not have heard yet that the event is on.
+	for _try: int in 6:
+		if _WORN_SUIT.kept_out(room) == "":
+			break
+		await get_tree().create_timer(0.5).timeout
+		if not is_inside_tree():
+			return
+	turned_away = _WORN_SUIT.kept_out(room)
+	if turned_away != "":
+		_locked = true
+		teleport_in = true
+		ToonLoading.change_to(_WORN_SUIT.YARDS[_WORN_SUIT.lobby(room)])
+		return
+	while by_hole and _locked:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	var arriving_now := true
+	while is_inside_tree():
+		var entitled := _WORN_SUIT.kept_out(room) == ""
+		if not entitled:
+			clear_disguise()
+		elif _cog_suit == null and (arriving_now or not _locked):
+			_wear_lobby_suit(_WORN_SUIT.lobby(room))
+		arriving_now = false
+		await get_tree().create_timer(1.0).timeout
+
+
+## Outside the boss lobby they had no suit for.
+func _say_turned_away() -> void:
+	var why := turned_away
+	turned_away = ""
+	while _locked:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	show_popup(why)
+
+
+func _wear_lobby_suit(dept: String) -> void:
+	match dept:
+		"s":
+			_wear_sellbot_disguise()
+		"m":
+			wear_cashbot_suit()
+		"l":
+			wear_lawbot_suit()
+		"c":
+			wear_bossbot_suit()
+		"p":
+			var progress := DisguisePage.suit_progress(4)
+			var cog_type := int(progress.get("type", 0)) if DisguisePage.suit_complete(4) else 0
+			_wear_cog_suit(protobot_suit(cog_type, int(progress.get("level", 0)) + 1))
+
+
 func _wear_sellbot_disguise() -> void:
 	if _cog_suit != null or _player == null or _body == null:
 		return
@@ -5904,62 +6154,22 @@ func _wear_sellbot_disguise() -> void:
 func _wear_cog_suit(spec: Dictionary) -> void:
 	if _cog_suit != null or _player == null or _body == null:
 		return
-	var suit := StreetCog.new()
-	suit.name = "CogSuit"
-	_body.add_child(suit)
-	suit.present({
-		"code": spec["code"],
-		"name": spec["name"],
-		"dept": String(spec.get("dept", "s")),
-		"body": spec["body"],
-		"height": spec["height"],
-		"level": int(spec["level"]),
-		"hp": 1,
-		"max": 1,
-		"waiter": bool(spec.get("waiter", false)),
-	}, {})
-	var joint := suit.find_child("joint_head", true, false) as Node3D
-	var head := _player.find_child("head_look", true, false) as Node3D
-	if joint == null or head == null or suit.get_node_or_null("Suit") == null:
-		suit.queue_free()
+	var suit := _WORN_SUIT.put_on(_body, _player, spec)
+	if suit == null:
 		return
-	for piece in joint.get_children():
-		if piece is Node3D:
-			(piece as Node3D).visible = false
-	# putOnSuit. joint_head is still panda Z-up under the suit root. The head
-	# sits 0.2 above that joint, at the toon's own size, not the suit's.
-	suit.set_meta("toon_head", head)
-	suit.set_meta("toon_neck", head.get_parent())
-	suit.set_meta("toon_head_xform", head.transform)
-	var head_pos := Node3D.new()
-	head_pos.name = "headPos"
-	joint.add_child(head_pos)
-	var toon_scale := _player.transform.basis.get_scale().x
-	if toon_scale < 0.01:
-		toon_scale = 1.0
-	var suit_scale := _suit_chain_scale(joint, suit)
-	if suit_scale < 0.01:
-		suit_scale = 1.0
-	head_pos.scale = Vector3.ONE * (toon_scale / suit_scale)
-	head.reparent(head_pos)
-	head.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.2))
-	# The walk pose turns the body back on. Leave it hidden for the whole lobby.
-	_player.wear_disguise()
-	for child in _player.get_children():
-		if child.name == "1000" or child.name == "500" or child.name == "250" or child.name == "0":
-			child.visible = false
 	_cog_suit = suit
+	_cog_head = DisguisePage.cog_head()
+	_WORN_HEAD.wear(suit, _cog_head)
 	_shown_heading = _heading
 	suit.position = Vector3.ZERO
 	suit.rotation = Vector3(0.0, deg_to_rad(_heading), 0.0)
-	suit.set_meta("disguise", true)
-	suit.set_meta("neck_rest", joint.transform)
 	suit.play_step(false, 0.0)
 	# putOnSuit sets the avatar height to the suit. The camera sits on that.
 	_cache_eye_height()
 	if _nametags != null:
-		var card := "%s\n%s\nLevel %d" % [ToonActor.name_of(_player), String(spec["name"]), int(spec["level"])]
-		_nametags.dress_suit(_player, card, float(spec["height"]) + 1.3, head)
+		_nametags.dress_suit(_player, _WORN_SUIT.card(_player, spec), float(spec["height"]) + 1.3, suit.find_child("joint_head", true, false) as Node3D)
+	if _remotes != null and _WORN_SUIT.lobby(_scene_path()) != "":
+		_remotes.worn_suit = [String(spec["dept"]), _WORN_SUIT.rank_of(spec), int(spec["level"])]
 	_follow_disguise(0.0)
 
 
@@ -5971,16 +6181,6 @@ func _sellbot_disguise() -> Dictionary:
 	var spec: Dictionary = (_SELLBOT_SUITS[cog_type] as Dictionary).duplicate()
 	spec["level"] = maxi(int(progress.get("level", 0)) + 1, 1)
 	return spec
-
-
-func _suit_chain_scale(joint: Node3D, suit: Node) -> float:
-	var scale := 1.0
-	var cursor: Node = joint
-	while cursor != null and cursor != suit:
-		if cursor is Node3D:
-			scale *= (cursor as Node3D).transform.basis.get_scale().x
-		cursor = cursor.get_parent()
-	return scale
 
 
 ## The walk runs 60 times a second. Draw the toon and play its legs on every
@@ -6013,6 +6213,9 @@ func _follow_disguise(delta: float) -> void:
 	# The suit rides the body. look_at was flipping it against the walk cycle.
 	_cog_suit.position = _player.position
 	_cog_suit.rotation = Vector3(0.0, deg_to_rad(_shown_heading + _feel.faced_behind()), 0.0)
+	if _cog_head != DisguisePage.cog_head():
+		_cog_head = not _cog_head
+		_WORN_HEAD.wear(_cog_suit, _cog_head)
 	var stepping := absf(_player.gait_speed) > 0.5 or _player.gait_turning
 	_cog_suit.play_step(stepping, delta)
 
@@ -6139,7 +6342,7 @@ func _beside(point: Vector3, heading: float) -> Dictionary:
 
 ## The height of the ground there, or NAN.
 ## A friend in a battle. The hole opens clear of the fight, facing it, so this Toon can
-## watch or walk over to help. Battles take in anyone who comes close.
+## watch or walk over to help. A battle takes in anyone who bumps into it.
 func _beside_fight(battle: Node, fight: Vector3) -> Dictionary:
 	var world := _body.get_world_3d()
 	var room := PhysicsShapeQueryParameters3D.new()
@@ -6229,7 +6432,10 @@ func teleport_to_task(trip: Dictionary) -> void:
 ## Lands on the sidewalk, facing the door. The Toon is still hidden here.
 func _stand_at_task(trip: Dictionary) -> void:
 	_locked = true
-	await get_tree().physics_frame
+	# The street is solid once the curtain is ready to open.
+	await _wait_for_curtain()
+	if not is_inside_tree():
+		return
 	var kind := String(trip.get("kind", ""))
 	var drop := {}
 	if kind == "hall":
@@ -6255,6 +6461,8 @@ func _stand_at_task(trip: Dictionary) -> void:
 		await _settle_library_exit()
 	elif kind == "bank":
 		await _settle_teller_exit()
+	else:
+		await _step_aside()
 	if _body != null:
 		place_at(_body.global_position, wrapf(_heading + 180.0, -180.0, 180.0))
 
@@ -6362,6 +6570,8 @@ func _play_teleport_out() -> bool:
 	_filming = true
 	_portaling = true
 	_FEATS.note("hole")
+	# The hole is made for a Toon's own body, so a lobby's Cog suit comes off first.
+	clear_disguise()
 	_body.velocity = Vector3.ZERO
 	_player.set_look_enabled(false)
 	_show_shadow(false)
@@ -6382,6 +6592,7 @@ func _play_teleport_out() -> bool:
 	var elapsed := 0.0
 	var view := _hold_view()
 	view["far"] = 1.75 if act == null else 2.5
+	_pick_side(view)
 	var size := _player.scale
 	var cover: ColorRect = null
 	while elapsed < _OUT_TIME:
@@ -6446,9 +6657,45 @@ func _hold_view() -> Dictionary:
 
 ## The camera swings out to the side and back, far enough to see the hole on the ground.
 func _portal_view(view: Dictionary, blend: float) -> void:
-	_cam_yaw = lerpf(float(view["yaw"]), 38.0, blend)
+	_cam_yaw = lerpf(float(view["yaw"]), float(view.get("side", 38.0)), blend)
 	_cam_pitch = lerpf(float(view["pitch"]), 17.0, blend)
 	_cam_distance = lerpf(float(view["distance"]), maxf(float(view["distance"]), float(view.get("far", 1.75))), blend)
+
+
+## Which side the camera swings out to, and how far: where the least is in front of the Toon. Walls
+## stop the camera, but trees and signs do not, and one of those could hide everything.
+func _pick_side(view: Dictionary) -> void:
+	var seat := _CAM_VIEWS[_cam_view]
+	var grown := _eye_height / 3.0
+	var spot := Vector3(seat.x * grown, seat.y * grown, seat.z)
+	var pitch := deg_to_rad(17.0) + atan2(spot.z, Vector2(spot.x, spot.y).length())
+	var target := _player.global_position + Vector3(0.0, _eye_height, 0.0)
+	var far := float(view.get("far", 1.75))
+	var least := INF
+	for near: float in [1.0, 0.7, 0.45]:
+		for side: float in [38.0, -38.0]:
+			var ahead := _forward(_heading + side + rad_to_deg(atan2(spot.x, -spot.y)))
+			var out := (Vector3.UP * sin(pitch) - ahead * cos(pitch)) * spot.length() * far * near
+			var room := minf(_open_way(target, out) / out.length(), 1.0)
+			var bad := float(_things_between(target, target + out * room)) + (1.0 - room * near)
+			if bad < least - 0.01:
+				least = bad
+				view["side"] = side
+				view["far"] = far * near
+
+
+## How many things hide a Toon from over there. What is around the Toon, or as big as the ground, doesn't count.
+func _things_between(target: Vector3, eye: Vector3) -> int:
+	var found := {}
+	for low: float in [0.0, 0.6]:
+		for id: int in RenderingServer.instances_cull_ray(eye, target - Vector3(0.0, _eye_height * low, 0.0), _body.get_world_3d().scenario):
+			var thing := instance_from_id(id) as GeometryInstance3D
+			if thing == null or not thing.is_visible_in_tree() or _player.is_ancestor_of(thing):
+				continue
+			var box := thing.global_transform * thing.get_aabb()
+			if not box.has_point(target) and maxf(box.size.x, box.size.z) < 40.0:
+				found[id] = true
+	return found.size()
 
 
 func _portal_in() -> void:
@@ -6464,6 +6711,7 @@ func _portal_in() -> void:
 	var act := _ACTS.start(_player, false)
 	if act != null:
 		view["far"] = 2.5
+	_pick_side(view)
 	var size := _player.scale
 	_portal_view(view, 1.0)
 	_feel.snap_camera()
@@ -6622,6 +6870,7 @@ func _ready_hud() -> void:
 	_meter.follow(_loadout)
 	_hud().add_child(_meter)
 	_dock_laff()
+	_hud().add_child(preload("res://scenes/quests/boost_hud.gd").new())
 	var tracker = _TASK_TRACKER.new()
 	tracker.name = "TaskTracker"
 	_hud().add_child(tracker)
@@ -6870,6 +7119,7 @@ func _walk(delta: float) -> void:
 	_face(_player, _heading + _feel.face(side_step, delta))
 	_player.set_sad(_is_sad())
 	_player.set_swimming(_player.under_water())
+	_player.lean_flat(turn, speed)
 	_gait_speed = speed
 	_gait_turning = turning
 	_gait_jumping = _jumping or jumped
@@ -7854,7 +8104,9 @@ func _try_tunnel() -> void:
 	if best < 0:
 		_tunnel_ready = true
 		return
-	if not _tunnel_ready or not (_KEYS.ahead() or _KEYS.held("back")):
+	# A side step or a glide carries a toon in just as well as walking does.
+	var moving := Vector2(_body.velocity.x, _body.velocity.z).length() > 1.0
+	if not _tunnel_ready or not (moving or _KEYS.ahead() or _KEYS.held("back")):
 		return
 	_tunnel_ready = false
 	var chosen: Dictionary = _tunnels[best]

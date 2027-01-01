@@ -9,7 +9,9 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const KINDS: PackedStringArray = ["single", "building", "invasion"]
 ## A task's own words only say what it is about, like "4 Bossbots".
 const _VERBS := {"WANTED": "Defeat ", "DEFEAT": "Defeat ", "RECOVER": "Recover ", "VISIT": "Visit ", "DELIVER": "Delivery: ", "TRAINING": "Choose "}
-const _MOST_TASKS := 12
+const _BOUNTIES := preload("res://scenes/quests/bounties.gd")
+## Nine ToonTasks, three special ones and three Bounties.
+const _MOST_TASKS := 15
 const _MOST := 9999
 
 
@@ -21,10 +23,12 @@ static func mine() -> Dictionary:
 	var rows: Array = []
 	for task: Dictionary in tasks.entries():
 		rows.append(_task(task, ""))
-	var slots: Array = ToonTasks._SPECIAL.SLOTS
-	var specials := tasks.special_cards()
-	for at: int in mini(specials.size(), slots.size()):
-		rows.append(_task(specials[at], String(slots[at])))
+	for task: Dictionary in tasks.special_cards():
+		rows.append(_task(task, String(task["special"])))
+	for slot: String in _BOUNTIES.SLOTS:
+		var bounty := tasks.bounty_card(slot)
+		if String(bounty["boss"]) != "":
+			rows.append(_bounty(bounty))
 	card["tasks"] = rows
 	card["slots"] = tasks.quest_carry
 	card["training"] = [tasks.track_id, _bits(tasks.track_progress)]
@@ -57,8 +61,11 @@ static func _task(task: Dictionary, slot: String) -> Dictionary:
 	var words := String(task.get("caption", ""))
 	var verb := String(_VERBS.get(String(task.get("headline", "")), ""))
 	# A special task's headline is only "Daily Task" or the like.
-	if slot != "" and String(task.get("kind", "")) in ["cog", "building"]:
+	if (slot != "" or task.has("extra")) and String(task.get("kind", "")) in ["cog", "building", "field"]:
 		verb = "Defeat "
+	# "Take Back a Sellbot Building" already says what to do.
+	if verb == "Defeat " and words != "" and ToonTasks._WORDS._is_deed(task):
+		verb = ""
 	for small: String in ["A ", "An ", "The ", "Some "]:
 		if verb != "" and words.begins_with(small):
 			words = small.to_lower() + words.substr(small.length())
@@ -67,6 +74,17 @@ static func _task(task: Dictionary, slot: String) -> Dictionary:
 		"words": verb + words, "place": place, "prize": prize,
 		"have": int(task.get("progress", 0)), "goal": int(task.get("goal", 1)),
 		"ready": ready, "done": bool(task.get("collected", false)),
+	}
+
+
+static func _bounty(card: Dictionary) -> Dictionary:
+	var many := int(card["badges"])
+	var done := String(card["state"]) == "done"
+	return {
+		"slot": String(card["slot"]), "kind": "bounty", "dept": "", "boss": String(card["boss"]), "words": String(card["words"]),
+		"place": String(card["rule_words"]) if String(card["rule_words"]) != "" else String(card["where"]),
+		"prize": "%d jellybeans, %d Badge%s" % [int(card["prize"]), many, "" if many == 1 else "s"],
+		"have": 1 if done else int(card["progress"]), "goal": 1, "ready": bool(card["ready"]), "done": done,
 	}
 
 
@@ -124,8 +142,10 @@ static func clean(raw: Dictionary) -> Dictionary:
 
 static func _clean_task(raw: Dictionary) -> Dictionary:
 	var slot := _words(raw.get("slot"), 8)
+	var boss := _words(raw.get("boss"), 16)
 	return {
-		"slot": slot if ToonTasks._SPECIAL.NAMES.has(slot) else "",
+		"slot": slot if ToonTasks._SPECIAL.NAMES.has(slot) or _BOUNTIES.NAMES.has(slot) else "",
+		"boss": boss if _BOUNTIES.MINI.has(boss) or _BOUNTIES.MEGAS.has(boss) else "",
 		"kind": _words(raw.get("kind"), 20), "dept": _words(raw.get("dept"), 2),
 		"words": _words(raw.get("words"), 90), "place": _words(raw.get("place"), 60), "prize": _words(raw.get("prize"), 60),
 		"have": _int(raw.get("have"), 0, 999999), "goal": _int(raw.get("goal"), 1, 999999),

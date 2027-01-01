@@ -18,6 +18,7 @@ const _HOOD := {
 	4000: "Minnie's Melodyland",
 	5000: "Daisy Gardens",
 	6000: "Chip 'n Dale's Park",
+	7000: "Funny Farm",
 	8000: "Goofy Speedway",
 	9000: "Donald's Dreamland",
 	10000: "Bossbot HQ",

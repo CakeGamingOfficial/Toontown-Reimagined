@@ -21,7 +21,7 @@ func show_style(style: ToonStyle) -> void:
 	var head := style.painted_color("head")
 	var shirt := ToonStyle.clothes_color(style.top_color)
 	var bottom := ToonStyle.clothes_color(style.bot_color)
-	var gloves := ToonStyle.fur_color(style.glove_color)
+	var gloves := style.painted_color("glove")
 	_capsule(Vector3(-0.16, leg_h * 0.5, 0), Vector3(0.16, leg_h, 0.16), bottom)
 	_capsule(Vector3(0.16, leg_h * 0.5, 0), Vector3(0.16, leg_h, 0.16), bottom)
 	var torso_y := leg_h + torso_h * 0.5

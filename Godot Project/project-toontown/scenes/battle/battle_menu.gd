@@ -16,6 +16,7 @@ const _MATH := preload("res://scenes/battle/street_fights.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _TRAY := preload("res://scenes/battle/gag_tray.gd")
+const _BOOST_MEDALS := preload("res://scenes/quests/boost_medals.gd")
 const _SOS_PAGE := preload("res://scenes/battle/battle_sos.gd")
 const _ROW := preload("res://assets/gui/tutorial/InventoryRow.png")
 const _UP := preload("res://assets/gui/rules/InventoryButtonUp.png")
@@ -90,6 +91,10 @@ const _COMMAND_INK := Color(0.04, 0.1, 0.28, 1.0)
 ## Which of the three battle screens is built right now. See ui_settings.gd.
 var _look := -1
 var _tray: _TRAY
+## Every boost that counts in this fight.
+var boosts: _BOOST_MEDALS
+## They are on the card itself, where the facts about a gag go.
+var _boosts_inside := false
 ## Classic steps out of the way while its arrows ask for a target.
 var chooser: BattleHud
 var _loadout: ToonLoadout
@@ -418,6 +423,9 @@ func _build() -> void:
 		_tray.mouse_filter = MOUSE_FILTER_IGNORE
 		_tray.z_index = 2
 		add_child(_tray)
+	boosts = _BOOST_MEDALS.new()
+	boosts.z_index = 4
+	add_child(boosts)
 	_sos_page = _SOS_PAGE.new()
 	_sos_page.z_index = 5
 	_sos_page.called.connect(_use_sos)
@@ -491,6 +499,7 @@ func _layout() -> void:
 		_place_command(_run, 0.0, 0.0, command, false)
 	var lock_on := _lock_ready and hold_choices
 	_place_command(_lock, stack_x - command - gap, stack_y, command, lock_on)
+	_seat_boosts(Rect2(view.x - margin - 126.0, stack_y - gap - 180.0, 126.0, 180.0), 1.0, true)
 	var lane_left := margin
 	if not _tutorial:
 		var card_h := clampf(view.y * big * 0.09, 72.0, 96.0)
@@ -717,6 +726,7 @@ func _layout_classic() -> void:
 			if track == denied:
 				_put_mark(level, _slots[index].position, well, -0.3)
 	_seat_classic()
+	_boosts_beside(Rect2(_menu.position, _menu.size), Rect2(_menu.position + Vector2(0.0, _menu.size.y + 8.0), Vector2(_menu.size.x, 40.0)))
 	_paint_total()
 	var button := _size(0.1804 * 1.05 * FRAME, 0.1137 * 1.05 * FRAME)
 	scale = Vector2.ONE
@@ -747,6 +757,25 @@ func _layout_classic() -> void:
 		_prompt_text.position = _prompt.position
 		_prompt_text.size = _prompt.size
 		ToonGui.style_title(_prompt_text, Color(0.05, 0.05, 0.08), _px_of(0.055))
+
+
+## There are none in the tutorial, where nobody can have one yet.
+func _seat_boosts(room: Rect2, side := 0.5, down := false) -> void:
+	boosts.visible = not _tutorial
+	boosts.fit(room, side, down)
+
+
+## In a column on the left of a card, clear of the Cogs above it. Next to a card as wide as the
+## window they go to a "spare" place on it, which they give up while a gag's facts are there.
+func _boosts_beside(card: Rect2, spare: Rect2) -> void:
+	var px := get_viewport_rect().size.y / 720.0 / scale.x
+	var wide := minf(card.position.x - 14.0 * px, 126.0 * px)
+	_boosts_inside = wide < 90.0 * px
+	if _boosts_inside:
+		_seat_boosts(spare)
+		boosts.visible = boosts.visible and _total.visible
+	else:
+		_seat_boosts(Rect2(card.position.x - 8.0 * px - wide, card.position.y, wide, card.size.y), 1.0)
 
 
 ## InventoryNew.detailFrame. Every line sits where the original puts it, and the words get
@@ -949,6 +978,8 @@ func _show_xp(track: int) -> void:
 		return
 	_hover = Vector2i(-1, -1)
 	_total.visible = false
+	if _boosts_inside:
+		boosts.visible = false
 	_detail_icon.visible = false
 	_detail_name.visible = true
 	_detail_amount.visible = false
@@ -1032,6 +1063,8 @@ func set_preview(cogs: Array, choices: Array, partners: Array = [], indoors := f
 func _show_total() -> void:
 	_hover = Vector2i(-1, -1)
 	_total.visible = true
+	if _boosts_inside:
+		boosts.visible = not _tutorial
 	_detail_icon.visible = false
 	_detail_name.visible = false
 	_detail_amount.visible = false
@@ -1049,6 +1082,8 @@ func _show_detail(track: int, level: int) -> void:
 		return
 	_hover = Vector2i(track, level)
 	_total.visible = false
+	if _boosts_inside:
+		boosts.visible = false
 	_detail_icon.visible = true
 	_detail_icon.texture = _ICONS[track * ToonLoadout.LEVEL_COUNT + level]
 	_detail_name.visible = true
@@ -1072,7 +1107,7 @@ func _show_detail(track: int, level: int) -> void:
 		_detail_data.text += "\nHeard: half damage to him!" if _look == _UI.LOOK_CLASSIC else "\n%s\nHalf damage to him!" % heard_by
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
-	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)
+	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit * preload("res://scenes/quests/toon_boosts.gd").gags(track))
 	_seat_info()
 
 

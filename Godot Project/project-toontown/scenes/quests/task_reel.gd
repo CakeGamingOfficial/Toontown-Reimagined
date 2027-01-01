@@ -111,9 +111,12 @@ static func wanted(task: Dictionary, holder := false, loadout: ToonLoadout = nul
 	return found if about_gags or (found.size() > 1 and not _one_thing(parts)) else []
 
 
-## "Take Back a Sellbot Building" is about one thing, though it has two pictures.
+## "Take Back a Sellbot Building" is about one thing, though it has two pictures. Every Field
+## Office has the same picture, so those show their department too.
 static func _one_thing(parts: Array) -> bool:
 	var first: Dictionary = parts[0]
+	if String(first["kind"]) == "field":
+		return false
 	for part: Dictionary in parts:
 		if String(part.get("dept", "")).length() != 1 or part["dept"] != first.get("dept") or part["kind"] != first["kind"]:
 			return false
@@ -144,14 +147,14 @@ static func _open_parts(task: Dictionary) -> Array:
 ## The heads of the Cogs a step names, or the emblems of its departments.
 static func _cogs_for(part: Dictionary, kind: String) -> Array:
 	var found: Array = []
-	if not (kind in _COGS or kind == "recover" or kind == "building"):
+	if not (kind in _COGS or kind in ["recover", "building", "field"]):
 		return found
 	for code: String in _ODDS.codes_of(part):
 		found.append("cog_" + code)
 	var depts := String(part.get("dept", ""))
 	if not found.is_empty() or depts.is_empty():
 		return found
-	# A building or a Skelecog keeps its own picture beside the departments.
+	# A building, a Field Office or a Skelecog keeps its own picture beside the departments.
 	if not kind in ["cog", "recover", "hit", "damage", "follow", "listen"]:
 		found.append(_ICONS.of({"kind": kind}))
 	for letter in depts:

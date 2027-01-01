@@ -7,6 +7,11 @@ extends RefCounted
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _JAR := preload("res://scenes/gui/bean_jar.gd")
 const BEAN := preload("res://assets/gui/quests/icons/bean.png")
+const _ICONS := preload("res://scenes/quests/task_icons.gd")
+const _CHEESY := preload("res://scenes/toons/cheesy.gd")
+## What a boost for each sort of Cog suit is about, and the letter of its department.
+const _SUITS: Dictionary = {"Sellbot": "s", "Cashbot": "m", "Lawbot": "l", "Bossbot": "c", "Protobot": "p"}
+const _ICON := "res://assets/gui/quests/icons/%s.png"
 ## The first row whose words are in the reward wins, so the longer ones come first.
 const _PICTURES: Array[Array] = [
 	["Laff boost", preload("res://assets/gui/quests/icons/laff.png")],
@@ -20,6 +25,11 @@ const _PICTURES: Array[Array] = [
 	["Pouch", preload("res://assets/gui/quests/icons/bag.png")],
 	["Bag", preload("res://assets/gui/quests/icons/bag.png")],
 	["Backpack", preload("res://assets/gui/quests/icons/bag.png")],
+	["The title", preload("res://assets/gui/quests/icons/scroll.png")],
+	["Outfit", preload("res://assets/gui/quests/icons/shirt.png")],
+	["Lab Coats", preload("res://assets/gui/quests/icons/shirt.png")],
+	["EXP for every", preload("res://assets/gui/quests/icons/pie.png")],
+	["Doodle trick", preload("res://assets/gui/quests/icons/doodle.png")],
 ]
 const _TOP := Color(1.0, 0.84, 0.28)
 const _LOW := Color(1.0, 0.55, 0.08)
@@ -29,17 +39,49 @@ const _TAIL := Color(0.86, 0.38, 0.04)
 static func picture(prize: String) -> Texture2D:
 	if prize.contains("Carry"):
 		return _JAR.art()
+	if prize.contains("Badge"):
+		return _ICONS.badge()
+	if prize.contains("Racing Ticket"):
+		return _ICONS.picture(_ICON % "ticket")
+	if prize.begins_with("+"):
+		return _boost(prize)
+	if _is_effect(prize):
+		return _ICONS.picture(_ICON % "cheese")
 	for row: Array in _PICTURES:
 		if prize.contains(String(row[0])):
 			return row[1]
 	return null
 
 
+## "Big Head for 1 hour"
+static func _is_effect(prize: String) -> bool:
+	return prize.contains(" for ") and _CHEESY.NAMES.values().has(prize.get_slice(" for ", 0))
+
+
+## The picture of a boost, from words such as "+25% Throw experience for 1 hour".
+static func _boost(prize: String) -> Texture2D:
+	var about := prize.get_slice(" ", 1)
+	if about == "jellybeans":
+		return BEAN
+	if _SUITS.has(about):
+		return _ICONS.dept(String(_SUITS[about]))
+	if not prize.contains("experience"):
+		return _ICONS.COG
+	var track := ToonLoadout.TRACK_NAMES.find(about)
+	return _ICONS.GAGS[track] if track >= 0 else _ICONS.of({"kind": "exp"})
+
+
 ## Fewer words, for the small cards.
 static func brief(prize: String) -> String:
+	if prize.begins_with("+"):
+		return prize.replace("gag experience", "all gags").replace(" experience", "").replace("Cog suit promotion", "all suits").replace(" for ", ", ")
+	if prize.ends_with("Racing Tickets"):
+		return prize.replace("Racing ", "")
+	if _is_effect(prize):
+		return prize.replace(" for ", ", ").replace("minutes", "min")
 	if prize.ends_with(" point Laff boost"):
 		return "+%d Laff" % prize.to_int()
-	return prize.replace("Teleport access to", "Teleport to").replace(" track animation frame", " frame").replace(" track training", " training").replace("\"", "")
+	return prize.replace("Teleport access to", "Teleport to").replace(" track animation frame", " frame").replace(" track training", " training").replace("A head start at the ", "").replace(" EXP for every gag track", " EXP, all gags").replace("\"", "")
 
 
 ## area is the ribbon's flat front. Its two tails stick out past the ends.

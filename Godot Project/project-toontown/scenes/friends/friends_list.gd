@@ -99,6 +99,7 @@ func _process(delta: float) -> void:
 	var reading := _LOOK.reading(self)
 	filming = filming or reading
 	_step_forward(reading and _ask.open() and _ask.news)
+	_ask.beside_book = _beside_book() if reading else Rect2()
 	if filming:
 		_put_away()
 	_button.visible = not filming and not _obscured and not _panel.visible and not _card.visible
@@ -828,6 +829,15 @@ func open_edge() -> float:
 	if _card.is_visible_in_tree():
 		edge = minf(edge, _card.global_position.x)
 	return edge
+
+
+## Right of the open book. Its tabs stick out a little.
+func _beside_book() -> Rect2:
+	var cover: Rect2 = get_parent().get_node("ShtickerBook").call("cover_rect")
+	var view := get_viewport().get_visible_rect().size
+	var gap := 10.0 * _LOOK.step(view, 560.0)
+	var left := cover.end.x + cover.size.x * 0.005 + gap
+	return Rect2(left, 0.0, maxf(view.x - left - gap, 0.0), view.y)
 
 
 ## Moves a small card off the open list and the open chat box: beside the chat box when there

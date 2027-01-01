@@ -19,7 +19,7 @@ const FLY_TIME := 1.0
 const _ASK_EVERY := 2.0
 const _GIVE_UP := 5.0
 const _ANSWER := 3.0
-const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000, "cn": 20000, "cn2": 20200}
+const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 6000, "aa": 19000, "ff": 7000, "cn": 20000, "cn2": 20200}
 ## A word in the name of what a hunt is for, and what lies there instead of the treats.
 const _HUNTS := {"Bottle": "bottle", "Carrot": "carrot", "Chick": "chick", "Rubber Chicken": "rubber", "Lost Giggle": "giggle"}
 
@@ -85,6 +85,12 @@ static func heal_for_hood(hood: int) -> int:
 		5000:
 			return heal_amount("dg")
 		9000:
+			return heal_amount("dl")
+		# The original had no joke doors in these two, so they heal like Minnie's Melodyland
+		# and Donald's Dreamland.
+		19000:
+			return heal_amount("mm")
+		7000:
 			return heal_amount("dl")
 		_:
 			return heal_amount("tt")

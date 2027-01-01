@@ -17,6 +17,7 @@ const _CLIPBOARD := "res://assets/interiors/toon_hall/clipboard.glb"
 const _FPS := 24.0
 const _DAY_SECONDS := 86400.0
 const _TEAM := preload("res://scenes/interiors/silly_scientists.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _SFX := "res://assets/interiors/toon_hall/audio/"
 const _PHASE_SECONDS := 604800.0
 const _FLAT := ["SillyMeterFlat", "FlatDuck", "FlatMonkey", "FlatHorse"]
@@ -457,7 +458,7 @@ func _place_scientist(npc_id: int, origin_index: int, prop_path: String, hides_p
 	var actor := ToonActor.new()
 	actor.name = style.first_name
 	body.add_child(actor)
-	actor.show_style(style)
+	_NPC_LOOKS.show(actor, style, str(npc_id))
 	_face(actor, origin)
 	actor.ensure_clip("scientistJealous")
 	actor.ensure_clip("scientistWork")

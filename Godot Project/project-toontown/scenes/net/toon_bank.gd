@@ -7,11 +7,19 @@ extends RefCounted
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://toon_bank.json"
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
 
 # A heal is written here before the Toon's next save arrives. An older save
 # must not put the laff back. The Toon echoes this number once that save has
 # the new total.
 static var _laff_seq := 0
+
+const _MONEY: Array[String] = ["pouch", "bank", "max_money", "vault", "vault_tier"]
+const _JOURNAL: Array[String] = [
+	"has_book", "met_flippy", "in_playground", "last_hood", "visited", "teleport", "reward_tier",
+	"reward_history", "quest_carry", "specials", "line", "clothing_tickets", "track_id",
+	"track_progress", "badges", "effect", "active", "done", "tracked",
+]
 
 
 static func recall(av_id: int) -> Dictionary:
@@ -239,6 +247,8 @@ static func capture() -> Dictionary:
 		"max_money": _BEANS.pouch_limit(),
 		"vault": _BEANS.vault(),
 		"vault_tier": _BEANS.vault_tier(),
+		# Only what is running. The time left stays in this computer's own save.
+		"boosts": _BOOSTS.keep_with_toon(),
 		"has_book": tasks.has_book,
 		"met_flippy": tasks.met_flippy,
 		"in_playground": tasks.in_playground,
@@ -250,10 +260,58 @@ static func capture() -> Dictionary:
 		"quest_carry": tasks.quest_carry,
 		"specials": tasks.specials_saved(),
 		"line": tasks.line.duplicate(true),
+		"clothing_tickets": tasks.clothing_tickets,
+		"track_id": tasks.track_id,
+		"track_progress": tasks.track_progress,
+		"badges": tasks.badges,
+		"effect": tasks.effect.duplicate(),
 		"active": active,
 		"done": tasks.finished_ids(),
 		"tracked": tasks.tracked(),
 	}
+
+
+## The district's answer to a claim can take seconds, and the Toon goes on playing meanwhile.
+## Whatever changed here since the claim was sent is newer than the answer, so it stays. Where
+## the district changed the same thing, its answer counts as before. Jellybeans move between
+## the pouch and the bank, and a journal only makes sense whole, so those go together.
+static func keep_newer(answer: Dictionary, sent: Dictionary, now: Dictionary) -> bool:
+	var groups: Array[Array] = [_MONEY, _JOURNAL]
+	for key: String in now:
+		if not key in _MONEY and not key in _JOURNAL and not key in ["av_id", "laff_seq", "exp", "organic"]:
+			groups.append([key])
+	var kept := false
+	for group: Array in groups:
+		if _same(group, sent, now) or not _same(group, sent, answer):
+			continue
+		for key: String in group:
+			if now.has(key):
+				answer[key] = now[key]
+		kept = true
+	for key: String in ["exp", "organic"]:
+		if not _same([key], sent, now):
+			kept = true
+	# Experience and garden gags only ever go up.
+	answer["exp"] = merge_rows(answer.get("exp", []), now.get("exp", []))
+	answer["organic"] = _higher_organic(answer.get("organic", []), now.get("organic", []))
+	return kept
+
+
+static func merge_rows(left: Variant, right: Variant) -> Array:
+	var older: Array = left if left is Array else []
+	var newer: Array = right if right is Array else []
+	var most: Array = []
+	for track: int in ToonLoadout.TRACK_COUNT:
+		most.append(maxi(int(older[track]) if track < older.size() else 0, int(newer[track]) if track < newer.size() else 0))
+	return most
+
+
+## The district's copy has been through a file, which turns whole numbers into floats.
+static func _same(keys: Array, left: Dictionary, right: Dictionary) -> bool:
+	for key: String in keys:
+		if JSON.parse_string(JSON.stringify([left.get(key)])) != JSON.parse_string(JSON.stringify([right.get(key)])):
+			return false
+	return true
 
 
 static func apply(record: Dictionary) -> void:

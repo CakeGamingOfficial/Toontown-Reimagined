@@ -21,6 +21,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const SOUND := 3
 const DROP := 6
 ## Toon-Up doesn't hurt and Lure doesn't either, so there is no use in soaking those.
@@ -121,11 +122,11 @@ static func _standing(fight: Dictionary) -> int:
 
 
 static func sip(fight: Dictionary) -> int:
-	return SIP + SIP_EACH * (clampi(_standing(fight), 1, 4) - 1)
+	return _SCALE.need(blanket(fight), SIP + SIP_EACH * (clampi(_standing(fight), 1, 4) - 1))
 
 
 static func bath_damage(fight: Dictionary) -> int:
-	return BATH + EACH_TOON * clampi(_standing(fight), 1, 4)
+	return _SCALE.hit(blanket(fight), BATH + EACH_TOON * clampi(_standing(fight), 1, 4))
 
 
 static func bonked(boss: Dictionary) -> bool:
@@ -233,7 +234,7 @@ static func pour(boss: Dictionary) -> Dictionary:
 ## It tips over him, and it can't be what beats him.
 static func tip(fight: Dictionary, boss: Dictionary) -> Dictionary:
 	var before := int(boss["hp"])
-	boss["hp"] = maxi(before - BACKFIRE - BACKFIRE_EACH * (clampi(_standing(fight), 1, 4) - 1), 1)
+	boss["hp"] = maxi(before - _SCALE.need(boss, BACKFIRE + BACKFIRE_EACH * (clampi(_standing(fight), 1, 4) - 1)), 1)
 	var beat := _beat(boss, "washed_up", TIP_NAME, "The bath tipped over %s!" % _name(boss), "tipped")
 	beat["splash"] = before - int(boss["hp"])
 	beat["splash_hp"] = int(boss["hp"])

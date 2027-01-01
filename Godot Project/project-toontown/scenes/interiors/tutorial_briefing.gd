@@ -21,6 +21,7 @@ const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
 const _LOOK := preload("res://scenes/interiors/tutorial_book_look.gd")
 const _GIFT := preload("res://scenes/interiors/tutorial_gift.gd")
 const _POCKETS := preload("res://scenes/interiors/tutorial_pockets.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _POP := "res://assets/audio/sfx/GUI_balloon_popup.ogg"
 
 var started := false
@@ -90,7 +91,7 @@ func _run() -> void:
 	_gesture("rpoint", 1.0, true)
 	_card = _LOOK.new()
 	_card.speaker = "Tutorial Tom"
-	_card.portrait = await _LOOK.face(self, _tom().get("_style") as ToonStyle)
+	_card.portrait = await _LOOK.face(self, _tom().get("_style") as ToonStyle, _NPC_LOOKS.worn("20000"))
 	_hud().add_child(_card)
 	_look_outside()
 	_card.say("OH NO! There's a Cog outside my shop!", true)

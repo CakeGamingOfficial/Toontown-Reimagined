@@ -2,6 +2,8 @@ extends "res://scenes/gui/bright_screen.gd"
 
 ## ClosetGUI. The clothes and accessories the account owns, with a picture of each design and
 ## a row of its colors. The Toon turns to face the player and wears whatever is clicked.
+## Gloves have two colors, and any color at all can be picked for them. The pairs a Toon still
+## has to get are shown locked, with how to get them.
 ## Anything one Toon on the account has gotten from Clarabelle's Cattlelog is here for all of
 ## them. The things a Toon has earned are only for that Toon. A badge on each says which.
 ## A whole look can be saved as an outfit, which every Toon on the account can put on.
@@ -12,6 +14,11 @@ const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _TAGS := preload("res://scenes/toons/tag_looks.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
+const _COLORS := preload("res://scenes/gui/color_card.gd")
+const _EDITS := preload("res://scenes/catalog/catalog_edits.gd")
+## How far along the Toon is toward the gloves that are prizes.
+const _PRIZES := "res://scenes/achievements/glove_prizes.gd"
 ## MakeAToon.hprDelta is one degree a frame. The Make a Toon screen turns at 1.6 rad/s.
 const _SPIN := 1.6
 const _DRAG := 0.5
@@ -22,11 +29,14 @@ const _CELL := Vector2(100.0, 100.0)
 const _OUTFIT := Vector2(152.0, 172.0)
 const _DOT := 28.0
 const _DOTS := 11
+## The gloves' two colors, and where their buttons and the palette start.
+const _SIDES := [["main", "Main"], ["trim", "Trim"]]
+const _PALETTE := 446.0
 const _MOST_OUTFITS := 30
 const _BADGES := preload("res://scenes/catalog/bound_badge.gd")
 ## What the badges mean. The loading screen says this as a tip too.
 const _NOTES: Array[String] = [
-	"Clothing and accessories from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
+	"Clothing, accessories and gloves from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
 	"Character-bound ones are earned. Only the Toon who earned them can wear them.",
 ]
 ## Each tab's piece, and what to call it.
@@ -44,6 +54,9 @@ const _FRAMES := {
 	"nametag": Vector3(1.02, 1.1, 0.05), "font": Vector3(1.02, 1.1, 0.05),
 }
 const _WHOLE := Vector3(0.56, 1.75, 0.12)
+## Hands hang in another place on every body, so they are measured. This is the least to see
+## around them in Toon heights, how far a hand reaches past its middle, and the step up.
+const _HANDS := Vector3(0.5, 0.5, 0.1)
 ## Backpacks are looked at from behind and a little to the side.
 const _BEHIND := 150.0
 
@@ -60,6 +73,18 @@ var _page := "shirt"
 ## What the Toon has on, by slot, and what they had on when the wardrobe was opened.
 var _worn := {}
 var _first_worn := {}
+## The gloves the same way, as ToonStyle.gloves() gives them. They are only on this screen's
+## Toon until Done, so nobody else sees every color that is tried.
+var _gloves := {}
+var _first_gloves := {}
+var _hands := ToonStyle.new()
+## The locked pair being looked at, or -1.
+var _looked := -1
+## Which of the two colors is being picked, and the gloves from before the color card opened.
+var _side := "main"
+var _gloves_were := {}
+var _new_color := false
+var _progress: Dictionary[int, String] = {}
 var _extras: Dictionary[String, Array] = {}
 var _outfits: Array[Dictionary] = []
 ## The clothes on the open tab, with every color of a design together.
@@ -69,6 +94,13 @@ var _scroll: ScrollContainer
 var _grid: GridContainer
 var _cells: Array[Button] = []
 var _dots: Array[Button] = []
+var _palette: Control
+var _sides: Array[Button] = []
+var _paints: Array[Button] = []
+var _custom_button: Button
+var _default_button: Button
+var _locked_note: Control
+var _colors: Control
 var _shots: Dictionary[String, Texture2D] = {}
 var _booth: SubViewport
 var _hole: Node3D
@@ -93,6 +125,8 @@ var _front := 0.0
 var _turning := false
 var _turn_goal := 0.0
 var _hold_cam := false
+## How high the hands hang and how far out, from the Toon's feet.
+var _hang := Vector2.ZERO
 var _frozen_cam: Camera3D
 var _frozen_xform := Transform3D.IDENTITY
 var _seen_xform := Transform3D.IDENTITY
@@ -120,7 +154,14 @@ func open(actor: ToonActor, style: ToonStyle, page := "shirt") -> bool:
 	for slot: Variant in worn:
 		_worn[String(slot)] = int(worn[slot])
 	_first_worn = _worn.duplicate()
+	if style != null:
+		_gloves = style.gloves()
+	else:
+		_gloves = ToonStyle.fresh_gloves(0)
+	_first_gloves = _gloves.duplicate()
+	_hands.put_on_gloves(_gloves)
 	_extras = _all_accessories()
+	_extras["gloves"] = _all_gloves(int(_gloves["id"]))
 	_outfits = _CLOSET.outfits()
 	_remember_camera()
 	_hold_cam = true
@@ -151,6 +192,7 @@ func _build() -> void:
 	card.add_child(_scroll)
 	_grid = GridContainer.new()
 	_scroll.add_child(_grid)
+	_build_palette()
 	_shuffle_button = BUTTON.make(card, "", "Surprise Me!", LOOK.PURPLE, _shuffle)
 	_save_button = BUTTON.make(card, "heart", "Save Outfit", LOOK.PINK, _save_outfit)
 	_done_button = BUTTON.make(card, "yes", "Done", LOOK.GREEN, _done)
@@ -199,6 +241,32 @@ func _build() -> void:
 	card.add_child(_ask)
 	_ask_buttons.append(BUTTON.make(_ask, "yes", "Yes", LOOK.GREEN, _throw_away))
 	_ask_buttons.append(BUTTON.make(_ask, "no", "No", LOOK.RED, _hide_ask))
+	_colors = _COLORS.new()
+	_colors.connect("changed", _try_color)
+	_colors.connect("kept", _keep_color)
+	_colors.connect("dropped", _drop_color)
+	card.add_child(_colors)
+
+
+## The buttons under the gloves. There are always as many, so they are made once.
+func _build_palette() -> void:
+	_palette = Control.new()
+	_palette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_palette)
+	for index in _SIDES.size():
+		var side := _plain_button(_palette, _pick_side.bind(String(_SIDES[index][0])))
+		side.draw.connect(_draw_side.bind(side, index))
+		_sides.append(side)
+	for index in ToonStyle.FUR.size():
+		var paint := _plain_button(_palette, _paint_side.bind(index))
+		paint.draw.connect(_draw_paint.bind(paint, index))
+		_paints.append(paint)
+	_custom_button = BUTTON.make(_palette, "", "Custom", LOOK.PURPLE, _open_colors, "Any color you like")
+	_default_button = BUTTON.make(_palette, "", "Default", LOOK.TEAL, _paint_side.bind(-1), "The color this pair comes in")
+	_locked_note = Control.new()
+	_locked_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_locked_note.draw.connect(_draw_locked_note)
+	card.add_child(_locked_note)
 
 
 ## A button that draws itself.
@@ -232,6 +300,9 @@ func _seat() -> void:
 			_dots[index].position = Vector2(_LEFT + 4.0 + _DOT * (index % _DOTS), low + 8.0 + _DOT * floorf(float(index) / float(_DOTS))) * k
 			_dots[index].size = Vector2.ONE * _DOT * k
 			_dots[index].queue_redraw()
+	if _page == "gloves":
+		low = _PALETTE - 8.0
+	_seat_palette()
 	_scroll.position = Vector2(_LEFT, _TOP) * k
 	_scroll.size = Vector2(_ROOM, low - _TOP) * k
 	_grid.add_theme_constant_override("h_separation", int(4.0 * k))
@@ -245,6 +316,10 @@ func _seat() -> void:
 		name_plate.position = Vector2(6.0, _OUTFIT.y - 34.0) * k
 		name_plate.size = Vector2(_OUTFIT.x - 12.0, 28.0) * k
 		cell.get_node("Toss").call("seat", _OUTFIT.x - 32.0, 6.0, 26.0, 26.0, k)
+	# The list keeps the size it had before its cells had one, and doesn't scroll, unless it is
+	# made to measure them again.
+	_scroll.get_combined_minimum_size()
+	_scroll.queue_sort()
 	_shuffle_button.call("seat", _LEFT, tall - 104.0, 156.0, 38.0, k)
 	_save_button.call("seat", _LEFT + 162.0, tall - 104.0, 156.0, 38.0, k)
 	_done_button.call("seat", _LEFT, tall - 58.0, 156.0, 42.0, k)
@@ -258,6 +333,7 @@ func _seat() -> void:
 	_ask.size = card.size
 	_ask_buttons[0].call("seat", wide * 0.5 - 130.0, tall * 0.5 + 16.0, 124.0, 42.0, k)
 	_ask_buttons[1].call("seat", wide * 0.5 + 6.0, tall * 0.5 + 16.0, 124.0, 42.0, k)
+	_colors.call("seat", card.size, k)
 	_typed.add_theme_font_size_override("font_size", int(16.0 * k))
 	_seat_naming()
 	# Under the Toon's feet, in what is left of the window.
@@ -265,6 +341,23 @@ func _seat() -> void:
 	var middle := (wide + 14.0 + view.x) * 0.5
 	_spinners[0].call("seat", middle - 122.0, view.y - 60.0, 116.0, 44.0, k)
 	_spinners[1].call("seat", middle + 6.0, view.y - 60.0, 116.0, 44.0, k)
+
+
+func _seat_palette() -> void:
+	_palette.position = Vector2(_LEFT, _PALETTE) * k
+	_palette.size = Vector2(_ROOM, 132.0) * k
+	_locked_note.position = _palette.position
+	_locked_note.size = Vector2(_ROOM - 2.0, 132.0) * k
+	_locked_note.queue_redraw()
+	for index in _sides.size():
+		_sides[index].position = Vector2(162.0 * index, 0.0) * k
+		_sides[index].size = Vector2(156.0, 34.0) * k
+	for index in _paints.size():
+		_paints[index].position = Vector2(4.0 + _DOT * (index % _DOTS), 40.0 + _DOT * floorf(float(index) / float(_DOTS))) * k
+		_paints[index].size = Vector2.ONE * _DOT * k
+	# After the last colors.
+	_custom_button.call("seat", 148.0, 97.0, 82.0, 34.0, k)
+	_default_button.call("seat", 234.0, 97.0, 82.0, 34.0, k)
 
 
 func _paint() -> void:
@@ -286,6 +379,8 @@ func _heading_words() -> String:
 	if _page == "outfits":
 		var on := _outfit_on()
 		return String(_outfits[on].get("name", "")) if on >= 0 else "Outfits"
+	if _looked >= 0:
+		return "%s (Locked)" % _MODEL.title(_GLOVE_BOOK.item(_looked))
 	var item := _on_item(_page)
 	if item.is_empty() and _page == "teleport":
 		return "Portable Hole"
@@ -322,6 +417,8 @@ func _on_item(page: String) -> Dictionary:
 		return _tops[_top] if _top >= 0 and _top < _tops.size() else {}
 	if page == "bottom":
 		return _bottoms[_bottom] if _bottom >= 0 and _bottom < _bottoms.size() else {}
+	if page == "gloves":
+		return _pair(int(_gloves.get("id", 0)))
 	return {"kind": "accessory", "id": int(_worn[page]), "slot": page} if _worn.has(page) else {}
 
 
@@ -343,7 +440,7 @@ func _on_now() -> int:
 	if _page == "shirt" or _page == "bottom":
 		var at := _top if _page == "shirt" else _bottom
 		return _designs.find_custom(func(design: Array) -> bool: return design.has(at))
-	var item_id := int(_worn.get(_page, -1))
+	var item_id := int(_gloves["id"]) if _page == "gloves" else int(_worn.get(_page, -1))
 	return _rows().find_custom(func(item: Dictionary) -> bool: return int(item["id"]) == item_id)
 
 
@@ -353,6 +450,12 @@ func _turn_page(page: String) -> void:
 		_turning = true
 		_turn_goal = _front + (_BEHIND if page == "backpack" else 0.0)
 	_page = page
+	if page == "gloves" and _actor != null and is_instance_valid(_actor):
+		var hand := _actor.right_glove() - _actor.global_position
+		_hang = Vector2(Vector2(hand.x, hand.z).length(), hand.y)
+	_side = "main"
+	_looked = -1
+	_progress.clear()
 	_lay_hole()
 	_fill()
 	_show_worn.call_deferred()
@@ -412,9 +515,10 @@ func _fill_dots() -> void:
 func _refresh() -> void:
 	for button: Button in _cells + _tabs + _dots:
 		button.queue_redraw()
-	var saved := _outfit_on() >= 0
+	_refresh_palette()
+	var saved := _outfit_saved()
 	var full := _outfits.size() >= _MOST_OUTFITS
-	_save_button.call("change", "heart", "Saved" if saved else ("Outfits Full" if full else "Save Outfit"), LOOK.PINK, saved or full)
+	_save_button.call("change", "heart", "Saved" if saved else ("Outfits Full" if full else "Save Outfit"), LOOK.PINK, saved or full or trying)
 	card.queue_redraw()
 
 
@@ -444,8 +548,13 @@ static func _outfit_pieces(outfit: Dictionary) -> Array[Dictionary]:
 	var pieces: Array[Dictionary] = [outfit["shirt"], outfit["bottom"]]
 	var worn: Dictionary = outfit["worn"]
 	for page: Array in _PAGES.slice(2, -1):
+		if String(page[0]) == "gloves":
+			continue
 		if worn.has(page[0]):
 			pieces.append({"kind": "accessory", "id": int(worn[page[0]]), "slot": page[0]})
+	var pair := _GLOVE_BOOK.item(int((outfit.get("gloves", {}) as Dictionary).get("id", 0)))
+	if not pair.is_empty():
+		pieces.append(pair)
 	return pieces
 
 
@@ -477,8 +586,9 @@ func _draw_tab(tab: Button, index: int) -> void:
 
 
 func _draw_cell(cell: Button, index: int) -> void:
-	_draw_slot(cell, index == _on_now())
 	var item := _cell_item(index)
+	var looked := _looked >= 0 and int(item.get("id", -1)) == _looked
+	_draw_slot(cell, index == _on_now(), looked)
 	var shot := _shot_of(item)
 	if shot != null:
 		cell.draw_texture_rect(shot, Rect2(Vector2.ZERO, cell.size).grow(-9.0 * k), false)
@@ -493,12 +603,17 @@ func _draw_cell(cell: Button, index: int) -> void:
 			cell.draw_circle(Vector2(14.0 + 9.0 * spot, 88.0) * k, 5.0 * k, paint, true, -1.0, true)
 	if index == _on_now():
 		_draw_check(cell, Vector2(cell.size.x - 16.0 * k, 16.0 * k))
-	if not _bare(item):
+	if bool(item.get("locked", false)):
+		var shade := Color(0.98, 0.94, 0.84, 0.5)
+		LOOK.ART.blob(cell, Rect2(Vector2.ZERO, cell.size).grow(-4.0 * k), 10.0 * k, shade, shade)
+		_draw_lock(cell, Vector2(18.0, 19.0) * k, 10.0 * k)
+	# Classic gloves belong to every Toon there is.
+	if not _bare(item) and not (_page == "gloves" and int(item["id"]) == 0):
 		_BADGES.draw(cell, item, cell.size - Vector2.ONE * 16.0 * k, 26.0 * k)
 
 
-func _draw_slot(cell: Button, on: bool) -> void:
-	SHEET.slot(cell, Rect2(Vector2.ZERO, cell.size), LOOK.GREEN if on else (LOOK.ORANGE if cell.is_hovered() else Color(0.82, 0.68, 0.45)), k)
+func _draw_slot(cell: Button, on: bool, looked := false) -> void:
+	SHEET.slot(cell, Rect2(Vector2.ZERO, cell.size), LOOK.GREEN if on else (LOOK.ORANGE if looked or cell.is_hovered() else Color(0.82, 0.68, 0.45)), k)
 
 
 func _draw_check(cell: Button, hub: Vector2) -> void:
@@ -508,11 +623,14 @@ func _draw_check(cell: Button, hub: Vector2) -> void:
 
 func _draw_dot(dot: Button, index: int) -> void:
 	var on := index == (_top if _page == "shirt" else _bottom)
+	_draw_drop(dot, on, ToonStyle.clothes_color(int(_rows()[index].get("color", 0))))
+
+
+func _draw_drop(dot: Button, on: bool, paint: Color) -> void:
 	var hub := dot.size * 0.5
 	if on or dot.is_hovered():
 		dot.draw_circle(hub, 13.5 * k, LOOK.GREEN if on else LOOK.ORANGE, true, -1.0, true)
 		dot.draw_circle(hub, 11.0 * k, Color.WHITE, true, -1.0, true)
-	var paint := ToonStyle.clothes_color(int(_rows()[index].get("color", 0)))
 	dot.draw_circle(hub, 9.5 * k, paint.darkened(0.4), true, -1.0, true)
 	dot.draw_circle(hub, 8.0 * k, paint, true, -1.0, true)
 
@@ -525,11 +643,13 @@ func _make_outfit(index: int) -> Button:
 		cell.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var plate := _plain_button(cell, _start_naming.bind(index))
 	plate.name = "Name"
-	plate.tooltip_text = "Rename"
+	plate.tooltip_text = "" if trying else "Rename"
+	plate.disabled = trying
 	plate.draw.connect(_draw_plate.bind(plate, index))
 	var toss := BUTTON.make(cell, "no", "", LOOK.RED, _ask_toss.bind(index), "Throw away")
 	toss.name = "Toss"
 	toss.mouse_filter = Control.MOUSE_FILTER_PASS
+	toss.visible = not trying
 	return cell
 
 
@@ -538,12 +658,20 @@ func _draw_outfit(cell: Button, index: int) -> void:
 	_draw_slot(cell, on)
 	var pieces := _outfit_pieces(_outfits[index])
 	var extra := 0
+	# More than four little ones need a third line. Six fill it, and are smaller to stay clear of the badge.
+	var line := 40.0 if pieces.size() < 7 else 30.0
+	var top := 46.0
+	var little := 32.0
+	if pieces.size() > 7:
+		line = 24.5
+		top = 33.0
+		little = 26.0
 	for at in pieces.size():
 		var area := Rect2(8.0, 8.0, 78.0, 78.0)
 		if at == 1:
 			area = Rect2(12.0, 68.0, 70.0, 70.0)
 		elif at > 1:
-			area = Rect2(82.0 + 33.0 * (extra % 2), 46.0 + 40.0 * floorf(extra / 2.0), 32.0, 32.0)
+			area = Rect2(82.0 + 33.0 * (extra % 2) + (32.0 - little) * 0.5, top + line * floorf(extra / 2.0), little, little)
 			extra += 1
 		var shot := _shot_of(pieces[at])
 		if _MODEL.is_drawn(pieces[at]):
@@ -573,6 +701,8 @@ func _draw_plate(plate: Button, index: int) -> void:
 	LOOK.ART.blob(plate, Rect2(Vector2.ZERO, plate.size), 9.0 * k, tint.lightened(0.15), tint)
 	var room := plate.size.x - 34.0 * k
 	LOOK.ART.fit(plate, String(_outfits[index].get("name", "")), Vector2(8.0 * k + room * 0.5, plate.size.y * 0.5), int(16.0 * k), room, Color.WHITE, 0.5, tint.darkened(0.6), int(4.0 * k))
+	if trying:
+		return
 	# A pencil.
 	var tip := Vector2(plate.size.x - 21.0 * k, plate.size.y * 0.5 + 6.0 * k)
 	plate.draw_line(tip + Vector2(3.0, -3.0) * k, tip + Vector2(11.0, -11.0) * k, Color.WHITE, 5.0 * k, true)
@@ -615,7 +745,7 @@ func _end_naming(keep: bool) -> void:
 
 func _save_outfit() -> void:
 	_end_naming(true)
-	if _outfit_on() >= 0 or _outfits.size() >= _MOST_OUTFITS:
+	if trying or _outfit_saved() or _outfits.size() >= _MOST_OUTFITS:
 		return
 	var number := 1
 	while _outfits.any(func(outfit: Dictionary) -> bool: return String(outfit.get("name", "")) == "Outfit %d" % number):
@@ -625,6 +755,7 @@ func _save_outfit() -> void:
 		"shirt": _on_item("shirt").duplicate(),
 		"bottom": _on_item("bottom").duplicate(),
 		"worn": _worn.duplicate(),
+		"gloves": _gloves.duplicate(),
 	})
 	_CLOSET.keep_outfits(_outfits)
 	_turn_page("outfits")
@@ -634,7 +765,11 @@ func _wear_outfit(outfit: Dictionary) -> void:
 	_top = _find_or_add(_tops, outfit["shirt"])
 	_bottom = _find_or_add(_bottoms, outfit["bottom"])
 	_worn = (outfit["worn"] as Dictionary).duplicate()
+	# One from before custom gloves leaves the hands alone.
+	if outfit.has("gloves"):
+		_gloves = (outfit["gloves"] as Dictionary).duplicate()
 	_show_choice()
+	_show_gloves()
 	if _actor != null and is_instance_valid(_actor):
 		_actor.wear_accessories(_worn)
 
@@ -654,12 +789,27 @@ static func _same(one: Dictionary, other: Dictionary) -> bool:
 	return String(one.get("map", "")) == String(other.get("map", "")) and (String(one.get("piece", "")) == "shirt" or bool(one.get("skirt", false)) == bool(other.get("skirt", false)))
 
 
-## The saved outfit the Toon has on, if it is one.
+## The saved outfit the Toon has on, if it is one. One with these gloves in it goes before one
+## that was saved without any.
 func _outfit_on() -> int:
 	var shirt := _on_item("shirt")
 	var bottom := _on_item("bottom")
-	return _outfits.find_custom(func(outfit: Dictionary) -> bool:
-		return outfit["worn"] == _worn and _same(outfit["shirt"], shirt) and _same(outfit["bottom"], bottom))
+	var gloveless := -1
+	for index in _outfits.size():
+		var outfit := _outfits[index]
+		if outfit["worn"] != _worn or not _same(outfit["shirt"], shirt) or not _same(outfit["bottom"], bottom):
+			continue
+		if not outfit.has("gloves"):
+			gloveless = index if gloveless < 0 else gloveless
+		elif outfit["gloves"] == _gloves:
+			return index
+	return gloveless
+
+
+## An old outfit has no gloves in it, so it can be saved again with the ones that are on now.
+func _outfit_saved() -> bool:
+	var on := _outfit_on()
+	return on >= 0 and (_outfits[on].has("gloves") or _gloves == ToonStyle.fresh_gloves(0))
 
 
 func _ask_toss(index: int) -> void:
@@ -792,6 +942,9 @@ func _choose(index: int) -> void:
 
 
 func _put_on(item: Dictionary) -> void:
+	if _page == "gloves":
+		_put_on_pair(item)
+		return
 	if _bare(item):
 		_worn.erase(_page)
 	else:
@@ -802,7 +955,154 @@ func _put_on(item: Dictionary) -> void:
 	_refresh()
 
 
+## Another pair starts in the colors it comes in. A locked one only shows how to get it.
+func _put_on_pair(item: Dictionary) -> void:
+	var item_id := int(item["id"])
+	_looked = item_id if bool(item.get("locked", false)) else -1
+	if _looked < 0 and item_id != int(_gloves["id"]):
+		_gloves = ToonStyle.fresh_gloves(item_id)
+		if item_id == 0:
+			_side = "main"
+		_show_gloves()
+	_refresh()
+
+
+## Paints the Toon's hands on this screen, and nothing else.
+func _show_gloves() -> void:
+	_new_color = false
+	_hands.put_on_gloves(_gloves)
+	if _actor != null and is_instance_valid(_actor):
+		_actor.repaint_gloves(_hands)
+
+
+func _refresh_palette() -> void:
+	var here := _page == "gloves"
+	var fixed := _GLOVE_BOOK.is_fixed(int(_gloves["id"]))
+	_palette.visible = here and _looked < 0 and not fixed
+	_locked_note.visible = here and (_looked >= 0 or fixed)
+	if _locked_note.visible:
+		_locked_note.queue_redraw()
+	if not _palette.visible:
+		return
+	for button: Button in _sides + _paints:
+		button.queue_redraw()
+	_sides[1].disabled = int(_gloves["id"]) == 0
+	_sides[1].mouse_default_cursor_shape = Control.CURSOR_ARROW if _sides[1].disabled else Control.CURSOR_POINTING_HAND
+	var custom := String(_gloves[_side + "_hex"]) != ""
+	_custom_button.call("change", "", "Custom", LOOK.GREEN if custom else LOOK.PURPLE, false)
+	var usual := ToonStyle.fresh_gloves(int(_gloves["id"]))
+	_default_button.call("change", "", "Default", LOOK.TEAL, not custom and _gloves[_side] == usual[_side])
+
+
+func _side_color(side: String) -> Color:
+	return _hands.painted_color("glove" if side == "main" else "glove_trim")
+
+
+func _pick_side(side: String) -> void:
+	_side = side
+	_refresh_palette()
+
+
+## One of the colors in the palette, or with -1 the one the pair comes in.
+func _paint_side(index: int) -> void:
+	_gloves[_side] = index if index >= 0 else int(ToonStyle.fresh_gloves(int(_gloves["id"]))[_side])
+	_gloves[_side + "_hex"] = ""
+	_show_gloves()
+	_refresh()
+
+
+func _open_colors() -> void:
+	_gloves_were = _gloves.duplicate()
+	_colors.move_to_front()
+	_colors.call("open", "Main Color" if _side == "main" else "Trim Color", _side_color(_side))
+
+
+## The mouse can move many times between two frames, so the hands are painted in _process.
+func _try_color(color: Color) -> void:
+	_gloves[_side + "_hex"] = color.to_html(false)
+	_new_color = true
+
+
+func _keep_color(color: Color) -> void:
+	_try_color(color)
+	_show_gloves()
+	_refresh()
+
+
+func _drop_color() -> void:
+	_gloves = _gloves_were.duplicate()
+	_show_gloves()
+	_refresh()
+
+
+func _draw_side(side: Button, index: int) -> void:
+	var on := String(_SIDES[index][0]) == _side
+	var off := side.disabled
+	var rim := LOOK.GREEN if on else (LOOK.ORANGE if side.is_hovered() and not off else Color(0.82, 0.68, 0.45))
+	SHEET.slot(side, Rect2(Vector2.ZERO, side.size), rim, k)
+	var hub := Vector2(22.0, 17.0) * k
+	if not off:
+		var paint := _side_color(String(_SIDES[index][0]))
+		side.draw_circle(hub, 10.0 * k, paint.darkened(0.4), true, -1.0, true)
+		side.draw_circle(hub, 8.5 * k, paint, true, -1.0, true)
+	LOOK.ART.write(side, String(_SIDES[index][1]), Vector2(90.0, 17.0) * k, int(18.0 * k), 110.0 * k, LOOK.GREY if off else LOOK.INK)
+
+
+func _draw_paint(paint: Button, index: int) -> void:
+	_draw_drop(paint, String(_gloves[_side + "_hex"]) == "" and int(_gloves[_side]) == index, ToonStyle.fur_color(index))
+
+
+static func _draw_lock(on: Control, hub: Vector2, r: float) -> void:
+	var dark := Color(0.36, 0.24, 0.05)
+	on.draw_arc(hub - Vector2(0.0, r * 0.2), r * 0.52, PI, TAU, 20, dark, r * 0.52, true)
+	on.draw_arc(hub - Vector2(0.0, r * 0.2), r * 0.52, PI, TAU, 20, Color(0.86, 0.87, 0.92), r * 0.26, true)
+	var body := Rect2(hub + Vector2(-0.85, -0.25) * r, Vector2(1.7, 1.25) * r)
+	LOOK.ART.blob(on, body, r * 0.25, dark, dark)
+	LOOK.ART.blob(on, body.grow(-r * 0.13), r * 0.18, LOOK.YELLOW, LOOK.ORANGE)
+	on.draw_circle(body.get_center(), r * 0.2, dark, true, -1.0, true)
+
+
+## Where a locked pair comes from, in place of the colors.
+func _draw_locked_note() -> void:
+	SHEET.slot(_locked_note, Rect2(Vector2.ZERO, _locked_note.size), LOOK.ORANGE, k)
+	if _looked < 0:
+		SHEET.wrap(_locked_note, "This pair only comes in its own colors.", Rect2(Vector2(14.0, 10.0) * k, Vector2(_ROOM - 28.0, 112.0) * k), int(18.0 * k), LOOK.INK)
+		return
+	_draw_lock(_locked_note, Vector2(38.0, 42.0) * k, 21.0 * k)
+	_BADGES.stamp(_locked_note, _GLOVE_BOOK.is_earned(_looked), Vector2(38.0, 94.0) * k, 44.0 * k)
+	var far := _progress_of(_looked)
+	var room := Rect2(Vector2(72.0, 10.0) * k, Vector2(_ROOM - 86.0, 112.0 if far == "" else 72.0) * k)
+	SHEET.wrap(_locked_note, _how(_looked), room, int(18.0 * k), LOOK.INK)
+	if far != "":
+		SHEET.wrap(_locked_note, far, Rect2(Vector2(72.0, 84.0) * k, Vector2(_ROOM - 86.0, 40.0) * k), int(17.0 * k), LOOK.GREEN.darkened(0.45))
+
+
+## Where a locked pair comes from. The Developer page can change what Clarabelle sells.
+static func _how(item_id: int) -> String:
+	if _GLOVE_BOOK.is_earned(item_id):
+		return _GLOVE_BOOK.how(item_id)
+	var item := _GLOVE_BOOK.item(item_id)
+	var edit := _EDITS.edit_of(_EDITS.key(item))
+	if bool(edit.get("off", false)):
+		return "Clarabelle isn't selling this pair right now."
+	if not String(edit.get("when", "")) in ["", "always"]:
+		return "Clarabelle only sells this pair at certain times of the year."
+	return _GLOVE_BOOK.how(item_id, int(_EDITS.applied(item)["price"]), String(edit.get("when", "")) == "always")
+
+
+## Counted once for each time the tab is opened.
+func _progress_of(item_id: int) -> String:
+	if not _progress.has(item_id):
+		var words := ""
+		if String(_GLOVE_BOOK.by_id(item_id).get("from", "")) == "goal" and ResourceLoader.exists(_PRIZES):
+			words = String((load(_PRIZES) as GDScript).call("progress", item_id))
+		_progress[item_id] = words
+	return _progress[item_id]
+
+
 func _process(delta: float) -> void:
+	if _new_color:
+		_show_gloves()
 	if _spin != 0.0:
 		_turning = false
 	if _turning:
@@ -887,9 +1187,16 @@ func _aim() -> Transform3D:
 	# How far the picture reaches up and to the side, one step in front of the camera.
 	var lens := _frozen_cam.get_camera_projection()
 	var slope := 1.0 / lens.y.y
-	var far := height * part.y * 0.5 / slope
-	var middle := feet + Vector3.UP * height * part.x
 	var view := get_viewport().get_visible_rect().size
+	var tall_seen := height * part.y
+	var up := height * part.x
+	if _page == "gloves":
+		# Both hands fit beside the card, however wide the Toon is.
+		part = _HANDS
+		tall_seen = maxf(height * part.x, (_hang.x + part.y) * 2.0 * view.y / maxf(view.x - (wide + 14.0) * k, 1.0))
+		up = _hang.y
+	var far := tall_seen * 0.5 / slope
+	var middle := feet + Vector3.UP * up
 	var beside := (wide + 14.0) * k / view.x / lens.x.x
 	var way := back + Vector3.UP * part.z
 	var seen := Transform3D(Basis.IDENTITY, middle + way).looking_at(middle)
@@ -929,8 +1236,20 @@ func _release_camera() -> void:
 func _shuffle() -> void:
 	_end_naming(true)
 	if _page == "outfits":
-		if not _outfits.is_empty():
-			_wear_outfit(_outfits.pick_random() as Dictionary)
+		var mine := _outfits.filter(_can_wear)
+		if not mine.is_empty():
+			_wear_outfit(mine.pick_random() as Dictionary)
+	elif _page == "gloves":
+		_put_on_pair(_rows().filter(func(item: Dictionary) -> bool: return not bool(item.get("locked", false))).pick_random() as Dictionary)
+		if not _GLOVE_BOOK.is_fixed(int(_gloves["id"])):
+			_gloves["main"] = randi() % ToonStyle.FUR.size()
+			_gloves["main_hex"] = ""
+			if int(_gloves["id"]) > 0:
+				# Never the same color twice, or the picture on them would be gone.
+				_gloves["trim"] = (int(_gloves["main"]) + 1 + randi() % (ToonStyle.FUR.size() - 1)) % ToonStyle.FUR.size()
+				_gloves["trim_hex"] = ""
+			_show_gloves()
+			_refresh()
 	elif _extras.has(_page):
 		_put_on(_rows().pick_random() as Dictionary)
 	else:
@@ -975,6 +1294,9 @@ func _wear(item: Dictionary) -> void:
 		_apply_heading(heading)
 	else:
 		_actor.recolor(_style)
+	# Both of those put the Toon's own gloves back.
+	if _gloves != _first_gloves:
+		_show_gloves()
 
 
 func _done() -> void:
@@ -986,6 +1308,11 @@ func _done() -> void:
 	var bottom: Dictionary = _bottoms[_bottom] if _bottom >= 0 and _bottom < _bottoms.size() else {}
 	_CLOSET.wear_outfit(_style, shirt, bottom)
 	_CLOSET.wear_accessories(_worn)
+	if _gloves != _first_gloves:
+		if _style != null and _CLOSET.wear_gloves(_gloves):
+			_style.put_on_gloves(_gloves)
+		if _style != null and _actor != null and is_instance_valid(_actor):
+			_actor.change_gloves(_style)
 	_kept = true
 	_close()
 
@@ -1000,6 +1327,8 @@ func _cancel() -> void:
 func _escape() -> void:
 	if _naming >= 0:
 		_end_naming(false)
+	elif _colors.visible:
+		_colors.call("drop")
 	elif _ask.visible:
 		_hide_ask()
 	else:
@@ -1030,6 +1359,9 @@ func _restore() -> void:
 	_style.torso = String(_snap.get("torso", _style.torso))
 	var changed := _worn != _first_worn
 	_worn = _first_worn.duplicate()
+	# The style never had the new gloves, so painting the Toon again brings the old ones back.
+	_gloves = _first_gloves.duplicate()
+	_new_color = false
 	if _actor == null or not is_instance_valid(_actor):
 		return
 	var heading := _read_heading()
@@ -1123,6 +1455,8 @@ func _index_of(rows: Array[Dictionary], snap: Dictionary, piece: String) -> int:
 static func _all_accessories() -> Dictionary[String, Array]:
 	var pages: Dictionary[String, Array] = {}
 	for page: Array in _PAGES.slice(2, -1):
+		if String(page[0]) == "gloves":
+			continue
 		pages[String(page[0])] = []
 	for item_id in _CLOSET.wearable_ids("accessories"):
 		var item := {"kind": "accessory", "id": item_id}
@@ -1134,6 +1468,27 @@ static func _all_accessories() -> Dictionary[String, Array]:
 		pages[slot].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _MODEL.title(a) < _MODEL.title(b))
 		pages[slot].push_front({"kind": "accessory", "id": -1, "name": "None", "slot": slot})
 	return pages
+
+
+## Classic, the pairs this Toon can wear, the prizes that are still locked, and then what
+## Clarabelle still has. The pair that is on is always one of the first.
+static func _all_gloves(on: int) -> Array[Dictionary]:
+	var mine := _CLOSET.glove_ids()
+	var rows: Array[Dictionary] = [_pair(0)]
+	var prizes: Array[Dictionary] = []
+	var sold: Array[Dictionary] = []
+	for row in _GLOVE_BOOK.all():
+		var item := _pair(int(row["id"]))
+		if mine.has(int(row["id"])) or int(row["id"]) == on:
+			rows.append(item)
+			continue
+		item["locked"] = true
+		(prizes if _GLOVE_BOOK.is_earned(int(row["id"])) else sold).append(item)
+	return rows + prizes + sold
+
+
+static func _pair(item_id: int) -> Dictionary:
+	return _GLOVE_BOOK.item(item_id) if item_id > 0 else {"kind": _GLOVE_BOOK.KIND, "id": 0, "name": "Classic Gloves", "design": ""}
 
 
 ## The clothes this Toon can wear. A design bought from Clarabelle comes in all of its colors.

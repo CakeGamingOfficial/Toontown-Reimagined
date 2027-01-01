@@ -3,7 +3,8 @@ extends Node
 ## DistCogdoMazeGame. CogdoMazeFactory joins nine quadrant rooms. The big cogs
 ## are Mover & Shakers. Defeating every one opens the exit. Name Droppers and
 ## Cold Callers drop memos, and the memo count plus the clock make the score.
-## Water balloons come from the coolers. A cabinet only pops a balloon.
+## Water balloons come from the coolers, and each one heals a Toon once. A cabinet only
+## pops a balloon. The stars of the office set how many Cogs there are and how hard they hit.
 
 const _DATA := "res://assets/buildings/field_office/field_maze.json"
 const _LEVEL := "res://assets/buildings/field_office/field_maze_level.glb"
@@ -21,13 +22,22 @@ const _MEMO_ART := "res://assets/buildings/field_office/field_memo_card_0.png"
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 const _BOOM := "res://assets/battle/props/explosion.glb"
 const _CARD := preload("res://scenes/buildings/field_card.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _LAYOUTS := preload("res://scenes/buildings/field_maze_layouts.gd")
+const _ROOMS := preload("res://scenes/buildings/field_maze_rooms.gd")
+const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
+const _PAINT := preload("res://scenes/battle/gag_paint.gd")
 const _CABINET := "res://assets/buildings/field_office/field_maze_cabinet.glb"
+## One of the Night Auditor's paper stacks on its own, so his whole office isn't loaded for it.
+const _PAPERS := "res://assets/buildings/field_office/maze_papers.res"
 const _MUSIC := "res://assets/cog_hq/audio/CHQ_FACT_bg.ogg"
 const _RUSH := "res://assets/buildings/cog/audio/encntr_suit_winning_indoor.ogg"
 const _PICKUP := "res://assets/audio/sfx/MG_maze_pickup.ogg"
 const _THROW := "res://assets/audio/sfx/AA_pie_throw_only.ogg"
 const _HIT := "res://assets/audio/sfx/MG_cannon_hit_dirt.ogg"
 const _FILL := "res://assets/audio/sfx/tt_s_ara_cmg_waterCoolerFill.ogg"
+## The first second is the Toon drinking. The rest is him spitting it out.
+const _GULP := "res://assets/audio/battle/AA_squirt_glasswater.ogg"
 const _STOMP := "res://assets/audio/sfx/tt_s_ara_cmg_cogStomp.ogg"
 const _QUAKE := "res://assets/audio/sfx/tt_s_ara_cmg_groundquake.ogg"
 const _LAND := "res://assets/audio/sfx/tt_s_ara_cmg_itemHitsFloor.ogg"
@@ -96,12 +106,34 @@ const _BALLOONS: Array[Color] = [
 ]
 const _DOOR_SLIDE := 3.5
 const _INTRO_TIME := 24.0
+## A drink at a cooler. The spit clip has the glass at the Toon's mouth from here.
+const _DRINK_TIME := 1.1
+const _DRINK_FROM := 38.0
+const _DRINK_RATE := 1.2
+const _GLASS_SIZE := 3.0
+const _HEAL_INK := Color(0.0, 0.9, 0.0)
+## The cooler gag is modeled on its side. This stands it up with its taps to the front.
+const _COOLER_UP := Basis(Vector3(0.5342, 0.8283, 0.169), Vector3(0.7631, -0.5585, 0.3253), Vector3(0.3638, -0.0448, -0.9304))
+const _COOLER_SIZE := 1.8
+const _COOLER_FOOT := Vector3(-0.12, -0.88, -0.015)
+## Flat cabinet tops in each room, for the paper stacks. Nobody can walk there.
+const _PAPER_SPOTS: Array[Array] = [
+	[Vector3(-1.3, 7.52, 1.3), Vector3(13.7, 6.55, -22.7)],
+	[Vector3(-4.5, 7.52, 10.0), Vector3(16.3, 7.52, 8.5)],
+	[],
+	[Vector3(-10.7, 6.55, -10.7), Vector3(4.8, 7.52, -10.5)],
+	[Vector3(-4.7, 7.52, -10.2), Vector3(10.0, 7.52, -10.2)],
+	[Vector3(9.2, 7.52, 13.7), Vector3(13.6, 7.52, -22.3)],
+	[Vector3(-22.0, 7.52, -16.2), Vector3(4.5, 5.16, -7.7)],
+	[Vector3(4.7, 7.52, 10.0), Vector3(9.7, 5.16, 7.8)],
+	[Vector3(-13.5, 5.16, -22.7)],
+]
 ## matching_game_gui's arrow, and the throw clip where the balloon leaves.
 const _THROW_FROM := 61.0
 const _THROW_RATE := 1.5
 const _INTRO: PackedStringArray = [
-	"This is the Toon Resistance! The Movers & Shakers\nhave our Jokes, and they've locked the exit!",
-	"Grab water balloons at coolers, and throw them at Cogs!\nSmall Cogs drop Jokes, BIG COGS open the exit.",
+	"Toon Resistance here! This is a %s Field Office!\nThe Movers & Shakers have our Jokes,\nand they've locked the exit!",
+	"Grab water balloons at coolers, and throw them at Cogs!\nSmall Cogs drop Jokes, BIG COGS open the exit.\nEach cooler can also heal you once!",
 	"The more Jokes you rescue, the bigger your Toon-Up\nat the end. Good luck!",
 ]
 
@@ -117,6 +149,14 @@ var _finished := false
 var _settled := false
 var _sad := false
 var _run_id := -1
+## 1 is the original nine rooms. 2 to 5 come from field_maze_layouts.gd, already worked out here.
+var _number := 1
+var _plan: Dictionary = {}
+var _rooms: RefCounted
+## The office's stars, from the server's run, so every player's Cogs walk the same way.
+var _stars := 1
+## What the exit did to this Toon's Laff: more than 0 for a heal, less for a loss.
+var last_heal: int = 0
 var _seat := 0
 var _party_size := 1
 var _acts: Array = []
@@ -152,6 +192,7 @@ var _has_gag := false
 var _gag_ink := Color.WHITE
 var _memos := 0
 var _max_memos := 1
+var _team := 1
 var _bosses := 0
 var _floor_y := 0.0
 var _heading := 0.0
@@ -213,6 +254,12 @@ var _shots: Array[Dictionary] = []
 var _falls: Array[Dictionary] = []
 var _coolers: Array[Vector2] = []
 var _cooler_spots: Array[Dictionary] = []
+## The coolers that have already healed this Toon.
+var _drunk: Dictionary[int, bool] = {}
+## Toons holding a glass right now, by peer: the glass, its Toon and the time left.
+var _sips: Dictionary[int, Dictionary] = {}
+var _fill_next := false
+var _heal_tags: Array[Label3D] = []
 
 
 class MazeRoll:
@@ -246,7 +293,7 @@ func busy() -> bool:
 
 
 ## CogdoMazeFactory. The rooms are up before the elevator doors open on them.
-func prepare(run: Dictionary, origin: Vector3) -> void:
+func prepare(run: Dictionary, origin: Vector3, card: Node = null) -> void:
 	if _live and _run_id == int(run.get("id", -1)):
 		return
 	clear()
@@ -254,6 +301,8 @@ func prepare(run: Dictionary, origin: Vector3) -> void:
 	_run_id = int(run.get("id", -1))
 	_district = int(run.get("district", 0))
 	_slug = String(run.get("slug", ""))
+	_stars = clampi(int(run.get("office_stars", 1)), 1, _RULES.MAX_STARS)
+	_team = _RULES.maze_team(run)
 	_roll = MazeRoll.new(maxi(int(run.get("maze_seed", 1)), 1))
 	_book = _read_book()
 	_root = Node3D.new()
@@ -263,25 +312,42 @@ func prepare(run: Dictionary, origin: Vector3) -> void:
 	if _book.is_empty():
 		push_warning("The Field Office maze data is missing.")
 		return
-	_layout_rooms()
-	_assemble()
+	_card = card
+	_number = _LAYOUTS.of(run)
+	if _number == 1:
+		_layout_rooms()
+		_assemble()
+	else:
+		_take_plan(_LAYOUTS.plan(_number, maxi(int(run.get("maze_seed", 1)), 1)))
 	_floor_y = _root.global_position.y
 	# All of it in one frame froze the elevator ride, so _process does a little each frame.
 	_steps = [_place_level]
-	for picked: Dictionary in _layout:
-		_steps.append(_place_room.bind(picked))
-	_steps.append(_place_dividers)
+	if _number == 1:
+		for picked: Dictionary in _layout:
+			_steps.append(_place_room.bind(picked))
+		_steps.append(_place_dividers)
+	else:
+		_rooms = _ROOMS.new()
+		_steps.append_array(_rooms.call("steps", _root, _plan))
+		_steps.append(_fill_coolers)
 	_steps.append(_place_exit)
 	_steps.append(_spawn_suits)
 
 
 ## Every model the maze is made of, for whoever wants to read them ahead of time.
-static func files() -> PackedStringArray:
-	var found := PackedStringArray([_LEVEL, _DIVIDER, _EXIT])
-	for index: int in 9:
-		found.append(_quad_path(index))
+static func files(layout: int = 1) -> PackedStringArray:
+	var found := PackedStringArray([_LEVEL, _EXIT, "res://assets/battle/gags/watercooler.glb", "res://assets/battle/gags/glass.glb"])
+	if layout == 1:
+		found.append(_DIVIDER)
+		found.append(_PAPERS)
+		for index: int in 9:
+			found.append(_quad_path(index))
+	else:
+		found.append_array(_LAYOUTS.files(layout))
 	for code: String in ["ms", "nd", "cc"]:
 		found.append("res://assets/cogs/suits/%s.glb" % code)
+	found.append_array(PackedStringArray([_MAP_FRAME, _MAP_ICONS, _BOSS_ART, _BOSS_ICON, _MEMO_ART, _ARROW, _SHADOW, _CABINET, _BALLOON, _MEMO, _SPLASH, _BOOM]))
+	found.append_array(_CARD.files())
 	return found
 
 
@@ -330,15 +396,17 @@ func play(run: Dictionary, delta: float, toon: Node) -> void:
 	_rumble_bosses(body, delta)
 	_tick_quake()
 	_spin_memos(delta)
+	_tick_sips(delta)
 	_shots_fly(delta)
 	_cabinets(delta, body)
-	if over:
+	if over and not _sad:
 		_end_game(run)
 	elif not _left_maze and not _sad:
 		_walk(body, delta)
 		_release_throw(body, delta)
 		_touch_suits(body)
 		_gather(body)
+		_drink_near(body)
 		_coolers_near(body)
 		var jumping := Keybinds.held("jump")
 		if jumping and not _jump_was:
@@ -362,6 +430,7 @@ func play(run: Dictionary, delta: float, toon: Node) -> void:
 
 func _start(run: Dictionary) -> void:
 	_playing = true
+	last_heal = 0
 	var index := 0
 	var mine := ToonNet.peer_id()
 	var toons: Array = run.get("toons", [])
@@ -372,7 +441,8 @@ func _start(run: Dictionary) -> void:
 		index += 1
 	_toon.call("hold_for_battle", true)
 	_toon.call("show_street_buttons", false)
-	_build_hud()
+	if _layer == null:
+		_build_hud()
 	_build_arrows()
 	_tune(_MUSIC, 0.8)
 	var camera := get_viewport().get_camera_3d()
@@ -438,6 +508,7 @@ func _end_game(run: Dictionary) -> void:
 		_toon.call("walk_held", 0.0, 0.0)
 		return
 	_finished = true
+	_end_sip(ToonNet.peer_id())
 	_pop_balloon()
 	var actor := _actor()
 	if actor != null:
@@ -461,15 +532,16 @@ func settle(run: Dictionary) -> void:
 	_settled = true
 	var loadout := _toon.call("battle_loadout") as ToonLoadout if _toon != null else null
 	if loadout != null and loadout.hp > 0:
-		var hood := hood_step() / 5.0
+		var had := loadout.hp
 		if (run.get("maze_doors", []) as Array).has(ToonNet.peer_id()):
 			var memos := (run.get("maze_memos", []) as Array).size()
-			_toon.call("heal", int(round(_score(memos, float(run.get("maze_time", _TIMEOUT))) * (hood * 112.0 + 25.0))))
+			_toon.call("heal", int(round(_score(memos, float(run.get("maze_time", _TIMEOUT))) * float(_RULES.big_heal(_stars)))))
 		else:
-			var penalty := mini(int(round(hood * 50.0)), loadout.hp - 1)
+			var penalty := mini(_RULES.missed_exit(_stars), loadout.hp - 1)
 			if penalty > 0:
 				loadout.take_damage(penalty)
 				loadout.save()
+		last_heal = loadout.hp - had
 		_report_laff(loadout)
 	var actor := _actor()
 	if actor != null:
@@ -492,6 +564,8 @@ func _process(delta: float) -> void:
 		return
 	if _now < _INTRO_TIME and _guide != null:
 		_aim_intro(camera)
+		# After the camera, because the arrows turn to face it.
+		_tick_arrows()
 		return
 	# CogdoMazeCameraManager. It keeps one angle, 60 degrees down, and slides
 	# along with the toon until the rooms run out.
@@ -543,7 +617,10 @@ func _play_intro() -> void:
 	var phase := clampi(int(_now / third), 0, _INTRO.size() - 1)
 	if phase != _intro_phase:
 		_intro_phase = phase
-		_card.call("say", _INTRO[phase])
+		if phase == 0:
+			_card.call("say", _INTRO[phase] % _RULES.star_words(_stars), "", false, _stars)
+		else:
+			_card.call("say", _INTRO[phase])
 	# The exit shuts once the camera has reached it.
 	_set_doors(clampf((_now - 4.0) / 1.0, 0.0, 1.0))
 	if _guide == null:
@@ -605,6 +682,11 @@ func _set_doors(closed: float) -> void:
 
 
 func clear() -> void:
+	for peer: int in _sips.keys():
+		_end_sip(peer)
+	_drunk.clear()
+	_fill_next = false
+	_heal_tags.clear()
 	if _playing and _toon != null and is_instance_valid(_toon):
 		_toon.call("show_street_buttons", true)
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -655,9 +737,14 @@ func clear() -> void:
 	_gag = null
 	_remote_gags.clear()
 	_guide = null
+	_number = 1
+	_plan = {}
+	_rooms = null
 	_left_door = null
 	_right_door = null
 	_layer = null
+	if _card != null:
+		_card.call("quiet")
 	_card = null
 	_message = null
 	_map_image = null
@@ -695,20 +782,6 @@ func _score(memos: int, taken: float) -> float:
 	if _max_memos > 0:
 		pickup = float(memos) / float(_max_memos)
 	return clampf(pickup * 0.7 + time_score * 0.5, 0.0, 1.0)
-
-
-func _hood_difficulty() -> float:
-	return hood_step() / 5.0
-
-
-## MinigameGlobals.SafeZones, from Toontown Central up to Donald's Dreamland.
-func hood_step() -> float:
-	var zone := 2000
-	var host := get_parent()
-	if host != null and host.get_parent() != null:
-		zone = int(preload("res://scenes/interiors/shop_door.gd").street_zone(host.get_parent().scene_file_path))
-	var order: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000]
-	return float(maxi(order.find(zone - posmod(zone, 1000)), 0))
 
 
 func _read_book() -> Dictionary:
@@ -771,6 +844,33 @@ func _assemble() -> void:
 		var row: Array = rows[y]
 		for x in _width:
 			_cells[y * _width + x] = int(row[x])
+
+
+## Layouts 2 to 5: the grid and the coolers are data, so nothing here waits for a model.
+func _take_plan(plan: Dictionary) -> void:
+	_plan = plan
+	_layout = []
+	_width = _LAYOUTS.SPAN
+	_height = _width
+	_origin = int(_width / 2)
+	_cells = plan["cells"]
+	for cooler: Dictionary in plan["coolers"]:
+		var at: Vector3 = cooler["at"]
+		var heading := float(cooler["h"])
+		var spout := _turn(Vector2(0.0, -1.5), heading)
+		_coolers.append(Vector2(at.x + spout.x, at.z - spout.y))
+		_cooler_spots.append({"at": at, "h": heading})
+
+
+## The bottle on every stand, as _new_cooler does for the original rooms.
+func _fill_coolers() -> void:
+	for cooler: Dictionary in _cooler_spots:
+		var top := _PAINT.make("watercooler")
+		if top == null:
+			return
+		var turn := Basis(Vector3.UP, deg_to_rad(float(cooler["h"])))
+		_root.add_child(top)
+		top.transform = Transform3D(turn * _COOLER_UP.scaled(Vector3.ONE * _COOLER_SIZE), (cooler["at"] as Vector3) + Vector3(0.0, 3.44, 0.0) - turn * _COOLER_FOOT * _COOLER_SIZE)
 
 
 var _layout: Array = []
@@ -877,8 +977,65 @@ func _place_room(picked: Dictionary) -> void:
 		var room := packed.instantiate()
 		the_wrap.add_child(room)
 		_hide_cones(room)
+		_new_cooler(room, quad)
+		_add_papers(room, quad)
 	_root.add_child(the_wrap)
 	_keep_coolers(quad, angle, ax, ay)
+
+
+## The water cooler gag takes the place of the old bottle on the stand.
+func _new_cooler(room: Node3D, quad: int) -> void:
+	var stand: Node3D = null
+	for prefix: String in ["mazeGame", "flying"]:
+		stand = room.find_child(prefix + "_waterCooler", true, false) as Node3D
+		if stand != null:
+			break
+	if stand == null:
+		return
+	var top := _PAINT.make("watercooler")
+	if top == null:
+		return
+	var foot := Vector3.ZERO
+	for child in stand.get_children():
+		var part := child as MeshInstance3D
+		if part == null:
+			continue
+		var called := String(part.name)
+		if called.ends_with("_cooler") or called.ends_with("_coolerShadow"):
+			part.visible = false
+		elif called.ends_with("_base"):
+			var place := part.transform
+			var above := part.get_parent()
+			while above != room:
+				place = (above as Node3D).transform * place
+				above = above.get_parent()
+			var box := place * part.get_aabb()
+			foot = box.get_center() + Vector3(0.0, box.size.y * 0.5, 0.0)
+	var coolers: Array = ((_book["quadrants"] as Array)[quad] as Dictionary).get("coolers", [])
+	var heading := float((coolers[0] as Dictionary).get("h", 0.0)) if not coolers.is_empty() else 0.0
+	var turn := Basis(Vector3.UP, deg_to_rad(heading)) * _COOLER_UP.scaled(Vector3.ONE * _COOLER_SIZE)
+	room.add_child(top)
+	top.transform = Transform3D(turn, foot - Basis(Vector3.UP, deg_to_rad(heading)) * _COOLER_FOOT * _COOLER_SIZE)
+
+
+## A tall paper stack is 0.35 across for every 1 up, with its middle at 0.
+func _add_papers(room: Node3D, quad: int) -> void:
+	var mesh := load(_PAPERS) as Mesh
+	if mesh == null:
+		return
+	# They were painted for a bright office. This one is dark.
+	var skin := mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+	skin.albedo_color = Color(0.6, 0.6, 0.64)
+	var spots: Array = _PAPER_SPOTS[quad]
+	for index in spots.size():
+		var tall := 4.2 - 0.7 * float(index)
+		var stack := MeshInstance3D.new()
+		stack.mesh = mesh
+		stack.material_override = skin
+		stack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		room.add_child(stack)
+		# It is modeled lying along Z.
+		stack.transform = Transform3D(Basis(Vector3.UP, float(quad) + float(index) * 2.0) * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * tall), (spots[index] as Vector3) + Vector3(0.0, tall * 0.5, 0.0))
 
 
 static func _quad_path(index: int) -> String:
@@ -968,6 +1125,9 @@ func _place_exit() -> void:
 		if _right_door != null:
 			_right_open = _right_door.position
 			_right_door.position = Vector3(-_DOOR_SLIDE, 0.0, 0.0)
+		var frame := _named(door, "exitdoor")
+		if frame != null:
+			_BUILDINGS.seal_sides(door as Node3D, frame)
 	_root.add_child(the_wrap)
 	_exit_at = the_wrap.global_position
 
@@ -979,12 +1139,9 @@ func _slide_doors() -> void:
 
 
 func _spawn_suits() -> void:
-	var diff := _hood_difficulty()
-	var counts: Array[int] = [
-		4,
-		5 + int(round(diff * 6.0)),
-		5 + int(round(diff * 9.0)),
-	]
+	# The same number for every star rating. More Cogs in the way made the harder ones take
+	# longer, and the stars should only make a room tougher.
+	var counts := _RULES.maze_cogs(_team)
 	_bosses = counts[0]
 	_max_memos = counts[1] * 3 + counts[2] * 2
 	var taken: Array = []
@@ -992,7 +1149,7 @@ func _spawn_suits() -> void:
 	for count in counts:
 		spots.append(_spot_list(count, taken))
 	var kinds: Array[Dictionary] = [
-		{"code": "ms", "hp": 2, "memos": 0, "damage": 3, "scale": 2.5, "period": 192.0, "boss": true},
+		{"code": "ms", "hp": _RULES.maze_big_hits(_team), "memos": 0, "damage": 3, "scale": 2.5, "period": 192.0, "boss": true},
 		{"code": "nd", "hp": 1, "memos": 3, "damage": 1, "scale": 1.3, "period": 64.0, "boss": false},
 		{"code": "cc", "hp": 1, "memos": 2, "damage": 2, "scale": 1.33, "period": 160.0, "boss": false},
 	]
@@ -1032,6 +1189,10 @@ func _spawn_suits() -> void:
 			serial += 1
 	_steps.append(_build_guide)
 	_steps.append(_set_doors.bind(0.0))
+	# The screen's own pieces too, so nothing is left to make as the doors open.
+	if _card != null:
+		_steps.append(_card.call.bind("finish"))
+	_steps.append(_build_hud)
 
 
 func _dress_suit(suit: Dictionary, code: String) -> void:
@@ -1213,7 +1374,7 @@ func _choose_dir(facing: int, tx: int, ty: int, blocked: Array, _boss: bool) -> 
 	var ahead := _step_dir(facing, tx, ty)
 	if _walkable(ahead.x, ahead.y, blocked):
 		return facing
-	if _hood_difficulty() >= 0.5 and _roll.pick(100) == 0:
+	if _RULES.star_part(_stars) >= 0.5 and _roll.pick(100) == 0:
 		var back := _opposite(facing)
 		var behind := _step_dir(back, tx, ty)
 		if _walkable(behind.x, behind.y, blocked):
@@ -1352,6 +1513,8 @@ func _fade_cabinet(node: Node3D, alpha: float) -> void:
 
 ## CogdoMazePlayer enterHit. Down for 2.25 seconds, then safe for two more.
 func _knock_down() -> void:
+	_fill_next = false
+	_end_sip(ToonNet.peer_id())
 	_pop_balloon()
 	_slip = _SLIP_TIME
 	_hurt = _SLIP_TIME + _HURT_WAIT
@@ -1379,9 +1542,9 @@ func _touch_suits(body: Node3D) -> void:
 		_sfx(_HIT)
 		_report("bump", int(suit["id"]), body.global_position.x, body.global_position.z, 0.0)
 		if loadout != null:
-			# DistCogdoMazeGameAI: damage grows with the playground.
+			# Damage grows with the stars.
 			var hit := int(suit["damage"])
-			hit += int(round(float(hit) * 9.0 * _hood_difficulty()))
+			hit += int(round(float(hit) * 9.0 * _RULES.star_part(_stars)))
 			loadout.take_damage(hit)
 			loadout.save()
 			_report_laff(loadout)
@@ -1399,35 +1562,125 @@ func _touch_suits(body: Node3D) -> void:
 ## A toon who runs out of laff in the maze goes sad the way one does in battle.
 func _go_sad() -> void:
 	_sad = true
+	_end_sip(ToonNet.peer_id())
 	_pop_balloon()
 	_report("sad", 0, 0.0, 0.0, 0.0)
+	var fight := _street_fight()
+	if fight != null:
+		fight.call("_begin_sad", ToonNet.peer_id(), {})
+
+
+## The street's battles. They also know how a Toon goes sad and how Laff numbers look.
+func _street_fight() -> Node:
 	var place := get_parent().get_parent()
-	var fight: Node = null
 	if place != null:
 		for child in place.get_children():
 			if child.has_method("_begin_sad"):
-				fight = child
-	if fight != null:
-		fight.call("_begin_sad", ToonNet.peer_id(), {})
+				return child
+	return null
+
+
+func _cooler_in_reach(body: Node3D) -> int:
+	var local := _root.to_local(body.global_position)
+	for index in _coolers.size():
+		# The trigger is 2.5 around the spout, plus the toon's own 1.
+		if Vector2(local.x, local.z).distance_to(_coolers[index]) <= 3.5:
+			return index
+	return -1
+
+
+## Each cooler heals a Toon once. At full Laff it keeps the drink for later.
+func _drink_near(body: Node3D) -> void:
+	var mine := ToonNet.peer_id()
+	if _slip > 0.0 or _release >= 0.0 or _sips.has(mine):
+		return
+	var index := _cooler_in_reach(body)
+	if index < 0 or _drunk.has(index):
+		return
+	var loadout := _toon.call("battle_loadout") as ToonLoadout
+	if loadout == null or loadout.hp <= 0 or loadout.hp >= loadout.max_hp:
+		return
+	_drunk[index] = true
+	var had := loadout.hp
+	_toon.call("heal", _RULES.small_heal(_stars))
+	_report("drink", index, float(loadout.hp - had), 0.0, 0.0)
+	_report_laff(loadout)
+	_fill_next = not _has_gag
+	_sip(mine, _actor(), loadout.hp - had)
+
+
+## A Toon drinks a glass of water, and the Laff it gave floats up.
+func _sip(peer: int, actor: ToonActor, gained: int) -> void:
+	_end_sip(peer)
+	if actor == null:
+		return
+	var mine := peer == ToonNet.peer_id()
+	_sfx(_GULP, 1.0 if mine else 0.4, 0.0, 1.0)
+	var glass := _PAINT.make("glass")
+	var hand := actor.find_child("def_joint_right_hold", true, false) as Node3D
+	if glass != null and hand != null:
+		hand.add_child(glass)
+	actor.play_gesture("spit", _DRINK_RATE, false)
+	var cycle: Variant = actor.get("_cycle_time")
+	if cycle is Dictionary:
+		(cycle as Dictionary)["spit"] = _DRINK_FROM
+	_sips[peer] = {"glass": glass, "actor": actor, "left": _DRINK_TIME}
+	var fight := _street_fight()
+	if fight == null or gained <= 0:
+		return
+	fight.call("_float_hp", actor, "+%d" % gained, _HEAL_INK)
+	# The camera is further away here than in a battle.
+	var number: Variant = actor.get_meta("hp_text", null)
+	if number is Label3D:
+		(number as Label3D).pixel_size = 0.035
+
+
+func _tick_sips(delta: float) -> void:
+	for peer: int in _sips.keys():
+		var sip := _sips[peer]
+		sip["left"] = float(sip["left"]) - delta
+		if float(sip["left"]) <= 0.0 or not is_instance_valid(sip["actor"]):
+			_end_sip(peer)
+			continue
+		var glass: Variant = sip["glass"]
+		if is_instance_valid(glass):
+			var grown := clampf(minf(_DRINK_TIME - float(sip["left"]), float(sip["left"])) / 0.15, 0.05, 1.0)
+			(glass as Node3D).scale = Vector3.ONE * _GLASS_SIZE * grown
+
+
+## The balloon comes after the drink, so both hands are free for each.
+func _end_sip(peer: int) -> void:
+	if not _sips.has(peer):
+		return
+	var sip := _sips[peer]
+	_sips.erase(peer)
+	if is_instance_valid(sip["glass"]):
+		(sip["glass"] as Node).queue_free()
+	if is_instance_valid(sip["actor"]):
+		(sip["actor"] as ToonActor).clear_gesture()
+	if peer == ToonNet.peer_id() and _fill_next:
+		_fill_next = false
+		if not _left_maze and not _finished and not _sad:
+			_take_balloon()
 
 
 func _coolers_near(body: Node3D) -> void:
 	if _has_gag or _cool > 0.0 or _slip > 0.0 or _release >= 0.0:
 		return
-	var local := _root.to_local(body.global_position)
-	for cooler in _coolers:
-		# The trigger is 2.5 around the spout, plus the toon's own 1.
-		if Vector2(local.x, local.z).distance_to(cooler) > 3.5:
-			continue
-		_cool = _BALLOON_WAIT
-		_fill_balloon()
-		_report("gag", 0, 0.0, 0.0, 0.0)
-		_sfx(_FILL)
-		if not _hints.has("throw"):
-			_hint("throw", "Press '%s' to throw your water balloon" % _throw_key(), 0.0)
-		elif _hint_left <= 0.0:
-			_say("", 0.0)
+	if _sips.has(ToonNet.peer_id()) or _cooler_in_reach(body) < 0:
 		return
+	_take_balloon()
+
+
+func _take_balloon() -> void:
+	_cool = _BALLOON_WAIT
+	_fill_balloon()
+	_report("gag", 0, 0.0, 0.0, 0.0)
+	_sfx(_FILL)
+	if not _hints.has("throw"):
+		_hint("throw", "Press '%s' to throw your water balloon" % _throw_key(), 0.0)
+	elif _hint_left <= 0.0:
+		_say("", 0.0)
 
 
 func _throw_key() -> String:
@@ -1474,6 +1727,7 @@ func _pop_balloon() -> void:
 func _throw() -> void:
 	if _slip > 0.0 or not _has_gag or _release >= 0.0:
 		return
+	_end_sip(ToonNet.peer_id())
 	var actor := _actor()
 	if actor != null:
 		# The clip starts at frame 61, with the arm already back.
@@ -1557,7 +1811,7 @@ func _hit_suit(at: Vector3, mine: bool) -> bool:
 			continue
 		if mine:
 			if suit["boss"] == true:
-				_hint("boss", "Big Cogs take TWO hits to defeat", _HINT_TIME)
+				_hint("boss", "Big Cogs take TWO hits to defeat" if _RULES.maze_big_hits(_team) > 1 else "Bust all the Big Cogs to open the exit", _HINT_TIME)
 			else:
 				_hint("minion", "Smaller Cogs drop jokes", _HINT_TIME)
 			_report("hit", int(suit["id"]), 0.0, 0.0, 0.0)
@@ -1712,8 +1966,9 @@ func _build_hud() -> void:
 	_layer.layer = 22
 	_layer.visible = false
 	add_child(_layer)
-	_card = _CARD.new()
-	add_child(_card)
+	if _card == null:
+		_card = _CARD.new()
+		add_child(_card)
 	_build_map(_layer)
 	# CogdoMazeBossGui. One card for each Mover & Shaker and the door they guard.
 	_boss_frame = _art(_BOSS_ART, Rect2(0.008, 0.008, 0.984, 0.484))
@@ -1829,7 +2084,12 @@ func _build_map(layer: CanvasLayer) -> void:
 	_enter_icon = _map_icon(0.883, 0.383, 0.992, 0.492)
 	_exit_icon = _map_icon(0.883, 0.258, 0.992, 0.367)
 	for _index in _coolers.size():
-		_cooler_icons.append(_map_icon(0.211, 0.18, 0.273, 0.242))
+		var drop := _map_icon(0.211, 0.18, 0.273, 0.242)
+		var plus := Label.new()
+		plus.text = "+"
+		plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		drop.add_child(plus)
+		_cooler_icons.append(drop)
 	# Only the Mover & Shakers are on the original's map.
 	for _index in 4:
 		_cog_icons.append(_map_icon(0.133, 0.18, 0.195, 0.242))
@@ -1906,6 +2166,13 @@ func _paint_map(body: Node3D) -> void:
 		var spot := _tile_of(Vector3(_coolers[index].x, 0.0, _coolers[index].y))
 		var shown := _open or (_seen_at(spot))
 		_place_icon(_cooler_icons[index], spot, shown)
+		# A green plus until it has healed this Toon.
+		var plus := _cooler_icons[index].get_child(0) as Label
+		plus.visible = shown and not _drunk.has(index)
+		if plus.visible:
+			var across := _cooler_icons[index].size.x
+			ToonGui.style_label(plus, _HEAL_INK, maxi(int(across * 0.9), 8), Color(0.0, 0.2, 0.0), 4)
+			plus.position = Vector2(across * 0.62, -across * 0.55)
 	for index in _cog_icons.size():
 		if index >= _suits.size():
 			break
@@ -1981,6 +2248,18 @@ func _build_arrows() -> void:
 			mark.add_child(arrow)
 		_root.add_child(mark)
 		_arrows.append(mark)
+		var tag := Label3D.new()
+		tag.text = "+%d" % _RULES.small_heal(_stars)
+		tag.font = ToonGui.sign_font()
+		tag.font_size = 64
+		tag.pixel_size = 0.032
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.modulate = _HEAL_INK
+		tag.outline_size = 16
+		tag.outline_modulate = Color(0.0, 0.25, 0.0)
+		tag.position = Vector3(cooler.x, 14.5, cooler.y)
+		_root.add_child(tag)
+		_heal_tags.append(tag)
 	_quest = Node3D.new()
 	_quest.visible = false
 	var pointer := packed.instantiate() as Node3D
@@ -2016,6 +2295,9 @@ func _tick_arrows() -> void:
 			break
 		var mark := _arrows[index]
 		mark.visible = show_cooler
+		# The green number stays up until this cooler has healed this Toon.
+		_heal_tags[index].visible = not _drunk.has(index) and not _left_maze and not _finished
+		_heal_tags[index].position.y = 13.8 if show_cooler else 7.5
 		var cooler: Vector2 = _coolers[index]
 		mark.position = Vector3(cooler.x, 10.0 + bob, cooler.y)
 		var cam := get_viewport().get_camera_3d()
@@ -2175,6 +2457,11 @@ func _hold_balloon() -> void:
 	var actor := _actor()
 	if actor == null:
 		return
+	if _sips.has(ToonNet.peer_id()):
+		_catching = false
+		if _gag != null:
+			_gag.visible = false
+		return
 	if _has_gag and _slip <= 0.0 and _release < 0.0:
 		var moving := absf(actor.gait_speed) > 0.8
 		actor.play_gesture("catch-run" if moving else "catch-neutral", 1.0, true)
@@ -2209,6 +2496,7 @@ func _follow_remote_gags() -> void:
 			_remote_gags.erase(peer)
 			continue
 		_seat_balloon(gag as Node3D, actor)
+		(gag as Node3D).visible = not _sips.has(peer)
 
 
 func _spin_memos(delta: float) -> void:
@@ -2309,8 +2597,7 @@ func _catch_up(target: float) -> void:
 
 
 func _sync_act_list() -> void:
-	var snap := ToonNet.latest(_cogdo_channel())
-	var raw: Variant = snap.get("acts", [])
+	var raw: Variant = ToonNet.latest(_cogdo_channel() + ":acts").get("acts", [])
 	if raw is Array:
 		_acts = raw
 
@@ -2349,6 +2636,9 @@ func _apply_one_act() -> void:
 		_ghost_throw(peer, aim_x, aim_z, aim_h)
 	elif op == "gag":
 		_show_remote_gag(peer, true)
+	elif op == "drink":
+		if peer != ToonNet.peer_id():
+			_sip(peer, _toon.call("remote_actor", peer) as ToonActor, clampi(int(aim_x), 0, _RULES.small_heal(_stars)))
 	elif op == "bump":
 		_show_remote_slip(peer, suit)
 

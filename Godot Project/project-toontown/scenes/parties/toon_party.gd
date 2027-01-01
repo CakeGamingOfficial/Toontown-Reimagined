@@ -716,7 +716,7 @@ func _show_note(message: String, title: String = "Party Time!") -> void:
 func _pay(gain: int) -> int:
 	var paid := gain * int(_HOLIDAYS.bean_scale("party"))
 	if paid > 0:
-		_BEANS.add_beans(paid)
+		paid = _BEANS.earn(paid)
 	return paid
 
 

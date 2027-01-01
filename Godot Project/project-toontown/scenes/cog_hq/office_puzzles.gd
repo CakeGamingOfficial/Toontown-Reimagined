@@ -981,7 +981,7 @@ func _poll_barrels(toon: Node, here: Vector3) -> void:
 				toon.call("heal", reward)
 			continue
 		if str(barrel["kind"]) == "beanBarrel":
-			_BEANS.add_beans(reward * int(_HOLIDAYS.bean_scale("barrel")))
+			_BEANS.earn(reward * int(_HOLIDAYS.bean_scale("barrel")))
 			continue
 		var loadout: Variant = toon.call("battle_loadout") if toon.has_method("battle_loadout") else null
 		if loadout == null or not loadout.has_method("purchase"):

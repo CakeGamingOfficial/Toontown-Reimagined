@@ -265,7 +265,8 @@ func _shoot() -> void:
 		return
 	_shooting = true
 	_build_stage()
-	var key := "%d %d" % [ToonRoster.selected_index(), _track]
+	# New clothes or gloves need a new film.
+	var key := "%d %d %d" % [ToonRoster.selected_index(), _track, hash(style.to_dict())]
 	var fresh := _shot_key != key
 	if fresh:
 		_shots.clear()

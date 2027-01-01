@@ -104,8 +104,8 @@ const _GENERAL: PackedStringArray = [
 	"Enter Goofy Speedway through the tire-shaped tunnel in Toontown Central Playground.",
 	"Earn Laff points at Goofy Speedway.",
 	"Goofy Speedway has six different race tracks.",
-	"Clothing and accessories from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
-	"Character-bound clothing and accessories are earned. Only the Toon who earned them can wear them.",
+	"Clothing, accessories, and gloves from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
+	"Character-bound clothing, accessories, and gloves are earned. Only the Toon who earned them can wear them.",
 ]
 const _STREET: PackedStringArray = [
 	"There are five types of Cogs: Lawbots, Cashbots, Sellbots, Bossbots, and Protobots.",
@@ -218,6 +218,8 @@ const _ESTATE: PackedStringArray = [
 	"Call Clarabelle using the phone inside your house.",
 	"Clarabelle sells a larger closet that holds more clothing.",
 	"Make room in your closet before using a Clothing Ticket.",
+	"A Clothing Ticket works on custom gloves, too.",
+	"Change the main color and the trim of your custom gloves in the wardrobe in your house.",
 	"Clarabelle sells everything you need to decorate your house.",
 	"Check your mailbox for deliveries after ordering from Clarabelle.",
 	"Clothing from Clarabelle's Cattlelog takes one hour to be delivered.",
@@ -232,8 +234,8 @@ const _ESTATE: PackedStringArray = [
 	"Some fish, like the Holey Mackerel, are more commonly found in Toon Estates.",
 	"You can invite your friends to your Estate using SpeedChat.",
 	"Did you know the color of your house matches the color of your Pick-A-Toon panel?",
-	"Clothing and accessories from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
-	"Character-bound clothing and accessories are earned. Only the Toon who earned them can wear them.",
+	"Clothing, accessories, and gloves from Clarabelle's Cattlelog are account-bound. All of your Toons can wear them.",
+	"Character-bound clothing, accessories, and gloves are earned. Only the Toon who earned them can wear them.",
 ]
 const _KARTING: PackedStringArray = [
 	"Buy a Roadster, TUV, or Cruiser kart in Goofy's Auto Shop.",
@@ -319,6 +321,12 @@ static func change_to(path: String) -> void:
 	if screen == null:
 		return
 	screen._change(path)
+
+
+## Whether a place is loading behind the loading screen.
+static func busy() -> bool:
+	var screen := _screen()
+	return screen != null and screen._switching
 
 
 static func _screen() -> ToonLoading:

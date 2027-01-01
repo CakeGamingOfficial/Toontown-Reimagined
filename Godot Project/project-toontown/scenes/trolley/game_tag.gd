@@ -47,7 +47,9 @@ const _SHAPES := {
 	3000: "res://assets/neighborhoods/the_burrrgh/props/snowflake_treasure_solid.glb",
 	4000: "res://assets/neighborhoods/minnies_melodyland/props/music_treasure_solid.glb",
 	5000: "res://assets/neighborhoods/daisy_gardens/props/flower_treasure_solid.glb",
+	7000: "res://assets/neighborhoods/funny_farm/playground_new/corn_treasure.glb",
 	9000: "res://assets/neighborhoods/donalds_dreamland/props/zzz_treasure_solid.glb",
+	19000: "res://assets/neighborhoods/acorn_acres/props/acorn_treasure_solid.glb",
 }
 const _SHADOW := preload("res://assets/neighborhoods/toontown_central/props/drop_shadow.png")
 

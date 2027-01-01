@@ -372,7 +372,7 @@ func _bump_toons() -> void:
 
 
 func _pattern() -> Array:
-	match int(_RIDE.hood):
+	match _RIDE.like_hood():
 		1000:
 			return [1.0, 1.3, 65.0, 1.0]
 		5000:
@@ -386,7 +386,7 @@ func _pattern() -> Array:
 
 
 func _hood_mix() -> int:
-	match int(_RIDE.hood):
+	match _RIDE.like_hood():
 		1000:
 			return 1
 		5000:

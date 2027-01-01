@@ -143,6 +143,7 @@ const _YEARLY: Array = [
 	[13, 10, 21, 0, 0, 11, 1, 23, 59],
 	[9, 10, 31, 0, 0, 10, 31, 23, 59],
 	[4, 12, 14, 0, 0, 1, 4, 23, 59],
+	[57, 12, 16, 0, 0, 1, 4, 23, 59],
 	[2, 12, 30, 0, 0, 1, 2, 23, 59],
 	[101, 12, 31, 0, 0, 1, 1, 23, 59],
 ]
@@ -1542,6 +1543,26 @@ static func _adopt_net() -> void:
 
 static func running(holiday_id: int) -> bool:
 	return _on().has(holiday_id)
+
+
+## The clock on the wall as a number, and the same for the minute a yearly holiday is over. Only
+## good next to each other. One that somebody started on another day ends a day from now.
+static func local_now() -> float:
+	return float(Time.get_unix_time_from_datetime_dict(ToonNet.clock()))
+
+
+static func end_of(holiday_id: int) -> float:
+	var day := ToonNet.clock()
+	var today := int(day["month"]) * 100 + int(day["day"])
+	for row: Array in _YEARLY:
+		if int(row[0]) != holiday_id or not _in_dates(row, today):
+			continue
+		var over := int(row[5]) * 100 + int(row[6]) < today
+		return float(Time.get_unix_time_from_datetime_dict({
+			"year": int(day["year"]) + int(over), "month": int(row[5]), "day": int(row[6]),
+			"hour": int(row[7]), "minute": int(row[8]), "second": 59,
+		}))
+	return local_now() + 86400.0
 
 
 ## "july4" or "newyear" while that firework holiday is on.

@@ -23,7 +23,7 @@ const _HOOD := {
 	3000: [3100, 3200, 3300],
 	4000: [4100, 4200, 4300],
 	5000: [5100, 5200, 5300],
-	9000: [9100, 9200],
+	9000: [9100, 9200, 9300],
 }
 
 ## The farm's four ponds are fed by the creeks from Toontown Central and Daisy

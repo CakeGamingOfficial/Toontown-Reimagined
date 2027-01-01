@@ -231,9 +231,10 @@ static func with_held(rows: Array) -> Array:
 	return whole
 
 
-## Forgets what an unfinished trip held. The points themselves were saved as they came.
+## Forgets what an unfinished trip or a lost battle held, so that the next victory screen only
+## has its own battle on it. The points themselves were saved as they came.
 static func drop_held(always: bool) -> void:
-	if _held.is_empty() or (not always and _inside()):
+	if not always and _inside():
 		return
 	_held.clear()
 	(load("res://scenes/shticker/disguise_page.gd") as GDScript).call("take_reward")

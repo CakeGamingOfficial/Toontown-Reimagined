@@ -21,7 +21,11 @@ const _REF_HEIGHT := 974.0
 const _CARD := Vector2(440.0, 104.0)
 const _BOTTOM_GAP := 14.0
 const _ICONS := preload("res://scenes/quests/task_icons.gd")
+const _BOSSES := preload("res://scenes/buildings/boss_places.gd")
+const _HALL := preload("res://scenes/interiors/toon_hall_door.gd")
+const _HATCH := preload("res://scenes/interiors/attic_hatch.gd")
 const _REEL := preload("res://scenes/quests/task_reel.gd")
+const _WATCH := preload("res://scenes/quests/shop_watch.gd")
 const _PLAYS: Array[String] = preload("res://scenes/quests/taskline/task_parts.gd").PLAYS
 ## The middle of the round picture on the card.
 const _HUB := Vector2(50.0, _CARD.y * 0.5 - 1.0)
@@ -32,6 +36,12 @@ const _ARRIVED := 10.0
 # shorter than the distance that counts as arriving at a door.
 const _BESIDE := 4.0
 const _MISS := Vector3(INF, INF, INF)
+
+## Where the bosses without a building on a street are, by their names in the Cog Gallery.
+const _BOSS_ZONES: Dictionary = {
+	"foreman": 11200, "supervisor": 12000, "clerk": 13000, "president": 10000, "warden": 14000,
+	"vp": 11000, "cfo": 12000, "cj": 13000, "ceo": 10000, "crd": 14000,
+}
 
 var _tasks: ToonTasks
 var _panel: Control
@@ -51,12 +61,23 @@ var _have := false
 var _at_npc := false
 var _tunnel_scene: Node
 var _tunnels: Array[Node3D] = []
+## Where each tunnel really opens, by the id of its node.
+var _mouths: Dictionary = {}
 var _npc_scene: Node
 var _npc_id := -1
 var _npc: Node3D
+## How often in a row they were not here, and when to look for them again.
+var _npc_misses := 0
+var _npc_again := 0
 var _hq_scene: Node
 var _hq: Node3D
 var _scale := -1.0
+var _hq_doors: Array[Node3D] = []
+## The door of the boss a Bounty is about, and the scene and boss it was looked up for.
+var _den := _MISS
+var _den_for: Array = []
+## The way to a place several tunnels off, kept as [here, there, the next place].
+var _way: Array[int] = [0, 0, 0]
 
 
 func setup(tasks: ToonTasks) -> void:
@@ -123,26 +144,24 @@ func _refresh() -> void:
 		_panel.visible = false
 		_have = false
 		return
-	_facts = _task_facts()
+	var card := _tasks.tracked_card()
+	_facts = _task_facts(card)
 	_panel.visible = not _facts.is_empty()
 	_have = false
 	if _facts.is_empty():
 		return
-	var following := _tasks.tracked_card()
-	var key := [following.get("id", 0), following.get("ready", false), following.get("more", {})]
+	var key := [card.get("id", 0), card.get("ready", false), card.get("more", {})]
 	if key != _reel_key:
 		_reel_key = key
-		_reel.show_task(following)
+		_reel.show_task(card)
 		_panel.queue_redraw()
 	var scene := get_tree().current_scene if fight == null else null
 	if scene != null:
 		var here := _TITLES.zone_of(scene.scene_file_path)
-		var card := _tasks.tracked_card()
-		if not card.is_empty():
-			var point := _goal_for(card, scene, here)
-			if not is_inf(point.x):
-				_goal = point
-				_have = true
+		var point := _goal_for(card, scene, here)
+		if not is_inf(point.x):
+			_goal = point
+			_have = true
 	var now := _facts.values()
 	if now == _shown:
 		return
@@ -236,6 +255,7 @@ func _draw_card() -> void:
 	var goal := int(_facts["goal"])
 	var place: PackedStringArray = _facts["place"]
 	var coming := int(_facts["coming"])
+	var taken := String(_facts.get("taken", ""))
 	if goal > 0 and not the_ready:
 		var tube := Rect2(104.0, 51.0, 240.0, 14.0)
 		_ART.bar(_panel, tube, float(_facts["done"]) / goal, float(coming) / goal, Color(1.0, 0.62, 0.12))
@@ -243,9 +263,14 @@ func _draw_card() -> void:
 		var under := " - ".join(place)
 		if coming > 0:
 			under = _coming_words(coming)
-		_ART.write(_panel, under, Vector2(middle, 78.0), 16, room, Color(0.85, 0.35, 0.0) if coming > 0 else _ART.INK)
+		elif taken != "":
+			under = taken
+		_ART.write(_panel, under, Vector2(middle, 78.0), 16, room, Color(0.85, 0.35, 0.0) if coming > 0 else _WATCH.RED if taken != "" else _ART.INK)
 	elif coming > 0:
 		_ART.write(_panel, _coming_words(coming), Vector2(middle, 66.0), 20, room, Color(0.85, 0.35, 0.0))
+	elif taken != "" and not place.is_empty():
+		_ART.write(_panel, place[0], Vector2(middle, 58.0), 18, room, _ART.INK)
+		_ART.write(_panel, taken, Vector2(middle, 77.0), 16, room, _WATCH.RED)
 	elif place.size() == 1:
 		_ART.write(_panel, place[0], Vector2(middle, 66.0), 20, room, _ART.INK)
 	else:
@@ -279,14 +304,16 @@ func _goal_for(card: Dictionary, scene: Node, here: int) -> Vector3:
 			return spot
 	var kind := String(card.get("kind", ""))
 	var the_ready := bool(card.get("ready", false))
-	if the_ready and card.has("special"):
-		return _MISS
+	if kind == "bounty":
+		return _bounty_point(card, scene, here)
 	if the_ready or kind == "visit" or kind == "deliver" or kind == "track":
 		return _turn_in_point(card, scene, here)
 	if kind == "trolley":
 		var car := scene.find_child("trolley_car", true, false) as Node3D
 		return car.global_position if car != null else _MISS
 	if kind in ["friend", "phone"] or _PLAYS.has(kind):
+		return _MISS
+	if (card.get("zones", []) as Array).has(here):
 		return _MISS
 	var need_zone := int(card.get("zone", 0))
 	var need_hood := int(card.get("hood", 0))
@@ -298,6 +325,68 @@ func _goal_for(card: Dictionary, scene: Node, here: int) -> Vector3:
 	if dest == 0:
 		return _nearest_street(scene, here)
 	return _tunnel_toward(scene, here, dest)
+
+
+## A Bounty leads to its boss. One that was won leads to the nearer one of the Bounty Board
+## and Toon HQ.
+func _bounty_point(card: Dictionary, scene: Node, here: int) -> Vector3:
+	if bool(card["ready"]):
+		var office := _turn_in_point(card, scene, here)
+		var board := scene.get_node_or_null("BountyBoard") as Node3D
+		if board == null:
+			return office
+		var player := _player_flat(scene)
+		if office.is_finite() and _flat_gap(office, player) < _flat_gap(board.global_position, player):
+			return office
+		_at_npc = false
+		return board.global_position
+	var visit := scene.get_node_or_null("CogBuilding")
+	if visit != null and bool(visit.call("inside")):
+		return _MISS
+	var boss := String(card["boss"])
+	var home: Dictionary = _BOSSES.of(_BOSSES.place_of(boss))
+	var zone := int(home.get("zone", _BOSS_ZONES.get(boss, 0)))
+	if zone == 0 or here == 0:
+		return _MISS
+	if String(home.get("slug", "")) == _BOSSES.HALL and _PLACES.is_toon_hall(scene.scene_file_path):
+		_at_npc = true
+		return (scene as Node3D).to_global(_HATCH.FOOT)
+	if here != zone:
+		return _tunnel_toward(scene, here, _next_place(here, zone))
+	if home.is_empty():
+		return _MISS
+	var key := [scene.get_instance_id(), boss]
+	if key != _den_for and String(home.get("slug", "")) == _BOSSES.HALL:
+		var hall := _HALL.find_building(scene)
+		if hall == null:
+			return _MISS
+		_den_for = key
+		_den = _HALL.outside_drop(hall, _HALL.find_exterior_door(hall))["point"]
+	elif key != _den_for:
+		var shop := _DOOR.find_for_zone(int(home["shop"]))
+		if shop == null or not shop.is_inside_tree():
+			return _MISS
+		_den_for = key
+		_den = _DOOR.outside_drop(shop, _DOOR.find_exterior_door(shop))["point"]
+	return _den
+
+
+## The next street or playground on the shortest way there.
+func _next_place(here: int, there: int) -> int:
+	here = _LINKS.branch_of(here)
+	if _way[0] == here and _way[1] == there:
+		return _way[2]
+	# From the far end back, so each place that is found knows which way to go.
+	var toward: Dictionary[int, int] = {there: there}
+	var queue: Array[int] = [there]
+	while not queue.is_empty() and not toward.has(here):
+		var place: int = queue.pop_front()
+		for near: int in _LINKS._EXITS.get(place, []):
+			if not toward.has(near):
+				toward[near] = place
+				queue.append(near)
+	_way = [here, there, toward.get(here, there)]
+	return _way[2]
 
 
 func _turn_in_point(card: Dictionary, scene: Node, here: int) -> Vector3:
@@ -366,6 +455,11 @@ func _npc_at(scene: Node, npc_id: int) -> Node3D:
 	if is_instance_valid(_npc_scene) and _npc_scene == scene and _npc_id == npc_id:
 		if _npc != null and is_instance_valid(_npc):
 			return _npc
+		# Looking through the whole place takes a while, and most of the time they are not in it.
+		if Time.get_ticks_msec() < _npc_again:
+			return null
+	else:
+		_npc_misses = 0
 	_npc_scene = scene
 	_npc_id = npc_id
 	_npc = null
@@ -373,7 +467,10 @@ func _npc_at(scene: Node, npc_id: int) -> Node3D:
 		if int(node.get_meta("npc_id", 0)) != npc_id:
 			continue
 		_npc = node as Node3D
+		_npc_misses = 0
 		return _npc
+	_npc_misses += 1
+	_npc_again = Time.get_ticks_msec() + mini(_npc_misses * 250, 3000)
 	return null
 
 
@@ -402,10 +499,12 @@ func _hq_door_point(scene: Node) -> Vector3:
 	var player := _player_flat(scene)
 	var best := _MISS
 	var best_gap := INF
-	for index in 2:
-		var door := _HQ.find_exterior_door(building, index)
-		if door == null:
-			continue
+	if _hq_doors.is_empty():
+		for index in 2:
+			var found := _HQ.find_exterior_door(building, index)
+			if found != null:
+				_hq_doors.append(found)
+	for door: Node3D in _hq_doors:
 		var gap := _flat_gap(door.global_position, player)
 		if gap < best_gap:
 			best = door.global_position
@@ -419,6 +518,7 @@ func _hq_at(scene: Node) -> Node3D:
 			return _hq
 		return null
 	_hq_scene = scene
+	_hq_doors.clear()
 	_hq = _HQ.find_building(scene)
 	return _hq
 
@@ -439,7 +539,7 @@ func _tunnel_toward(scene: Node, here: int, dest: int) -> Vector3:
 		var zone := _tunnel_zone(String(link.name))
 		if zone == 0:
 			continue
-		var gap := _flat_gap(link.global_position, player)
+		var gap := _flat_gap(_mouth(link), player)
 		if _LINKS.branch_of(zone) == dest_branch and gap < exact_gap:
 			exact = link
 			exact_gap = gap
@@ -455,7 +555,7 @@ func _tunnel_toward(scene: Node, here: int, dest: int) -> Vector3:
 		if step != 0 and step != dest_branch:
 			return _tunnel_toward(scene, here, step)
 		return _MISS
-	return chosen.global_position
+	return _mouth(chosen)
 
 
 ## Cashbot and Lawbot keep the model's shaft name. Sellbot and Bossbot are
@@ -485,13 +585,13 @@ func _nearest_street(scene: Node, here: int) -> Vector3:
 			continue
 		if hood != 0 and _LINKS.hood_of(zone) != hood:
 			continue
-		var gap := _flat_gap(link.global_position, player)
+		var gap := _flat_gap(_mouth(link), player)
 		if gap < best_gap:
 			best = link
 			best_gap = gap
 	if best == null:
 		return _MISS
-	return best.global_position
+	return _mouth(best)
 
 
 func _tunnels_of(scene: Node) -> Array[Node3D]:
@@ -499,6 +599,7 @@ func _tunnels_of(scene: Node) -> Array[Node3D]:
 		return _tunnels
 	_tunnel_scene = scene
 	_tunnels.clear()
+	_mouths.clear()
 	_gather_tunnels(scene)
 	return _tunnels
 
@@ -509,6 +610,15 @@ func _gather_tunnels(node: Node) -> void:
 		_tunnels.append(node as Node3D)
 	for child in node.get_children():
 		_gather_tunnels(child)
+
+
+## A tunnel's own node can sit far from the tunnel, so the arrow aims at the mouth inside it.
+func _mouth(link: Node3D) -> Vector3:
+	var id := link.get_instance_id()
+	if not _mouths.has(id):
+		var origin := _LINKS.origin_under(link)
+		_mouths[id] = origin.global_position if origin != null else link.global_position
+	return _mouths[id]
 
 
 func _tunnel_zone(node_name: String) -> int:
@@ -530,8 +640,7 @@ func _flat_gap(point: Vector3, player: Vector2) -> float:
 	return Vector2(point.x, point.z).distance_squared_to(player)
 
 
-func _task_facts() -> Dictionary:
-	var card := _tasks.tracked_card()
+func _task_facts(card: Dictionary) -> Dictionary:
 	var caption := String(card.get("caption", ""))
 	if caption.is_empty():
 		return {}
@@ -541,9 +650,9 @@ func _task_facts() -> Dictionary:
 	var the_ready := bool(card.get("ready", false))
 	var goal := int(card.get("goal", 1))
 	var counts := goal > 1 or bool(card.get("show_count", false))
-	if the_ready and card.has("special"):
-		parts.append("Collect it in your Shticker Book!")
-	elif the_ready:
+	if String(card.get("kind", "")) == "bounty":
+		return _bounty_facts(card)
+	if the_ready:
 		var who := String(card.get("return_name", ""))
 		if who.is_empty():
 			who = "an HQ Officer"
@@ -571,6 +680,7 @@ func _task_facts() -> Dictionary:
 			parts.resize(1)
 		if not area.is_empty():
 			parts.append(", ".join(area))
+	var held: Dictionary = _WATCH.look(card)
 	return {
 		"title": caption,
 		"place": parts,
@@ -580,6 +690,19 @@ func _task_facts() -> Dictionary:
 		"done": int(card.get("progress", 0)),
 		"goal": goal if counts else 0,
 		"ready": the_ready,
+		"taken": _WATCH.brief(held) if not held.is_empty() else "",
+	}
+
+
+func _bounty_facts(card: Dictionary) -> Dictionary:
+	var the_ready := bool(card["ready"])
+	var place: PackedStringArray = [String(card["where"])]
+	if the_ready:
+		place = ["Return to a Bounty Board", "or an HQ Officer"]
+	elif String(card["rule_words"]) != "":
+		place.append(String(card["rule_words"]))
+	return {
+		"title": card["caption"], "place": place, "coming": 0, "picture": _ICONS.of(card), "done": 0, "goal": 0, "ready": the_ready,
 	}
 
 

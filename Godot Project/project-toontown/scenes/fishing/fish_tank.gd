@@ -82,6 +82,11 @@ static func value() -> int:
 	return total
 
 
+## What selling the bucket pays today, with a holiday's extra beans and a boost counted in.
+static func worth() -> int:
+	return preload("res://scenes/toons/jellybeans.gd").boosted(value() * int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("fish")))
+
+
 static func collected() -> int:
 	_ensure()
 	var slot := _slot()
@@ -153,7 +158,7 @@ static func sell() -> Dictionary:
 	var won := trophies() - before
 	if beans > 0:
 		beans *= int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("fish"))
-		preload("res://scenes/toons/jellybeans.gd").add_beans(beans)
+		beans = preload("res://scenes/toons/jellybeans.gd").earn(beans)
 	return {"beans": beans, "trophies": maxi(won, 0), "collected": collected(), "total": TOTAL}
 
 

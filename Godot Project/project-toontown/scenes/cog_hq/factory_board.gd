@@ -10,6 +10,7 @@ const _CATALOG := "res://assets/cogs/catalog.json"
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SELLBOTS: PackedStringArray = ["cc", "tm", "nd", "gh", "ms", "tf", "m", "mh"]
 const _MAKER := preload("res://scenes/cog_hq/factory_maker.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _HELPERS := preload("res://scenes/cog_hq/factory_helpers.gd")
 const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 const _BOARD := 15.0
@@ -724,7 +725,7 @@ func _roll_factory(trip: int, toons: int, layout: int) -> Array:
 		var spec: Dictionary = item
 		var boss := int(spec.get("boss", 0)) == 1
 		# He was always a Skelecog, and his outfit needs a suit to go on.
-		var suit := _suit(by_code, int(spec.get("level", 1)), int(spec.get("skeleton", 0)) == 1 and not boss)
+		var suit := _suit(by_code, int(spec.get("level", 1)), int(spec.get("skeleton", 0)) == 1 and not boss, boss)
 		if suit.is_empty():
 			continue
 		suit["level"] = _SCALE.level(int(suit.get("level", 1)), toons)
@@ -768,12 +769,10 @@ func _made_rows(specs: Array, layout: int, toons: int) -> Array:
 	return _SCALE.fit_rows(_MAKER.toughen(kept, layout), toons)
 
 
-func _suit(by_code: Dictionary, level: int, skeleton: bool) -> Dictionary:
-	var low := maxi(level - 4, 1)
-	var high := mini(level, 8)
-	if high < low:
-		high = low
-	var code := _SELLBOTS[randi_range(low, high) - 1]
+## The one in charge can be any Cog that is able to reach his level.
+func _suit(by_code: Dictionary, level: int, skeleton: bool, boss := false) -> Dictionary:
+	var type: int = _COG_LEVELS.pick_lead(level) if boss else _COG_LEVELS.pick_type(level)
+	var code := _SELLBOTS[type - 1]
 	var row: Variant = by_code.get(code)
 	if not (row is Dictionary):
 		return {}

@@ -13,7 +13,9 @@ const _GROUP_BEANS := 3
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _TASKS := preload("res://scenes/quests/toon_tasks.gd")
 const _RULES := preload("res://scenes/trolley/rules_card.gd")
-const _ZONES: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000, 7000]
+const _ZONES: Array[int] = [2000, 1000, 5000, 4000, 3000, 9000]
+## The original had no trolley in these two, so their games play like another playground's.
+const _LIKE := {19000: 4000, 7000: 9000}
 const _GAMES: Array[Dictionary] = [
 	{"id": 2, "script": "res://scenes/trolley/game_cannon.gd", "music": "res://assets/audio/bgm/MG_cannon_game.ogg", "loop": true, "volume": 0.8},
 	{"id": 5, "script": "res://scenes/trolley/game_ring.gd", "music": "res://assets/audio/bgm/MG_toontag.ogg", "loop": false, "volume": 0.8},
@@ -451,9 +453,14 @@ func _multiplier() -> float:
 
 
 ## MinigameGlobals.getDifficulty: 0 in Toontown Central up to 1 in Donald's Dreamland.
-## The original had no trolley in the Funny Farm, so it plays like Dreamland.
 static func difficulty() -> float:
-	return clampf(_ZONES.find(hood) / 5.0, 0.0, 1.0)
+	return clampf(_ZONES.find(like_hood()) / 5.0, 0.0, 1.0)
+
+
+## The playground whose tables the games use. Acorn Acres plays like Minnie's Melodyland
+## and Funny Farm like Donald's Dreamland.
+static func like_hood() -> int:
+	return int(_LIKE.get(hood, hood))
 
 
 func _rules_open() -> bool:

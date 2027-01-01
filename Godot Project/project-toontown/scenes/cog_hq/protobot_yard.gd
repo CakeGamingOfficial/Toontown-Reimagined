@@ -25,8 +25,7 @@ const _DOORS: Array[Dictionary] = [
 	{"at": Vector3(-95, 134, 0), "out": Vector3(0, -1, 0), "wide": 18.0, "name": "CONCEPT LAB", "high": 20.2, "room": Vector2(23, 4.4)},
 ]
 const _NO_SUIT := "You'll get caught going in there as a Toon! You need to complete your Protobot Disguise first!\n\nYou can win suit parts in the Concept Lab, Blueprint Hall, Prototype Works and the Test Chamber."
-const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
-const _PROTOBOT := 4
+const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
 const _BOSS_HIGH := 15.5
 const _HALL_DOORS: Array[int] = [1, 2, 3, 4]
 ## Which building each of those is, the way facility_trips.gd counts them.
@@ -121,7 +120,7 @@ func _physics_process(_delta: float) -> void:
 		_told = -1
 	elif _leaving or _told == near or _HALL_DOORS.has(near):
 		return
-	elif _DISGUISE.suit_complete(_PROTOBOT):
+	elif _WORN_SUIT.kept_out(_LOBBY) == "":
 		_go_through("BossDoor", _BOSS_HIGH, "lobby in")
 	else:
 		_tell(near, _NO_SUIT)

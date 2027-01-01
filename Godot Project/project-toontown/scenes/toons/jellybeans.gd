@@ -7,6 +7,7 @@ extends RefCounted
 ## the jellybean vault, once Banker Bob has opened one. take_beans is the
 ## purchase path (takeMoney) and spends the vault after the bank.
 
+const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
 const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const START_POUCH := 250
 const POUCH_MAX := 1000
@@ -155,6 +156,24 @@ static func add_beans(amount: int) -> void:
 			var vault_room := maxi(_vault_capacity(_vault_tier[slot]) - _vault[slot], 0)
 			_vault[slot] += mini(overflow, vault_room)
 	_write()
+
+
+## Whether one more jellybean would fit anywhere.
+static func has_room() -> bool:
+	return pouch() < pouch_limit() or bank() < BANK_MAX or vault() < vault_limit()
+
+
+## What this Toon's boost makes of jellybeans they are about to earn. Nothing is paid here.
+static func boosted(amount: int) -> int:
+	return roundi(amount * _BOOSTS.beans()) if amount > 0 else amount
+
+
+## Pays jellybeans a Toon earned, with their boost, and tells how many of them fit. A refund
+## goes through add_beans instead.
+static func earn(amount: int) -> int:
+	var had := pouch() + bank() + vault()
+	add_beans(boosted(amount))
+	return pouch() + bank() + vault() - had
 
 
 static func take_beans(amount: int, use_bank: bool = true) -> bool:

@@ -16,9 +16,8 @@ const _COURT := "res://scenes/cog_hq/lawbot_courtyard.tscn"
 const _DA := "res://scenes/cog_hq/lawbot_da_lobby.tscn"
 const _CJ := "res://scenes/cog_hq/lawbot_lobby.tscn"
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
-const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
+const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
 const _THROUGH := 4.0
-const _LAWBOT := 1
 const _LOCKED := "You'll get caught going in there as a Toon! You need to complete your Lawbot Disguise first!\n\nBuild your Lawbot Disguise by doing the ToonTasks after Donald's Dreamland."
 const _OPEN_SFX := "res://assets/cog_hq/audio/CHQ_door_open.ogg"
 const _CLOSE_SFX := "res://assets/cog_hq/audio/CHQ_door_close.ogg"
@@ -131,7 +130,7 @@ func _physics_process(_delta: float) -> void:
 			BoardingParty.warn_leave()
 			_told = true
 		return
-	if _dests[pick] == _CJ and not _DISGUISE.suit_complete(_LAWBOT):
+	if _WORN_SUIT.kept_out(_dests[pick]) != "":
 		if not _told and toon.has_method("show_popup"):
 			toon.call("show_popup", _LOCKED)
 			_told = true
@@ -451,9 +450,27 @@ static func _room_dir(origin: Node3D) -> Vector3:
 	var side := _slab_side(host, origin.global_position, forward)
 	if side.y < 1.0:
 		return forward
-	if side.x / side.y > 0.25:
-		return -forward
-	return forward
+	var picked := -forward if side.x / side.y > 0.25 else forward
+	# The Chief Justice lobby's leaves hang on the room side, which fools the test above and
+	# left you behind the wall with nothing to stand on.
+	if not _has_floor(origin, picked) and _has_floor(origin, -picked):
+		return -picked
+	return picked
+
+
+## Whether there is ground 8 and 12 feet out from the door. The yard's steps go down from
+## theirs, so it may be well below.
+static func _has_floor(origin: Node3D, dir: Vector3) -> bool:
+	if not origin.is_inside_tree():
+		return true
+	var space := origin.get_world_3d().direct_space_state
+	if space == null:
+		return true
+	for feet: float in [8.0, 12.0]:
+		var top := origin.global_position + dir * feet + Vector3.UP * 4.0
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 40.0)).is_empty():
+			return false
+	return true
 
 
 static func _slab_side(node: Node, spot: Vector3, forward: Vector3) -> Vector2:

@@ -233,6 +233,7 @@ func _setup_door(root: Node3D, ent_id: int) -> void:
 	_solid(door.right)
 	_solid(door.top)
 	_solid(door.bottom)
+	_add_posts(root)
 	for index in 3:
 		var roman: String = _ROMAN[index]
 		var lock := Lock.new()
@@ -642,6 +643,22 @@ func _stop(tweens: Array) -> void:
 		if tween != null and tween.is_valid():
 			tween.kill()
 	tweens.clear()
+
+
+## The shut leaves stop just short of the frame. A toon could slide past either side of
+## them, into a room that is not switched on yet, and fall.
+func _add_posts(root: Node3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "DoorPosts"
+	body.collision_mask = 0
+	for side: float in [-1.0, 1.0]:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.4, 1.6, 14.0)
+		shape.shape = box
+		shape.position = Vector3(7.75 * side, 0.0, 7.0)
+		body.add_child(shape)
+	root.add_child(body)
 
 
 func _solid(node: Node) -> void:

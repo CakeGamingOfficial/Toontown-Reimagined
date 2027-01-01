@@ -39,8 +39,7 @@ func work(called: String, job: int, heading: float) -> void:
 	_actor.name = called
 	_actor.set_meta("called", called)
 	_actor.ready.connect(func() -> void:
-		_actor.show_style(style)
-		_actor.wear_accessories(look[10] as Dictionary), CONNECT_ONE_SHOT)
+		_NPC_LOOKS.show(_actor, style, "guild.quill" if job == FOUNDER else "guild.patty", look[10] as Dictionary), CONNECT_ONE_SHOT)
 	add_child(_actor)
 	_turn(heading)
 	_shape()

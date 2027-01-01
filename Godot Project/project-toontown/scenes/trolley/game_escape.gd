@@ -385,7 +385,7 @@ func _show_progress() -> void:
 
 
 func _hood_key() -> String:
-	var key := str(int(_RIDE.hood))
+	var key := str(_RIDE.like_hood())
 	var durations: Dictionary = _course.get("duration", {})
 	if durations.has(key):
 		return key

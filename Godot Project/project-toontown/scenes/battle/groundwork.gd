@@ -15,6 +15,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const OUT := 0
 const DUG := 1
 const MUD := 2
@@ -102,8 +103,8 @@ static func ball_swings(cog: Dictionary) -> bool:
 	return bool(cog.get("ball", false)) and (bool(cog.get("washed", false)) or int(cog.get("dug", OUT)) == DUG)
 
 
-static func ball_damage(toons: int) -> int:
-	return BALL_DAMAGE + clampi(toons, 1, 4)
+static func ball_damage(cog: Dictionary, toons: int) -> int:
+	return _SCALE.hit(cog, BALL_DAMAGE + clampi(toons, 1, 4))
 
 
 static func ball_self(cog: Dictionary) -> int:

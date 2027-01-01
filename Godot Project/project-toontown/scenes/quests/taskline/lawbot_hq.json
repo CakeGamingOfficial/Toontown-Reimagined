@@ -562,8 +562,8 @@
 							"n": 8218,
 							"sort": "finish",
 							"lines": [
-								"The D Office is where they keep the contracts. I've been putting this one off. I've been putting it off since spring.",
-								"Finish it, and get those contracts. Bring friends. Bring a coat."
+								"The D Office is where they keep the contracts. I've been putting it off since spring. If it's too much, the B and C Offices have copies.",
+								"Finish any of the three, and get those contracts. Bring friends. Bring a coat."
 							],
 							"after": [
 								"You're alive! I mean, of course you are. I never doubted it. I've unpacked the tissues.",
@@ -574,18 +574,22 @@
 							"parts": [
 								{
 									"kind": "office",
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								}
 							],
-							"speech": "I need to finish the D Office.",
-							"caption": "Finish the D Office"
+							"speech": "I need to finish the B, C or D Office.",
+							"caption": "Finish the B, C or D Office"
 						},
 						{
 							"n": 8219,
 							"sort": "item",
 							"lines": [
-								"Somebody has been signing things in the D Office. The pens are all worn out.",
-								"Get 5 signed contracts from Cogs in there, then finish it. Bring friends if you can."
+								"Somebody has been signing things in the B, C and D Offices. The pens are all worn out.",
+								"Get 5 signed contracts from Cogs in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Did you read the small print? There's smaller print under it.",
@@ -599,22 +603,30 @@
 									"goal": 5,
 									"item": "Signed Contract",
 									"chance": 75,
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								},
 								{
 									"kind": "office",
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to get 5 signed contracts from Cogs in the D Office, then finish it."
+							"speech": "I need to get 5 signed contracts from Cogs in the B, C or D Office, then finish one."
 						},
 						{
 							"n": 8220,
 							"sort": "tough",
 							"lines": [
-								"The biggest Lawbots of all stand around the safe in the D Office. They take turns to look serious.",
-								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
+								"The biggest Lawbots stand around the safes in the B, C and D Offices. They take turns to look serious.",
+								"Defeat 6 of the tough ones in any of the three, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"They left the safe open! The biggest one was leaning on it.",
@@ -627,27 +639,35 @@
 									"kind": "cog",
 									"goal": 6,
 									"tough": [
+										8,
 										9,
 										10,
-										11,
-										12
+										11
 									],
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								},
 								{
 									"kind": "office",
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to defeat 6 tough Cogs in the D Office, then finish it."
+							"speech": "I need to defeat 6 tough Cogs in the B, C or D Office, then finish one."
 						},
 						{
 							"n": 8221,
 							"sort": "find",
 							"lines": [
 								"They couldn't lock the best punchlines up, because somebody kept giggling. So they froze them instead.",
-								"Find 3 frozen punchlines in the D Office, then finish it. Bring friends if you can."
+								"Find 3 frozen punchlines in the B, C or D Office, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Put them by the heater. No, not that close! They'll all go off at once.",
@@ -661,22 +681,30 @@
 									"goal": 3,
 									"item": "Frozen Punchline",
 									"look": "ice",
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								},
 								{
 									"kind": "office",
-									"zone": 13600
+									"zones": [
+										13400,
+										13500,
+										13600
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to find 3 frozen punchlines in the D Office, then finish it."
+							"speech": "I need to find 3 frozen punchlines in the B, C or D Office, then finish one."
 						},
 						{
 							"n": 8222,
 							"sort": "upright",
 							"lines": [
-								"The D Office has a room for sad Toons. It has forty chairs. I don't want you in any of them.",
-								"Finish the D Office without going sad. If you do, come back for a new coat. Bring friends if you can."
+								"The B, C and D Offices each have a room for sad Toons, with forty chairs. I don't want you in any of them.",
+								"Finish any of the three without going sad. If you do go sad, come back for a new coat. Bring friends if you can."
 							],
 							"after": [
 								"Forty empty chairs! Oh, that's the nicest thing I've heard all year.",
@@ -687,12 +715,16 @@
 							"parts": [
 								{
 									"kind": "office",
-									"zone": 13600,
+									"zones": [
+										13400,
+										13500,
+										13600
+									],
 									"upright": true
 								}
 							],
-							"speech": "I need to finish the D Office without going sad.",
-							"caption": "Finish the D Office Without Going Sad"
+							"speech": "I need to finish the B, C or D Office without going sad.",
+							"caption": "Finish the B, C or D Office Without Going Sad"
 						}
 					]
 				},

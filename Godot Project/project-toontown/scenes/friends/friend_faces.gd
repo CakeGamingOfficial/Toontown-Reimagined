@@ -3,6 +3,8 @@ extends Node
 ## Takes one small picture of each friend's head for the list, a head at a time, and
 ## keeps it until that Toon changes how they look.
 
+const _GLOVE_KEYS: PackedStringArray = ["glove", "glove_color", "glove_hex", "glove_trim", "glove_trim_hex"]
+
 static var _kept: Dictionary = {}
 
 var _wanted: Array[Dictionary] = []
@@ -15,7 +17,11 @@ var _busy := false
 func face(av: int, style: Dictionary, worn: Dictionary) -> Texture2D:
 	if av <= 0 or style.is_empty():
 		return null
-	var look := hash(JSON.stringify([style, worn]))
+	# Only the head shows, so other gloves are not a reason to take it again.
+	var seen := style.duplicate()
+	for part: String in _GLOVE_KEYS:
+		seen.erase(part)
+	var look := hash(JSON.stringify([seen, worn]))
 	var had: Dictionary = _kept.get(av, {})
 	if int(had.get("look", 0)) != look and not _wanted.any(func(ask: Dictionary) -> bool: return int(ask["av"]) == av):
 		_wanted.append({"av": av, "look": look, "style": style, "worn": worn})

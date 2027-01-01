@@ -70,4 +70,4 @@ static func _file_of(who: String) -> String:
 		return ""
 	if about.has("model"):
 		return "res://assets/cogs/bosses/%s.glb" % String(about["model"])
-	return "res://assets/cogs/heads/%s.glb" % String((about["codes"] as Array)[0])
+	return "res://assets/cogs/heads/%s.glb" % preload("res://scenes/cogs/cog_outfits.gd").face(String(about.get("outfit", "")), String((about["codes"] as Array)[0]))

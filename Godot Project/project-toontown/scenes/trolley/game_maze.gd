@@ -418,7 +418,7 @@ func _draw_bar() -> void:
 
 func _place_cogs() -> void:
 	# Four Flunkies for each toon.
-	var hood := int(_RIDE.hood)
+	var hood: int = _RIDE.like_hood()
 	var slow: Array = _SLOW.get(hood, _SLOW[2000])
 	var fast: Array = _FAST.get(hood, _FAST[2000])
 	var periods: Array = slow[_players - 1] + fast[_players - 1]
@@ -512,7 +512,7 @@ func _choose_dir(cog: Dictionary, here: Vector2i, blocked: Array[Vector2i]) -> i
 	if dice.randi() % 4 == 0 and _open_ahead(direction, here, blocked):
 		return direction
 	# In the harder playgrounds it can also turn back for no reason.
-	if _TURN_AROUND_HOODS.has(int(_RIDE.hood)) and dice.randi() % 30 == 0 and _open_ahead(opposite, here, blocked):
+	if _TURN_AROUND_HOODS.has(_RIDE.like_hood()) and dice.randi() % 30 == 0 and _open_ahead(opposite, here, blocked):
 		return opposite
 	var options: Array[int] = [0, 1, 2, 3]
 	options.erase(opposite)

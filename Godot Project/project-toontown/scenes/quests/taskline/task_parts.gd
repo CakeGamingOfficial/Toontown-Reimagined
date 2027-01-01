@@ -18,6 +18,8 @@ extends RefCounted
 ##   carry   when a Toon was handed something hot
 ##   lost    what went wrong with something hot or fragile, until there is a new one
 
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const ALL := "all"
 const STEPS := "steps"
 const EITHER := "either"
@@ -30,7 +32,7 @@ const SORTS: Array[String] = ["v3", "laser", "waiter"]
 ## Kinds that only need the event to have the same name and the right place.
 const _PLAIN: Array[String] = [
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
-	"office", "course", "field", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart", "boat",
+	"office", "course", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart", "boat",
 	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
 ]
 ## Things to do away from the Cogs. Any ToonTask can count these, not only the taskline.
@@ -354,7 +356,7 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 	# A walk home starts on a street and ends in the playground next to it.
 	if kind == "escort":
 		return 1 if what == "escort" and hood_of(int(part.get("zone", 0))) == int(event.get("place", 0)) else 0
-	if not place_ok(int(part.get("zone", 0)), int(event.get("place", 0))):
+	if not counts_in(part, int(event.get("place", 0))):
 		return 0
 	if int(event.get("party", 1)) < int(part.get("party", 1)):
 		return 0
@@ -391,6 +393,8 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 			if not building_ok(part, String(event.get("dept", ""))):
 				return 0
 			return 1 if int(event.get("floors", 1)) >= int(part.get("floors", 1)) else 0
+		"field":
+			return 1 if field_ok(part, event) else 0
 		"boss":
 			return 1 if String(event.get("boss", "")) == String(part.get("boss", "-")) else 0
 		"exp":
@@ -415,31 +419,80 @@ static func steps(part: Dictionary, event: Dictionary) -> int:
 	return 0
 
 
-## Whether a Cog building has a department this part wants. A shared one has several.
-## mixed is the fewest departments that may share it, so 2 is any multi-department
-## building. together is for one that has every department in dept, not just one of them.
+## Whether a Cog building has a department this part wants. A shared one has several, and
+## any of them will do. A part with mixed goes by the number of departments alone, so it
+## counts every combination and never looks at dept.
 static func building_ok(part: Dictionary, depts: String) -> bool:
-	if depts.length() < int(part.get("mixed", 0)):
-		return false
+	var fewest := least_depts(part)
+	return depts.length() >= fewest if fewest > 1 else _has_dept(part, depts)
+
+
+## Whether a beaten Field Office is from the right department and has enough stars.
+static func field_ok(part: Dictionary, office: Dictionary) -> bool:
+	return _has_dept(part, String(office.get("dept", ""))) and int(office.get("stars", 0)) >= least_stars(part)
+
+
+static func _has_dept(part: Dictionary, depts: String) -> bool:
 	var wanted := String(part.get("dept", ""))
-	if bool(part.get("together", false)):
-		for letter in wanted:
-			if not depts.contains(letter):
-				return false
-		return true
 	for letter in wanted:
 		if depts.contains(letter):
 			return true
 	return wanted == ""
 
 
+## The fewest departments a building may have, or 0 when it doesn't matter.
+static func least_depts(part: Dictionary) -> int:
+	return clampi(int(part.get("mixed", 0)), 0, _RULES.MAX_DEPTS)
+
+
+## The fewest stars a Field Office may have, or 0 when it doesn't matter.
+static func least_stars(part: Dictionary) -> int:
+	return clampi(int(part.get("stars", 0)), 0, _RULES.MAX_STARS)
+
+
+## A task without parts about a building or a Field Office, written as the part it would be.
+static func simple_part(info: Dictionary) -> Dictionary:
+	var kind := String(info.get("kind", ""))
+	if info.has("parts") or not kind in ["building", "field"]:
+		return {}
+	var zone := int(info.get("zone", 0))
+	var part := {"kind": kind, "goal": int(info.get("goal", 1)), "zone": zone if zone != 0 else int(info.get("hood", 0))}
+	# Buildings call their department a track, and "any" is every one of them.
+	var dept := String(info.get("track", "any") if kind == "building" else info.get("dept", ""))
+	if dept != "" and dept != "any":
+		part["dept"] = dept
+	for key: String in ["floors", "mixed", "stars"]:
+		if int(info.get(key, 0)) > 0:
+			part[key] = int(info[key])
+	return part
+
+
+## How many times the work of an ordinary one it is to find and beat this building or Field
+## Office. More departments and more stars are rarer, longer and tougher.
+static func toughness(part: Dictionary) -> float:
+	if String(part.get("kind", "")) == "field":
+		return 1.0 + 0.25 * float(maxi(least_stars(part) - 1, 0))
+	return 1.0 + 0.5 * float(maxi(least_depts(part) - 1, 0))
+
+
+## Nothing goes higher than these, so "Level 20+" is just "Level 20".
+static func at_the_top(words: String) -> String:
+	for most: Array in [["Level %d", _LEVELS.HIGH_TOP, ""], ["%d", _RULES.MAX_STARS, " Stars"], ["%d", _RULES.MAX_DEPTS, " Departments"]]:
+		var number := String(most[0]) % int(most[1])
+		words = words.replace(number + "+" + String(most[2]), number + String(most[2]))
+	return words
+
+
 ## Whether a Cog is the v3.0, laser Skelecog or waiter a task wants, came with an invasion if
-## it has to, and was beaten in the right sort of building.
+## it has to, and was beaten in the right sort of building. Cogs beaten in a Field Office can
+## need one with enough stars, and all the Cogs in one are from its department.
 static func sort_ok(part: Dictionary, cog: Dictionary) -> bool:
 	if bool(part.get("invasion", false)) and not bool(cog.get("invasion", false)):
 		return false
 	var inside := String(part.get("inside", ""))
 	if inside != "" and not (cog.get("inside", []) as Array).has(inside):
+		return false
+	if inside == "field" and int(cog.get("office_stars", 0)) < least_stars(part):
 		return false
 	match String(part.get("kind", "")):
 		"v3":
@@ -527,6 +580,17 @@ static func _win_ok(part: Dictionary, event: Dictionary) -> bool:
 	if bool(part.get("beside", false)) and not bool(event.get("beside", false)):
 		return false
 	return int(event.get("cogs", 1)) >= int(part.get("cogs", 1)) and int(event.get("depts", 1)) >= int(part.get("depts", 1))
+
+
+## Whether a part counts in this place. One that leaves the choice to the Toon has zones: every
+## Cog facility that will do, from the easiest to the hardest.
+static func counts_in(part: Dictionary, place: int) -> bool:
+	if not part.has("zones"):
+		return place_ok(int(part.get("zone", 0)), place)
+	for zone: int in part["zones"]:
+		if place_ok(zone, place):
+			return true
+	return false
 
 
 ## Quests.LocationBasedQuest.isLocationMatch. Nowhere in particular is stored as 0. A

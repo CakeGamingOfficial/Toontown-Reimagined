@@ -14,6 +14,8 @@ const _DECK := preload("res://scenes/shticker/sos_page.gd")
 const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _TASK_ICONS := preload("res://scenes/quests/task_icons.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
+const _BOUNTIES := preload("res://scenes/quests/bounties.gd")
+const _BOUNTY_TINTS: Dictionary = preload("res://scenes/quests/bounty_slot_card.gd")._BOUNTY_TINTS
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
 const _PORTRAIT := preload("res://scenes/pets/doodle_portrait.gd")
 const _TRICKS := preload("res://scenes/pets/doodle_trainer.gd")
@@ -176,8 +178,9 @@ func _draw_track(track: int) -> void:
 func _walk_tasks(ink: bool) -> float:
 	var mine: Array[Dictionary] = []
 	var special: Array[Dictionary] = []
+	var bounties: Array[Dictionary] = []
 	for task: Dictionary in _card["tasks"]:
-		(mine if task["slot"] == "" else special).append(task)
+		(bounties if _BOUNTIES.NAMES.has(task["slot"]) else (mine if task["slot"] == "" else special)).append(task)
 	var y := 0.0
 	var training: Vector2i = _card["training"]
 	if training.x >= 0 and training.y < 16:
@@ -199,6 +202,10 @@ func _walk_tasks(ink: bool) -> float:
 		if ink:
 			_heading("Special Tasks", y + 12.0)
 		y = _grid_tasks(special, y + 26.0, ink)
+	if not bounties.is_empty():
+		if ink:
+			_heading("Bounties", y + 12.0)
+		y = _grid_tasks(bounties, y + 26.0, ink)
 	return y
 
 
@@ -212,7 +219,7 @@ func _grid_tasks(tasks: Array[Dictionary], y: float, ink: bool) -> float:
 func _draw_task(task: Dictionary, at: Vector2) -> void:
 	var slot: String = task["slot"]
 	var the_ready: bool = task["ready"]
-	var tint: Color = _SPECIAL_TINTS.get(slot, Color(0.98, 0.72, 0.2))
+	var tint: Color = _SPECIAL_TINTS.get(slot, _BOUNTY_TINTS.get(slot, Color(0.98, 0.72, 0.2)))
 	if the_ready:
 		tint = _GREEN
 	ART.card(self, _area(at.x + 1.0, at.y + 1.0, _TASK.x - 2.0, _TASK.y - 3.0), 12.0 * k, tint, 3.0 * k)
@@ -223,7 +230,7 @@ func _draw_task(task: Dictionary, at: Vector2) -> void:
 	var x := at.x + 58.0
 	var room := _TASK.x - 68.0
 	var place: String = task["place"]
-	if slot != "":
+	if _SPECIAL.NAMES.has(slot):
 		place = String(_SPECIAL.NAMES[slot])
 	_write(task["words"], Vector2(x, at.y + 17.0), 14.0, room, _LOOK.INK, 0.0)
 	_write(place, Vector2(x, at.y + 33.0), 12.0, room, Color(_LOOK.INK, 0.75), 0.0)

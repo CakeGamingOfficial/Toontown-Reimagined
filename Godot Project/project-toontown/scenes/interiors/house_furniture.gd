@@ -8,6 +8,7 @@ extends RefCounted
 
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _LAYOUT := preload("res://scenes/interiors/house_layout.gd")
+const _SPROCKETS := preload("res://scenes/catalog/sprocket_items.gd")
 const _FILE := "res://assets/estate/furniture/house_catalog.json"
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _ROOMS := preload("res://scenes/interiors/house_rooms.gd")
@@ -174,6 +175,11 @@ static func _lift_house_pieces(host: Node) -> Array:
 	return rows
 
 
+## What a piece from a Sprocket Shop is called. The Catalog has the names of the others.
+static func shop_name(id: String) -> String:
+	return String((_SPROCKETS.furniture().get(id, {}) as Dictionary).get("name", ""))
+
+
 static func is_starter(id: String) -> bool:
 	return id.begins_with(_STARTER)
 
@@ -191,6 +197,8 @@ static func make_solid(model: Node3D) -> void:
 	var box := AABB()
 	var found := false
 	for node in model.find_children("*", "MeshInstance3D", true, false):
+		if is_loose(node):
+			continue
 		var mesh := node as MeshInstance3D
 		var part: AABB = (inverse * mesh.global_transform) * mesh.get_aabb()
 		box = box.merge(part) if found else part
@@ -210,6 +218,12 @@ static func make_solid(model: Node3D) -> void:
 	body.global_transform = Transform3D(model.global_transform.basis.orthonormalized(), model.global_transform * box.get_center())
 
 
+## A part that moves by itself, such as the blades of a fan. It does not count for the size of its
+## piece, or that would change all the time.
+static func is_loose(part: Node) -> bool:
+	return part.has_meta("loose")
+
+
 static func refresh_billboards(host: Node) -> void:
 	if host != null and host.has_method("_ready_billboards"):
 		host.call("_ready_billboards")
@@ -225,7 +239,7 @@ static func settle() -> void:
 			_CLOSET.drop_catalog(token)
 
 
-## What the owner of this house has bought from Clarabelle.
+## What the owner of this house has bought from Clarabelle and the Sprocket Shops.
 static func bought() -> PackedStringArray:
 	return _CLOSET.catalog_tokens() if _VISIT.own_room() else _VISIT.tokens()
 
@@ -357,6 +371,8 @@ static func make(id: String) -> Node3D:
 	var card: Dictionary = _book.get("furniture", {}).get(id, {})
 	if card.is_empty():
 		return null
+	if card.has("parts"):
+		return _SPROCKETS.make(id)
 	var model := _spawn(String(card.get("model", "")))
 	if model == null:
 		return null
@@ -589,8 +605,8 @@ static func _load() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	if not FileAccess.file_exists(_FILE):
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FILE)) if FileAccess.file_exists(_FILE) else null
 	if parsed is Dictionary:
 		_book = parsed
+	var cards := _book.get_or_add("furniture", {}) as Dictionary
+	cards.merge(_SPROCKETS.furniture())

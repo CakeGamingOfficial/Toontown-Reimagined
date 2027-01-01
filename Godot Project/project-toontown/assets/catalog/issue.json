@@ -226,20 +226,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -613,20 +613,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -1001,20 +1001,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -1381,20 +1381,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -1747,20 +1747,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -2142,20 +2142,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -2494,20 +2494,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -2867,20 +2867,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -3220,20 +3220,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -3600,20 +3600,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -3959,20 +3959,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -4319,20 +4319,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -4671,20 +4671,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -5037,20 +5037,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -5390,20 +5390,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -5791,20 +5791,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -6136,20 +6136,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -6510,20 +6510,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -6862,20 +6862,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -7242,20 +7242,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -7595,20 +7595,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -7940,20 +7940,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -8285,20 +8285,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -8645,20 +8645,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -8990,20 +8990,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -9356,20 +9356,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -9716,20 +9716,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -10068,20 +10068,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -10448,20 +10448,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -10801,20 +10801,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -11146,20 +11146,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -11484,20 +11484,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -11865,20 +11865,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -12217,20 +12217,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -12576,20 +12576,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -12950,20 +12950,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -13302,20 +13302,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -13647,20 +13647,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -14007,20 +14007,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -14366,20 +14366,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -14732,20 +14732,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -15092,20 +15092,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -15444,20 +15444,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -15803,20 +15803,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -16184,20 +16184,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -16536,20 +16536,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -16895,20 +16895,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -17248,20 +17248,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -17600,20 +17600,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -17952,20 +17952,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -18319,20 +18319,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -18671,20 +18671,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -19163,20 +19163,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -19712,20 +19712,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -20015,20 +20015,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -20304,20 +20304,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -20846,20 +20846,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -21163,20 +21163,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -21473,20 +21473,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -21805,20 +21805,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -22122,20 +22122,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -22439,20 +22439,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -22757,20 +22757,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -23074,20 +23074,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -23384,20 +23384,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -23730,20 +23730,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -24040,20 +24040,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -24350,20 +24350,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -24668,20 +24668,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 517,
-    "name": "mow17",
+    "kind": "gloves",
+    "id": 67,
+    "name": "Dino",
+    "design": "dino",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 518,
-    "name": "mow18",
+    "kind": "gloves",
+    "id": 68,
+    "name": "Froggy",
+    "design": "froggy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -24985,20 +24985,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 519,
-    "name": "mow19",
+    "kind": "gloves",
+    "id": 69,
+    "name": "Paint Splat",
+    "design": "splat",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 520,
-    "name": "mow20",
+    "kind": "gloves",
+    "id": 70,
+    "name": "Sock Puppet",
+    "design": "sock",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -25316,20 +25316,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 501,
-    "name": "mow1",
+    "kind": "gloves",
+    "id": 51,
+    "name": "Ladybug",
+    "design": "ladybug",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 502,
-    "name": "mow2",
+    "kind": "gloves",
+    "id": 52,
+    "name": "Bumblebee",
+    "design": "bumblebee",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -25634,20 +25634,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 503,
-    "name": "mow3",
+    "kind": "gloves",
+    "id": 53,
+    "name": "Watermelon",
+    "design": "watermelon",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 504,
-    "name": "mow4",
+    "kind": "gloves",
+    "id": 54,
+    "name": "Rainbow",
+    "design": "rainbow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -25944,20 +25944,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 505,
-    "name": "mow5",
+    "kind": "gloves",
+    "id": 55,
+    "name": "Funny Bone",
+    "design": "bones",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 506,
-    "name": "mow6",
+    "kind": "gloves",
+    "id": 56,
+    "name": "Daisy",
+    "design": "daisy",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -26261,20 +26261,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 507,
-    "name": "mow7",
+    "kind": "gloves",
+    "id": 57,
+    "name": "Zany Zebra",
+    "design": "zebra",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 508,
-    "name": "mow8",
+    "kind": "gloves",
+    "id": 58,
+    "name": "Tiger",
+    "design": "tiger",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -26579,20 +26579,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 509,
-    "name": "mow9",
+    "kind": "gloves",
+    "id": 59,
+    "name": "Moo Moo",
+    "design": "cow",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 510,
-    "name": "mow10",
+    "kind": "gloves",
+    "id": 60,
+    "name": "Piano",
+    "design": "piano",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -26889,20 +26889,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 511,
-    "name": "mow11",
+    "kind": "gloves",
+    "id": 61,
+    "name": "Thunderbolt",
+    "design": "thunder",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 512,
-    "name": "mow12",
+    "kind": "gloves",
+    "id": 62,
+    "name": "Hot Stuff",
+    "design": "flames",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -27199,20 +27199,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 513,
-    "name": "mow13",
+    "kind": "gloves",
+    "id": 63,
+    "name": "Starry Night",
+    "design": "night",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 514,
-    "name": "mow14",
+    "kind": "gloves",
+    "id": 64,
+    "name": "Strawberry",
+    "design": "strawberry",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",
@@ -27517,20 +27517,20 @@
     "color_index": 0
    },
    {
-    "kind": "accessory",
-    "id": 515,
-    "name": "mow15",
+    "kind": "gloves",
+    "id": 65,
+    "name": "Swirly",
+    "design": "swirly",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
-    "kind": "accessory",
-    "id": 516,
-    "name": "mow16",
+    "kind": "gloves",
+    "id": 66,
+    "name": "Pizza",
+    "design": "pizza",
     "price": 600,
-    "gender": "",
-    "slot": "gloves"
+    "gender": ""
    },
    {
     "kind": "accessory",

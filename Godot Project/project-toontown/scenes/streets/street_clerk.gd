@@ -5,6 +5,7 @@ extends StaticBody3D
 ## Shop. The original streets have nobody like this.
 
 const _HQ := preload("res://scenes/interiors/toon_hq_door.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const GROUP := &"street_clerk"
 ## How near a toon has to come. Shorter than indoors, so running past is safe.
 const REACH := 2.6
@@ -84,10 +85,10 @@ static func place(host: Node) -> void:
 	host.add_child(body)
 	var spot: Vector2 = _SPOT.get(file, _USUAL)
 	body.global_position = mouth + side * spot.x + outward * spot.y + Vector3(0.0, 0.02, 0.0)
-	body.call("_dress", row, rad_to_deg(atan2(-outward.x, -outward.z)))
+	body.call("_dress", row, rad_to_deg(atan2(-outward.x, -outward.z)), "street_clerk." + file.get_basename())
 
 
-func _dress(row: Array, heading: float) -> void:
+func _dress(row: Array, heading: float, key: String) -> void:
 	var style := ToonStyle.new()
 	style.first_name = String(row[2])
 	style.head = String(row[3])
@@ -108,7 +109,7 @@ func _dress(row: Array, heading: float) -> void:
 	_actor.set_meta("called", String(row[2]))
 	_actor.set_meta("at_home", true)
 	add_child(_actor)
-	_actor.show_style(style)
+	_NPC_LOOKS.show(_actor, style, key)
 	var body_scale := _actor.transform.basis.get_scale().x
 	var upright := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	upright = upright.rotated(Vector3.UP, deg_to_rad(heading))

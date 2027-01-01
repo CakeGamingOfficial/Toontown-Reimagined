@@ -449,6 +449,29 @@ def film():
     i.box(18, 44, 92, 40, 5, "#fff6c0 #ffcc4a", 5); i.shape("M54 50L82 64L54 78Z", RED, 5); i.save("film")
 
 
+def ticket():
+    i = Icon(0.03, 1, 0, 0.98)
+    for tilt, y, fill in ((-16, 12, "#ff9d7a #e0402c"), (8, -6, "#fff07a #ff9d0a")):
+        i.tilt = math.radians(tilt)
+        i.shape("M8 %gH120V%gQ106 %g 120 %gV%gH8V%gQ22 %g 8 %gZ" % (40 + y, 58 + y, 67 + y, 76 + y, 94 + y, 76 + y, 67 + y, 58 + y), fill, 6)
+    i.line("M88 40V48M88 55V63M88 70V78", 4.5, "#b8560a"); i.box(24, 46, 54, 30, 5, WHITE, 0, 0.4)
+    for x in range(3):
+        for y in range(2):
+            i.box(24 + x * 18 + y * 9, 46 + y * 15, 9, 15, 0.5, "#3a2a58", 0, 0)
+    i.save("ticket")
+
+
+# A cheesy effect is a piece of cheese, with stars around it
+
+def cheese():
+    i = Icon(0.04, 1, -5, 0.98, 2); i.shape("M8 72L88 28Q116 34 122 72Z", "#fff6a0 #ffd23a", 6); i.shape("M8 72H122V104Q66 112 8 104Z", "#ffcf3a #ff960a", 6)
+    for x, y, rx, ry in ((36, 88, 9, 8), (68, 95, 7, 6), (98, 86, 11, 10), (84, 52, 10, 6)):
+        i.oval(x, y, rx, ry, "#e07a08 #ffb52a", 4, 0.3)
+    for x, y, r in ((34, 24, 17), (112, 14, 11)):
+        i.shape("M%g %gQ%g %g %g %gQ%g %g %g %gQ%g %g %g %gQ%g %g %g %gZ" % (x, y - r, x, y, x + r, y, x, y, x, y + r, x, y, x - r, y, x, y, x, y - r), PINK if r > 12 else BLUE, 4.5)
+    i.save("cheese")
+
+
 def pie():
     i = Icon(0.04, 1, -7, 0.98, 1); i.shape("M8 74H120L104 108Q64 122 24 108Z", "#ffd98a #d9822a", 6); i.line("M36 82L42 110M54 84L57 114M74 84L72 114M92 82L87 110", 4, "#a85a18")
     for x, y, r in ((28, 64, 20), (100, 64, 20), (50, 52, 23), (80, 52, 23), (64, 40, 20)):
@@ -604,7 +627,7 @@ DEPTS = {
     "boss": ("#ffc874 #b05f1c", "#fffbea #ffd592", boss),
     "proto": ("#dca6ff #6f2fd0", "#fbf2ff #cfa8fb", proto),
 }
-ICONS = [line_story, line_hq, line_silly, hard, line_hard, cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
+ICONS = [line_story, line_hq, line_silly, hard, line_hard, cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, ticket, cheese, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
 
 if __name__ == "__main__":
     for folder in (OUT, os.path.join(OUT, "..", "..", "wardrobe")):

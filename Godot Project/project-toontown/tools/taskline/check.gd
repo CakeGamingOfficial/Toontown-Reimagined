@@ -11,23 +11,32 @@ extends SceneTree
 ## melody N  the same, for Toons who were already in Minnie's Melodyland
 ## brrrgh N  the same, for Toons who were already past Dreamland
 ## acorn N   the same, for Toons who were already past The Brrrgh, all the way through Funny Farm
+## places    Field Offices, shared buildings, strong Cogs and bosses count in every sort of task
 ## hq N      N Toons do all five Cog HQs, and only what should count does
 ## silly N   N Toons do the whole Silly Meter side taskline with Flippy
 ## tally     tall Cog buildings count before Lil Oldman asks for them, and Acorn Acres opens
 ## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
+
+const _SIDE := preload("res://scenes/quests/side_tasks.gd")
 
 ## What a Toon has when a playground is finished: the next tier, Laff, gags and jar.
 const _ENDS: Dictionary = {2000: [4, 25, 25, 300], 1000: [7, 34, 30, 350], 5000: [8, 40, 35, 400], 4000: [11, 49, 45, 500], 9000: [14, 67, 60, 650], 3000: [18, 86, 80, 800], 19000: [50, 91, 100, 900], 7000: [51, 97, 120, 1000]}
 const _BEGINS: Dictionary = {1000: "dd.start", 5000: "dg.start", 4000: "mm.start", 9000: "dl.start", 3000: "br.start", 19000: "aa.start", 7000: "ff.start"}
 const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7, 3000: 8, 19000: 9, 7000: 9}
 
+## The Cog facility of each HQ that a task with a choice leaves out.
+const _EASIEST: Dictionary = {10000: 10500, 11000: 11500, 12000: 12500, 13000: 13300, 14000: 14600}
+
 var _bad := 0
+## Which facility the next Toon with a choice goes to.
+var _choice := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
 var _went := 0
 var _hard := false
 var _line: GDScript
 var _parts: GDScript
 var _odds: GDScript
+var _rules: GDScript
 
 
 func _initialize() -> void:
@@ -36,6 +45,7 @@ func _initialize() -> void:
 	_line = load("res://scenes/quests/taskline/line_tasks.gd")
 	_parts = load("res://scenes/quests/taskline/task_parts.gd")
 	_odds = load("res://scenes/quests/taskline/street_odds.gd")
+	_rules = load("res://scenes/buildings/building_rules.gd")
 	var args := OS.get_cmdline_user_args()
 	var what := args[0] if not args.is_empty() else "list"
 	var many := int(args[1]) if args.size() > 1 else 10
@@ -76,6 +86,8 @@ func _initialize() -> void:
 				_play_old_acorn(index + many * (int(args[2]) - 1 if args.size() > 2 else 0))
 		"tally":
 			_tally()
+		"places":
+			_places()
 		"hq":
 			for index in many:
 				_play_hq(index)
@@ -105,6 +117,10 @@ func _list() -> void:
 		var picks: Array = _line.picks(number)
 		if picks.is_empty():
 			_fail("task %d can never be given" % number)
+		var row: Dictionary = _line._tasks[number]["row"]
+		for part: Dictionary in [row] + row.get("parts", []):
+			if part.has("together"):
+				_fail("task %d wants departments together, and a building only goes by how many it has" % number)
 		if _line._all_picks(number).size() > 100:
 			_fail("task %d has more than 100 ways to turn out" % number)
 		for quest_id: int in picks:
@@ -135,9 +151,45 @@ func _look(number: int, info: Dictionary) -> void:
 			_fail("task %d visits nobody" % number)
 		if bool(part.get("riddle", false)) and not (load("res://scenes/quests/taskline/task_jokes.gd") as GDScript).call("has_riddle", String(part.get("cog", ""))):
 			_fail("task %d has no riddle for %s" % [number, part.get("cog", "")])
+		_look_place(number, part)
 		# Not every player can do these, however hard they try.
 		if part.has("clean") or String(part.get("breaks", "")) in ["miss", "hurt"]:
 			_fail("task %d needs a perfect battle" % number)
+
+
+## A building or Field Office a part asks for has to be one the Cogs can take.
+func _look_place(number: int, part: Dictionary) -> void:
+	var kind := String(part["kind"])
+	if part.has("zones"):
+		var places: Dictionary = (load("res://scenes/quests/taskline/task_words.gd") as GDScript).get_script_constant_map()["FACILITIES"]
+		var hq: int = _parts.hood_of(int(part["zone"]))
+		for place: int in places:
+			if _parts.hood_of(place) == hq and (part["zones"] as Array).has(place) == (place == int(_EASIEST[hq])):
+				_fail("task %d has the wrong choice of facilities: %s" % [number, part["zones"]])
+		for place: int in part["zones"]:
+			if not places.has(place) or _parts.hood_of(place) != hq:
+				_fail("task %d can be done in %d" % [number, place])
+	var dept := String(part.get("dept", ""))
+	if part.has("mixed"):
+		if kind != "building":
+			_fail("task %d counts departments, and that is only for buildings" % number)
+		if int(part["mixed"]) < 2 or int(part["mixed"]) > _rules.MAX_DEPTS:
+			_fail("task %d wants %d departments" % [number, int(part["mixed"])])
+		if dept != "":
+			_fail("task %d wants a department and a number of departments" % number)
+	if part.has("stars"):
+		if kind != "field" and String(part.get("inside", "")) != "field":
+			_fail("task %d wants stars, and only Field Offices have them" % number)
+		if int(part["stars"]) < 1 or int(part["stars"]) > int(_line.most_stars(int(part["zone"]))):
+			_fail("task %d wants a %d-Star Field Office, and there are none" % [number, int(part["stars"])])
+	if kind != "field":
+		return
+	var open: String = (load("res://scenes/streets/street_buildings.gd") as GDScript).get_script_constant_map()["OPEN_FIELD_OFFICES"]
+	for letter in dept:
+		if open.contains(letter):
+			return
+	if dept != "":
+		_fail("task %d wants a Field Office that is still shut" % number)
 
 
 func _look_lane(lane: Dictionary) -> void:
@@ -198,7 +250,7 @@ func _play_new() -> void:
 	var laff := 15
 	for hood: int in _ENDS:
 		if hood != 2000:
-			if tasks.line_hood() != hood or not tasks.offers().all(func(card: Dictionary) -> bool: return String(card.get("lane", "")).ends_with(".hq") or String(card.get("lane", "")) == String(_BEGINS[hood])):
+			if tasks.line_hood() != hood or not _story(tasks).all(func(card: Dictionary) -> bool: return String(card.get("lane", "")).ends_with(".hq") or String(card.get("lane", "")) == String(_BEGINS[hood])):
 				_fail("the next playground does not begin at its beginning: %s, %s" % [tasks.line_hood(), tasks.line.get("at")])
 			tasks.last_hood = hood
 			if not tasks.visited.has(hood):
@@ -214,7 +266,7 @@ func _play_new() -> void:
 		if laff != int(_ENDS[hood][1]):
 			_fail("a new Toon ends %d with %d Laff" % [hood, laff])
 	# The next playground still runs on the old tasks, and it has to open.
-	if tasks.active_ids().has(145) or tasks.offers().is_empty():
+	if tasks.active_ids().has(145) or _story(tasks).is_empty():
 		_fail("nothing to do after the new taskline: %s" % [tasks._active])
 
 
@@ -232,15 +284,20 @@ func _look_end(tasks: ToonTasks, who: String, laff: int, hood: int) -> void:
 		_fail("%s has a small jar" % who)
 
 
+## HQ's offers without the side tasks, which move no storyline along.
+func _story(tasks: ToonTasks) -> Array[Dictionary]:
+	return tasks.offers().filter(func(card: Dictionary) -> bool: return card.has("n") or not _SIDE.is_side(int(card["id"])))
+
+
 ## Does everything HQ offers until HQ has nothing left. The Laff at the end.
 func _play(tasks: ToonTasks, laff: int, hood: int) -> int:
 	var given: Dictionary = {}
 	for turn in 400:
 		if tasks.reward_tier >= int(_ENDS[hood][0]):
 			break
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if not offers.is_empty():
-			var again: Array[Dictionary] = tasks.offers()
+			var again: Array[Dictionary] = _story(tasks)
 			if str(offers) != str(again):
 				_fail("asking twice changes the offers")
 			var seen: Dictionary = {}
@@ -416,13 +473,14 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 			tasks.note_events([{"kind": "boss", "boss": "somebody else", "place": place}])
 			tasks.note_events([{"kind": "boss", "boss": part["boss"], "place": place}])
 		"building":
-			var depts := String(part.get("dept", ""))
-			if not bool(part.get("together", false)):
-				depts = depts.left(1)
+			var depts := String(part.get("dept", "")).left(1)
 			for letter in "smlcp":
 				if depts.length() < int(part.get("mixed", 0)) and not depts.contains(letter):
 					depts += letter
 			tasks.note_building(depts, int(part.get("floors", 1)), place)
+		"field":
+			var dept := String(part.get("dept", "")).left(1)
+			tasks.note_field(place, [], dept if dept != "" else "s", maxi(int(part.get("stars", 1)), 1))
 		"gags":
 			var asked := tasks.for_npc(int(part["npc"]))
 			if not asked.has("bring") or int(asked["bring"]["many"]) != int(part["bring"]):
@@ -481,7 +539,7 @@ func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 			var newest := maxi(tasks._newest_track(), 0)
 			tasks.note_events([{"kind": "use", "place": place, "track": 4 if newest != 4 else 5, "mine": true}, {"kind": "use", "place": place, "track": newest, "mine": true}])
 		_:
-			tasks.note_events([{"kind": kind, "place": place, "mine": true, "damage": 6, "amount": 6, "track": 4, "fight": str(turn)}])
+			tasks.note_events([{"kind": kind, "place": place, "mine": true, "damage": 12, "amount": 12, "track": 4, "fight": str(turn)}])
 
 
 
@@ -515,6 +573,7 @@ func _each(part: int, parts: int) -> void:
 			tasks.assign(quest_id)
 			var info: Dictionary = tasks._info(quest_id)
 			_went += 1
+			_choice = _went
 			if tasks._entry(quest_id).is_empty():
 				_fail("task %d could not be given" % quest_id)
 			elif info.has("parts"):
@@ -527,6 +586,11 @@ func _each(part: int, parts: int) -> void:
 func _do_inside(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 	var kind := String(part["kind"])
 	var place := int(part["zone"])
+	# The next one over does not count. With a choice, the easiest one and the yard do not.
+	var wrong: Array[int] = [place + (100 if place % 1000 != 800 else -100)]
+	if part.has("zones"):
+		place = int((part["zones"] as Array)[_choice % (part["zones"] as Array).size()])
+		wrong = [int(_EASIEST[_parts.hood_of(place)]), _parts.hood_of(place)]
 	var letter: String = {10: "c", 11: "s", 12: "m", 13: "l", 14: "p"}[floori(place / 1000.0)]
 	var had := _count_in(tasks, part)
 	if kind in ["cog", "recover"]:
@@ -536,7 +600,8 @@ func _do_inside(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 				tasks.note_cog_defeat("tm", place, letter, level - 1, false, 0, false, [], {"party": toons})
 				if _count_in(tasks, part) != had:
 					_fail("a level %d Cog is tough for %d Toons in %d" % [level - 1, toons, place])
-			tasks.note_cog_defeat("tm", place + (100 if place % 1000 != 800 else -100), letter, 12, false, 0, false, [], {"party": toons})
+			for other in wrong:
+				tasks.note_cog_defeat("tm", other, letter, 12, false, 0, false, [], {"party": toons})
 			if _count_in(tasks, part) != had:
 				_fail("a Cog from another facility counts for %d" % place)
 			tasks.note_cog_defeat("tm", place, letter, level, false, 0, false, [], {"party": toons})
@@ -561,6 +626,10 @@ func _do_inside(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 		tasks.note_events([{"kind": "find", "place": place, "key": "0:0"}])
 		if _count_in(tasks, part) != had:
 			_fail("anything at all can be found in %d" % place)
+		for other in wrong:
+			tasks.note_events([{"kind": "find", "place": other, "key": part["key"]}])
+			if _count_in(tasks, part) != had:
+				_fail("something from %d is found in %d" % [place, other])
 		tasks.note_events([{"kind": "find", "place": place, "key": part["key"]}])
 		return
 	if bool(part.get("upright", false)):
@@ -569,12 +638,18 @@ func _do_inside(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 		if _count_in(tasks, part) != had:
 			_fail("%d counts for a Toon who went sad" % place)
 	_parts.fell = false
+	for other in wrong:
+		_clear(tasks, kind, other)
+		if _count_in(tasks, part) != had:
+			_fail("finishing %d counts for %d" % [other, place])
+	_clear(tasks, kind, place)
+
+
+func _clear(tasks: ToonTasks, kind: String, place: int) -> void:
 	match kind:
 		"factory":
-			tasks.note_factory(place + (100 if place < 11800 else -100))
 			tasks.note_factory(place)
 		"mint":
-			tasks.note_mint(place + (100 if place < 12800 else -100))
 			tasks.note_mint(place)
 		"office":
 			tasks.note_office(place)
@@ -626,6 +701,7 @@ const _HQ_LAFF: Dictionary = {"sell": 3, "cash": 5, "law": 6, "boss": 3, "proto"
 ## All five Cog HQs in a row, by a Toon who is still on the old tasks or on the new ones.
 func _play_hq(index: int) -> void:
 	_went += 1
+	_choice = index
 	var tasks := _new_toon()
 	_undress()
 	tasks.in_playground = true
@@ -692,6 +768,7 @@ func _play_hq(index: int) -> void:
 		if not tasks.lane_done(short + ".field"):
 			_fail("the place kept for the %s Field Office is in the way" % short)
 	var closet: GDScript = load("res://scenes/catalog/catalog_closet.gd")
+	# A shirt, shorts and a skirt. Every Toon can wear all of them.
 	if (closet.call("prize_clothes", 5101) as Array).size() != 3:
 		_fail("the Factory Outfit has %d pieces" % (closet.call("prize_clothes", 5101) as Array).size())
 	for reward_id: int in ToonTasks.OUTFITS:
@@ -828,13 +905,13 @@ func _play_old_dock(index: int) -> void:
 	var laff := 25
 	var steps := index % 40
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty() or tasks.reward_tier >= 7:
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
 		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
 		laff += _finish(tasks, int(card["id"]))
-	var left: Array[Dictionary] = tasks.offers()
+	var left: Array[Dictionary] = _story(tasks)
 	if index % 3 == 0 and not left.is_empty():
 		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
 	var before := tasks.snapshot()
@@ -872,13 +949,13 @@ func _play_old_garden(index: int) -> void:
 	var laff := 34
 	var steps := index % 12
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty() or tasks.reward_tier >= 8:
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
 		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
 		laff += _finish(tasks, int(card["id"]))
-	var left: Array[Dictionary] = tasks.offers()
+	var left: Array[Dictionary] = _story(tasks)
 	if index % 3 == 0 and not left.is_empty():
 		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
 	var before := tasks.snapshot()
@@ -917,13 +994,13 @@ func _play_old_melody(index: int) -> void:
 	var laff := 40
 	var steps := index % 24
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty() or tasks.reward_tier >= 11:
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
 		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
 		laff += _finish(tasks, int(card["id"]))
-	var left: Array[Dictionary] = tasks.offers()
+	var left: Array[Dictionary] = _story(tasks)
 	if index % 3 == 0 and not left.is_empty():
 		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
 	var before := tasks.snapshot()
@@ -965,13 +1042,13 @@ func _play_old_dream(index: int) -> void:
 	var laff := 49
 	var steps := index % 26
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty() or tasks.reward_tier >= 14:
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
 		tasks.assign(int(card["id"]), 0, int(card.get("pay", 0)))
 		laff += _finish(tasks, int(card["id"]))
-	var left: Array[Dictionary] = tasks.offers()
+	var left: Array[Dictionary] = _story(tasks)
 	if index % 3 == 0 and not left.is_empty():
 		tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
 	var before := tasks.snapshot()
@@ -994,7 +1071,7 @@ func _play_old_dream(index: int) -> void:
 		for entry in tasks._active:
 			ids.append(int(entry["id"]))
 		if ids.is_empty():
-			var old: Array[Dictionary] = tasks.offers()
+			var old: Array[Dictionary] = _story(tasks)
 			if old.is_empty():
 				_fail("%s: no more training" % said)
 				break
@@ -1033,7 +1110,7 @@ func _play_old_brrrgh(index: int) -> void:
 	var laff := 67
 	var steps := index % 26
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty() or tasks.reward_tier >= 18:
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
@@ -1086,7 +1163,7 @@ func _play_old_acorn(index: int) -> void:
 	var laff := 103
 	var steps := index % 40
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty() or tasks.reward_tier >= 50:
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
@@ -1125,7 +1202,7 @@ func _play_old_acorn(index: int) -> void:
 	_look_end(ToonTasks.for_slot(0), said, laff, 7000)
 	if laff != 103:
 		_fail("%s: was paid for the same Laff twice, %d" % [said, laff])
-	if ToonTasks.for_slot(0).offers().is_empty():
+	if _story(ToonTasks.for_slot(0)).is_empty():
 		_fail("%s: has nothing left to do" % said)
 	print("  ends with %d Laff" % laff)
 
@@ -1198,10 +1275,25 @@ func _count() -> void:
 	var tower := {"kind": "building", "goal": 9}
 	_same("any building", _run({"parts": [tower]}, towers), [1, 2, 3, 4, 5])
 	_same("multi-department buildings", _run({"parts": [tower.merged({"mixed": 2})]}, towers), [0, 1, 2, 3, 4])
-	_same("shared with Sellbots", _run({"parts": [tower.merged({"mixed": 2, "dept": "s"})]}, towers), [0, 0, 1, 2, 3])
-	_same("Sellbots and Cashbots together", _run({"parts": [tower.merged({"dept": "sm", "together": true})]}, towers), [0, 0, 1, 2, 3])
+	_same("Sellbot buildings, shared or not", _run({"parts": [tower.merged({"dept": "s"})]}, towers), [1, 1, 2, 3, 4])
+	_same("a department never matters with mixed", _run({"parts": [tower.merged({"mixed": 2, "dept": "s"})]}, towers), [0, 1, 2, 3, 4])
+	_same("three departments", _run({"parts": [tower.merged({"mixed": 3})]}, towers), [0, 0, 0, 1, 2])
+	_same("five departments", _run({"parts": [tower.merged({"mixed": 5})]}, towers), [0, 0, 0, 0, 1])
 	_same("four departments", _run({"parts": [tower.merged({"mixed": 4})]}, towers), [0, 0, 0, 1, 2])
 	_same("a tall shared one", _run({"parts": [tower.merged({"mixed": 2, "floors": 4})]}, towers), [0, 0, 0, 0, 0])
+	var offices: Array = []
+	for office: Array in [["s", 1, 2100], ["m", 3, 5300], ["s", 3, 5300], ["l", 5, 9200]]:
+		offices.append({"kind": "field", "dept": office[0], "stars": office[1], "place": office[2]})
+	var field := {"kind": "field", "goal": 9}
+	_same("any Field Office", _run({"parts": [field]}, offices), [1, 2, 3, 4])
+	_same("Sellbot Field Offices", _run({"parts": [field.merged({"dept": "s"})]}, offices), [1, 1, 2, 2])
+	_same("Cashbot or Lawbot ones", _run({"parts": [field.merged({"dept": "ml"})]}, offices), [0, 1, 1, 2])
+	_same("3 stars or more", _run({"parts": [field.merged({"stars": 3})]}, offices), [0, 1, 2, 3])
+	_same("5 stars", _run({"parts": [field.merged({"stars": 5})]}, offices), [0, 0, 0, 1])
+	_same("Sellbot ones with 3 stars", _run({"parts": [field.merged({"dept": "s", "stars": 3})]}, offices), [0, 0, 1, 1])
+	_same("Field Offices in Daisy Gardens", _run({"parts": [field.merged({"zone": 5000})]}, offices), [0, 1, 2, 2])
+	_same("a Field Office is no building", _run({"parts": [tower]}, offices), [0, 0, 0, 0])
+	_same("a building is no Field Office", _run({"parts": [field]}, towers), [0, 0, 0, 0, 0])
 	var kinds: Array = []
 	for how: Dictionary in [{}, {"skeleton": true}, {"revives": 1}, {"revives": 1, "version": 3}, {"skeleton": true, "light": true}, {"serves": true}, {"invasion": true}]:
 		kinds.append({"kind": "cog", "code": "tk", "dept": "p", "level": 12, "place": 14300}.merged(how))
@@ -1213,6 +1305,10 @@ func _count() -> void:
 		places.append({"kind": "cog", "code": "tk", "dept": "p", "level": 12, "place": 14300, "skeleton": true, "inside": inside})
 	for want: Array in [["building", [0, 1, 2, 2, 2, 2]], ["mixed", [0, 0, 1, 1, 1, 1]], ["field", [0, 0, 0, 1, 1, 1]], ["facility", [0, 0, 0, 0, 1, 2]], ["mint", [0, 0, 0, 0, 1, 1]], ["hall", [0, 0, 0, 0, 0, 1]]]:
 		_same("Cogs beaten in a %s" % want[0], _run({"parts": [{"kind": "cog", "goal": 9, "inside": want[0]}]}, places), want[1])
+	var starry: Array = []
+	for stars: int in [1, 3, 5]:
+		starry.append({"kind": "cog", "code": "cc", "dept": "s", "level": 5, "place": 2100, "inside": ["field"], "office_stars": stars})
+	_same("Cogs beaten in a 3-Star Field Office", _run({"parts": [{"kind": "cog", "goal": 9, "inside": "field", "stars": 3}]}, starry), [0, 1, 2])
 	_same("Skelecogs in a mint", _run({"parts": [{"kind": "skelecog", "goal": 9, "inside": "mint"}]}, places), [0, 0, 0, 0, 1, 1])
 	for play: String in _parts.PLAYS:
 		_same("playing: %s" % play, _run({"parts": [{"kind": play, "goal": 9}]}, [{"kind": play}, {"kind": "geyser" if play != "geyser" else "trick"}, {"kind": play}]), [1, 1, 2])
@@ -1339,7 +1435,7 @@ func _off() -> void:
 	tasks._active.clear()
 	tasks.reward_tier = 2
 	tasks.save()
-	for card in tasks.offers():
+	for card in _story(tasks):
 		_same("old offer", _line.is_line(int(card["id"])), false)
 
 
@@ -1357,7 +1453,7 @@ func _play_old(index: int) -> void:
 	var laff := 16
 	var steps := index % 26
 	for turn in steps:
-		var offers: Array[Dictionary] = tasks.offers()
+		var offers: Array[Dictionary] = _story(tasks)
 		if offers.is_empty():
 			break
 		var card: Dictionary = offers[randi() % offers.size()]
@@ -1365,7 +1461,7 @@ func _play_old(index: int) -> void:
 		laff += _finish(tasks, int(card["id"]))
 	# Some of them still have an old task in the book.
 	if index % 3 == 0:
-		var left: Array[Dictionary] = tasks.offers()
+		var left: Array[Dictionary] = _story(tasks)
 		if not left.is_empty():
 			tasks.assign(int(left[0]["id"]), 0, int(left[0].get("pay", 0)))
 	var before := tasks.snapshot()
@@ -1388,6 +1484,777 @@ func _play_old(index: int) -> void:
 	# The old prizes were cut into ones, twos and threes, so one can be left over.
 	if laff < 25 or laff > 26:
 		_fail("%s: ends with %d Laff, not 25" % [said, laff])
+
+
+## The other ways a task counts: the old and simple tasks, the special ones and the guild's.
+func _places() -> void:
+	var tasks := _new_toon()
+	ToonTasks._load_pool()
+	var bosses := {"kind": "miniboss"}
+	var big := {"kind": "megaboss"}
+	var wants: Dictionary = {
+		"field": {"kind": "field"}, "field s": {"kind": "field", "dept": "s"}, "field 3": {"kind": "field", "stars": 3}, "field s3": {"kind": "field", "dept": "s", "stars": 3},
+		"field dg": {"kind": "field", "hood": 5000}, "building": {"kind": "building", "track": "any"}, "building s": {"kind": "building", "track": "s"},
+		"mix 2": {"kind": "building", "mixed": 2}, "mix 3": {"kind": "building", "mixed": 3}, "mix 4": {"kind": "building", "mixed": 4}, "mix 5": {"kind": "building", "mixed": 5},
+		"mix 2 and s": {"kind": "building", "mixed": 2, "track": "s"}, "mini": bosses, "mega": big,
+	}
+	for level: int in [10, 12, 13, 15, 18, 20]:
+		wants["level %d" % level] = {"kind": "cog", "level": level}
+		wants["skelecog %d" % level] = {"kind": "skelecog", "level": level}
+	wants["sellbot 12"] = {"kind": "cog", "level": 12, "dept": "s"}
+	# Each one twice: as a simple task, and as a task with a part.
+	var ids: Dictionary = {}
+	var next := 890000
+	for name_of: String in wants:
+		var info: Dictionary = {"goal": 99, "caption": name_of, "where": "Anywhere", "headline": "WANTED", "hood": 0, "zone": 0}
+		info.merge(wants[name_of], true)
+		ToonTasks._dev_quests[next] = info
+		var part: Dictionary = _parts.simple_part(info)
+		if part.is_empty():
+			part = (wants[name_of] as Dictionary).merged({"goal": 99, "zone": 0})
+		var parted := {"parts": [part], "mode": "all", "goal": 99, "caption": name_of, "title": name_of, "kind": part["kind"], "where": "Anywhere", "headline": "WANTED"}
+		ToonTasks._dev_quests[next + 1] = parted
+		ids[name_of] = [next, next + 1]
+		tasks._active.append({"id": next, "progress": 0})
+		tasks._active.append({"id": next + 1, "progress": 0, "more": _parts.fresh(parted)})
+		next += 2
+	var had: Dictionary = {}
+	var told := func(what: String, want: Dictionary) -> void:
+		for name_of: String in ids:
+			for index in 2:
+				var now := int(tasks._entry(ids[name_of][index])["progress"])
+				_same("%s, for %s (%s)" % [what, name_of, ["simple", "parts"][index]], now - int(had.get([name_of, index], 0)), int(want.get(name_of, 0)))
+				had[[name_of, index]] = now
+	tasks.note_field(2100, [], "s", 1)
+	told.call("a Sellbot 1-Star Field Office", {"field": 1, "field s": 1})
+	tasks.note_field(5300, [], "m", 4)
+	told.call("a Cashbot 4-Star Field Office", {"field": 1, "field 3": 1, "field dg": 1})
+	tasks.note_field(5100, [], "s", 3)
+	told.call("a Sellbot 3-Star Field Office", {"field": 1, "field s": 1, "field 3": 1, "field s3": 1, "field dg": 1})
+	tasks.take_quest_gains()
+	tasks.note_field(9200, [], "l", 5)
+	told.call("a Lawbot 5-Star Field Office", {"field": 1, "field 3": 1})
+	var gains := tasks.take_quest_gains()
+	_same("lines on the reward screen", gains.size(), 4)
+	_same("the first line", gains[0]["title"] if not gains.is_empty() else "", "field")
+	tasks.note_building("s", 1, 2100)
+	told.call("a Sellbot Building", {"building": 1, "building s": 1})
+	tasks.note_building("lm", 1, 2100)
+	told.call("two departments", {"building": 1, "mix 2": 1, "mix 2 and s": 1})
+	tasks.note_building("lms", 2, 2100)
+	told.call("three departments", {"building": 1, "building s": 1, "mix 2": 1, "mix 3": 1, "mix 2 and s": 1})
+	tasks.note_building("pclm", 2, 2100)
+	told.call("four departments", {"building": 1, "mix 2": 1, "mix 3": 1, "mix 4": 1, "mix 2 and s": 1})
+	tasks.note_building("pclms", 2, 2100)
+	told.call("five departments", {"building": 1, "building s": 1, "mix 2": 1, "mix 3": 1, "mix 4": 1, "mix 5": 1, "mix 2 and s": 1})
+	for level: int in [9, 10, 12, 13, 15, 18, 20]:
+		for bones: bool in [false, true]:
+			tasks.note_cog_defeat("mh", 9200, "s", level, bones)
+			var want := {"sellbot 12": 1 if level >= 12 else 0}
+			for least: int in [10, 12, 13, 15, 18, 20]:
+				want["level %d" % least] = 1 if level >= least else 0
+				want["skelecog %d" % least] = 1 if bones and level >= least else 0
+			told.call("a Level %d %s" % [level, "Skelecog" if bones else "Cog"], want)
+	tasks.note_vp()
+	told.call("the V.P.", {"mega": 1, "level 10": 1, "level 12": 1, "sellbot 12": 1})
+	tasks.note_crd()
+	told.call("the C.R.D.", {"mega": 1, "level 10": 1, "level 12": 1})
+	tasks.note_mini_boss("foreman", 11500)
+	told.call("the Factory Foreman", {"mini": 1})
+	tasks.note_cog_defeat("crd", 14500, "p", 20)
+	told.call("a big boss told as a Cog", {})
+	_words_and_pay()
+	_specials_and_guild()
+
+
+func _words_and_pay() -> void:
+	var words: GDScript = load("res://scenes/quests/taskline/task_words.gd")
+	for row: Array in [
+		["Defeat a Field Office", {"kind": "field"}], ["Defeat 3 Field Offices", {"kind": "field", "goal": 3}],
+		["Defeat a Sellbot Field Office", {"kind": "field", "dept": "s"}], ["Defeat 2 Field Offices with 3+ Stars", {"kind": "field", "goal": 2, "stars": 3}],
+		["Defeat 2 Lawbot or Cashbot Field Offices with 5 Stars", {"kind": "field", "goal": 2, "dept": "lm", "stars": 5}],
+		["Defeat a Field Office", {"kind": "field", "stars": 1}],
+		["Defeat 3 Cog Buildings with 2+ Departments", {"kind": "building", "goal": 3, "mixed": 2}], ["Defeat a Cog Building with 3+ Departments", {"kind": "building", "mixed": 3}],
+		["Defeat 2 Cog Buildings with 4+ Departments", {"kind": "building", "goal": 2, "mixed": 4, "dept": "s"}], ["Defeat a Cog Building with 5 Departments", {"kind": "building", "mixed": 5}],
+		["Defeat a Cog Building with 2+ Departments and Three or More Stories", {"kind": "building", "mixed": 2, "floors": 3}],
+		["Take Back a Sellbot Building", {"kind": "building", "dept": "s"}], ["Take Back 2 Cog Buildings", {"kind": "building", "goal": 2}],
+		["Defeat 5 Level 13+ Cogs", {"kind": "cog", "goal": 5, "level": 13}], ["Defeat a Level 20 Cog", {"kind": "cog", "level": 20}],
+		["Defeat 4 Cogs in Field Offices with 3+ Stars", {"kind": "cog", "goal": 4, "inside": "field", "stars": 3}],
+	]:
+		var part: Dictionary = {"goal": 1, "zone": 0}.merged(row[1], true)
+		var made := {"parts": [part], "mode": "all"}
+		words.fill(made, {}, {"zones": []})
+		_same("the words", made["title"], row[0])
+	var spoken := {"parts": [{"kind": "field", "goal": 2, "zone": 0, "stars": 3}], "mode": "all"}
+	words.fill(spoken, {}, {"zones": []})
+	_same("what a Toon says", spoken["speech"], "I need to defeat 2 Field Offices with 3+ stars.")
+	var bonus: GDScript = load("res://scenes/quests/task_bonus.gd")
+	for key: String in ["mixed", "stars"]:
+		var kind := "building" if key == "mixed" else "field"
+		var last := Vector2.ZERO
+		for many: int in [1, 2, 3, 4, 5]:
+			var pay := Vector2(bonus.beans({"kind": kind, "goal": 1, key: many}), words.worth({"mode": "all", "parts": [{"kind": kind, "goal": 1, key: many}]}))
+			print("  pay for %s %d: %d jellybeans, worth %.1f Cogs" % [key, many, pay.x, pay.y])
+			_same("%s %d pays more" % [key, many], pay.x > last.x and pay.y > last.y, true)
+			last = pay
+	_same("Acorn Acres pays more than The Brrrgh", bonus.beans({"kind": "cog", "goal": 20, "hood": 19000}) > bonus.beans({"kind": "cog", "goal": 20, "hood": 3000}), true)
+	_same("Funny Farm pays the most", bonus.beans({"kind": "cog", "goal": 20, "zone": 7100}) > bonus.beans({"kind": "cog", "goal": 20, "hood": 19000}), true)
+	var reel: GDScript = load("res://scenes/quests/task_reel.gd")
+	_same("pictures for a Lawbot Field Office", (reel.wanted({"kind": "field", "dept": "l"}) as Array).size(), 2)
+	_same("pictures for any Field Office", (reel.wanted({"kind": "field"}) as Array).size(), 0)
+	_same("pictures for two departments", (reel.wanted({"kind": "field", "dept": "lm"}) as Array).size(), 3)
+	var facts: GDScript = load("res://scenes/friends/friend_facts.gd")
+	for row: Array in [["Defeat a Field Office", "WANTED", "Defeat a Field Office", ""], ["Take Back 2 Sellbot Buildings", "WANTED", "Take Back 2 Sellbot Buildings", ""],
+			["Defeat 4 Bossbots", "WANTED", "4 Bossbots", ""], ["Defeat 2 Field Offices", "Weekly Task", "2 Field Offices", "weekly"], ["Defeat a Flunky", "WANTED", "A Flunky", ""]]:
+		_same("a friend's card", facts._task({"headline": row[1], "caption": row[2], "kind": "field" if row[3] != "" else "", "where": ""}, row[3])["words"], row[0])
+
+
+## Rows that no live task uses yet, read the same way as the real ones.
+func _specials_and_guild() -> void:
+	var special: GDScript = load("res://scenes/quests/special_tasks.gd")
+	for level in 9:
+		print("  step %d can reach Level %d, or %d with 120 Laff, and %d stars" % [level, special.reachable_level(level), special.reachable_level(level, 120), special.reachable_stars(level)])
+	_same("nobody new reaches Level 13", range(4).all(func(step: int) -> bool: return special.reachable_level(step, 137) < 13), true)
+	_same("the last steps reach Level 13", special.reachable_level(4) >= 13 and special.reachable_level(8) >= 13, true)
+	for step: int in range(5, 9):
+		_same("too little Laff for the Cog HQs' bosses on step %d" % step, special.reachable_level(step, 99), special.reachable_level(step))
+		_same("the strongest Cogs by Laff on step %d" % step, [100, 105, 130].map(func(laff: int) -> int: return special.reachable_level(step, laff)), [15, 18, 20])
+	var goals := [2, 2, 2, 2, 2, 2, 2, 2, 2]
+	for row: Array in [
+		[{"kind": "field", "words": "%d Field Offices", "goal": goals}, "2 Field Offices", {"kind": "field", "goal": 2}],
+		[{"kind": "field", "dept": "s", "stars": [1, 2, 3, 4, 5, 5, 5, 5, 5], "words": "%d Sellbot Field Offices with %d+ Stars", "goal": goals}, "2 Sellbot Field Offices with 5 Stars", {"dept": "s", "stars": 5}],
+		[{"kind": "building", "mixed": 3, "words": "%d Cog Buildings with %d+ Departments", "goal": goals}, "2 Cog Buildings with 3+ Departments", {"mixed": 3, "track": "any", "floors": 1}],
+		[{"kind": "building", "mixed": 4, "one": "A Cog Building with %d+ Departments", "words": "%d", "goal": [1, 1, 1, 1, 1, 1, 1, 1, 1]}, "A Cog Building with 4+ Departments", {"mixed": 4}],
+		[{"kind": "building", "dept": "l", "floors": 3, "words": "%d Lawbot Buildings", "goal": goals}, "2 Lawbot Buildings", {"track": "l", "floors": 3}],
+		[{"kind": "cog", "level": [10, 12, 13, 15, 18, 20, 20, 20, 20], "words": "%d Level %d+ Cogs", "goal": goals}, "2 Level 20 Cogs", {"level": 20}],
+	]:
+		var made: Dictionary = special.make(row[0], "weekly", 5)
+		_same("the words of a special task", made["caption"], row[1])
+		for key: String in row[2]:
+			_same("%s of %s" % [key, row[1]], made.get(key), row[2][key])
+	_same("a special Lawbot Building counts", _parts.building_ok(_parts.simple_part(special.make({"kind": "building", "dept": "l", "words": "%d", "goal": goals}, "daily", 0)), "s"), false)
+	_same("too hard for a new Toon", [0, 1].map(func(step: int) -> int: return special.first_fit([{"level": 13}, {"level": [6, 13]}, {}], 0, step, {})), [1, 2])
+	_special_rows(special)
+	_special_days(special)
+	_special_pay(special)
+	_special_counts()
+	_special_saves(special)
+	_special_clock(special)
+	_special_junk(special)
+	_bounties(special)
+	var guild: GDScript = load("res://scenes/guilds/guild_tasks.gd")
+	var events: Array[Dictionary] = [{"kind": "cog", "level": 12, "code": "mh", "dept": "s", "place": 9200}, {"kind": "building", "dept": "lms", "floors": 3, "place": 2100}, {"kind": "field", "dept": "s", "stars": 3, "place": 2100}]
+	_same("a guild counts a strong Cog", guild.worth("tall", 6, events), 1)
+	_same("a guild counts a shared building", guild.worth("building", 3, events), 1)
+	_same("a guild task about Field Offices would count", _parts.steps({"kind": "field", "stars": 3}, events[2]), 1)
+	_same("a guild's words", guild.words("tall", 6, 20), "Defeat 20 Level 8+ Cogs")
+
+
+const _PAY: Dictionary = {
+	"fun": [20, 25, 30, 30, 35, 40, 45, 50, 60],
+	"daily": [50, 70, 85, 105, 120, 140, 155, 175, 200],
+	"weekly": [250, 340, 425, 515, 600, 700, 800, 900, 1000],
+	"b_day": [100, 135, 170, 205, 240, 275, 315, 350, 400],
+	"b_week": [400, 540, 675, 815, 950, 1100, 1250, 1400, 1600],
+	"b_mega": [0, 0, 0, 0, 1200, 1385, 1565, 1750, 2000],
+}
+## A Toon who has everything, and one who has nothing yet.
+const _ABLE: Dictionary = {"laff": 137, "tracks": [0, 1, 2, 3, 4, 5, 6], "kart": true, "golf": true, "doodle": true, "garden": true, "mini": true, "mega": true}
+const _BARE: Dictionary = {"laff": 15, "tracks": [4, 5]}
+const _HOODS: Array[int] = [2000, 1000, 5000, 4000, 9000, 3000, 19000, 7000]
+
+
+## Every task on every step of the way: its words, its numbers, and that it can be done.
+func _special_rows(special: GDScript) -> void:
+	var tasks := _new_toon()
+	for slot: String in special.SLOTS:
+		var rows: Array = special._ROWS[slot]
+		var captions: Dictionary = {}
+		for index: int in rows.size():
+			var row: Dictionary = rows[index]
+			_same("nine goals for %s %d" % [slot, index], (row["goal"] as Array).size(), 9)
+			_same("nothing left out of %s" % [row], row["kind"] in ["invasion", "newbie", "deliver", "party", "boat", "mazeflower", "geyser"] or row.has("invasion"), false)
+			_same("only a week is long enough for %s" % [row["words"]], slot != "weekly" and row["kind"] in ["factory", "mint", "office", "course", "hall", "megaboss"], false)
+			var before := 0
+			for step in 9:
+				var quest_id: int = special.id_of(slot, index, step)
+				var info: Dictionary = special.info(quest_id)
+				_same("the slot of %d" % quest_id, [special.slot_of(quest_id), special.step_of(quest_id), info.is_empty()], [slot, step, false])
+				_same("the pay of %d" % quest_id, info["prize"], _PAY[slot][step])
+				_same("numbers in %s" % info["caption"], String(info["caption"]).contains("%") or String(info["speech"]).contains("%"), false)
+				_same("%s never gets smaller" % info["caption"], int(info["goal"]) >= mini(before, 1) and int(info["goal"]) > 0, true)
+				before = int(info["goal"])
+				if not special.fits(row, step, _ABLE):
+					continue
+				if row.has("level") and special.reachable_level(step, 137) < int(info["level"]):
+					_fail("%s is too hard on step %d" % [info["caption"], step])
+				_same("%s are open" % info["caption"], info["kind"] != "field" or not info.has("dept") or special._office_open(String(info["dept"])), true)
+				_findable(info, row, step)
+				_counts_once(tasks, quest_id, info)
+			var caption := String(special.info(special.id_of(slot, index, 8))["caption"])
+			_same("%s is only there once in %s" % [caption, slot], captions.has(caption), false)
+			captions[caption] = true
+	tasks._active.clear()
+
+
+## A Cog that only walks one street in a hundred is not something for today.
+func _findable(info: Dictionary, row: Dictionary, step: int) -> void:
+	if info["kind"] != "cog" or info.has("inside") or int(info.get("level", 0)) >= 10:
+		return
+	var best := 0.0
+	for hood: int in _HOODS.slice(0, mini(step, 7) + 1):
+		best = maxf(best, _odds.best_odds(hood, {"kind": "cog", "cog": info.get("cog", ""), "dept": info.get("dept", ""), "level": int(info.get("level", 0))}))
+	_went += 1
+	if best < 10.0:
+		_fail("%s on step %d: only %d in 100 Cogs at best" % [info["caption"], step, roundi(best)])
+
+
+## The real thing happens, and the task goes up.
+func _counts_once(tasks: ToonTasks, quest_id: int, info: Dictionary) -> void:
+	tasks._active.clear()
+	tasks._active.append({"id": quest_id, "progress": 0})
+	var kind := String(info["kind"])
+	var dept := String(info.get("dept", "s"))
+	var zone := 2100
+	match kind:
+		"cog", "revive", "v3":
+			var how := {"inside": [String(info.get("inside", ""))], "version": 3 if kind == "v3" else 1, "office_stars": 1}
+			tasks._count_cog(String(info.get("cog", "mh")), zone, dept, maxi(int(info.get("level", 1)), 1), false, 1 if kind == "revive" else 0, [], how)
+		"building":
+			tasks.note_building("smlcp".left(int(info["mixed"])) if info.has("mixed") else dept, 3, zone)
+		"field":
+			tasks.note_field(zone, [], dept, maxi(int(info.get("stars", 1)), 1))
+		"miniboss":
+			tasks.note_mini_boss("foreman", 11500)
+		"megaboss":
+			tasks.note_vp()
+		"trolley":
+			tasks.note_trolley(5)
+		"exp":
+			tasks.note_exp([9, 9, 9, 9, 9, 9, 9], zone)
+		"use":
+			tasks.note_events([{"kind": "use", "track": int(info["gag_track"]), "level": 0, "place": zone}] as Array[Dictionary])
+		_:
+			if ["joke", "treat"].has(kind):
+				tasks.note_events([{"kind": kind, "place": zone}] as Array[Dictionary])
+			else:
+				tasks._note_kind(kind, zone)
+	_same("%s counts" % info["caption"], int(tasks._entry(quest_id)["progress"]) > 0, true)
+
+
+## The same task for everyone on the same day, never one a Toon can't do, and never the same
+## one two days running.
+func _special_days(special: GDScript) -> void:
+	for slot: String in ["daily", "weekly"]:
+		var size: int = (special._ROWS[slot] as Array).size()
+		for step in 9:
+			for can: Dictionary in [_ABLE, _BARE]:
+				var last := -1
+				var seen: Dictionary = {}
+				for which in size * 2:
+					var quest_id: int = special.pick(slot, which, step, can)
+					if quest_id == last:
+						_fail("%s twice running on step %d: %s" % [slot, step, special.info(quest_id)["caption"]])
+					last = quest_id
+					seen[quest_id] = true
+					if not special.fits(special._row(quest_id), step, can):
+						_fail("%s doesn't fit step %d" % [special.info(quest_id)["caption"], step])
+				_same("enough different %s tasks on step %d" % [slot, step], seen.size() >= 10, true)
+		_same("everybody gets the same %s one" % slot, special.row_of(special.pick(slot, 0, 0, _BARE)), special.row_of(special.pick(slot, 0, 8, _ABLE)))
+	for step in 9:
+		for can: Dictionary in [_ABLE, _BARE]:
+			for slot: String in special.SLOTS:
+				var ids: Array[int] = special.choices(slot, step, can, 2, 1, [100])
+				var rows: Dictionary = {}
+				for quest_id: int in ids:
+					rows[special.row_of(quest_id)] = true
+				_same("three different choices for %s on step %d" % [slot, step], [ids.size(), rows.size(), rows.has(100)], [3, 3, false])
+				_same("two about Cogs and one that isn't", ids.filter(func(quest_id: int) -> bool: return special.about_cogs(quest_id)).size(), 2)
+
+
+## A Toon on a step of the way, out of the Toontorial.
+func _toon_at(step: int) -> ToonTasks:
+	ToonRoster.select_slot(0)
+	if ToonRoster.selected_style() == null:
+		ToonRoster.set_slot(0, ToonStyle.new())
+	(load("res://scenes/quests/toon_boosts.gd") as GDScript).call("clear")
+	var tasks := _new_toon()
+	tasks.in_playground = true
+	tasks.last_hood = 2000
+	tasks.visited = [2000] as Array[int]
+	tasks._done = [101, 110] as Array[int]
+	tasks.reward_tier = [0, 4, 7, 8, 11, 14, 18, 50, 51][step]
+	tasks.quest_carry = 4
+	tasks.save()
+	tasks.line_try(true)
+	# The first steps of the taskline have nothing to do with this.
+	return ToonTasks.for_slot(0)
+
+
+func _beans() -> int:
+	var beans: GDScript = load("res://scenes/toons/jellybeans.gd")
+	return int(beans.pouch()) + int(beans.bank())
+
+
+## Empties the pockets, so there is always room for the pay.
+func _no_beans() -> void:
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("reset_slot", 0)
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("take_beans", _beans())
+
+
+## Resets, offers and turning in, on a Toon with a real save.
+func _special_pay(special: GDScript) -> void:
+	var before: Array = []
+	for tier: int in [0, 1, 4, 7, 8, 11, 14, 18, 49, 50, 51]:
+		var toon := _toon_at(0)
+		toon.reward_tier = tier
+		before.append(toon.step())
+	_same("the steps of the way", before, [0, 0, 1, 2, 3, 4, 5, 6, 6, 7, 8])
+	for step in 9:
+		var tasks := _toon_at(step)
+		_same("tier to step", tasks.step(), step)
+		for slot: String in ["daily", "weekly"]:
+			_same("one reset to begin with", tasks.resets_left(slot), 1)
+			var was := int((tasks._specials[slot] as Dictionary)["id"])
+			var ids := tasks.reset_choices(slot)
+			_same("three choices", ids.size(), 3)
+			_same("the task itself isn't one of them", ids.has(was), false)
+			_same("they stay the same", tasks.reset_choices(slot), ids)
+			_same("a task that isn't on offer", tasks.use_reset(slot, was), false)
+			tasks = _again(tasks)
+			_same("and the same after a break", tasks.reset_choices(slot), ids)
+			_same("a reset", tasks.use_reset(slot, ids[1]), true)
+			_same("the new task", [int((tasks._specials[slot] as Dictionary)["id"]), int((tasks._specials[slot] as Dictionary)["progress"]), tasks.resets_left(slot)], [ids[1], 0, 0])
+			_same("no resets left", [tasks.reset_choices(slot), tasks.use_reset(slot, ids[0])], [[], false])
+			tasks.give_resets(slot, 9)
+			_same("three at most", tasks.resets_left(slot), 3)
+			(tasks._specials[slot] as Dictionary)["progress"] = 999
+			_same("a finished task can't be reset", tasks.reset_choices(slot), [])
+			_same("nor thrown away by the clock", _next(tasks, slot), int((tasks._specials[slot] as Dictionary)["id"]))
+			_pays_once(tasks, slot, step)
+		# Just for Fun.
+		_same("no task by itself", tasks._specials.has("fun"), false)
+		var offers := tasks.fun_offers()
+		_same("three to choose from", offers.size(), 3)
+		var kinds: Dictionary = {}
+		for offer: Dictionary in offers:
+			kinds[String((offer["extra"] as Dictionary).get("kind", ""))] = true
+			_same("words for the prize", tasks.extra_words(offer["extra"]).begins_with("Reward: ") and not tasks.extra_words(offer["extra"]).contains("%d"), true)
+		_same("three different prizes %s" % [kinds.keys()], kinds.size(), 3)
+		tasks = _again(tasks)
+		_same("the same ones after a break", str(tasks.fun_offers()), str(offers))
+		_same("one that isn't there", tasks.take_fun(1), false)
+		_same("taken", tasks.take_fun(int(offers[0]["id"])), true)
+		_same("only one at a time", [tasks.fun_offers(), tasks.take_fun(int(offers[1]["id"]))], [[], false])
+		tasks = _again(tasks)
+		_same("the prize stays with it", JSON.stringify((tasks._specials["fun"] as Dictionary)["extra"], "", true), JSON.stringify(offers[0]["extra"], "", true))
+		_same("given up", [tasks.drop_fun(), tasks.drop_fun()], [true, false])
+		_same("no better prizes for that", str(tasks.fun_offers()), str(offers))
+		for offer: Dictionary in offers:
+			if tasks._specials.has("fun"):
+				tasks.drop_fun()
+			(tasks._specials["offers"] as Dictionary)["fun"] = {"stamp": step, "rows": offers.duplicate(true)}
+			tasks.take_fun(int(offer["id"]))
+			(tasks._specials["fun"] as Dictionary)["progress"] = 999
+			_pays_once(tasks, "fun", step, offer["extra"])
+			_same("the slot is free", tasks._specials.has("fun"), false)
+		_same("new ones", str(tasks.fun_offers()) == str(offers), false)
+
+
+## The Daily and Weekly ToonTasks that were handed in are counted, once each. Just for Fun isn't.
+func _special_counts() -> void:
+	var list: GDScript = load("res://scenes/achievements/achievements.gd")
+	var tasks := _toon_at(2)
+	var count := func() -> Array[int]:
+		var known: Dictionary = list.call("facts", tasks, ToonLoadout.for_slot(0))
+		return [int(known.get("did:task_daily", 0)), int(known.get("did:task_weekly", 0)), int(known["doer"])] as Array[int]
+	var before: Array[int] = count.call()
+	# This is what puts today's tasks there.
+	_same("nothing to hand in yet", tasks.ready_specials().size(), 0)
+	tasks.take_fun(int(tasks.fun_offers()[0]["id"]))
+	for slot: String in ["daily", "weekly", "fun"]:
+		var quest_id := int((tasks._specials[slot] as Dictionary)["id"])
+		tasks.turn_in_special(quest_id)
+		(tasks._specials[slot] as Dictionary)["progress"] = 999
+		tasks.turn_in_special(quest_id)
+		tasks.turn_in_special(quest_id)
+	var after: Array[int] = count.call()
+	_same("one more Daily and one more Weekly", [after[0] - before[0], after[1] - before[1]], [1, 1])
+	_same("both fill the same bar", after[2], mini(after[0], 50) + mini(after[1], 10))
+	list.set("_loaded", false)
+	var safe: GDScript = load("res://scenes/net/safe_file.gd")
+	safe.call("finish")
+	safe.set("_closing", false)
+	_same("the count is saved", count.call(), after)
+	# Sixty Dailies are not fifty Dailies and ten Weeklies.
+	for index in 60:
+		list.call("note", "task_daily")
+	_same("more Dailies don't make up for Weeklies", int((count.call() as Array[int])[2]), 50 + mini(after[1], 10))
+
+
+## A new day or week for one slot, as the clock would do it. The task that is there then.
+func _next(tasks: ToonTasks, slot: String) -> int:
+	var entry: Dictionary = tasks._specials[slot]
+	entry["stamp"] = int(entry["stamp"]) - 1
+	tasks._freshen()
+	return int((tasks._specials[slot] as Dictionary)["id"])
+
+
+func _pays_once(tasks: ToonTasks, slot: String, step: int, extra: Dictionary = {}) -> void:
+	_no_beans()
+	# A boost from the task before would pay more.
+	(load("res://scenes/quests/toon_boosts.gd") as GDScript).call("clear")
+	var quest_id := int((tasks._specials[slot] as Dictionary)["id"])
+	_same("ready", tasks.ready_specials().any(func(card: Dictionary) -> bool: return int(card["id"]) == quest_id and bool(card["ready"])), true)
+	_same("a shopkeeper doesn't take it", tasks.turn_in(quest_id, 2001) + tasks.turn_in(quest_id), 0)
+	var tickets := tasks.clothing_tickets
+	var got := tasks.turn_in_special(quest_id)
+	_same("the pay for %s on step %d" % [slot, step], [got["beans"], got["slot"], _beans()], [_PAY[slot][step], slot, _PAY[slot][step]])
+	_same("the words for the prize", got["extra"], tasks.extra_words(extra).trim_prefix("Reward: "))
+	match String(extra.get("kind", "")):
+		"clothing":
+			_same("a clothing ticket", tasks.clothing_tickets, tickets + 1)
+		"effect":
+			_same("an effect", int(tasks.effect.get("id", 0)), int(extra["id"]))
+		"boost":
+			_same("a boost", (load("res://scenes/quests/toon_boosts.gd") as GDScript).call("rows").size(), 1)
+	_same("paid once", [tasks.turn_in_special(quest_id)["beans"], _beans()], [0, _PAY[slot][step]])
+	tasks = _again(tasks)
+	_same("and once after a break", [tasks.turn_in_special(quest_id)["beans"], _beans()], [0, _PAY[slot][step]])
+
+
+## Every list a journal goes through, and saves from before all this.
+func _special_saves(special: GDScript) -> void:
+	var tasks := _toon_at(4)
+	tasks.badges = 7
+	tasks.clothing_tickets = 2
+	tasks.track_id = 1
+	tasks.track_progress = 5
+	tasks.give_effect(2, 60)
+	tasks.take_fun(int(tasks.fun_offers()[0]["id"]))
+	tasks.reset_choices("daily")
+	tasks.pick_bounty("b_week", "critic", "finish", 4)
+	var bank: Dictionary = (load("res://scenes/net/toon_bank.gd") as GDScript).call("capture")
+	for key: String in ["specials", "badges", "effect", "clothing_tickets", "track_id", "track_progress"]:
+		_same("%s goes to the server" % key, JSON.stringify(bank.get(key), "", true), JSON.stringify(tasks.snapshot().get(key), "", true))
+	# A half finished film would bring back the old training task.
+	tasks.track_id = -1
+	tasks.track_progress = 0
+	tasks.save()
+	_same("the journal comes back", _same_form(_again(tasks)), _same_form(tasks))
+	# A server that has never heard of these leaves them alone.
+	var old := tasks.snapshot()
+	for key: String in ["badges", "effect", "clothing_tickets"]:
+		old.erase(key)
+	var other := ToonTasks.for_slot(0)
+	other.apply_dict(JSON.parse_string(JSON.stringify(old)))
+	_same("an old server empties nothing", [other.badges, other.effect_now(), other.clothing_tickets], [7, 2, 2])
+	# Badges.
+	_same("too many badges", [tasks.take_badges(8), tasks.badges], [false, 7])
+	tasks.add_badges(3)
+	_same("badges", [tasks.take_badges(10), tasks.badges, ToonTasks.for_slot(0).badges], [true, 0, 0])
+	# A task from before there were nine steps still counts and still pays.
+	for slot: String in special.SLOTS:
+		for index: int in (special._OLD[slot] as Array).size():
+			for step in 6:
+				var quest_id: int = int(special._FIRST[slot]) + index * 10 + step
+				var info: Dictionary = special.info(quest_id)
+				_same("an old task", [info.is_empty(), int(info.get("prize", 0))], [false, special._OLD_PRIZE[slot][step]])
+			_same("no seventh step", special.info(int(special._FIRST[slot]) + index * 10 + 6).is_empty(), true)
+	tasks = _toon_at(2)
+	var now: int = special.stamp("daily")
+	tasks.apply_dict({"specials": {
+		"daily": {"id": 910002.0, "progress": 3.0, "stamp": float(now), "done": false},
+		"weekly": {"id": 5.0, "progress": 3.0, "stamp": 1.0, "done": false},
+		"fun": {"id": float(int(special._FIRST["fun"]) + 2), "progress": 999.0, "stamp": 4.0, "done": false},
+		"resets": {"daily": {"have": 99.0, "stamp": float(now)}, "nobody": 4}, "offers": {"daily": {"stamp": 1.0, "rows": [5, {"id": 1.0}]}, "b_day": 4}, "bounty": {"b_day": {"boss": "nobody", "paid": 5.0}}, "junk": [1],
+	}})
+	var kept := tasks.specials_saved()
+	_same("junk is left out", [kept.has("junk"), kept.has("weekly"), kept["resets"]["daily"]["have"], (kept["resets"] as Dictionary).has("nobody"), kept["offers"], kept["bounty"]["b_day"]["boss"]], [false, false, 3, false, {}, ""])
+	if special._FIRST["daily"] == 910000:
+		_same("the old Daily Task goes on", [int((tasks._specials["daily"] as Dictionary)["id"]), int((tasks._specials["daily"] as Dictionary)["progress"])], [910002, 3])
+	_no_beans()
+	var fun := tasks.turn_in_special(int(special._FIRST["fun"]) + 2)
+	_same("an old Just for Fun task pays its beans", [fun["beans"], fun["extra"]], [int(special._OLD_PRIZE["fun"][2]), ""])
+	# A save with no special tasks at all.
+	tasks.apply_dict({"specials": {}})
+	_same("a save without any", [tasks.special_cards().size(), tasks.resets_left("daily"), tasks.resets_left("weekly")], [2, 1, 1])
+	# Days nobody played.
+	(tasks._specials["resets"]["daily"] as Dictionary)["stamp"] = now - 2
+	_same("two days later", tasks.resets_left("daily"), 3)
+	(tasks._specials["resets"]["daily"] as Dictionary)["stamp"] = now + 5
+	(tasks._specials["resets"]["daily"] as Dictionary)["have"] = 0
+	_same("the clock turned back gives nothing", tasks.resets_left("daily"), 0)
+	tasks.give_resets("daily", 1)
+	tasks._specials["resets"]["daily"] = {"have": 0, "stamp": now}
+	var today := int((tasks._specials["daily"] as Dictionary)["id"])
+	tasks.new_day()
+	_same("~newday", [int((tasks._specials["daily"] as Dictionary)["id"]) != today, tasks.resets_left("daily")], [true, 1])
+
+
+## A clock that is put back pays nothing twice and takes nothing away, and one that was badly
+## wrong doesn't stop the days and weeks for good.
+func _special_clock(special: GDScript) -> void:
+	var book: GDScript = load("res://scenes/quests/bounties.gd")
+	for slot: String in ["daily", "weekly"]:
+		var now: int = special.stamp(slot)
+		# Going back one day or week leaves a stamp that is one ahead.
+		var tasks := _toon_at(5)
+		tasks._freshen()
+		var entry: Dictionary = tasks._specials[slot]
+		var quest_id := int(entry["id"])
+		entry["progress"] = 1
+		entry["stamp"] = now + 1
+		tasks.save()
+		tasks = _again(tasks)
+		tasks._freshen()
+		entry = tasks._specials[slot]
+		_same("a task that was begun stays when the clock goes back", [int(entry["id"]), int(entry["progress"]), int(entry["stamp"])], [quest_id, 1, now + 1])
+		entry["progress"] = 999
+		_no_beans()
+		tasks.turn_in_special(quest_id)
+		var beans := _beans()
+		for back in 3:
+			tasks._specials[slot]["stamp"] = now + 1
+			tasks = _again(tasks)
+			_same("nothing new to turn in", tasks.ready_specials(), [])
+			_same("a paid task stays paid when the clock goes back", [bool(tasks._specials[slot]["done"]), int(tasks.turn_in_special(quest_id)["beans"]), _beans()], [true, 0, beans])
+		# Once the clock has caught up and gone past it, there is a new one.
+		tasks._specials[slot]["stamp"] = now - 1
+		tasks._freshen()
+		_same("and the next one comes", [bool(tasks._specials[slot]["done"]), int(tasks._specials[slot]["stamp"])], [false, now])
+		# A year ahead.
+		tasks._specials[slot]["done"] = true
+		tasks._specials[slot]["stamp"] = now + 365
+		tasks._specials["resets"][slot] = {"have": 0, "stamp": now + 365}
+		_same("a badly wrong clock gives no resets", tasks.resets_left(slot), 0)
+		_same("and nothing new", [bool(tasks._specials[slot]["done"]), int(tasks._specials[slot]["stamp"]), int(tasks._specials["resets"][slot]["stamp"])], [true, now, now])
+		tasks._specials[slot]["stamp"] = now - 1
+		tasks._specials["resets"][slot]["stamp"] = now - 1
+		_same("but the day after does", [tasks.resets_left(slot), bool(tasks._specials[slot]["done"])], [1, false])
+	for slot: String in book.SLOTS:
+		var now: int = book.stamp(slot)
+		var boss := "vp" if slot == book.MEGA else "critic"
+		var rule: String = book.NOSAD if slot == book.WEEK else ""
+		var tasks := _toon_at(5)
+		tasks._freshen()
+		tasks.pick_bounty(slot, boss, rule)
+		for ahead: int in [1, 365]:
+			tasks._specials["bounty"][slot]["stamp"] = now + ahead
+			tasks._freshen()
+			_same("a Bounty stays when the clock goes back", [tasks.has_bounty(boss), int(tasks._bounty_row(slot)["stamp"]), tasks.bounty_card(slot)["late"]], [true, now + 1 if ahead == 1 else now, false])
+		tasks.win_bounty(slot)
+		_same("paid once", int(tasks.turn_in_bounty(slot)["badges"]), book.badges(slot))
+		for ahead: int in [1, 365]:
+			tasks._specials["bounty"][slot]["stamp"] = now + ahead
+			_same("a paid Bounty stays paid", [tasks.bounty_card(slot)["state"], tasks.bounty_choices(slot), int(tasks.turn_in_bounty(slot)["badges"])], ["done", [], 0])
+		tasks._specials["bounty"][slot]["stamp"] = now - 1
+		tasks._freshen()
+		_same("and is over the day after", tasks._bounty_row(slot)["boss"], "")
+	# Won without its challenge, and brought back in a later week.
+	var late := _toon_at(5)
+	late._freshen()
+	late.pick_bounty(book.WEEK, "critic", book.NOSAD)
+	late.win_bounty(book.WEEK, false)
+	_same("this week's is not late", [late.bounty_card(book.WEEK)["state"], late.bounty_card(book.WEEK)["late"]], ["ready", false])
+	late._specials["bounty"][book.WEEK]["stamp"] = int(book.stamp(book.WEEK)) - 1
+	_same("last week's is", [late.bounty_card(book.WEEK)["state"], late.bounty_card(book.WEEK)["late"]], ["ready", true])
+	_same("and pays only its part", late.turn_in_bounty(book.WEEK)["rest"], false)
+
+
+## A damaged save. Whatever makes no sense is left out, and everything else still loads. An
+## error in the middle would leave out all that comes after it.
+func _special_junk(special: GDScript) -> void:
+	var book: GDScript = load("res://scenes/quests/bounties.gd")
+	var now: int = special.stamp("daily")
+	var tasks := _toon_at(5)
+	tasks._freshen()
+	var good := tasks.snapshot()
+	var daily := int((tasks._specials["daily"] as Dictionary)["id"])
+	var weekly := int((tasks._specials["weekly"] as Dictionary)["id"])
+	var fun := int(tasks.fun_offers()[0]["id"])
+	for junk: Variant in [null, [], {}, "x", [1, 2], {"a": 1}, INF, NAN, 1e300]:
+		var mark := "junk %s" % [junk]
+		var record := good.duplicate(true)
+		record["specials"] = {
+			"daily": {"id": daily, "progress": junk, "stamp": now, "done": junk},
+			"weekly": {"id": junk, "progress": 1, "stamp": junk, "done": false},
+			"fun": {"id": fun, "progress": 2, "stamp": junk, "done": junk, "extra": {"kind": "boost", "boost": {"kind": junk, "of": junk, "left": junk}}},
+			"resets": {"daily": {"have": junk, "stamp": junk}, "weekly": {"have": 2, "stamp": special.stamp("weekly")}},
+			"ahead": {"daily": junk, "weekly": 2},
+			"offers": {
+				"daily": {"stamp": junk, "rows": [{"id": junk}, junk, {"id": daily, "extra": junk}]},
+				"weekly": junk,
+				"fun": {"stamp": 5, "rows": [{"id": fun, "extra": {"kind": junk}}, {"id": fun, "extra": {"kind": "effect", "id": junk, "minutes": junk}}, {"id": fun, "extra": {"kind": "racing", "amount": junk}}]},
+				"b_week": {"stamp": junk, "rows": [{"boss": junk}, {"boss": "critic", "rule": junk, "track": junk, "step": junk}, {"boss": "critic", "rule": "zzz"}, {"boss": "critic", "rule": book.FINISH, "track": 2}, {"boss": "critic", "rule": book.FINISH, "track": 4.0}]},
+			},
+			"bounty": {
+				"b_day": {"boss": "critic", "step": junk, "stamp": junk, "rule": "", "track": junk, "limit": junk, "won": junk, "met": junk, "paid": junk, "last": junk},
+				"b_week": {"boss": junk, "last": junk},
+				"b_mega": {"boss": "vp", "step": 5, "stamp": book.stamp("b_mega"), "rule": "", "track": -1, "limit": 0, "won": true, "met": true, "paid": 0, "last": "cj"},
+			},
+		}
+		record["effect"] = {"id": 3, "hood": junk, "until": junk}
+		tasks.apply_dict(record)
+		var kept := tasks.specials_saved()
+		_same(mark + " in the Daily Task", [kept["daily"]["id"], kept["daily"]["progress"], kept["daily"]["done"]], [daily, 0, false])
+		_same(mark + " in the Weekly Task", kept.has("weekly") and int(kept["weekly"]["id"]) != weekly, false)
+		_same(mark + " in the Just for Fun task", [kept["fun"]["id"], kept["fun"]["progress"], kept["fun"].has("extra")], [fun, 2, false])
+		_same(mark + " in the resets", [kept["resets"]["weekly"]["have"], kept["ahead"]["weekly"]], [2, 2])
+		_same(mark + " in the offers", [(kept["offers"]["fun"]["rows"] as Array).size(), kept["offers"]["fun"]["rows"][1]["extra"], kept["offers"].has("weekly")], [3, {}, false])
+		var rules: Array = (kept["offers"]["b_week"]["rows"] as Array).map(func(row: Dictionary) -> Array: return [row["rule"], row["track"]])
+		_same(mark + " in a Bounty on offer", rules.back(), [book.FINISH, 4])
+		_same(mark + " and no made-up challenge", rules.any(func(one: Array) -> bool: return String(one[0]) == "zzz" or int(one[1]) == 2), false)
+		_same(mark + " in a Bounty", [kept["bounty"]["b_week"]["boss"], kept["bounty"]["b_mega"]["boss"], kept["bounty"]["b_mega"]["won"]], ["", "vp", true])
+	for row: Array in [["zzz", -1], [book.FINISH, -1], [book.FINISH, 1], [5, -1]]:
+		tasks.apply_dict({"specials": {"daily": {"id": daily, "progress": -5, "stamp": now, "done": false}, "bounty": {"b_week": {"boss": "critic", "step": 5, "stamp": book.stamp("b_week"), "rule": row[0], "track": row[1], "last": "auditor"}}}})
+		_same("a challenge nobody can do", [tasks._bounty_row("b_week")["boss"], tasks._bounty_row("b_week")["last"]], ["", "auditor"])
+		_same("less than nothing", tasks._specials["daily"]["progress"], 0)
+	for row: Array in [[book.NOSAD, -1], [book.ROUNDS, -1], [book.TRACKS, -1], [book.NOHELP, -1], [book.FINISH, 3], ["", -1]]:
+		tasks.apply_dict({"specials": {"bounty": {"b_week": {"boss": "critic", "step": 5, "stamp": book.stamp("b_week"), "rule": row[0], "track": row[1]}}}})
+		_same("a real challenge is kept", [tasks._bounty_row("b_week")["rule"], tasks._bounty_row("b_week")["track"]], row)
+
+
+func _bounties(special: GDScript) -> void:
+	var book: GDScript = load("res://scenes/quests/bounties.gd")
+	# Every boss in the gallery has a Bounty, and every storyline that opens one is real.
+	var minis: Array = []
+	var megas: Array = []
+	for row: Dictionary in CogGallery._BOSSES:
+		(minis if row.has("outfit") else megas).append(String(row["id"]).trim_prefix("boss_"))
+	minis.sort()
+	megas.sort()
+	var ours: Array = (book.MINI as Dictionary).keys()
+	ours.sort()
+	_same("every mini-boss has a Bounty", ours, minis)
+	ours = (book.MEGAS as Dictionary).keys()
+	ours.sort()
+	_same("every mega-boss has a Bounty", ours, megas)
+	var lanes: Dictionary = {}
+	for file: Dictionary in _line.files():
+		for lane: Dictionary in file["lanes"]:
+			lanes[String(lane["id"])] = true
+	for boss: String in book.MINI:
+		_same("the storyline of %s" % boss, not (book.MINI[boss] as Dictionary).has("lane") or lanes.has(String(book.MINI[boss]["lane"])), true)
+		_same("words for %s" % boss, [String(book.name_of(boss)) != "", String(book.words(boss)).begins_with("Defeat "), ResourceLoader.exists(book.picture_of(boss))], [true, true, true])
+		for limit: Variant in book.LIMITS.get(boss, []):
+			_same("a round limit for %s" % boss, int(limit) > 0, true)
+	for boss: String in book.MEGAS:
+		_same("a picture of the %s" % boss, ResourceLoader.exists(book.picture_of(boss)), true)
+	for boss: String in book.LIMITS:
+		_same("four round limits for %s" % boss, [(book.MINI as Dictionary).has(boss), (book.LIMITS[boss] as Array).size()], [true, 4])
+	# The pay, on every step.
+	for step in 9:
+		_same("Daily Bounty pay", book.owed("b_day", step, 0, true), {"beans": _PAY["b_day"][step], "badges": 1})
+		var week := int(_PAY["b_week"][step])
+		var part: Dictionary = book.owed("b_week", step, 0, false)
+		_same("60 percent and a badge", part, {"beans": roundi(week * 0.6), "badges": 1})
+		_same("the other 40 percent and 2 badges", book.owed("b_week", step, 60, true), {"beans": week - int(part["beans"]), "badges": 2})
+		_same("all of it at once", book.owed("b_week", step, 0, true), {"beans": week, "badges": 3})
+		_same("never twice", [book.owed("b_week", step, 60, false)["beans"], book.owed("b_week", step, 100, true)["beans"]], [0, 0])
+		if step >= 4:
+			_same("Mega-Boss Bounty pay", book.owed("b_mega", step, 0, true), {"beans": _PAY["b_mega"][step], "badges": 5})
+	# The challenges.
+	for row: Array in [
+		["nosad", -1, {"sad": false}, true], ["nosad", -1, {"sad": true}, false], ["nohelp", -1, {"sos": 0, "unites": 0}, true], ["nohelp", -1, {"sos": 1}, false],
+		["nohelp", -1, {"unites": 2}, false], ["tracks", -1, {"tracks": [3, 4, 5, 6]}, true], ["tracks", -1, {"tracks": [3, 4, 5, 4]}, false],
+		["finish", 4, {"finish": 4}, true], ["finish", 4, {"finish": -1}, false], ["finish", -1, {"finish": -1}, false], ["nosad", -1, {}, false], ["", -1, {}, true],
+	]:
+		_same("the challenge %s with %s" % [row[0], row[2]], book.rule_met(row[0], row[1], "critic", row[2]), row[3])
+	for boss: String in book.LIMITS:
+		for toons in 4:
+			var most := int(book.LIMITS[boss][toons])
+			_same("rounds for %s" % boss, [book.rule_met("rounds", -1, boss, {"rounds": most, "toons": toons + 1}), book.rule_met("rounds", -1, boss, {"rounds": most + 1, "toons": toons + 1})], [true, false])
+	_same("Throw and Squirt alone can't do four tracks", book.rules_for("critic", [4, 5]).any(func(row: Array) -> bool: return row[0] == "tracks"), false)
+	# A Toon who has met nobody, and then somebody.
+	var tasks := _toon_at(5)
+	_forget_bosses()
+	tasks._bosses_for("b_day", true)
+	for slot: String in book.SLOTS:
+		var card := tasks.bounty_card(slot)
+		_same("nothing to pick for %s" % slot, [card["state"], card["words"] != "", tasks.bounty_choices(slot), tasks.take_bounty(slot, 0)], ["locked", true, [], false])
+	_meet_boss("supervisor")
+	_same("too little Laff for the Mints", tasks.bounty_choices("b_day"), [])
+	var pockets := ToonLoadout.for_slot(0)
+	pockets.max_hp = 137
+	pockets.save()
+	_meet_boss("mastermind")
+	tasks.look_again()
+	var one := tasks.bounty_choices("b_day")
+	_same("the Supervisor only, for The Mastermind's storyline isn't done", one.map(func(row: Dictionary) -> String: return row["boss"]), ["supervisor"])
+	for boss: String in ["foreman", "clerk", "president"]:
+		_meet_boss(boss)
+	tasks.clear_bounty("b_day")
+	(tasks._specials["offers"] as Dictionary).erase("b_day")
+	var last := ""
+	for turn in 40:
+		var rows := tasks.bounty_choices("b_day")
+		_same("three bosses, never the last one", [rows.size(), rows.any(func(row: Dictionary) -> bool: return row["boss"] == last), str(tasks.bounty_choices("b_day")) == str(rows)], [3, false, true])
+		tasks.take_bounty("b_day", turn % 3)
+		last = String(rows[turn % 3]["boss"])
+		_same("one at a time", [tasks.bounty_choices("b_day"), tasks.take_bounty("b_day", 0), tasks.has_bounty(last)], [[], false, true])
+		tasks.new_day()
+		_same("an unfinished one is gone the next day", tasks.bounty_card("b_day")["state"], "empty")
+	# The Daily Bounty, from beginning to end.
+	tasks.bounty_choices("b_day")
+	tasks.take_bounty("b_day", 0)
+	var boss := String(tasks.bounty_card("b_day")["boss"])
+	_same("going", tasks.bounty_card("b_day")["state"], "going")
+	tasks.note_bounty("vp", {})
+	_same("the wrong boss", tasks.bounty_card("b_day")["state"], "going")
+	tasks.note_bounty(boss, {"sad": true})
+	tasks = _again(tasks)
+	_same("beaten", [tasks.bounty_card("b_day")["state"], tasks.ready_bounties().size(), tasks.has_bounty(boss)], ["ready", 1, false])
+	tasks.new_day()
+	_same("it waits", tasks.bounty_card("b_day")["state"], "ready")
+	_bounty_pay(tasks, "b_day", _PAY["b_day"][5], 1, false)
+	_same("and then there is a new one", tasks.bounty_card("b_day")["state"], "empty")
+	# The Weekly Bounty without its challenge first.
+	var total := int(_PAY["b_week"][5])
+	tasks.pick_bounty("b_week", "clerk", "nosad")
+	tasks.note_bounty("clerk", {"sad": true})
+	_bounty_pay(tasks, "b_week", roundi(total * 0.6), 1, true)
+	tasks = _again(tasks)
+	_same("the rest is still there", [tasks.bounty_card("b_week")["state"], tasks.bounty_card("b_week")["prize"], tasks.bounty_card("b_week")["badges"], tasks.has_bounty("clerk")], ["rest", total - roundi(total * 0.6), 2, true])
+	tasks.note_bounty("clerk", {"sad": true})
+	_same("again without it", tasks.bounty_card("b_week")["state"], "rest")
+	_bounty_pay(tasks, "b_week", 0, 0, false)
+	tasks.note_bounty("clerk", {"sad": false})
+	_bounty_pay(tasks, "b_week", total - roundi(total * 0.6), 2, false)
+	tasks.note_bounty("clerk", {"sad": false})
+	_bounty_pay(tasks, "b_week", 0, 0, false)
+	_same("done for this week", [tasks.bounty_card("b_week")["state"], tasks.bounty_choices("b_week")], ["done", []])
+	tasks.new_week()
+	_same("a new week", [tasks.bounty_card("b_week")["state"], tasks.bounty_choices("b_week").size()], ["empty", 3])
+	for row: Dictionary in tasks.bounty_choices("b_week"):
+		_same("a challenge in words", String(book.rule_words(row["rule"], row["track"], row["boss"])) != "" and String(book.rule_sentence(row["rule"], row["track"], row["boss"])) != "", true)
+	tasks.pick_bounty("b_week", "clerk", "nosad")
+	tasks.note_bounty("clerk", {"sad": false})
+	_bounty_pay(tasks, "b_week", total, 3, false)
+	# A mega-boss, the way the fight tells it.
+	tasks.pick_bounty("b_mega", "vp")
+	tasks.note_vp()
+	_bounty_pay(tasks, "b_mega", _PAY["b_mega"][5], 5, false)
+	_same("what the arrow follows", [tasks.tracked() == 0 or tasks.tracked() >= 910000, special.is_special(940000), book.slot_of(940002)], [true, false, "b_mega"])
+	_forget_bosses()
+
+
+## The Cog Gallery's own save, which knows who this Toon has beaten.
+func _forget_bosses() -> void:
+	CogGallery._keep(0, {})
+
+
+func _meet_boss(boss: String) -> void:
+	var counts := CogGallery._counts(0)
+	counts["boss_" + boss] = 1
+	CogGallery._keep(0, counts)
+
+
+func _bounty_pay(tasks: ToonTasks, slot: String, beans: int, badges: int, rest: bool) -> void:
+	_no_beans()
+	var had := tasks.badges
+	_same("%s pays" % slot, tasks.turn_in_bounty(slot), {"beans": beans, "badges": badges, "rest": rest})
+	_same("%s pays once" % slot, [int(tasks.turn_in_bounty(slot)["beans"]), _beans(), tasks.badges], [0, beans, had + badges])
 
 
 func _tally() -> void:

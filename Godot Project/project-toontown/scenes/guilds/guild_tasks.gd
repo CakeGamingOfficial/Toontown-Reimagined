@@ -51,6 +51,7 @@ const _LAFF := Vector2(15.0, 137.0)
 const _BANDS := 5.0
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
+const _LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 
 
 static func row(id: String) -> Dictionary:
@@ -84,7 +85,7 @@ static func goal(id: String, at: int, members: int) -> int:
 
 static func words(id: String, at: int, many: int) -> String:
 	var said := String(row(id).get("words", "%d"))
-	return said % [many, _least(id, at)] if row(id).has("above") else said % many
+	return _PARTS.at_the_top(said % [many, _least(id, at)] if row(id).has("above") else said % many)
 
 
 static func beans(id: String, at: int) -> int:
@@ -96,7 +97,7 @@ static func coins(id: String, at: int) -> int:
 
 
 static func _least(id: String, at: int) -> int:
-	return at + int(row(id).get("above", 0))
+	return mini(at + int(row(id).get("above", 0)), _LEVELS.HIGH_TOP)
 
 
 ## Two that are close to the guild's level, then two of any it can do. The ones it is busy

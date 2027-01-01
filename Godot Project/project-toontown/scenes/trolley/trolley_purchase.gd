@@ -83,6 +83,10 @@ var _chat: SpeedChat
 
 
 func _ready() -> void:
+	# The Toon's own boost goes in here once, so the count on the street is what gets paid.
+	reward = _BEANS.boosted(reward)
+	perfect_beans = _BEANS.boosted(perfect_beans)
+	group_beans = _BEANS.boosted(group_beans)
 	_stage()
 	_build_gui()
 	_build_party_cards()
@@ -422,9 +426,15 @@ func _animate_votes(age: float) -> bool:
 		var full := mini(_party_pouch[index] + _party_reward[index], _party_limit[index])
 		var shown := roundi(minf(age / up, 1.0) * most) if age < pour else roundi((1.0 - minf((age - pour) / down, 1.0)) * most)
 		shown = mini(shown, _votes[index])
-		var poured := int((_votes[index] - shown) * _kept) if age >= pour else 0
+		var poured := _votes_worth(index, _votes[index] - shown) if age >= pour else 0
 		_show_count(index, shown, mini(full + poured, _party_limit[index]), _votes_line.visible)
 	return age >= pour + down + _CHEER
+
+
+## The jellybeans that votes turn into. Only this Toon's own boost is known here.
+func _votes_worth(index: int, votes: int) -> int:
+	var beans := int(votes * _kept)
+	return _BEANS.boosted(beans) if index == _local_slot else beans
 
 
 ## Trolley Tracks plays its next round by itself while there are at least two toons.
@@ -575,8 +585,8 @@ func _grant() -> void:
 	if _granted:
 		return
 	_granted = true
-	# The ride already stacked the playground multiplier and the holiday.
-	var extra := int(_votes[_local_slot] * _kept) if _local_slot < _votes.size() else 0
+	# The ride already stacked the playground multiplier and the holiday, and _ready the boost.
+	var extra := _votes_worth(_local_slot, _votes[_local_slot]) if _local_slot < _votes.size() else 0
 	_BEANS.add_beans(reward + extra)
 
 

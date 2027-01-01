@@ -491,15 +491,15 @@ static func sell_basket() -> int:
 			total += int((item as Dictionary).get("value", 0))
 	if total > 0:
 		total *= int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("garden"))
-		_BEANS.add_beans(total)
+		total = _BEANS.earn(total)
 	record["basket"] = []
 	_save()
 	return total
 
 
-## What the wheelbarrow pays today, with a holiday's extra beans counted in.
+## What the wheelbarrow pays today, with a holiday's extra beans and a boost counted in.
 static func basket_worth() -> int:
-	return basket_value() * int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("garden"))
+	return _BEANS.boosted(basket_value() * int(preload("res://scenes/shticker/calendar_holidays.gd").bean_scale("garden")))
 
 
 static func basket_value() -> int:

@@ -10,6 +10,7 @@ const _DOOR := preload("res://scenes/interiors/toon_hq_door.gd")
 const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
 const _BOARD := preload("res://scenes/interiors/platoon_board.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ROOM := "res://assets/interiors/hq/hq_interior.glb"
 const _FLOORS := "res://assets/interiors/hq/collision.json"
 const _WALLS := "res://assets/interiors/hq/solid_collision.json"
@@ -250,7 +251,8 @@ func _build_room() -> void:
 
 
 func _place_officers() -> void:
-	var roster: Array = _OFFICERS.get(_DOOR.zone_id, _OFFICERS[2520])
+	var zone: int = _DOOR.zone_id if _OFFICERS.has(_DOOR.zone_id) else 2520
+	var roster: Array = _OFFICERS[zone]
 	for index in roster.size():
 		var origin := find_child("npc_origin_%d" % index, true, false) as Node3D
 		if origin == null:
@@ -263,7 +265,7 @@ func _place_officers() -> void:
 		var actor := ToonActor.new()
 		actor.name = String(row[0])
 		body.add_child(actor)
-		actor.show_style(_style(row))
+		_NPC_LOOKS.show(actor, _style(row), _NPC_LOOKS.officer_key(zone, index))
 		_face(actor, origin)
 		var shape := CapsuleShape3D.new()
 		shape.radius = 0.6
@@ -297,7 +299,7 @@ func _place_flippy() -> void:
 	body.add_child(actor)
 	var clothes := _style(_FLIPPY)
 	clothes.dress_as_flippy()
-	actor.show_style(clothes)
+	_NPC_LOOKS.show(actor, clothes, "2001")
 	_face(actor, origin)
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.6

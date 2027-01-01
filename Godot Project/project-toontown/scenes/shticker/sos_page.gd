@@ -10,6 +10,7 @@ signal face_ready
 
 const ART := preload("res://scenes/shticker/card_art.gd")
 const FORM := preload("res://scenes/shticker/toon_form.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _SLOTS := 16
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -201,19 +202,14 @@ static func _draw_star(on: CanvasItem, hub: Vector2, by: float) -> void:
 
 
 func _bake_head(npc_id: int, style: ToonStyle) -> void:
-	var shot := _head_shot(style)
+	var shot := _head_shot(style, _LOOKS.worn(str(npc_id)))
 	var port := shot["port"] as SubViewport
 	var actor := shot["actor"] as ToonActor
 	var camera := shot["camera"] as Camera3D
 	await get_tree().process_frame
 	if not is_instance_valid(port) or not is_instance_valid(actor) or not is_instance_valid(camera):
 		return
-	var focus := actor.global_position + Vector3(0.0, 3.2, 0.0)
-	var neck := actor.find_child("def_head", true, false) as Node3D
-	if neck != null:
-		focus = neck.global_position + Vector3(0.0, 0.24, 0.0)
-	camera.global_position = focus + Vector3(0.0, 0.0, 4.0)
-	camera.look_at(focus, Vector3.UP)
+	QuestPoster.aim_at_head(actor, camera)
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -231,7 +227,8 @@ func _bake_head(npc_id: int, style: ToonStyle) -> void:
 	face_ready.emit()
 
 
-func _head_shot(style: ToonStyle) -> Dictionary:
+## Only the head shows, so the Toon keeps the plain clothes and the new ones are not loaded.
+func _head_shot(style: ToonStyle, worn: Dictionary) -> Dictionary:
 	var port := SubViewport.new()
 	port.transparent_bg = true
 	port.own_world_3d = true
@@ -265,6 +262,8 @@ func _head_shot(style: ToonStyle) -> Dictionary:
 	actor.footsteps = false
 	stage.add_child(actor)
 	actor.show_style(style)
+	# Before the body is hidden, or a backpack would float in the picture.
+	actor.wear_accessories(worn)
 	_keep_head(actor)
 	actor.set_locomotion(0.0, false, false, 0.0)
 	return {"port": port, "actor": actor, "camera": camera}

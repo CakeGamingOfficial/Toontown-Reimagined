@@ -7,6 +7,7 @@ extends Node
 
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _GATE := preload("res://scenes/cog_hq/boss_gate.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
@@ -60,6 +61,7 @@ var _serve_field := -1.0
 var _opened := 0
 var _phase_seen := 0
 var _over := false
+var _vp_counted := false
 var _cogs: Array[Dictionary] = []
 var _picked := 0
 var _clock := 0.0
@@ -166,6 +168,8 @@ var _cj_reward_lines: PackedStringArray = PackedStringArray()
 var _cj_exp_before: Dictionary = {}
 var _cj_chat_bonus := -2
 var _cj_hold := false
+## The other half's battle, while this Toon waits for it to end.
+var _side_slug := ""
 var _epi_at := 0
 var _dancing := false
 var _dance_heading := 0.0
@@ -273,8 +277,12 @@ func _process(delta: float) -> void:
 			_sync_cfo_chat()
 		var battling := _phase == "cogs" or _phase == "cogs2" or _phase == "skele"
 		if battling and _partner_running():
+			_watch_other_side()
 			return
 		_cj_hold = false
+		if _side_slug != "":
+			_side_slug = ""
+			_close_battle()
 		if battling:
 			_advance_from_cogs()
 		return
@@ -715,6 +723,8 @@ func play_gag_reward(loadout: ToonLoadout, before: Dictionary, earned: Dictionar
 	# Only this Toon's own card has its ToonTasks. The others come with a name.
 	var quests: Array = []
 	if toon_name == "" and _journal() != null:
+		if _kind == "vp":
+			_count_vp()
 		quests = _journal().victory_rows()
 	if toon_name == "":
 		toon_name = "Toon"
@@ -1347,9 +1357,7 @@ func _start_reward() -> void:
 	var lines: PackedStringArray = []
 	var journal := _journal()
 	if _kind == "vp":
-		if journal != null:
-			journal.note_vp(_zone)
-			journal.note_rescue(_zone)
+		_count_vp()
 		lines.append(_REWARDS.grant_held_sos())
 	elif _kind == "cfo":
 		if journal != null:
@@ -1938,6 +1946,16 @@ func clear_pages() -> void:
 	_clear_row()
 
 
+## The V.P. is beaten and Toontown has its Toon back. Counted once, before the victory screen
+## when there is one, so that the ToonTasks on it have moved.
+func _count_vp() -> void:
+	if _vp_counted or _journal() == null:
+		return
+	_vp_counted = true
+	_journal().note_vp(_zone)
+	_journal().note_rescue(_zone)
+
+
 func leave_for_playground() -> void:
 	# localToonToSafeZone. The goodbye sends you to your playground.
 	if _kind != "vp" or _over:
@@ -1946,10 +1964,10 @@ func leave_for_playground() -> void:
 		_rounds.call("shutdown")
 	_over = true
 	CogGallery.note_boss(_kind)
-	var journal := _journal()
-	if journal != null:
-		journal.note_vp(_zone)
-		journal.note_rescue(_zone)
+	_count_vp()
+	if _journal() != null:
+		# The victory screen is over by now, and the next battle did not earn this.
+		_journal().take_quest_gains()
 	_REWARDS.grant_held_sos()
 	_apply_suit_promotion()
 	_teleport_home()
@@ -3087,7 +3105,22 @@ func _journal() -> ToonTasks:
 	return ToonTasks._live
 
 
+## DistributedBossCogAI gives the Toons of a finished side their feet back, and the other
+## battle takes them in when they walk up to it and there is room. They see it from here too.
+func _watch_other_side() -> void:
+	_side_slug = _battle_slug.replace("_a:", "_b:") if _battle_slug.contains("_a:") else _battle_slug.replace("_b:", "_a:")
+	var rows: Array = ToonNet.latest("fights:%d:%s" % [ToonNet.district_id(), _side_slug]).get("rows", [])
+	if rows.is_empty():
+		return
+	_sync_suits(rows[0])
+	if _claim_side_fight(_kind, _battle_round, ""):
+		_side_slug = ""
+		_cj_hold = false
+
+
 func fight_key() -> String:
+	if _cj_hold and _side_slug != "":
+		return "%d:%s" % [ToonNet.district_id(), _side_slug]
 	if _fight_id == 0 or _battle_slug == "":
 		return ""
 	return "%d:%s" % [ToonNet.district_id(), _battle_slug]
@@ -3609,7 +3642,7 @@ func _claim_vp_fight() -> void:
 	_claim_side_fight("vp", round_number, "battle2" if round_number == 2 else "battle")
 
 
-func _claim_side_fight(kind: String, round_number: int, music: String) -> void:
+func _claim_side_fight(kind: String, round_number: int, music: String) -> bool:
 	for side in ["a", "b"]:
 		var slug := _group_slug("boss_%s_%d_%s" % [kind, round_number, side])
 		var key := "%d:%s" % [ToonNet.district_id(), slug]
@@ -3618,7 +3651,7 @@ func _claim_side_fight(kind: String, round_number: int, music: String) -> void:
 			if not (item is Dictionary):
 				continue
 			var fight: Dictionary = item
-			for toon in fight.get("toons", []):
+			for toon in (fight.get("toons", []) as Array) + (fight.get("joiners", []) as Array):
 				if toon is Dictionary and int((toon as Dictionary).get("id", -1)) == ToonNet.peer_id():
 					_fight_id = int(fight.get("id", 0))
 					_battle_slug = slug
@@ -3628,7 +3661,8 @@ func _claim_side_fight(kind: String, round_number: int, music: String) -> void:
 						_layer.visible = false
 					if music != "" and _show != null:
 						_show.call("music", music)
-					return
+					return true
+	return false
 
 
 func _panda_world(panda: Vector3) -> Vector3:
@@ -3748,7 +3782,7 @@ func _sync_suits(fight: Dictionary) -> void:
 		if cog.has("from_h"):
 			face = deg_to_rad(float(cog["from_h"]))
 		# The V.P.'s Cogs start small and grow as they walk out of him.
-		if _kind == "vp":
+		if _kind == "vp" and (String(fight.get("state", "")) == "faceoff" or int(id) in (fight.get("joining", []) as Array)):
 			body.scale *= (3.8 / maxf(float(cog.get("height", 4.0)), 0.5))
 		body.hold_fight(true, at, face)
 
@@ -3924,7 +3958,7 @@ func _open_ceo_sides(diners: bool) -> bool:
 			if String(row.get("status", "")) == "dead":
 				continue
 			spare += 1
-			var tier := maxi(int(row.get("level", 11)) - 4, 1)
+			var tier := clampi(int(row.get("level", 11)) - 4, 1, 8)
 			(left["reserves"] as Array).append(_make_cog("c", int(row.get("level", 11)), tier, false, 1, 1000 + spare))
 		right = {"active": [], "reserves": []}
 	else:
@@ -3989,7 +4023,7 @@ func _scaled_level(base: int) -> int:
 func _make_cog(dept: String, level: int, forced_type: int, skeleton: bool, revives: int, cog_id: int) -> Dictionary:
 	var cog_type := forced_type
 	if cog_type <= 0:
-		cog_type = randi_range(maxi(level - 4, 1), mini(level, 8))
+		cog_type = _COG_LEVELS.pick_type(level)
 	var shown := _scaled_level(level)
 	var found := _catalog_cog(dept, cog_type)
 	var hp := Cog.hp_for_level(shown)

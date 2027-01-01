@@ -31,6 +31,7 @@ const _IN_HOLD := 0.6
 const _JUMP_FROM := 0.45
 
 const _STAGE := preload("res://scenes/interiors/tutorial_stage.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 
 var _host: Node
 var _body: CharacterBody3D
@@ -149,7 +150,7 @@ func _stand_cast() -> void:
 	_tom = ToonActor.new()
 	_tom.name = "Street Tom"
 	_pivot.add_child(_tom)
-	_tom.show_style(_tom_style())
+	_NPC_LOOKS.show(_tom, _tom_style(), "20000")
 	_host.call("face_actor", _tom, TOM_HEADING)
 	# enterTeleportIn poses the last teleport frame and hides the toon.
 	_tom.visible = false

@@ -2,7 +2,7 @@
 
 This is the art list for the custom gloves. Every Toon wears the same plain white gloves today. This list adds 50 new designs: 25 themed on the five Cog departments and 25 on Toon life. Players buy 30 of them in Clarabelle's Catalog and earn the other 20. It is a handoff for whoever paints the final art.
 
-**Status on 31 December 2026:** every row is Final. All 105 pictures are at the paths below. The game doesn't use them yet.
+**Status on 31 December 2026:** every row is Final. All 105 pictures are at the paths below. The game uses all of them.
 
 ## Hand-off message for the artist's Claude Code
 
@@ -274,8 +274,8 @@ These are prizes, so make them the ones everybody wants.
 |---|---|---|
 | H41 | Golden Gags | Fill up every gag track |
 | H42 | Fish Scales | Catch every kind of fish |
-| H43 | Hole in One | Win every golf trophy |
-| H44 | Checkered Flag | Win 10 racing trophies |
+| H43 | Hole in One | Reach golf level 20 |
+| H44 | Checkered Flag | Reach racing level 20 |
 | H45 | Green Thumb | Win the Master Gardener trophy |
 | H46 | World Traveler | Visit every playground |
 | H47 | Laugh Riot | Reach the most Laff a Toon can have |

@@ -18,6 +18,7 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _MAP := preload("res://scenes/shticker/map_places.gd")
 const _FISH := preload("res://scenes/fishing/fish_tank.gd")
 const _GOLF := preload("res://scenes/golf/golf_records.gd")
+const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _GAGS := preload("res://scenes/battle/battle_menu.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -41,6 +42,9 @@ const _GREEN := Color(0.35, 0.75, 0.3)
 const _PINK := Color(0.95, 0.45, 0.7)
 const _BLUE := Color(0.22, 0.6, 0.96)
 const _GOLD := Color(0.98, 0.7, 0.15)
+## The Daily and Weekly ToonTasks that "Busy Toon" takes.
+const DAILIES := 50
+const WEEKLIES := 10
 const _PURPLE := Color(0.6, 0.42, 0.85)
 const _MILE := 5280.0
 const _BLACK := 26
@@ -55,6 +59,12 @@ static func rows() -> Array[Dictionary]:
 	if _rows.is_empty():
 		_build()
 	return _rows
+
+
+## One achievement by its id, or nothing.
+static func by_id(id: String) -> Dictionary:
+	var at := rows().find_custom(func(one: Dictionary) -> bool: return String(one["id"]) == id)
+	return rows()[at] if at >= 0 else {}
 
 
 static func _add(id: String, group: int, title: String, words: String, goal: int, fact: String, art: String, tint: Color, riddle := "", rare := false) -> void:
@@ -79,7 +89,7 @@ static func _build() -> void:
 	for track: int in ToonLoadout.TRACK_COUNT:
 		var called := ToonLoadout.TRACK_NAMES[track]
 		_add("gag_%d" % track, GAGS, "%s Master" % called, "Fill up the %s track" % called, ToonLoadout.max_skill(), "exp:%d" % track, _GAGS._ICONS[track * ToonLoadout.LEVEL_COUNT + ToonLoadout.LEVEL_COUNT - 1].resource_path, ToonLoadout.TRACK_COLORS[track].darkened(0.1))
-	_add("gag_all", GAGS, "Gag Genius", "Fill up every gag track", ToonLoadout.TRACK_COUNT, "tracks", _ICONS % "pie", _GOLD)
+	_add("gag_all", GAGS, "Gag Genius", "Fill up every gag track a Toon can have", ToonTasks.ALL_TRACKS, "tracks", _ICONS % "pie", _GOLD)
 	for dept: int in _DEPTS.size():
 		_add("gallery_%d" % dept, COGS, "%s Expert" % _DEPTS[dept], "Finish the %ss in your Cog Gallery" % _DEPTS[dept], 8, "gallery:%d" % dept, _ICONS % _DEPT_ART[dept], _TINTS[dept])
 	_add("gallery_all", COGS, "Cog Know-It-All", "Finish your whole Cog Gallery", _DEPTS.size(), "galleries", _ICONS % "cog", _GOLD)
@@ -109,6 +119,12 @@ static func _build() -> void:
 	_add("kart", LIFE, "New Set of Wheels", "Get a kart", 1, "kart", _ICONS % "kart", _PINK)
 	_add("race_1", LIFE, "Checkered Flag", "Qualify in a race", 1, "races", _ICONS % "kart", _PINK)
 	_add("golf_1", LIFE, "Fore!", "Finish a round of MiniGolf", 1, "golf", _ICONS % "golf", _GREEN)
+	_add("race_20", LIFE, "Racing Legend", "Reach racing level %d" % _LEVELS.TOP, _LEVELS.TOP, "racing_level", _ICONS % "kart", _GOLD)
+	_add("golf_20", LIFE, "Golf Legend", "Reach golf level %d" % _LEVELS.TOP, _LEVELS.TOP, "golf_level", _ICONS % "golf", _GOLD)
+	const GARDEN := preload("res://scenes/estate/garden.gd")
+	var flowers := GARDEN.PER_TROPHY * GARDEN.TROPHY_NAME.size()
+	_add("garden_all", LIFE, "Master Gardener", "Pick %d kinds of flowers and win the last garden trophy" % flowers, flowers, "flowers", _ICONS % "sprout", _GOLD)
+	_add("tasks_all", LIFE, "Busy Toon", "Finish %d Daily and %d Weekly ToonTasks" % [DAILIES, WEEKLIES], DAILIES + WEEKLIES, "doer", _ICONS % "scroll", _GOLD)
 	_build_wacky()
 
 
@@ -199,6 +215,13 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 	known["kart"] = int(KartGarage.has_kart())
 	known["races"] = KartGarage.history().filter(func(times: Variant) -> bool: return int(times) > 0).size() + KartGarage.old_cups()
 	known["golf"] = _GOLF.history()[0]
+	known["racing_level"] = _LEVELS.level(_LEVELS.RACING)
+	known["golf_level"] = _LEVELS.level(_LEVELS.GOLF)
+	known["flowers"] = preload("res://scenes/estate/garden.gd").collected()
+	# More Dailies than it takes do not make up for missing Weeklies.
+	known["doer"] = mini(int(known.get("did:task_daily", 0)), DAILIES) + mini(int(known.get("did:task_weekly", 0)), WEEKLIES)
+	# The journal remembers the party too, and goes along when the Toon plays on another computer.
+	known["did:ending"] = maxi(int(known.get("did:ending", 0)), int(tasks.ending_seen()))
 	known["aces"] = _GOLF.history()[2]
 	known["miles"] = floori(float(known.get("did:feet", 0)) / _MILE)
 	known["broke"] = int(_BEANS.spendable() == 0)
@@ -207,7 +230,9 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 	var dressed := ((load("res://scenes/catalog/catalog_closet.gd") as GDScript).call("accessory_ids") as Dictionary).duplicate()
 	for other: String in ["teleport", "nametag", "font"]:
 		dressed.erase(other)
-	known["dressy"] = dressed.size()
+	# Gloves are kept apart from the accessories.
+	var hands: Dictionary = (load("res://scenes/catalog/catalog_closet.gd") as GDScript).call("gloves")
+	known["dressy"] = dressed.size() + int(int(hands.get("id", 0)) > 0)
 	_add_days(known, Time.get_datetime_dict_from_system())
 	known["wacky"] = rows().filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY and String(row["id"]) != "wacky_all" and earned(String(row["id"])) > 0).size()
 	return known

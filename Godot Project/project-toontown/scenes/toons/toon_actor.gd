@@ -2,6 +2,8 @@ class_name ToonActor
 extends Node3D
 
 signal shticker_opened
+## A cheesy effect made this Toon taller or shorter. The camera follows it.
+signal effect_grew
 
 ## Legs, torso, and head posed in neutral and assembled the way
 ## Toon.parentToonParts does: torso on joint_hips, head on def_head.
@@ -30,9 +32,16 @@ const _SHORTS := [
 ]
 const _SKIRT := preload("res://assets/toons/clothes/desat_skirt_1.png")
 const _BODY_SHADER := preload("res://scenes/toons/toon_body.gdshader")
+const _PUPIL_PULL := 0.06
 const _FACE_SHADER := preload("res://scenes/toons/toon_face.gdshader")
 const _BODY_GHOST := preload("res://scenes/toons/toon_body_ghost.gdshader")
 const _FACE_GHOST := preload("res://scenes/toons/toon_face_ghost.gdshader")
+const _BODY_VIRTUAL := preload("res://scenes/toons/toon_body_virtual.gdshader")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
+const _LOAD_AHEAD := preload("res://scenes/battle/load_ahead.gd")
+const _CHEESY_LOOK := preload("res://scenes/toons/cheesy_look.gd")
+const _SHOE_RIG := preload("res://scenes/toons/shoe_rig.gd")
+const _BOARD_ITEMS := preload("res://scenes/catalog/board_items.gd")
 ## Layer 20. The player's camera still sees it. A remote camera, once
 ## multiplayer adds one, leaves this bit out of its cull mask.
 const LOCAL_GHOST_LAYER := 1 << 19
@@ -57,6 +66,8 @@ var _step_mode := ""
 var _walk_steps: AudioStreamPlayer
 var _run_steps: AudioStreamPlayer
 var _ghost_local := false
+## The cheesy effect. Null until this Toon gets its first one, and it outlasts a new body.
+var _cheesy: _CHEESY_LOOK
 var _saved_layers: Dictionary = {}
 ## Make a Toon only plays neutral. The run, jump, and gag clips are large, and
 ## reading them again on every option change freezes that idle.
@@ -117,9 +128,10 @@ var _cycle_time := {"walk": 0.0, "run": 0.0, "jump": 0.0, "rjump": 0.0, "land": 
 var _extra := {}
 var _accessory_ids := {}
 var _shoe_mesh := ""
-## The gloves this Toon has on. Nothing means the plain ones, in the Toon's own glove color.
-var _gloves: Texture2D
+## What the feet show right now: "feet", or one of the three kinds of shoes.
 var _shoe_shown := ""
+## The standing shoes of the far bodies, which came without any. Shared by every Toon.
+static var _far_shoes: Dictionary[String, ArrayMesh] = {}
 static var _accessory_book: Dictionary = {}
 var _idle_time := 0.0
 var _frame_count := 0
@@ -215,6 +227,8 @@ const _FAR_CLIPS: Array[String] = ["walk", "idle", "run", "sad-neutral", "sad-wa
 static var _far_parts: Dictionary = {}
 ## Clips being read on another thread, as path to [task, where it puts it].
 static var _clip_jobs: Dictionary = {}
+## The same for every movement of one body part: its task and what the task found. True once they are in _clip_cache.
+static var _part_jobs: Dictionary[String, Variant] = {}
 var _far_clips := {}
 var _looks: Array[Node3D] = []
 const _LEFT_A := Vector3(0.06, 0.0, 0.14)
@@ -396,6 +410,15 @@ func _wanted_lod() -> int:
 	return 1000
 
 
+## The models of a Toon's body up close, for whoever wants to read them ahead of time.
+static func near_files(style: ToonStyle) -> PackedStringArray:
+	return PackedStringArray([
+		"%slegs_%s.glb" % [_PARTS, style.legs],
+		"%storso_%s.glb" % [_PARTS, style.torso],
+		"%s%s.glb" % [_HEADS, style.head],
+	])
+
+
 ## The model files of one distance, or none if this Toon has no such model.
 func _far_files(lod: int) -> Array[String]:
 	var files: Array[String] = [
@@ -451,6 +474,38 @@ static func _read_quietly(path: String, found: Array) -> void:
 	found[0] = _parse_walk(path)
 
 
+## Reads every movement of a Toon who is about to appear, on other threads. Reading them when the Toon
+## shows up stops the game for a fifth of a second. Call this each frame until it says true.
+static func read_moves(style: ToonStyle) -> bool:
+	var ready := true
+	for part: String in ["legs_%s" % style.legs, "torso_%s" % style.torso, style.head]:
+		var job: Variant = _part_jobs.get(part)
+		if job is bool:
+			continue
+		if job == null:
+			var paths: Array[String] = []
+			for suffix: String in ["walk", "idle"] + _MOVES:
+				var path := "%s%s.%s" % [_ANIMS, part, suffix]
+				if not _clip_cache.has(path):
+					paths.append(path)
+			var found := {}
+			_part_jobs[part] = [WorkerThreadPool.add_task(_read_part.bind(paths, found)), found]
+			ready = false
+		elif not WorkerThreadPool.is_task_completed(int(job[0])):
+			ready = false
+		else:
+			WorkerThreadPool.wait_for_task_completion(int(job[0]))
+			# A Toon already on screen may be using the ones that were read since.
+			_clip_cache.merge(job[1])
+			_part_jobs[part] = true
+	return ready
+
+
+static func _read_part(paths: Array[String], found: Dictionary) -> void:
+	for path: String in paths:
+		found[path] = _parse_walk(path)
+
+
 ## The near model stays up until the far one is ready. That is a few frames.
 func _ensure_lod(lod: int) -> bool:
 	if _lod_roots.has(lod):
@@ -488,6 +543,8 @@ func _ensure_lod(lod: int) -> bool:
 	if _ghost_local:
 		_ghost_visuals(body, true)
 	_lod_roots[lod] = body
+	if _cheesy != null:
+		_cheesy.again()
 	return true
 
 
@@ -601,7 +658,118 @@ func carrying_parcel() -> bool:
 func clamped_height() -> float:
 	if _style == null:
 		return 3.0
-	return maxf(_style.avatar_height(), 3.0)
+	return maxf(_style.avatar_height() * effect_height(), 3.0)
+
+
+# ---- Cheesy effects ----
+
+## Puts on one of the effects in cheesy.gd, or takes it off with 0. The same one again costs
+## nothing, so this can be called with every packet about a Toon.
+func set_effect(id: int, animate := false) -> void:
+	if _cheesy == null:
+		if id == 0:
+			return
+		_cheesy = _CHEESY_LOOK.new(self)
+	_cheesy.change(id, animate)
+
+
+## A puff of dust around the Toon, like the one a pumpkin head comes in.
+func puff() -> void:
+	if _cheesy == null:
+		_cheesy = _CHEESY_LOOK.new(self)
+	_cheesy._puff(true)
+
+
+func effect() -> int:
+	return _cheesy.id if _cheesy != null else 0
+
+
+## How many times its own height a Big or Small Toon is.
+func effect_height() -> float:
+	return _cheesy.height() if _cheesy != null else 1.0
+
+
+func effect_over_head() -> float:
+	return _cheesy.over_head() if _cheesy != null else 0.0
+
+
+## How big and how flat the body stands right now. An effect can change while a gag has the
+## body bent, so the gag asks for this instead of keeping what it was.
+func effect_body() -> Basis:
+	return _cheesy.body_basis() if _cheesy != null else Basis.IDENTITY
+
+
+## Where a name goes, from where it would go over a plain Toon.
+func effect_lift(lift: float) -> float:
+	return lift * _cheesy.height() + _cheesy.top_rise() if _cheesy != null else lift
+
+
+## The other way: what a neck that high would be on a plain Toon.
+func effect_unlift(neck: float) -> float:
+	return (neck - _cheesy.neck_rise()) / _cheesy.height() if _cheesy != null else neck
+
+
+## A battle that stretched the head or painted the Toon puts things back the way they were
+## when it began. The effect may have changed since.
+func wear_effect_again() -> void:
+	if _cheesy != null:
+		_cheesy.again()
+
+
+## LocalAvatar.handlePlayerAnim, for a flat Toon that is turning. Above 0 is to the left.
+func lean_flat(turn: float, speed: float) -> void:
+	if _cheesy != null:
+		_cheesy.lean(turn, speed)
+
+
+## The body of every distance that has been built.
+func lod_bodies() -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for body: Variant in _lod_roots.values() + _half_lods.values():
+		if is_instance_valid(body):
+			found.append(body as Node3D)
+	return found
+
+
+## The head models. In a Cog suit they are not under this Toon.
+func head_roots() -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for look: Variant in _looks:
+		if is_instance_valid(look) and (look as Node3D).get_child_count() > 0:
+			found.append((look as Node3D).get_child(0) as Node3D)
+	return found
+
+
+func painted_meshes() -> Array[MeshInstance3D]:
+	var found: Array[MeshInstance3D] = []
+	for part in lod_bodies() + head_roots().filter(func(head: Node3D) -> bool: return not is_ancestor_of(head)):
+		for mesh in part.find_children("*", "MeshInstance3D", true, false):
+			found.append(mesh as MeshInstance3D)
+	return found
+
+
+func part_of(mesh: MeshInstance3D) -> String:
+	return _part_name(mesh)
+
+
+func long_headed() -> bool:
+	return _style != null and _style.head.length() > 1 and _style.head[1] == "l"
+
+
+func leg_height() -> float:
+	return float(ToonStyle._LEG_HEIGHT.get(_style.legs, 2.0)) * global_basis.get_scale().y if _style != null else 0.0
+
+
+func ghosting_locally() -> bool:
+	return _ghost_local
+
+
+func ghost_too(prop: Node) -> void:
+	_ghost_visuals(prop, true)
+
+
+func paint_like_toon(prop: Node) -> void:
+	_retint_accessory(prop, null)
 
 
 ## A new head, torso, or legs. The idle clock keeps going, so the toon does not
@@ -1543,6 +1711,10 @@ func set_expression(mood: String) -> void:
 	_apply_eyes()
 
 
+## Everything a Toon can do besides walking and standing.
+const _MOVES: Array[String] = ["run", "jump", "rjump", "land", "rland", "runland", "talk", "rhand", "rstart", "rpoint", "pstart", "throw", "toss", "pushbutton", "battlecast", "hold-magnet", "hypnotize", "sound", "tickle", "smooch", "happy-dance", "sprinkle-dust", "juggle", "climb", "spit", "water-gun", "hold-bottle", "firehose", "conked", "cringe", "slip-forward", "slip-backward", "catch-neutral", "catch-run", "struggle", "sidestep-left", "sidestep-right", "duck", "victory", "teleport", "leap", "bank", "sit-start", "sit", "swim", "lose", "sad-neutral", "sad-walk", "cast", "castlong", "pole", "pole-neutral", "fish-neutral", "reel", "reel-neutral", "fish-again", "fish-end", "book", "happy", "wave", "shrug", "angry", "applause", "confused", "bow", "curtsy", "bored", "think", "left", "bad-putt", "leverReach", "leverNeutral", "leverPull"]
+
+
 func _ensure_clips() -> void:
 	# Load every clip while the joints are still in the standing pose. A later
 	# load would record an already-posed joint as the rest pose.
@@ -1561,7 +1733,7 @@ func _ensure_clips() -> void:
 	# Extra clips have to load with the walk, while the joints are still at rest.
 	# A gag clip loaded on first use records the idle pose as the bind, and the
 	# throw, squirt, or lure never matches the original.
-	for suffix in ["run", "jump", "rjump", "land", "rland", "runland", "talk", "rhand", "rstart", "rpoint", "pstart", "throw", "toss", "pushbutton", "battlecast", "hold-magnet", "hypnotize", "sound", "tickle", "smooch", "happy-dance", "sprinkle-dust", "juggle", "climb", "spit", "water-gun", "hold-bottle", "firehose", "conked", "cringe", "slip-forward", "slip-backward", "catch-neutral", "catch-run", "struggle", "sidestep-left", "sidestep-right", "duck", "victory", "teleport", "leap", "bank", "sit-start", "sit", "swim", "lose", "sad-neutral", "sad-walk", "cast", "castlong", "pole", "pole-neutral", "fish-neutral", "reel", "reel-neutral", "fish-again", "fish-end", "book", "happy", "wave", "shrug", "angry", "applause", "confused", "bow", "curtsy", "bored", "think", "left", "bad-putt", "leverReach", "leverNeutral", "leverPull"]:
+	for suffix: String in _MOVES:
 		if not _extra.has(suffix):
 			var clips: Array = []
 			var joints: Array = []
@@ -1952,11 +2124,16 @@ func _load_clip(suffix: String, clips: Array, joints: Array, host: Node = null, 
 	for clip in files:
 		var surfaces_by_name: Dictionary = clip.get("surfaces", {})
 		for node_name in surfaces_by_name.keys():
+			# Shoes only move on a Toon that wears them. _adopt_shoe sees to that.
+			if _SHOE_RIG.NAMES.has(String(node_name)):
+				continue
 			var surfaces: Array = surfaces_by_name[node_name]
 			var bound := _bind_part(scope, String(node_name), surfaces, clips)
 			if bound <= 0:
 				continue
 			frame_count = maxi(frame_count, bound)
+			if String(node_name) == "feet":
+				clips[-1]["feet"] = true
 			if String(node_name) == "arms":
 				_anchor_wrists(scope, surfaces)
 		var joint_records: Dictionary = clip.get("joints", {})
@@ -1966,6 +2143,10 @@ func _load_clip(suffix: String, clips: Array, joints: Array, host: Node = null, 
 			var frames: Array = record["frames"]
 			if joint == null or frames.is_empty():
 				continue
+			# Three of the dogs' ear clips bring a head joint that never moves. The torso's own
+			# is the one that carries the head.
+			if joint_name == "def_head" and is_same(clip, files[2]):
+				continue
 			frame_count = maxi(frame_count, frames.size())
 			joints.append({
 				"node": joint,
@@ -1973,6 +2154,8 @@ func _load_clip(suffix: String, clips: Array, joints: Array, host: Node = null, 
 				"bind": record["bind"],
 				"frames": frames,
 			})
+	if _shoe_mesh != "":
+		_adopt_shoe(_lod_roots.get(1000) if host == null else host, clips, suffix, lod)
 	return frame_count
 
 
@@ -2017,7 +2200,12 @@ static func _parse_walk(path: String, sized := false) -> Dictionary:
 				var positions := file.get_buffer(vertex_count * 12).to_vector3_array()
 				frames.append(positions)
 			surfaces.append({"uv": uvs, "frames": frames})
-		surfaces_by_name[node_name] = surfaces
+		if node_name == "hands" and surfaces_by_name.has(node_name):
+			# The farthest torsos store each hand by itself and call both of them hands. The left
+			# is first, as it is in the model, and _bind_part gives each mesh its own.
+			(surfaces_by_name[node_name] as Array).append_array(surfaces)
+		else:
+			surfaces_by_name[node_name] = surfaces
 	var joints: Dictionary = {}
 	var joint_count := file.get_32()
 	for _joint_index in joint_count:
@@ -2051,12 +2239,15 @@ static func _transform_from_panda(cells: PackedFloat32Array, sized := false) -> 
 
 
 ## Catalog hats and glasses sit on the head. Backpacks sit on the flower
-## joint. Shoes swap the leg geoms the original model already has.
+## joint. Shoes take the place of the feet, and the original leg models have all three kinds.
 func wear_accessories(worn: Dictionary) -> void:
+	var before := _shoe_mesh
 	_accessory_ids = worn.duplicate()
 	set_meta("accessories", _accessory_ids)
 	_dress_all()
-	_adopt_shoe_clips()
+	if _shoe_mesh != before:
+		_adopt_shoe_clips()
+		_pose_shoes()
 
 
 func _dress_all() -> void:
@@ -2066,6 +2257,8 @@ func _dress_all() -> void:
 		var body := _lod_roots[key] as Node
 		if body:
 			_dress_body(body)
+	if _cheesy != null:
+		_cheesy.again()
 
 
 func _dress_body(body: Node) -> void:
@@ -2080,7 +2273,6 @@ func _dress_body(body: Node) -> void:
 	var hide_curl := false
 	_shoe_mesh = ""
 	_shoe_shown = ""
-	_gloves = null
 	for slot in _accessory_ids.keys():
 		var item: Dictionary = items.get(str(int(_accessory_ids[slot])), {})
 		if item.is_empty():
@@ -2096,9 +2288,6 @@ func _dress_body(body: Node) -> void:
 		elif kind == "shoes":
 			_shoe_mesh = String(item.get("mesh", ""))
 			_paint_shoes(body, item)
-		elif kind == "gloves":
-			_gloves = _mapped(String(item.get("texture", "")))
-	_paint_gloves(body)
 	_set_named_visible(body, "ears", not hide_ears)
 	_set_named_visible(body, "inner", not hide_ears)
 	_set_named_visible(body, "curl", not hide_curl)
@@ -2137,7 +2326,7 @@ const _FROG_FIT := {
 	"glassess": [1.26, Vector3(0.0, -0.03, 0.02)],
 }
 ## Bows, hearts, crowns, and other hats that leave a sheep's big front curl showing.
-const _LIGHT_HATS: Array[int] = [103, 106, 107, 108, 109, 116, 118, 120, 130, 131, 132, 133, 134, 147, 148, 166, 169, 175, 198]
+const _LIGHT_HATS: Array[int] = [103, 106, 107, 108, 109, 116, 118, 120, 130, 131, 132, 133, 134, 147, 148, 166, 169, 175, 198, 1002, 1007, 1012]
 
 
 func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
@@ -2163,6 +2352,9 @@ func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
 	if frog and _FROG_FIT.has(slot + key.substr(1)):
 		var fit: Array = _FROG_FIT[slot + key.substr(1)]
 		worn = Transform3D(worn.basis.scaled(Vector3.ONE * float(fit[0])), worn.origin + (fit[1] as Vector3))
+	# Something flat stands on top of the head instead of around it.
+	if item.has("lift"):
+		worn = worn.translated_local(Vector3(0.0, 0.0, float(item["lift"])))
 	return worn
 
 
@@ -2183,30 +2375,23 @@ func _retint_accessory(node: Node, texture: Texture2D) -> void:
 			var material := mesh.mesh.surface_get_material(0)
 			if material is BaseMaterial3D:
 				found = (material as BaseMaterial3D).albedo_texture
-		mesh.material_override = _body_material(found, Color.WHITE, 0.0)
+		var paint := _body_material(found, Color.WHITE, 0.0)
+		paint.set_shader_parameter("clear_parts", clear_parts(mesh))
+		mesh.material_override = paint
 	for child in node.get_children():
 		_retint_accessory(child, texture)
 
 
-func _paint_gloves(body: Node) -> void:
-	var hands: Array = []
-	_collect_named_meshes(body, "hands", hands)
-	for mesh: MeshInstance3D in hands:
-		var material := mesh.material_override as ShaderMaterial
-		if material == null:
-			continue
-		var picture := _glove_picture(mesh)
-		material.set_shader_parameter("albedo_color", _glove_tint())
-		material.set_shader_parameter("use_albedo_texture", 1.0 if picture != null else 0.0)
-		material.set_shader_parameter("albedo_texture", picture)
-
-
-func _glove_picture(mesh: MeshInstance3D) -> Texture2D:
-	return _gloves if _gloves != null else _own_picture(mesh)
-
-
-func _glove_tint() -> Color:
-	return Color.WHITE if _gloves != null else ToonStyle.fur_color(_style.glove_color)
+## For the shader's clear_parts. The model itself says whether its picture is clear in places: the
+## lenses of glasses, the gaps in a tiara, the edge of a straw hat. One that fades instead of being
+## cut out loses more, or the slats of the Mini Blinds would close over the eyes from a few steps away.
+static func clear_parts(mesh: MeshInstance3D) -> float:
+	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0:
+		return 0.0
+	var own := mesh.mesh.surface_get_material(0) as BaseMaterial3D
+	if own == null or own.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return 0.0
+	return 0.5 if own.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.75
 
 
 func _paint_shoes(body: Node, item: Dictionary) -> void:
@@ -2217,8 +2402,46 @@ func _paint_shoes(body: Node, item: Dictionary) -> void:
 	if texture == null:
 		return
 	var mesh := _find(body, _shoe_mesh) as MeshInstance3D
+	if mesh == null:
+		mesh = _add_far_shoes(body)
 	if mesh != null:
 		mesh.material_override = _body_material(texture, Color.WHITE, 0.0)
+		# The plain paint underneath is never seen again. Left there, it goes before its mesh
+		# when the Toon is freed, and the renderer complains.
+		for surface in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(surface, null)
+
+
+## The far leg models were made without their shoes. This puts the worn pair beside the feet.
+func _add_far_shoes(body: Node) -> MeshInstance3D:
+	var feet := _find(body, "feet") as MeshInstance3D
+	var legs := "legs_%s_%s" % [_style.legs, body.name]
+	var key := "%s:%s" % [legs, _shoe_mesh]
+	if feet == null:
+		return null
+	if not _far_shoes.has(key):
+		var surfaces := _shoe_surfaces(legs, "idle")
+		if surfaces.is_empty():
+			return null
+		_SHOE_RIG.fill(surfaces[0], 0)
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = surfaces[0]["frames"][0]
+		arrays[Mesh.ARRAY_NORMAL] = _frame_normals(surfaces[0], 0, _shoe_mesh)
+		arrays[Mesh.ARRAY_TEX_UV] = surfaces[0]["uv"]
+		var standing := ArrayMesh.new()
+		standing.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_far_shoes[key] = standing
+	var mesh := MeshInstance3D.new()
+	mesh.name = _shoe_mesh
+	mesh.mesh = _far_shoes[key]
+	mesh.transform = feet.transform
+	mesh.cast_shadow = feet.cast_shadow
+	mesh.layers = int(_saved_layers.get(feet, feet.layers))
+	feet.get_parent().add_child(mesh)
+	if _ghost_local:
+		_ghost_visuals(mesh, true)
+	return mesh
 
 
 func _set_named_visible(body: Node, prefix: String, shown: bool) -> void:
@@ -2230,73 +2453,90 @@ func _set_named_visible(body: Node, prefix: String, shown: bool) -> void:
 func _sync_shoes(clips: Array) -> void:
 	var want := "feet"
 	if _shoe_mesh != "":
-		var has_legs := clips.is_empty()
-		for clip in clips:
-			var inst := clip.get("instance") as Node
-			if inst == null:
-				continue
-			if String(inst.name) == _shoe_mesh:
+		want = _shoe_mesh
+		# Feet that move and shoes that do not would come apart. No shipped clip does that.
+		for clip: Dictionary in clips:
+			if clip.has("shoe"):
 				want = _shoe_mesh
-				has_legs = true
 				break
-			has_legs = has_legs or String(inst.name).begins_with("feet") or String(inst.name).begins_with("legs")
-		# A dog's ears move on their own, and say nothing about what is on its feet.
-		if not has_legs:
-			return
+			if clip.has("feet"):
+				want = "feet"
 	if want == _shoe_shown:
 		return
 	_shoe_shown = want
-	for the_name in ["feet", "shoes", "boots_short", "boots_long"]:
+	_set_named_visible(self, "feet", want == "feet")
+	for the_name in _SHOE_RIG.NAMES:
 		_set_named_visible(self, the_name, the_name == want)
 
 
 func _adopt_shoe_clips() -> void:
-	if _shoe_mesh == "" or _style == null:
+	if _style == null:
 		return
-	_adopt_shoe(_walk_clips, "walk")
-	_adopt_shoe(_idle_clips, "idle")
+	var near := _kept_node(_lod_roots.get(1000))
+	_adopt_shoe(near, _walk_clips, "walk")
+	_adopt_shoe(near, _idle_clips, "idle")
 	for suffix in _extra.keys():
-		_adopt_shoe((_extra[suffix] as Dictionary).get("clips", []), String(suffix))
+		_adopt_shoe(near, (_extra[suffix] as Dictionary).get("clips", []), String(suffix))
 	for key in _far_clips.keys():
-		var label := String(key)
-		var suffix := label.split(":")[1] if label.contains(":") else label
-		var bank: Dictionary = _far_clips[key]
-		_adopt_shoe(bank.get("clips", []), suffix)
+		var label := String(key).split(":")
+		_adopt_shoe(_kept_node(_lod_roots.get(int(label[0]))), (_far_clips[key] as Dictionary).get("clips", []), label[1], int(label[0]))
 
 
-func _adopt_shoe(clips: Array, suffix: String) -> void:
-	if clips.is_empty():
+## Gives a clip the shoes that are worn now and takes out the ones from before.
+func _adopt_shoe(body: Node, clips: Array, suffix: String, lod: int = 1000) -> void:
+	var has_feet := false
+	for index in range(clips.size() - 1, -1, -1):
+		var clip: Dictionary = clips[index]
+		has_feet = has_feet or clip.has("feet")
+		if clip.has("shoe"):
+			var old := _kept_mesh(clip["instance"])
+			if old != null:
+				old.mesh = clip["original"]
+			clips.remove_at(index)
+	if _shoe_mesh == "" or not has_feet:
 		return
-	var sample := clips[0].get("instance") as Node
-	if sample == null:
-		return
-	var body := sample
-	while body != null and not _lod_roots.values().has(body):
-		body = body.get_parent()
-	if body == null:
-		body = self
 	var shoe := _find(body, _shoe_mesh) as MeshInstance3D
 	if shoe == null:
 		return
-	for clip in clips:
-		if clip.get("instance") == shoe:
-			return
-	var lod := ""
-	var the_owner: Node = shoe
-	while the_owner != null:
-		if _lod_roots.values().has(the_owner) and String(the_owner.name).is_valid_int() and int(the_owner.name) != 1000:
-			lod = "_" + String(the_owner.name)
-			break
-		the_owner = the_owner.get_parent()
-	var data := _read_walk(_ANIMS + "legs_%s%s.%s" % [_style.legs, lod, suffix])
-	var surfaces: Array = (data.get("surfaces", {}) as Dictionary).get(_shoe_mesh, [])
+	var surfaces := _shoe_surfaces("legs_%s" % _style.legs if lod == 1000 else "legs_%s_%d" % [_style.legs, lod], suffix)
 	if surfaces.is_empty():
 		return
 	clips.append({
 		"instance": shoe,
-		"original": shoe.mesh,
+		"original": _rest_mesh(shoe),
 		"surfaces": surfaces,
+		"shoe": true,
 	})
+
+
+## The worn shoes in one leg clip. A few clips were saved with them. The rest get them from the
+## feet and legs in the same clip, which are kept with it so every Toon with these legs shares them.
+func _shoe_surfaces(legs: String, suffix: String) -> Array:
+	var clip := _read_walk("%s%s.%s" % [_ANIMS, legs, suffix])
+	var saved: Array = (clip.get("surfaces", {}) as Dictionary).get(_shoe_mesh, [])
+	if not saved.is_empty():
+		return saved
+	var made: Dictionary = clip.get_or_add("shoes", {})
+	if not made.has(_shoe_mesh):
+		var source := _SHOE_RIG.source(legs, _shoe_mesh)
+		made[_shoe_mesh] = _SHOE_RIG.surfaces(legs, _shoe_mesh, _read_walk("%s%s.%s" % [_ANIMS, source, suffix])) if source != "" else []
+	return made[_shoe_mesh]
+
+
+## Shoes that change on a Toon that holds still go straight to the pose the legs are in.
+func _pose_shoes() -> void:
+	var parts: Array = []
+	for clip: Dictionary in _drawn.get("clips", []):
+		if clip.has("shoe"):
+			parts.append(clip)
+		elif clip.has("feet"):
+			var legs := _find((clip["instance"] as Node).get_parent(), "legs") as MeshInstance3D if _kept_mesh(clip.get("instance")) != null else null
+			# Standing the way the model came, so the shoes are right as they are.
+			if legs == null or legs.mesh == _rest_mesh(legs):
+				return
+			parts.append(clip)
+	if not parts.is_empty():
+		_pose_clip(parts, [], int(_drawn["frame"]), int(_drawn["following"]), float(_drawn["blend"]))
 
 
 func _accessory_catalog() -> Dictionary:
@@ -2305,6 +2545,7 @@ func _accessory_catalog() -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/toons/accessories/catalog.json"))
 	if parsed is Dictionary:
 		_accessory_book = parsed
+		(_accessory_book.get("items", {}) as Dictionary).merge(_BOARD_ITEMS.accessories())
 	return _accessory_book
 
 
@@ -2358,7 +2599,7 @@ func _begin_fade() -> void:
 	for clip in clips:
 		var instance := _kept_mesh(clip.get("instance"))
 		var surfaces: Array = clip["surfaces"]
-		if instance == null or surfaces.size() != 1:
+		if instance == null or surfaces.size() != 1 or (clip.has("feet") and _shoe_shown != "feet"):
 			continue
 		var surface: Dictionary = surfaces[0]
 		var count := (surface["frames"] as Array).size()
@@ -2458,7 +2699,7 @@ func _write_fade(instance: MeshInstance3D, texture: Texture2D, weight: float) ->
 		materials.append(instance.get_surface_override_material(index))
 	for material in materials:
 		var shader_mat := material as ShaderMaterial
-		if shader_mat == null or (shader_mat.shader != _BODY_SHADER and shader_mat.shader != _BODY_GHOST):
+		if shader_mat == null or not _is_body_shader(shader_mat):
 			continue
 		# Both every time. A shirt recolored mid-fade has a new material.
 		shader_mat.set_shader_parameter("fade_from", texture)
@@ -2479,9 +2720,11 @@ func _pose_clip(clips: Array, joints: Array, frame: int, following: int, blend: 
 	var cache_key := divisions * 100000 + frame * divisions + step
 	var posed_head: MeshInstance3D = null
 	var built := false
+	_sync_shoes(clips)
 	for clip in clips:
 		var instance := _kept_mesh(clip.get("instance"))
-		if instance == null:
+		# Nobody sees feet that are in shoes.
+		if instance == null or (clip.has("feet") and _shoe_shown != "feet"):
 			continue
 		if _blends_in_shader(instance):
 			var mixed := _battle_mesh(clip, frame, following)
@@ -2507,7 +2750,6 @@ func _pose_clip(clips: Array, joints: Array, frame: int, following: int, blend: 
 		_set_pose_blend(instance, 0.0)
 		if String(instance.name).begins_with("head"):
 			posed_head = instance
-	_sync_shoes(clips)
 	if built and posed_head != null:
 		var host: Node = posed_head
 		while host.get_parent() != null and host.get_parent() != self:
@@ -2552,15 +2794,16 @@ func _blends_in_shader(instance: MeshInstance3D) -> bool:
 
 func _is_body_shader(material: Material) -> bool:
 	var shader_mat := material as ShaderMaterial
-	return shader_mat != null and (shader_mat.shader == _BODY_SHADER or shader_mat.shader == _BODY_GHOST)
+	return shader_mat != null and (shader_mat.shader == _BODY_SHADER or shader_mat.shader == _BODY_GHOST or shader_mat.shader == _BODY_VIRTUAL)
 
 
 ## One mesh holds this frame and the next. pose_blend slides between them.
 func _pose_battle(clips: Array, joints: Array, frame: int, following: int, blend: float) -> void:
 	var amount := clampf(blend, 0.0, 1.0)
+	_sync_shoes(clips)
 	for clip in clips:
 		var instance := _kept_mesh(clip.get("instance"))
-		if instance == null:
+		if instance == null or (clip.has("feet") and _shoe_shown != "feet"):
 			continue
 		var posed := _battle_mesh(clip, frame, following)
 		if posed != null and instance.mesh != posed:
@@ -2601,6 +2844,9 @@ func _battle_mesh(clip: Dictionary, frame: int, following: int) -> ArrayMesh:
 			continue
 		var frame_index := frame % frames.size()
 		var next_index := following % frames.size()
+		if surface.has("shoe"):
+			_SHOE_RIG.fill(surface, frame_index)
+			_SHOE_RIG.fill(surface, next_index)
 		var positions: PackedVector3Array = frames[frame_index]
 		var next_positions: PackedVector3Array = frames[next_index]
 		if positions.size() != next_positions.size() or positions.is_empty():
@@ -2638,13 +2884,8 @@ func _set_pose_blend(instance: MeshInstance3D, amount: float) -> void:
 
 
 func _write_pose_blend(material: Material, amount: float) -> void:
-	var shader_mat := material as ShaderMaterial
-	if shader_mat == null or shader_mat.shader == null:
-		return
-	var path := shader_mat.shader.resource_path
-	if not path.ends_with("toon_body.gdshader") and not path.ends_with("toon_body_ghost.gdshader"):
-		return
-	shader_mat.set_shader_parameter("pose_blend", amount)
+	if _is_body_shader(material):
+		(material as ShaderMaterial).set_shader_parameter("pose_blend", amount)
 
 
 static func _pose_rgba(points: PackedVector3Array) -> PackedFloat32Array:
@@ -2689,6 +2930,9 @@ func _mesh_for_frame(clip: Dictionary, frame: int, amount: float, steps: int = _
 			continue
 		var frame_index := frame % frames.size()
 		var next_index := (frame_index + 1) % frames.size()
+		if surface.has("shoe"):
+			_SHOE_RIG.fill(surface, frame_index)
+			_SHOE_RIG.fill(surface, next_index)
 		var positions := _blend_positions(surface, frame_index, next_index, amount, steps)
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -2860,6 +3104,7 @@ func _show_ghost_body(enabled: bool) -> void:
 	_ghost_visuals(self, enabled)
 	if not enabled:
 		_saved_layers.clear()
+		wear_effect_again()
 
 
 func _ghost_visuals(node: Node, enabled: bool) -> void:
@@ -2948,9 +3193,7 @@ func _recolor(node: Node) -> void:
 			var texture: Texture2D = null
 			var paint := false
 			if part == "hands":
-				color = _glove_tint()
-				texture = _glove_picture(mesh)
-				paint = true
+				paint_gloves(material, _style, _own_picture(mesh))
 			elif part == "arms" or part == "neck":
 				color = _style.painted_color("arm")
 				texture = _own_picture(mesh)
@@ -2990,6 +3233,49 @@ func _recolor(node: Node) -> void:
 		_recolor(child)
 
 
+## Other gloves and nothing else. The Toon keeps standing the way it was.
+func change_gloves(style: ToonStyle) -> void:
+	_style = style
+	repaint_gloves(style)
+
+
+## Shows these gloves on the hands without making them the Toon's own, so a color can be tried
+## while it is still being picked. recolor puts the Toon's own back.
+func repaint_gloves(style: ToonStyle) -> void:
+	for mesh in painted_meshes():
+		var material := mesh.material_override as ShaderMaterial
+		if material != null and _part_name(mesh) == "hands":
+			paint_gloves(material, style, _own_picture(mesh))
+
+
+## Paints one hands mesh with the gloves of this look. own_picture is the gray picture the hands
+## came with, which is what Classic gloves show. All of it is set every time, so nothing of the
+## last pair stays behind. A pair whose pictures are not there yet is Classic in its main color.
+static func paint_gloves(material: ShaderMaterial, style: ToonStyle, own_picture: Texture2D) -> void:
+	var pictures: Array[Texture2D] = []
+	for path in _GLOVE_BOOK.files(style.glove):
+		var picture := _LOAD_AHEAD.take(path) as Texture2D
+		if picture == null:
+			pictures.clear()
+			break
+		pictures.append(picture)
+	var custom := pictures.size() >= 2
+	# One picture by itself is finished, and none of it takes a color.
+	var finished := pictures.size() == 1
+	var paint := pictures[0] if custom or finished else own_picture
+	var emblem := pictures[2] if pictures.size() > 2 else null
+	var effect := float(_GLOVE_BOOK.EFFECTS.get(_GLOVE_BOOK.by_design(style.glove).get("effect", ""), 0.0)) if custom else 0.0
+	material.set_shader_parameter("albedo_color", Color.WHITE if finished else style.painted_color("glove"))
+	material.set_shader_parameter("use_albedo_texture", 1.0 if paint != null else 0.0)
+	material.set_shader_parameter("albedo_texture", paint)
+	material.set_shader_parameter("glove", 1.0 if custom else 0.0)
+	material.set_shader_parameter("glove_trim", style.painted_color("glove_trim") if custom else Color.WHITE)
+	material.set_shader_parameter("glove_mask", pictures[1] if custom else null)
+	material.set_shader_parameter("glove_emblem", emblem)
+	material.set_shader_parameter("glove_has_emblem", 1.0 if emblem != null else 0.0)
+	material.set_shader_parameter("glove_effect", effect)
+
+
 func _paint(node: Node, style: ToonStyle) -> void:
 	if String(node.name) == "eyelashes":
 		node.visible = style.gender == "f"
@@ -3008,8 +3294,10 @@ func _paint_mesh(mesh: MeshInstance3D, style: ToonStyle) -> void:
 	var color := Color.WHITE
 	var texture: Texture2D = null
 	if part == "hands":
-		color = ToonStyle.fur_color(style.glove_color)
-		texture = _own_picture(mesh)
+		var gloves := _body_material(null, color, 0.0)
+		paint_gloves(gloves, style, _own_picture(mesh))
+		mesh.material_override = gloves
+		return
 	elif part == "arms" or part == "neck":
 		color = style.painted_color("arm")
 		texture = _own_picture(mesh)
@@ -3113,6 +3401,9 @@ func _part_name(mesh: MeshInstance3D) -> String:
 			return "nose"
 		if parent:
 			part = String(parent.name)
+	# The farthest model has a mesh for each hand, and the importer calls the second one hands2.
+	if _same_part(part, "hands"):
+		return "hands"
 	return part
 
 
@@ -3156,9 +3447,9 @@ func _apply_face(mesh: MeshInstance3D, style: ToonStyle, kind: String) -> void:
 			color = style.painted_color("head")
 			texture = _own_picture(mesh)
 		else:
-			var material := source.surface_get_material(surface)
-			if material is BaseMaterial3D:
-				var standard := material as BaseMaterial3D
+			var made := source.surface_get_material(surface)
+			if made is BaseMaterial3D:
+				var standard := made as BaseMaterial3D
 				texture = standard.albedo_texture
 				color = standard.albedo_color
 		# The blink swaps in a plain image. The open sheet has to be one too, or the
@@ -3170,7 +3461,11 @@ func _apply_face(mesh: MeshInstance3D, style: ToonStyle, kind: String) -> void:
 			# that already showed the closed lids does not stick in this renderer.
 			mesh.set_meta(&"open_eye", texture)
 			mesh.set_meta(&"eye_color", color)
-		mesh.set_surface_override_material(surface, _face_material(texture, color, scissor, push))
+		var material := _face_material(texture, color, scissor, push)
+		if kind == "pupil":
+			# ToonHead draws the pupils in front of the eyes, so a glance never sinks one.
+			material.set_shader_parameter("view_pull", _PUPIL_PULL)
+		mesh.set_surface_override_material(surface, material)
 
 
 static var _raw_face_textures: Dictionary = {}
@@ -3206,6 +3501,8 @@ func _face_material(texture: Texture2D, color: Color, scissor: float, push: floa
 		material.set_shader_parameter("albedo_texture", texture)
 	if _ghost_local:
 		material.set_shader_parameter("ghost_alpha", _GHOST_ALPHA)
+	if _cheesy != null:
+		_cheesy.fit(material, true)
 	return material
 
 
@@ -3248,6 +3545,8 @@ func _body_material(texture: Texture2D, color: Color, shell: float) -> ShaderMat
 		material.set_shader_parameter("albedo_texture", texture)
 	if _ghost_local:
 		material.set_shader_parameter("ghost_alpha", _GHOST_ALPHA)
+	if _cheesy != null:
+		_cheesy.fit(material, false)
 	return material
 
 
@@ -3555,6 +3854,7 @@ func _tick_stun_flash(delta: float) -> void:
 		if _stun_faded:
 			_ghost_visuals(self, false)
 			_stun_faded = false
+			wear_effect_again()
 		return
 	_stun_flash = maxf(_stun_flash - delta, 0.0)
 	var faded := int(_stun_flash / 0.5) % 2 == 1
@@ -3562,11 +3862,14 @@ func _tick_stun_flash(delta: float) -> void:
 		return
 	_ghost_visuals(self, faded)
 	if faded:
-		_set_ghost_alpha(0.6)
+		_set_ghost_alpha(0.6 * (_cheesy.see_through() if _cheesy != null else 1.0))
+	else:
+		wear_effect_again()
 	_stun_faded = faded
 	if _stun_flash <= 0.0 and _stun_faded:
 		_ghost_visuals(self, false)
 		_stun_faded = false
+		wear_effect_again()
 
 
 func _set_ghost_alpha(amount: float) -> void:
@@ -3880,6 +4183,12 @@ func _pupil_side(up_a: Vector3, up_b: Vector3, flat_ad: Vector3, flat_bc: Vector
 	return origin + (first - origin) * x
 
 
+## ToonHead.__fixEyes, the leye and reye matrices. A pupil slides over its own eye. Straight
+## sideways it would sink into it.
+const _LEFT_EYE := Basis(Vector3(0.802174, 0.59709, 0.0), Vector3(-0.586191, 0.787531, 0.190197), Vector3(0.113565, -0.152571, 0.981746))
+const _RIGHT_EYE := Basis(Vector3(0.786788, -0.617224, 0.0), Vector3(0.602836, 0.768447, 0.214658), Vector3(-0.132492, -0.16889, 0.976689))
+
+
 func _place_pupils(left_offset: Vector3, right_offset: Vector3) -> void:
 	for pupil in _pupils:
 		var mover_ref: Variant = pupil["mover"]
@@ -3887,8 +4196,7 @@ func _place_pupils(left_offset: Vector3, right_offset: Vector3) -> void:
 			continue
 		var mover := mover_ref as Node3D
 		var rest: Vector3 = pupil["rest"]
-		var offset := left_offset if String(pupil["side"]) == "left" else right_offset
-		mover.position = rest + Vector3(offset.x, 0.0, offset.z)
+		mover.position = rest + (_LEFT_EYE * left_offset if String(pupil["side"]) == "left" else _RIGHT_EYE * right_offset)
 
 
 func _tick_far_ears(delta: float) -> void:

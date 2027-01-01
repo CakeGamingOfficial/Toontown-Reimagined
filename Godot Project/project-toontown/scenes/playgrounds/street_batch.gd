@@ -340,12 +340,28 @@ static func _flatten_landmark(landmark: Node3D) -> void:
 		mesh.mesh = null
 	# The faces are the wall triangles, in this node's space. Door nodes are
 	# not collected, so the doorway stays open for the shop and the elevator.
+	if job.faces.is_empty():
+		_walls_under_shadow(landmark, into, job, false)
 	_add_landmark_solid(landmark, job.faces)
 	# A cog tower is not in a street cell, so it has to keep drawing itself.
 	# A shop in a cell is drawn with the sidewalk until a takeover squishes it.
 	if _under_zone(landmark):
 		_fold_draws(landmark)
 	landmark.set_meta("landmark_flat", true)
+
+
+## One Melodyland shop hangs from its own drop shadow. Shadows are left alone, so
+## the whole shop was, and toons walked through its front. It draws as it did.
+static func _walls_under_shadow(node: Node, into: Transform3D, job: Job, under: bool) -> void:
+	for child in node.get_children():
+		var lowered := String(child.name).to_lower()
+		if "door" in lowered or "__billboard" in lowered:
+			continue
+		var card := "shadow" in lowered
+		if under and not card and child is MeshInstance3D and (child as MeshInstance3D).visible:
+			_take(child as MeshInstance3D, into, job)
+		if under or card:
+			_walls_under_shadow(child, into, job, true)
 
 
 ## The animated front keeps its joints. Only the shell becomes solid.
@@ -479,7 +495,7 @@ static func _take_surface(mesh: MeshInstance3D, surface: int, to_local: Transfor
 	var limit := ids.size() if ids.size() >= 3 else source_verts.size()
 	var copied := 0
 	var opaque := not (material is BaseMaterial3D) or (material as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
-	if material != null and material.has_meta("see_through"):
+	if material != null and material.has_meta("see_through") or mesh.has_meta("drawn_only"):
 		opaque = false
 	# Fence pictures are masked, but the wall behind the picture is solid.
 	var wall := boundary_wall(mesh)

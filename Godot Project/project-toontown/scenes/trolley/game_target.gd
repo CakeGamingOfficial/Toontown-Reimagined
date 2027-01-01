@@ -369,7 +369,7 @@ func _drop_shade(index: int, actor: ToonActor) -> void:
 
 
 func _pattern() -> void:
-	match int(_RIDE.hood):
+	match _RIDE.like_hood():
 		1000:
 			_counts = [7, 4, 2, 0]
 			_values = [11, 17, 23, 32]

@@ -7,6 +7,7 @@ extends Node3D
 const _DOOR := preload("res://scenes/interiors/kart_shop_door.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ROOM := "res://assets/interiors/kart_shop/kart_shop.glb"
 const _MUSIC := "res://assets/neighborhoods/goofy_speedway/audio/GS_KartShop.mp3"
 const MUSIC_VOLUME := 0.8
@@ -59,7 +60,7 @@ func _place_clerks() -> void:
 		var actor := ToonActor.new()
 		actor.name = String(row[0])
 		body.add_child(actor)
-		actor.show_style(_style(row))
+		_NPC_LOOKS.show(actor, _style(row), str(_CLERK_IDS[index]) if index < _CLERK_IDS.size() else "")
 		_face(actor, origin)
 		var shape := CapsuleShape3D.new()
 		shape.radius = 0.6

@@ -8,14 +8,16 @@ const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
 const _GOODS := "res://scenes/shticker/dev_catalog.gd"
 const MOST_BEANS := 10000
 ## Only these come from Clarabelle's list. A fishing rod or a house could take away a better one.
-const _ITEM_KINDS: PackedStringArray = ["clothing", "accessory", "furniture", "wallpaper", "flooring", "moulding", "wainscoting", "window", "phrase", "emote", "nametag", "trick", "garden", "doodle"]
+const _ITEM_KINDS: PackedStringArray = ["clothing", "accessory", "gloves", "furniture", "wallpaper", "flooring", "moulding", "wainscoting", "window", "phrase", "emote", "nametag", "trick", "garden", "doodle"]
 ## Other words for a kind, so "hat 101" and "shirt 1001" work.
 const _SAID := {
 	"shirt": "clothing", "shorts": "clothing", "skirt": "clothing", "bottom": "clothing", "clothes": "clothing", "clothing": "clothing",
-	"hat": "accessory", "glasses": "accessory", "backpack": "accessory", "shoes": "accessory", "gloves": "accessory", "teleport": "accessory", "accessory": "accessory",
+	"hat": "accessory", "glasses": "accessory", "backpack": "accessory", "shoes": "accessory", "teleport": "accessory", "accessory": "accessory",
+	"glove": "gloves", "gloves": "gloves",
 	"furniture": "furniture", "wallpaper": "wallpaper", "flooring": "flooring", "floor": "flooring", "moulding": "moulding", "molding": "moulding",
 	"wainscoting": "wainscoting", "window": "window", "phrase": "phrase", "emote": "emote", "emotion": "emote", "nametag": "nametag",
 	"trick": "trick", "doodle": "doodle", "statue": "garden", "garden": "garden",
@@ -123,6 +125,9 @@ static func find(said: String) -> Array[Dictionary]:
 				found.append(item)
 		elif _MODEL.title(item).to_lower().contains(low) or (parts.size() == 1 and low == _sort(item)):
 			found.append(item)
+		elif String(item["kind"]) == "gloves" and low.ends_with(" gloves") and _MODEL.title(item).to_lower().contains(low.trim_suffix(" gloves")):
+			# "jellybean gloves"
+			found.append(item)
 	return found
 
 
@@ -177,7 +182,7 @@ static func words(prize: Dictionary) -> String:
 		"title":
 			return "Title: %s" % String(ToonTasks.TITLES.get(int(prize.get("id", 0)), "?"))
 		"item":
-			return _MODEL.title(prize.get("item", {}))
+			return _MODEL.title(_GLOVE_BOOK.moved(prize.get("item", {})))
 	return "A Prize"
 
 
@@ -190,7 +195,7 @@ static func all_words(prizes: Array) -> String:
 
 ## The item this Toon can use, when a shirt comes in two cuts.
 static func fitting(prize: Dictionary, style: ToonStyle) -> Dictionary:
-	var item: Dictionary = prize.get("item", {})
+	var item: Dictionary = _GLOVE_BOOK.moved(prize.get("item", {}))
 	var cut := String(item.get("gender", ""))
 	if style != null and cut != "" and cut != style.gender and prize.has("twin"):
 		return prize["twin"]
@@ -239,7 +244,7 @@ static func _give_item(prize: Dictionary) -> String:
 	if _MODEL.is_drawn(item):
 		_CLOSET.keep(item)
 		return "Your %s is in the wardrobe in your house, under Name Tags and Fonts." % String(item["name"])
-	if kind == "clothing" or kind == "accessory":
+	if kind in ["clothing", "accessory", "gloves"]:
 		_CLOSET.keep(item)
 		return "Look in the wardrobe in your house to put on your %s." % String(item["name"])
 	_CLOSET.buy(style, item)

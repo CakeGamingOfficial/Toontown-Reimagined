@@ -23,7 +23,9 @@ const _HOODS: Dictionary = {
 	"the_burrrgh.tscn": 3000,
 	"minnies_melodyland.tscn": 4000,
 	"daisy_gardens.tscn": 5000,
+	"funny_farm.tscn": 7000,
 	"donalds_dreamland.tscn": 9000,
+	"acorn_oaks.tscn": 19000,
 }
 ## NametagGroup wordwrap. Buildings are wider than a toon or a suit.
 const _TOON_WRAP := 7.5
@@ -78,11 +80,19 @@ const _PLAYGROUND_TITLES: Dictionary = {
 	5501: "Gag Shop",
 	5502: "Toon HQ",
 	5503: "Clothing Shop",
+	7519: "Gag Shop",
+	7520: "Toon HQ",
+	7521: "Clothing Shop",
+	7522: "Pet Shop",
 	9501: "Lullaby Library",
 	9503: "The Snooze Bar",
 	9504: "Gag Shop",
 	9505: "Toon HQ",
 	9506: "Clothing Shop",
+	19519: "Gag Shop",
+	19520: "Toon HQ",
+	19521: "Clothing Shop",
+	19522: "Pet Shop",
 }
 
 ## Another Toon's name at the edge of the screen was clicked.
@@ -237,7 +247,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		actor.set_meta("edge_chat", Time.get_ticks_msec() + 200)
 	wish.append({
 		"key": "who:%d" % actor.get_instance_id(),
-		"who": actor if kind == "toon" else null,
+		"who": actor if kind == "toon" and not Nametags.walks_by(actor) else null,
 		"text": plain,
 		"bare": bare,
 		"chat": chat,

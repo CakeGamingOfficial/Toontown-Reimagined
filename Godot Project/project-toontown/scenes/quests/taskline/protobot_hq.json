@@ -570,24 +570,28 @@
 							"n": 8418,
 							"sort": "finish",
 							"lines": [
-								"The Test Chamber is the last one. It's where everything goes, and nothing comes out. Except you, I hope.",
-								"Finish it, and find the machine. Bring friends. Bring all of them."
+								"The machine is in the Test Chamber. Nothing comes out of there. If that's too scary, the Blueprint Hall and Prototype Works have pictures of it.",
+								"Finish any of the three, and show me that machine. Bring friends. Bring all of them."
 							],
 							"after": [
 								"You came out! That's one to nothing for coming out!",
-								"So that's the machine. That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm ends right here.",
+								"And you found a picture of the machine! That's what's been learning all of our jokes.",
+								"Every wire from Funny Farm runs into it.",
 								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 							],
 							"parts": [
 								{
 									"kind": "hall",
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								}
 							],
-							"speech": "I need to finish the Test Chamber.",
-							"caption": "Finish the Test Chamber",
+							"speech": "I need to finish the Blueprint Hall, Prototype Works or Test Chamber.",
+							"caption": "Finish the Blueprint Hall, Prototype Works or Test Chamber",
 							"knows": [
 								{
 									"tasks": [
@@ -596,9 +600,9 @@
 									],
 									"after": [
 										"You came out! That's one to nothing for coming out!",
-										"So that's the machine. That's what's been learning all of our jokes.",
+										"And you found a picture of the machine! That's what's been learning all of our jokes.",
 										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk. He used to run this place. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
 										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 									]
@@ -609,13 +613,13 @@
 							"n": 8419,
 							"sort": "item",
 							"lines": [
-								"The Protobots in the Test Chamber write everything down. They got ten out of ten for that, and nothing for jokes.",
-								"Get 5 test results from Cogs in there, then finish it. Bring friends if you can."
+								"All of the Protobots write everything down. They got ten out of ten for that, and nothing for jokes.",
+								"Get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"\"Test nine hundred and four: a chicken. Result: not funny. Reason: chicken did not explain itself.\"",
-								"So that's the machine. That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm ends right here.",
+								"And you found a picture of the machine! That's what's been learning all of our jokes.",
+								"Every wire from Funny Farm runs into it.",
 								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 							],
@@ -625,15 +629,23 @@
 									"goal": 5,
 									"item": "Test Result",
 									"chance": 75,
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								},
 								{
 									"kind": "hall",
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to get 5 test results from Cogs in the Test Chamber, then finish it.",
+							"speech": "I need to get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish one.",
 							"knows": [
 								{
 									"tasks": [
@@ -642,9 +654,9 @@
 									],
 									"after": [
 										"\"Test nine hundred and four: a chicken. Result: not funny. Reason: chicken did not explain itself.\"",
-										"So that's the machine. That's what's been learning all of our jokes.",
+										"And you found a picture of the machine! That's what's been learning all of our jokes.",
 										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk. He used to run this place. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
 										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 									]
@@ -655,13 +667,13 @@
 							"n": 8420,
 							"sort": "tough",
 							"lines": [
-								"The biggest Protobots are in the Test Chamber. They passed all of the tests. The tests were for being big.",
-								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
+								"The biggest Protobots passed all of the tests. The tests were for being big.",
+								"Defeat 6 of the tough ones in the Blueprint Hall, Prototype Works or Test Chamber, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"I'm giving you a gold star. It's a real one. It fell on the crate.",
-								"So that's the machine. That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm ends right here.",
+								"And you found a picture of the machine! That's what's been learning all of our jokes.",
+								"Every wire from Funny Farm runs into it.",
 								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 							],
@@ -675,15 +687,23 @@
 										10,
 										11
 									],
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								},
 								{
 									"kind": "hall",
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to defeat 6 tough Cogs in the Test Chamber, then finish it.",
+							"speech": "I need to defeat 6 tough Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish one.",
 							"knows": [
 								{
 									"tasks": [
@@ -692,9 +712,9 @@
 									],
 									"after": [
 										"I'm giving you a gold star. It's a real one. It fell on the crate.",
-										"So that's the machine. That's what's been learning all of our jokes.",
+										"And you found a picture of the machine! That's what's been learning all of our jokes.",
 										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk. He used to run this place. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
 										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 									]
@@ -706,12 +726,12 @@
 							"sort": "find",
 							"lines": [
 								"They've been putting laughter in jars. You can't keep it in a jar! It goes flat.",
-								"Find 3 jars of bottled laughter in the Test Chamber, then finish it. Bring friends if you can."
+								"Find 3 jars of laughter in the Blueprint Hall, Prototype Works or Test Chamber, then finish one. Bring friends if you can."
 							],
 							"after": [
 								"Quick, take the lid off! There. Did you hear that? That was somebody's birthday.",
-								"So that's the machine. That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm ends right here.",
+								"And you found a picture of the machine! That's what's been learning all of our jokes.",
+								"Every wire from Funny Farm runs into it.",
 								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 							],
@@ -721,15 +741,23 @@
 									"goal": 3,
 									"item": "Jar of Laughter",
 									"look": "jar",
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								},
 								{
 									"kind": "hall",
-									"zone": 14400
+									"zones": [
+										14200,
+										14300,
+										14400
+									]
 								}
 							],
 							"mode": "steps",
-							"speech": "I need to find 3 jars of laughter in the Test Chamber, then finish it.",
+							"speech": "I need to find 3 jars of laughter in the Blueprint Hall, Prototype Works or Test Chamber, then finish one.",
 							"knows": [
 								{
 									"tasks": [
@@ -738,9 +766,9 @@
 									],
 									"after": [
 										"Quick, take the lid off! There. Did you hear that? That was somebody's birthday.",
-										"So that's the machine. That's what's been learning all of our jokes.",
+										"And you found a picture of the machine! That's what's been learning all of our jokes.",
 										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk. He used to run this place. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
 										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 									]
@@ -751,25 +779,29 @@
 							"n": 8422,
 							"sort": "upright",
 							"lines": [
-								"The Test Chamber wants to find out what makes a Toon sad. I don't think that you should tell it.",
-								"Finish it without going sad. If you do, there's plenty of soup. Bring friends if you can."
+								"The Protobots want to find out what makes a Toon sad. I don't think that you should tell them.",
+								"Finish the Blueprint Hall, Prototype Works or Test Chamber without going sad. If you do go sad, there's plenty of soup. Bring friends if you can."
 							],
 							"after": [
 								"They've had to write \"No result\"! They hate writing that.",
-								"So that's the machine. That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm ends right here.",
+								"And you found a picture of the machine! That's what's been learning all of our jokes.",
+								"Every wire from Funny Farm runs into it.",
 								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 							],
 							"parts": [
 								{
 									"kind": "hall",
-									"zone": 14400,
+									"zones": [
+										14200,
+										14300,
+										14400
+									],
 									"upright": true
 								}
 							],
-							"speech": "I need to finish the Test Chamber without going sad.",
-							"caption": "Finish the Test Chamber Without Going Sad",
+							"speech": "I need to finish the Blueprint Hall, Prototype Works or Test Chamber without going sad.",
+							"caption": "Finish a Harder Protobot Lab Without Going Sad",
 							"knows": [
 								{
 									"tasks": [
@@ -778,9 +810,9 @@
 									],
 									"after": [
 										"They've had to write \"No result\"! They hate writing that.",
-										"So that's the machine. That's what's been learning all of our jokes.",
+										"And you found a picture of the machine! That's what's been learning all of our jokes.",
 										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk. He used to run this place. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
 										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
 										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
 									]

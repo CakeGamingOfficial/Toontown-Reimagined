@@ -8,6 +8,8 @@ extends Node
 ## play the drop the server started.
 
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _CORP := preload("res://assets/buildings/cog/corp.glb")
 const _LEGAL := preload("res://assets/buildings/cog/legal.glb")
 const _MONEY := preload("res://assets/buildings/cog/money.glb")
@@ -15,20 +17,24 @@ const _SALES := preload("res://assets/buildings/cog/sales.glb")
 const _PROTO := preload("res://assets/buildings/cog/proto.glb")
 const _ELEVATOR := preload("res://assets/buildings/cog/elevator.glb")
 const _SIGN := preload("res://assets/buildings/cog/suit_sign.glb")
-## The metal nameplate on the four original one-department buildings. The Protobot,
-## shared and Field Office buildings keep their own signs.
+## The metal nameplate on the four original one-department buildings and every Field Office.
+## The Protobot and shared buildings keep their own signs.
 const _NAMEPLATE := preload("res://assets/buildings/cog/cog_nameplate.glb")
 const _NAMEPLATE_TRACKS := ["c", "l", "m", "s"]
-## The flats beside every Cog building: five heights of riveted steel. Field Offices have their own.
+## The flats beside every Cog building and Field Office: five heights of riveted steel.
 const _WALLS := preload("res://assets/buildings/multi/suit_walls_multi.glb")
 const _SUIT_DOOR := preload("res://assets/buildings/cog/suit_door.glb")
-## Each department has its own Field Office, with its own elevator.
+const _OFFICE_WALLS := preload("res://scenes/streets/office_walls.gd")
+## How far an office stands out from the front of the shop. Right in line with it, the walls and
+## trees of the next lots came through the front.
+const _OFFICE_OUT := 1.6
+## Each department has its own Field Office, as wide as its own elevator.
 const _FIELD: Dictionary = {
-	"s": "res://assets/buildings/field_office/field_office_s.glb",
-	"m": "res://assets/buildings/field_office/field_office_m.glb",
-	"l": "res://assets/buildings/field_office/field_office_l.glb",
-	"c": "res://assets/buildings/field_office/field_office_c.glb",
-	"p": "res://assets/buildings/field_office/field_office_p.glb",
+	"s": "res://assets/buildings/field_office/field_office_s_slim.glb",
+	"m": "res://assets/buildings/field_office/field_office_m_slim.glb",
+	"l": "res://assets/buildings/field_office/field_office_l_slim.glb",
+	"c": "res://assets/buildings/field_office/field_office_c_slim.glb",
+	"p": "res://assets/buildings/field_office/field_office_p_slim.glb",
 }
 const _FIELD_LIFTS: Dictionary = {
 	"s": "res://assets/buildings/field_office/field_lift_s.glb",
@@ -37,14 +43,20 @@ const _FIELD_LIFTS: Dictionary = {
 	"c": "res://assets/buildings/field_office/field_lift_c.glb",
 	"p": "res://assets/buildings/field_office/field_lift_p.glb",
 }
-const _FIELD_SIGN := preload("res://assets/buildings/field_office/sign.glb")
-const _COGDO_WALLS := preload("res://assets/buildings/field_office/walls.glb")
+## The stars on a Field Office's nameplate: one to five of them, this big and this far apart.
+const _STAR := preload("res://assets/buildings/boss/critic_star.glb")
+const _STAR_SIZE := 2.3
+const _STAR_GAP := 2.2
+## The star's own picture is a dark brass. These turn it into bronze, silver and gold.
+const _STAR_TINT: Array[Color] = [Color(1.42, 0.98, 0.82), Color(1.6, 1.95, 3.25), Color(1.55, 1.4, 0.95)]
+## The same row on the back wall inside the elevator, over the Toons' heads.
+const _LIFT_STARS := Vector3(0.0, 5.8, 7.7)
+const _LIFT_STARS_SIZE := 0.68
 ## Buildings shared by several departments. The Cogs take shops with them on their own,
 ## and ~spawnbuilding makes one too. The key is the departments in _DEPTS order,
 ## with the Protobots first. All of them are modular towers: one shared middle with
 ## a wing for each department joined to its sides. The tall one has room for four.
-## "smlc" and "clms" look the same, but "clms" is the crowded building, with more
-## Cogs inside. "pclms" has all five inside and shows four of them.
+## "smlc" and "clms" are the same building. "pclms" has all five inside and shows four of them.
 const _MIXED := {
 	"cl": "res://assets/buildings/multi/modular-lawbot-bossbot.glb",
 	"cm": "res://assets/buildings/multi/modular-cashbot-bossbot.glb",
@@ -140,15 +152,14 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s"]
 const _PCT := 27
-## The Field Offices Toons can go into, by department. The others are not finished, so they
-## show up on the street but stay shut. Add a department's letter here to open its own.
-const OPEN_FIELD_OFFICES := "s"
-## How many of the ordinary Cog buildings are shared by several departments: one in four.
+## The Field Offices Toons can go into, by department. One whose letter isn't here still
+## shows up on the street, but stays shut.
+const OPEN_FIELD_OFFICES := "smlcp"
+## How many of the ordinary Cog buildings are shared by several departments: one in four, on
+## top of the ones building_rules.gd always keeps in each district.
 const SHARED_ODDS := 0.25
 ## How often a shared building has two, three, four or five departments, out of a hundred.
 const _SHARED_SIZES := {2: 45, 3: 30, 4: 15, 5: 10}
-## How many floors a building needs before four or more departments will fit in it.
-const _CROWDED_FLOORS := 2
 const _POP := 1.5
 ## SuitBuildingInfo floor range, indexed by suit level minus one.
 const _FLOORS: Array[Vector2i] = [
@@ -214,6 +225,7 @@ const _MIXED_EMBLEMS := {
 const _MODULAR_PLAQUE := [Vector3(0.0, 4.5, 3.83), Vector2(4.0, 1.9)]
 ## The eyes face the sidewalk. A paper card pushed the wrong way sits inside the wall.
 const _SHOW := preload("res://scenes/streets/building_show.gd")
+const _SAFE := preload("res://scenes/streets/safe_spot.gd")
 const _DROP_SFX := "res://assets/buildings/cog/audio/cogbldg_drop.ogg"
 const _LAND_SFX := "res://assets/buildings/cog/audio/cogbldg_land.ogg"
 const _SETTLE_SFX := "res://assets/buildings/cog/audio/cogbldg_settle.ogg"
@@ -230,7 +242,6 @@ const _INIT_HEIGHT := 125.0
 
 static var _wall_source: Node3D
 static var _door_source: Node3D
-static var _cogdo_source: Node3D
 
 var json_path := ""
 var street_slug := ""
@@ -247,6 +258,7 @@ static var _kept: Dictionary[String, PackedScene] = {}
 static var _bulb_paints: Dictionary[String, StandardMaterial3D] = {}
 var _actors: Dictionary = {}
 var _active: Dictionary = {}
+var _held_back: Array[Array] = []
 ## Buildings being put together out of sight while their shops empty, a piece each frame.
 var _making: Dictionary[int, Dictionary] = {}
 var _heard: Dictionary = {}
@@ -310,15 +322,24 @@ func shop_near(near: Vector3, track: String, cog_type: int) -> Dictionary:
 	# pickLevelTypeAndTrack. The street's level, as near as this Cog can be to it.
 	var levels: Array = _data.get("levels", [])
 	var level := cog_type if levels.is_empty() else int(levels.pick_random())
-	level = clampi(level, cog_type, cog_type + 4)
-	var span := _FLOORS[clampi(level - 1, 0, _FLOORS.size() - 1)]
+	level = _COG_LEVELS.fit(cog_type, level)
+	# doBuildingTakeover uses the level itself here, one step harder than a Cog who walks in.
 	return {
 		"block": int(best.get("block", 0)),
 		"track": track,
-		"difficulty": clampi(level - 1, 0, _FLOORS.size() - 1),
-		"floors": randi_range(span.x, span.y),
+		"difficulty": takeover_index(level),
+		"floors": floors_for(level),
 		"title": String(best.get("title", "")),
 	}
+
+
+## A Field Office's stars, or 0 for any other building. One saved before offices had stars
+## has the fewest its playground can have.
+static func office_stars(row: Dictionary, zone: int) -> int:
+	if not bool(row.get("cogdo", false)):
+		return 0
+	var stars := int(row.get("office_stars", 0))
+	return clampi(stars if stars > 0 else _RULES.hood_stars(zone).x, 1, _RULES.MAX_STARS)
 
 
 ## A Field Office that Toons can't go into yet.
@@ -326,19 +347,31 @@ static func office_shut(row: Dictionary) -> bool:
 	return bool(row.get("cogdo", false)) and not OPEN_FIELD_OFFICES.contains(String(row.get("track", "s")))
 
 
-## Which departments share a building that this one is taking over. The rest are picked by
-## how common they are on the street. Empty when it keeps the building to itself.
-static func shared_with(track: String, shares: Array, floors: int) -> String:
+## The Cog who starts a Field Office is one level above the street's strongest.
+static func office_level(levels: Array) -> int:
+	var top := 0
+	for level: Variant in levels:
+		top = maxi(top, int(level))
+	return top + 1
+
+
+## How many departments the next ordinary Cog building has.
+static func shared_size() -> int:
 	if randf() >= SHARED_ODDS:
+		return 1
+	var roll := randi() % 100
+	for count: int in _SHARED_SIZES:
+		roll -= int(_SHARED_SIZES[count])
+		if roll < 0:
+			return count
+	return 2
+
+
+## Which departments share a building with this one, picked by how common they are on the
+## street. Empty when it keeps the building to itself.
+static func shared_mix(track: String, shares: Array, size: int) -> String:
+	if size < 2:
 		return ""
-	var size := 2
-	if floors >= _CROWDED_FLOORS:
-		var roll := randi() % 100
-		for count: int in _SHARED_SIZES:
-			roll -= int(_SHARED_SIZES[count])
-			if roll < 0:
-				size = count
-				break
 	var letters: PackedStringArray = [track]
 	var left := shares.duplicate()
 	while true:
@@ -353,90 +386,54 @@ static func shared_with(track: String, shares: Array, floors: int) -> String:
 		var row := StreetSuits.pick_dept(left)
 		track = _DEPTS[row] if row < _DEPTS.size() else "p"
 		letters.append(track)
-	var mix := mixed_key(letters)
-	# The four usual departments have a second building, with more Cogs in it.
-	return "clms" if mix == "smlc" and randi() % 2 == 0 else mix
+	return mixed_key(letters)
 
 
-## One newSuitShouldAttemptTakeover building. The level fits the floor span.
-static func plan_one(blocks: Array, tracks: Array, levels: Array, used: Dictionary) -> Dictionary:
-	var open: Array = []
-	for item in blocks:
-		if not (item is Dictionary):
+## A shop nobody has taken yet, or empty when there are none.
+static func open_shop(blocks: Array, used: Dictionary) -> Dictionary:
+	var open: Array[Dictionary] = []
+	for item: Variant in blocks:
+		if not (item is Dictionary) or used.has(int((item as Dictionary).get("block", 0))):
 			continue
-		var block: Dictionary = item
-		var number := int(block.get("block", 0))
-		if used.has(number):
-			continue
-		var pos: Variant = block.get("pos", [])
-		if not (pos is Array) or (pos as Array).size() < 3:
-			continue
-		open.append(block)
-	if open.is_empty():
-		return {}
-	var chosen: Dictionary = open[randi() % open.size()]
-	var weights := _height_table(levels)
-	var row := StreetSuits.pick_dept(tracks)
-	var track := _DEPTS[row] if row < _DEPTS.size() else "p"
-	var height := _weighted_index(weights)
-	var level := _level_for(levels, height)
-	var difficulty := level - 1
-	var span := _FLOORS[clampi(difficulty, 0, _FLOORS.size() - 1)]
-	var floors := height + 1
-	if floors < span.x or floors > span.y:
-		floors = randi_range(span.x, span.y)
-	return {
-		"block": int(chosen.get("block", 0)),
-		"track": track,
-		"difficulty": difficulty,
-		"floors": floors,
-		"title": String(chosen.get("title", "")),
-		"level": level,
-		"pos": chosen.get("pos", []),
-		"narrow": bool(chosen.get("narrow", false)),
-	}
+		var pos: Variant = (item as Dictionary).get("pos", [])
+		if pos is Array and (pos as Array).size() >= 3:
+			open.append(item)
+	return {} if open.is_empty() else open[randi() % open.size()]
 
 
-static func _height_table(levels: Array) -> Array:
-	var weights: Array = [0, 0, 0, 0, 0]
-	for item in levels:
-		var level := int(item)
-		if level < 1 or level > _FLOORS.size():
+## How many floors the next building on a street with these Cog levels gets. counts has how
+## many buildings of 1 to 5 floors the district has, and the height that is the furthest
+## below its share goes next. 0 when the street has nothing with that many floors.
+static func pick_height(levels: Array, counts: Array[int], least: int = 1) -> int:
+	var best: Array[int] = []
+	var lowest := INF
+	for floors in range(maxi(least, 1), _RULES.FLOOR_SHARE.size() + 1):
+		if _levels_with(levels, floors).is_empty():
 			continue
-		var span := _FLOORS[level - 1]
-		for height in range(span.x - 1, span.y):
-			if height >= 0 and height < weights.size():
-				weights[height] += 1
-	return weights
+		var filled := float(counts[floors - 1]) / float(_RULES.FLOOR_SHARE[floors - 1])
+		if filled < lowest and not is_equal_approx(filled, lowest):
+			lowest = filled
+			best.clear()
+		if is_equal_approx(filled, lowest):
+			best.append(floors)
+	return 0 if best.is_empty() else best[randi() % best.size()]
 
 
-static func _level_for(levels: Array, height: int) -> int:
-	var choices: Array[int] = []
-	for item in levels:
-		var level := int(item)
-		if level < 1 or level > _FLOORS.size():
-			continue
-		var span := _FLOORS[level - 1]
-		if height >= span.x - 1 and height <= span.y - 1:
-			choices.append(level)
+## One of the street's Cog levels that makes a building this tall.
+static func level_for(levels: Array, floors: int) -> int:
+	var choices := _levels_with(levels, floors)
 	if choices.is_empty():
 		return 1 if levels.is_empty() else int(levels[0])
 	return choices[randi() % choices.size()]
 
 
-static func _weighted_index(weights: Array) -> int:
-	var total := 0
-	for item in weights:
-		total += int(item)
-	if total <= 0:
-		return 0
-	var roll := randi() % total
-	var count := 0
-	for index in weights.size():
-		count += int(weights[index])
-		if roll < count:
-			return index
-	return 0
+static func _levels_with(levels: Array, floors: int) -> Array[int]:
+	var choices: Array[int] = []
+	for item: Variant in levels:
+		var span := _FLOORS[clampi(int(item) - 1, 0, _FLOORS.size() - 1)]
+		if floors >= span.x and floors <= span.y:
+			choices.append(int(item))
+	return choices
 
 
 func _ready() -> void:
@@ -479,7 +476,9 @@ func _process(_delta: float) -> void:
 		_animate()
 	_cull_towers()
 	_make_ahead()
-	if _active.is_empty() and _actors.is_empty() and _making.is_empty():
+	if not _held_back.is_empty():
+		_free_held()
+	elif _active.is_empty() and _actors.is_empty() and _making.is_empty():
 		set_process(false)
 
 
@@ -498,7 +497,7 @@ func _signature(rows: Array) -> String:
 		if not (item is Dictionary):
 			continue
 		var row: Dictionary = item
-		parts.append("%s:%s:%s:%s:%s%s" % [row.get("block", 0), row.get("state", ""), row.get("since", 0), row.get("floors", 0), row.get("track", ""), row.get("mix", "")])
+		parts.append("%s:%s:%s:%s:%s%s:%s:%s" % [row.get("block", 0), row.get("state", ""), row.get("since", 0), row.get("floors", 0), row.get("track", ""), row.get("mix", ""), row.get("cogdo", false), row.get("office_stars", 0)])
 	return "|".join(parts) + "#" + _HOLIDAYS.invasion_sig(district_id)
 
 
@@ -530,7 +529,7 @@ static func track_named(raw: String) -> String:
 
 
 ## "sellbot cashbot", "sellbot-cashbot", any three or four, all five, or "all" for the
-## crowded one. Empty when the words do not name a building that exists.
+## four usual ones. Empty when the words do not name a building that exists.
 static func mixed_key(words: PackedStringArray) -> String:
 	var found := {}
 	for word in words:
@@ -546,6 +545,11 @@ static func mixed_key(words: PackedStringArray) -> String:
 	if key == "clms":
 		key = "smlc"
 	return key if _MIXED.has(key) else ""
+
+
+## Whether these departments make a shared building the game has.
+static func is_mix(mix: String) -> bool:
+	return _MIXED.has(mix)
 
 
 static func mixed_name(mix: String) -> String:
@@ -593,7 +597,7 @@ static func takeover_index(level: int) -> int:
 
 
 ## The closest toon shop, or the closest building that is already a cog building.
-func nearest_block(near: Vector3, suit: bool) -> Dictionary:
+func nearest_block(near: Vector3, suit: bool, office := false) -> Dictionary:
 	var states := {}
 	for item in _rows():
 		if item is Dictionary:
@@ -604,6 +608,11 @@ func nearest_block(near: Vector3, suit: bool) -> Dictionary:
 	for key in _landmarks.keys():
 		var number := int(key)
 		if states.has(number) != suit:
+			continue
+		# A mini-boss's shop is never taken over.
+		if not suit and _PLACES.at(street_slug, number) != "":
+			continue
+		if office and not _RULES.office_fits(street_slug, number):
 			continue
 		var landmark: Node = _landmarks[key]
 		if landmark == null or not (landmark is Node3D) or not is_instance_valid(landmark):
@@ -735,6 +744,7 @@ func _elapsed(since: int) -> float:
 
 func _show_shop(landmark: Node) -> void:
 	_restore_piece(landmark)
+	landmark.remove_meta("office_lot")
 	_restore_list(landmark, "block_nodes")
 	_restore_list(landmark, "door_props")
 	if landmark.has_meta("cog_building"):
@@ -757,6 +767,7 @@ func _restore_piece(piece: Node) -> void:
 	var solid := piece.get_node_or_null("LandmarkSolid") as CollisionObject3D
 	if solid != null:
 		solid.collision_layer = 1
+	_switch_solids(piece, true)
 	if piece is Node3D and piece.has_meta("shop_scale"):
 		(piece as Node3D).scale = piece.get_meta("shop_scale")
 	if piece is Node3D:
@@ -778,8 +789,11 @@ func _settle(landmark: Node3D, row: Dictionary) -> void:
 	var building := _ensure_actor(landmark, row)
 	_remember_props(landmark, building)
 	_hide_taken(landmark)
+	if bool(row.get("cogdo", false)):
+		_clear_office_lot(landmark)
 	if building != null and building.has_meta("rest"):
 		building.global_transform = building.get_meta("rest")
+	_landed(block, building)
 
 
 func _face_track(row: Dictionary) -> String:
@@ -801,6 +815,8 @@ func _ensure_actor(landmark: Node3D, row: Dictionary) -> Node3D:
 		kind = "mix_" + mix
 	var have: Variant = _actors.get(block)
 	if have is Node3D and is_instance_valid(have) and String((have as Node).get_meta("dept", "")) == kind:
+		if office:
+			_hang_stars(have as Node3D, row)
 		return have
 	if have != null:
 		_drop_actor(block)
@@ -862,7 +878,8 @@ func _begin(landmark: Node3D, row: Dictionary, kind: String, track: String, mix:
 		steps.append(func() -> void:
 			steps.append_array(_suit_flats(landmark, made, office))
 			if office:
-				steps.append(_both_sides.bind(made)))
+				steps.append(_both_sides.bind(made))
+				steps.append(_hang_stars.bind(made, row)))
 	return {"kind": kind, "made": made, "steps": steps}
 
 
@@ -889,7 +906,7 @@ func _plain_tower(landmark: Node3D, row: Dictionary, kind: String, track: String
 		# The slot is already stood up, and the office mesh's height is its
 		# local Z, which is that slot's up axis. A second stand-up lays the
 		# building on its side. Scale stays 1, unlike a squeezed cog tower.
-		var placed := slot.global_transform
+		var placed := _office_lot(landmark)
 		var upright := placed.basis.orthonormalized()
 		building.global_transform = Transform3D(upright, placed * Vector3(15.463, 0.0, 0.0))
 	else:
@@ -935,9 +952,9 @@ func _finish_tower(building: Node3D, eyes: Node3D, office: bool) -> void:
 	# A field office hangs the cogdo cards, or that side of the block is sky.
 	if office:
 		# The same gap as under a shared building. This one stands with Z up.
-		_stone_slab(building, Vector3(42.0, 17.0, 4.0), Vector3(0.0, 8.0, -1.99))
+		_stone_slab(building, Vector3(17.8, 9.3, 4.0), Vector3(0.0, 4.2, -1.99))
 		# And one over the elevator, whose roof is a little lower than the doorway.
-		_stone_slab(building, Vector3(19.0, 1.0, 2.4), Vector3(0.0, 1.2, 13.3))
+		_stone_slab(building, Vector3(17.8, 1.0, 2.4), Vector3(0.0, 1.2, 13.3))
 
 
 ## A building shared by several departments. The model brings its own elevator,
@@ -1010,6 +1027,7 @@ func _mixed_tower(landmark: Node3D, row: Dictionary, mix: String) -> Node3D:
 	_floors(car, int(row.get("floors", 1)))
 	var story := int(row.get("story", -1))
 	_show_story(car, story)
+	_lift_solid(car, 6.0, 0.2)
 	_set_doors(car, story >= 0)
 	var the_marker := Node3D.new()
 	the_marker.name = "door_origin"
@@ -1474,14 +1492,10 @@ func _suit_flats(landmark: Node3D, tower: Node3D, office: bool = false) -> Array
 	if not landmark.has_meta("block_nodes"):
 		return steps
 	_sources()
-	if office:
-		if _cogdo_source == null:
-			_cogdo_source = _COGDO_WALLS.instantiate() as Node3D
-		if _cogdo_source == null:
-			return steps
-	elif _wall_source == null:
+	if _wall_source == null:
 		return steps
 	var rows: Array = landmark.get_meta("block_nodes")
+	var beside: Array[Dictionary] = []
 	for item in rows:
 		if not (item is Node3D) or item == landmark:
 			continue
@@ -1494,19 +1508,21 @@ func _suit_flats(landmark: Node3D, tower: Node3D, office: bool = false) -> Array
 			continue
 		var slots: Array = (item as Node).get_meta("cog_walls")
 		for slot in slots:
-			if slot is Dictionary:
-				steps.append(_place_slot.bind(tower, slot, office))
+			if slot is Dictionary and office:
+				beside.append((slot as Dictionary).duplicate())
+			elif slot is Dictionary:
+				steps.append(_place_slot.bind(tower, slot))
+	if office:
+		for strip in _OFFICE_WALLS.close(tower.global_transform, _office_lot(landmark), beside):
+			_stone_slab(tower, strip[0], strip[1])
+			_lift_block(tower, "SideFloor", [strip])
+		for slot in beside:
+			steps.append(_place_slot.bind(tower, slot, true))
 	return steps
 
 
 func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
-	var wanted := String(slot.get("wall", ""))
-	var library := _wall_source
-	if office:
-		# DNA stores these as wall_cogdo_build, beside the suit wall of that story.
-		wanted = wanted.replace("wall_suit_build", "wall_cogdo_build")
-		library = _cogdo_source
-	var source := _find_static(library, wanted)
+	var source := _find_static(_wall_source, String(slot.get("wall", "")))
 	if source == null:
 		return
 	var piece := source.duplicate() as Node3D
@@ -1516,17 +1532,12 @@ func _place_slot(tower: Node3D, slot: Dictionary, office: bool = false) -> void:
 	var xform: Transform3D = slot["xform"]
 	if tower.has_meta("elevator") and String(tower.get_meta("dept", "")).begins_with("mix_"):
 		xform = _clear_of_car(tower, xform)
-	elif office:
-		xform = _clear_of_office_door(tower, xform)
 	piece.global_transform = xform
 	_use_vertex_colors(piece)
 	_quiet(piece)
 	_front_piece(piece, 1)
 	_wall_solid(piece)
-	if office:
-		# setupCogdo setColorScale(0.6) on the walls. The office itself is already painted dark.
-		_tint(piece, Color(0.6, 0.6, 0.6))
-	# The field office flats are the cogdo walls. The suit door stays on a cog building.
+	# Only a Cog building has a door in its flats.
 	if office or not slot.has("door") or _door_source == null:
 		return
 	var door_source := _find_static(_door_source, "g1")
@@ -1572,38 +1583,6 @@ func _clear_of_car(tower: Node3D, wall: Transform3D) -> Transform3D:
 	if inner_is_start:
 		trimmed.origin = wall.origin + wall.basis.x * (1.0 - left)
 	trimmed.basis.x = wall.basis.x * left
-	return trimmed
-
-
-## The same for a Field Office, where the wall can come through at any angle. Only the
-## longer part outside the doorway and the elevator is kept.
-func _clear_of_office_door(office: Node3D, wall: Transform3D) -> Transform3D:
-	var side := office.global_basis.x.normalized()
-	# A Field Office stands with Z up, and its front looks down its own Y axis.
-	var inward := office.global_basis.y.normalized()
-	var near := wall.origin - office.global_position
-	var from := Vector2(near.dot(side), near.dot(inward))
-	var span := Vector2(wall.basis.x.dot(side), wall.basis.x.dot(inward))
-	var doorway := Rect2(-10.0, -2.0, 20.0, 14.0)
-	var enters := 0.0
-	var leaves := 1.0
-	for axis: int in 2:
-		if absf(span[axis]) < 0.01:
-			if from[axis] <= doorway.position[axis] or from[axis] >= doorway.end[axis]:
-				return wall
-			continue
-		var one := (doorway.position[axis] - from[axis]) / span[axis]
-		var other := (doorway.end[axis] - from[axis]) / span[axis]
-		enters = maxf(enters, minf(one, other))
-		leaves = minf(leaves, maxf(one, other))
-	if enters >= leaves:
-		return wall
-	var trimmed := wall
-	if enters >= 1.0 - leaves:
-		trimmed.basis.x = wall.basis.x * maxf(enters, 0.02)
-	else:
-		trimmed.origin = wall.origin + wall.basis.x * leaves
-		trimmed.basis.x = wall.basis.x * maxf(1.0 - leaves, 0.02)
 	return trimmed
 
 
@@ -1799,10 +1778,14 @@ func _release_block(block: int) -> void:
 	var landmark: Node = _shown.get(block)
 	_shown.erase(block)
 	_active.erase(block)
+	var lift := elevator_node(block)
+	var frame := elevator_frame(block, lift) if lift != null else Transform3D.IDENTITY
 	_drop_actor(block)
 	if landmark != null and is_instance_valid(landmark):
 		_show_shop(landmark)
 		landmark.remove_meta("suit_approaching")
+		if lift != null:
+			_free_toon(_shop_solids(block), frame)
 
 
 func _pose(landmark: Node3D, building: Node3D, elapsed: float) -> void:
@@ -1817,6 +1800,8 @@ func _pose(landmark: Node3D, building: Node3D, elapsed: float) -> void:
 		_squash_taken(landmark, _SHOW.shop_tall(elapsed), lerpf(0.0, 0.75, smoothstep(0.0, _SHOW.PLUNGE, elapsed)))
 		return
 	_hide_taken(landmark)
+	if String(building.get_meta("dept", "")).begins_with("field_"):
+		_clear_office_lot(landmark)
 	building.global_transform = rest
 	building.scale = _squashed(building, rest_scale, _SHOW.bounce(elapsed - _DROP_TIME))
 
@@ -2192,28 +2177,23 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 				_set_doors(elevator, story >= 0)
 				_medallion(elevator, track)
 			frame_solid(elevator)
+			if office:
+				seal_lift(elevator)
+			_lift_solid(elevator, 6.06 if office else 6.8, 1.3, not office)
+			_lift_doors(elevator, 1.0 if not office and int(row.get("story", -1)) >= 0 else 0.0)
 			_CAMERA_WALL.cover(_find_named(elevator, "frame") as MeshInstance3D, elevator, elevator.global_basis.z)
 	var origin := _find(building, "sign_origin")
 	if origin == null:
 		return
-	if not office and _NAMEPLATE_TRACKS.has(track):
-		_mount_nameplate(origin, String(row.get("title", "")).strip_edges(), track)
+	if office or _NAMEPLATE_TRACKS.has(track):
+		_mount_nameplate(origin, String(row.get("title", "")).strip_edges(), track, office)
 		return
-	var plaque: PackedScene = _FIELD_SIGN if office else _SIGN
-	var the_sign := plaque.instantiate() as Node3D
+	var the_sign := _SIGN.instantiate() as Node3D
 	if the_sign == null:
 		return
 	origin.add_child(the_sign)
 	_drop_import_spin(the_sign)
 	_sign_material(the_sign)
-	if office:
-		# setupCogdo: scale (20, 8, 8 * zScale), over the door.
-		the_sign.transform = Transform3D(Basis.from_scale(Vector3(20.0, 8.0, 10.5)), Vector3.ZERO)
-		var words := _name_label(_field_caption(String(row.get("title", ""))), Vector2(8.6, 1.75), 1.1)
-		origin.add_child(words)
-		words.position = Vector3(0.0, -0.3, 0.0)
-		words.basis = Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
-		return
 	var the_wrap := 17
 	var caption := _caption(String(row.get("title", "")), track)
 	var metrics := _sign_metrics(caption, the_wrap)
@@ -2252,10 +2232,13 @@ func _dress(building: Node3D, row: Dictionary) -> void:
 
 
 static var _plate_mesh: ArrayMesh
+static var _star_rows: Dictionary[int, MultiMesh] = {}
+static var _lift_sides: Dictionary[String, ArrayMesh] = {}
+static var _lift_step: BoxMesh
 
 ## The metal nameplate over the door, as wide as the old plaque. The shop name takes
 ## the top of it and the department the bottom.
-func _mount_nameplate(origin: Node3D, title: String, track: String) -> void:
+func _mount_nameplate(origin: Node3D, title: String, track: String, office := false) -> void:
 	if _plate_mesh == null:
 		_plate_mesh = _nameplate_mesh()
 	# The lot squeezes the building across. This holder undoes that, so the screws stay
@@ -2263,10 +2246,13 @@ func _mount_nameplate(origin: Node3D, title: String, track: String) -> void:
 	var squeeze := origin.global_basis.x.length() / origin.global_basis.z.length()
 	var size := Vector2(16.77 * squeeze, 0.0)
 	size.y = clampf(size.x * 0.5, 5.8, 7.0)
+	if office:
+		# Between the doorway and the ledge, with the stars standing on top.
+		size = Vector2(11.0, 4.4)
 	var holder := Node3D.new()
 	holder.name = "NameplateMount"
 	origin.add_child(holder)
-	holder.position = Vector3(0.0, -0.35, 1.3)
+	holder.position = Vector3(0.0, -0.35, 1.3) if not office else Vector3(0.0, -0.9, 0.2)
 	holder.basis = Basis(Vector3(1.0 / squeeze, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 	var plate := MeshInstance3D.new()
 	plate.name = "Nameplate"
@@ -2275,7 +2261,7 @@ func _mount_nameplate(origin: Node3D, title: String, track: String) -> void:
 	plate.set_meta("no_solid", true)
 	plate.scale = Vector3(size.x / 0.5333, size.y / 0.2667, _PLATE_DEEP / 0.031)
 	holder.add_child(plate)
-	var words := _name_label(_company(title, track), Vector2(size.x * 0.79, size.y * 0.5), 1.7)
+	var words := _name_label(_field_caption(title) if office else _company(title, track), Vector2(size.x * 0.79, size.y * 0.5), 1.7)
 	words.position = Vector3(0.0, size.y * 0.09, _PLATE_DEEP * 0.62)
 	holder.add_child(words)
 	var dept := _name_label(String(_NAMES.get(track, "Bossbot")), Vector2(size.x * 0.6, size.y * 0.17), 1.2)
@@ -2289,6 +2275,201 @@ const _PLATE_DEEP := 0.72
 
 ## The model comes in seven pieces. Everything but the name field is plain color, so
 ## those become one surface painted by its corners, and the plate costs two draws.
+## The stars stand on an office's nameplate. An office that is already up only gets new
+## stars when they change. A row of them is one mesh drawn once, and offices share it.
+func _hang_stars(building: Node3D, row: Dictionary) -> void:
+	var stars := office_stars(row, preload("res://scenes/interiors/shop_door.gd").street_zone(get_parent().scene_file_path))
+	var shown := building.find_child("OfficeStars", true, false) as MultiMeshInstance3D
+	if shown == null:
+		var plate := building.find_child("NameplateMount", true, false) as Node3D
+		if plate == null:
+			return
+		shown = MultiMeshInstance3D.new()
+		shown.name = "OfficeStars"
+		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		plate.add_child(shown)
+		shown.position = Vector3(0.0, 2.2 + _STAR_SIZE * 0.4, 0.5)
+	if shown.multimesh == null or shown.multimesh.instance_count != stars:
+		shown.multimesh = _star_row(stars)
+	if building.has_meta("elevator"):
+		lift_stars(building.get_meta("elevator") as Node3D, stars)
+
+
+## A Field Office's doors slide out from in front of nothing: with them shut, the sky showed on
+## both sides and Toons could walk through. This puts a wall behind each door, painted like the
+## door's own back, and makes the whole car solid. X across, Y in, Z up.
+static func seal_lift(car: Node3D) -> void:
+	if car == null or car.get_node_or_null("LiftSides") != null:
+		return
+	seal_sides(car, car)
+	_lift_block(car, "LiftWalls", [
+		[Vector3(4.6, 0.5, 11.0), Vector3(6.35, 0.6, 5.5)],
+		[Vector3(4.6, 0.5, 11.0), Vector3(-6.35, 0.6, 5.5)],
+		[Vector3(0.5, 6.0, 11.0), Vector3(4.3, 3.4, 5.5)],
+		[Vector3(0.5, 6.0, 11.0), Vector3(-4.3, 3.4, 5.5)],
+		[Vector3(9.0, 0.5, 11.0), Vector3(0.0, 6.3, 5.5)],
+	])
+	_lift_block(car, "LiftDoors", [[Vector3(8.2, 0.6, 10.0), Vector3(0.0, 0.1, 5.0)]])
+
+
+## The panels alone. The maze's exit has the same doors, a level further down in its model.
+static func seal_sides(model: Node3D, holder: Node3D) -> void:
+	var key := model.scene_file_path
+	if not _lift_sides.has(key):
+		_lift_sides[key] = _lift_side_mesh(model)
+	var sides := MeshInstance3D.new()
+	sides.name = "LiftSides"
+	sides.mesh = _lift_sides[key]
+	sides.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(sides)
+
+
+## On the street, nothing was solid inside an elevator: a Toon who walked through the shut
+## doors behind a party that was already riding fell out of the world. deep is where the back
+## wall is, doors where the doors shut.
+static func _lift_solid(car: Node3D, deep: float, doors: float, sides: bool = false) -> void:
+	if car == null:
+		return
+	var boxes: Array = [[Vector3(9.0, deep + 0.6, 2.0), Vector3(0.0, deep * 0.5 - 0.2, -0.9)]]
+	if car.get_node_or_null("LiftWalls") == null:
+		boxes.append([Vector3(0.5, deep, 9.0), Vector3(4.25, deep * 0.5 + 0.8, 4.5)])
+		boxes.append([Vector3(0.5, deep, 9.0), Vector3(-4.25, deep * 0.5 + 0.8, 4.5)])
+		boxes.append([Vector3(9.0, 0.5, 9.0), Vector3(0.0, deep + 0.25, 4.5)])
+	if sides:
+		# The panels beside the doors.
+		boxes.append([Vector3(4.2, 0.5, 9.0), Vector3(6.1, 1.05, 4.5)])
+		boxes.append([Vector3(4.2, 0.5, 9.0), Vector3(-6.1, 1.05, 4.5)])
+	# On a few lots the ground stops short of the doors, because the shop covered that part.
+	# This lies a little under the ground, so it only shows where there is none.
+	var step := Vector3(17.2, 5.6, 1.0)
+	var spot := Vector3(0.0, -2.2, -0.56)
+	boxes.append([step, spot])
+	_lift_block(car, "LiftFloor", boxes)
+	if _lift_step == null:
+		_lift_step = BoxMesh.new()
+		_lift_step.size = step
+		var stone := StandardMaterial3D.new()
+		stone.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		stone.albedo_color = _BASE_COLOR
+		_lift_step.material = stone
+	var base := MeshInstance3D.new()
+	base.name = "LiftStep"
+	base.mesh = _lift_step
+	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	car.add_child(base)
+	base.position = spot
+	if car.get_node_or_null("LiftDoors") == null:
+		_lift_block(car, "LiftDoors", [[Vector3(8.0, 0.6, 9.0), Vector3(0.0, doors, 4.5)]])
+
+
+static func _lift_side_mesh(car: Node3D) -> ArrayMesh:
+	var made := ArrayMesh.new()
+	for side: float in [-1.0, 1.0]:
+		var face := _find_named(car, "left_door_face" if side < 0.0 else "right_door_face") as MeshInstance3D
+		if face == null:
+			var door := _find_named(car, "left_door" if side < 0.0 else "right_door")
+			var parts: Array[Node] = [] if door == null else door.find_children("*", "MeshInstance3D", true, false)
+			if parts.is_empty():
+				continue
+			face = parts[0] as MeshInstance3D
+		# The part of the picture that the back of the door shows.
+		var arrays := face.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var spots: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var paint := Rect2()
+		var most := 0.0
+		for at: int in range(0, order.size(), 3):
+			var size := (verts[order[at + 1]] - verts[order[at]]).cross(verts[order[at + 2]] - verts[order[at]])
+			if absf(size.y) > most and minf(verts[order[at]].y, minf(verts[order[at + 1]].y, verts[order[at + 2]].y)) > 0.3:
+				most = absf(size.y)
+				paint = Rect2(spots[order[at]], Vector2.ZERO).expand(spots[order[at + 1]]).expand(spots[order[at + 2]])
+		var wall := SurfaceTool.new()
+		wall.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var near := 4.02 * side
+		var far := 8.62 * side
+		for front: bool in [true, false]:
+			wall.set_normal(Vector3(0.0, -1.0 if front else 1.0, 0.0))
+			var corners: Array[Vector2] = [Vector2(minf(near, far), 0.0), Vector2(minf(near, far), 10.6), Vector2(maxf(near, far), 10.6), Vector2(maxf(near, far), 0.0)]
+			for corner: int in ([0, 1, 2, 0, 2, 3] if front else [0, 2, 1, 0, 3, 2]):
+				var spot: Vector2 = corners[corner]
+				wall.set_uv(paint.position + paint.size * Vector2(0.05 + 0.9 * float(corner > 1), 0.05 + 0.9 * float(corner == 0 or corner == 3)))
+				wall.add_vertex(Vector3(spot.x, 0.4 if front else 0.42, spot.y))
+		wall.generate_tangents()
+		wall.set_material(face.mesh.surface_get_material(0))
+		wall.commit(made)
+	return made
+
+
+static func _lift_block(car: Node3D, block_name: String, boxes: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = block_name
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for item: Array in boxes:
+		var box := BoxShape3D.new()
+		box.size = item[0]
+		var shape := CollisionShape3D.new()
+		shape.shape = box
+		shape.position = item[1]
+		body.add_child(shape)
+	# A shared building is stretched to its lot. A solid must not be, so it stands on its own.
+	var stretched := not car.global_basis.get_scale().is_equal_approx(Vector3.ONE)
+	body.top_level = stretched
+	car.add_child(body)
+	if stretched:
+		body.global_transform = car.global_transform.orthonormalized()
+
+
+## Only shut doors stop a Toon.
+static func _lift_doors(car: Node, closed: float) -> void:
+	var doors := car.get_node_or_null("LiftDoors") as StaticBody3D
+	var layer := 1 if closed > 0.9 else 0
+	if doors != null and doors.collision_layer != layer:
+		doors.collision_layer = layer
+
+
+## A Field Office's stars on the back wall of its elevator, on the street and on every floor.
+static func lift_stars(car: Node3D, stars: int) -> void:
+	if car == null:
+		return
+	var shown := car.get_node_or_null("LiftStars") as MultiMeshInstance3D
+	if shown == null:
+		shown = MultiMeshInstance3D.new()
+		shown.name = "LiftStars"
+		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		car.add_child(shown)
+		# The car has Z up and its doors toward -Y.
+		shown.position = _LIFT_STARS
+		shown.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		shown.scale = Vector3.ONE * _LIFT_STARS_SIZE
+	if shown.multimesh == null or shown.multimesh.instance_count != stars:
+		shown.multimesh = _star_row(stars)
+
+
+static func _star_row(stars: int) -> MultiMesh:
+	if _star_rows.has(stars):
+		return _star_rows[stars]
+	var scene := _STAR.instantiate()
+	var made := MultiMesh.new()
+	made.transform_format = MultiMesh.TRANSFORM_3D
+	made.use_colors = true
+	var star := (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.duplicate() as ArrayMesh
+	var metal := star.surface_get_material(0).duplicate() as BaseMaterial3D
+	metal.vertex_color_use_as_albedo = true
+	metal.vertex_color_is_srgb = true
+	star.surface_set_material(0, metal)
+	made.mesh = star
+	made.instance_count = stars
+	for index: int in stars:
+		var across := (float(index) - float(stars - 1) * 0.5) * _STAR_GAP
+		made.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3.ONE * _STAR_SIZE), Vector3(across, 0.0, 0.0)))
+		made.set_instance_color(index, _STAR_TINT[_RULES.star_metal(index + 1)])
+	scene.free()
+	_star_rows[stars] = made
+	return made
+
+
 static func _nameplate_mesh() -> ArrayMesh:
 	var scene := _NAMEPLATE.instantiate()
 	var source := (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
@@ -2422,25 +2603,6 @@ func _field_caption(title: String) -> String:
 	return line + " Field Office"
 
 
-## setupCogdo setColorScale(0.6) on the office, its sign, and its walls.
-func _tint(node: Node, color: Color) -> void:
-	if node is Label3D:
-		(node as Label3D).modulate = color
-	elif node is MeshInstance3D:
-		var mesh := node as MeshInstance3D
-		if mesh.mesh != null:
-			for index in mesh.mesh.get_surface_count():
-				var mat := mesh.get_active_material(index) as StandardMaterial3D
-				if mat == null:
-					continue
-				var copy := mat.duplicate() as StandardMaterial3D
-				var albedo := mat.albedo_color
-				copy.albedo_color = Color(albedo.r * color.r, albedo.g * color.g, albedo.b * color.b, albedo.a)
-				mesh.set_surface_override_material(index, copy)
-	for child in node.get_children():
-		_tint(child, color)
-
-
 ## The shop's name with the Cogs' ending. Leave the department out for a shared building.
 static func _company(title: String, track := "") -> String:
 	var line := title.strip_edges()
@@ -2513,6 +2675,105 @@ func marker(block: int) -> Vector3:
 	return Vector3.ZERO
 
 
+## Where Toons end up when they come out of this building: on the sidewalk, away from the
+## Cogs' path and outside everything the shop brings back with it. One spot for each seat.
+func exit_spots(block: int, elevator: Node3D) -> Array[Vector3]:
+	return _spots_clear_of(_shop_solids(block), elevator_frame(block, elevator), [-4.6, 4.6, -1.6, 1.6])
+
+
+func _spots_clear_of(walls: Array[CollisionObject3D], frame: Transform3D, sides: Array[float]) -> Array[Vector3]:
+	# The shop's walls are off while the Cogs have it. They count as if they were back.
+	var layers: Array[int] = []
+	for wall in walls:
+		layers.append(wall.collision_layer)
+		wall.collision_layer = 1
+	var out := -frame.basis.y
+	var turned := Vector3(out.x, 0.0, out.z).cross(Vector3.UP).dot(frame.basis.x) < 0.0
+	var wanted: Array[float] = []
+	for side in sides:
+		wanted.append(-side if turned else side)
+	var spots := _SAFE.out_of(get_parent() as Node3D, frame.origin, out, wanted)
+	for index in walls.size():
+		walls[index].collision_layer = layers[index]
+	return spots
+
+
+func _shop_solids(block: int) -> Array[CollisionObject3D]:
+	var out: Array[CollisionObject3D] = []
+	var landmark: Node = _landmarks.get(block)
+	if landmark == null or not is_instance_valid(landmark):
+		return out
+	_remember_block(landmark as Node3D)
+	var pieces: Array = [landmark]
+	pieces.append_array(landmark.get_meta("block_nodes", []))
+	pieces.append_array(landmark.get_meta("door_props", []))
+	for piece: Variant in pieces:
+		if not is_instance_valid(piece):
+			continue
+		var solid := (piece as Node).get_node_or_null("LandmarkSolid") as CollisionObject3D
+		if solid != null and not out.has(solid):
+			out.append(solid)
+	return out
+
+
+## A Toon who stands where a shop comes back, or where a Cog building lands, steps out of it.
+func _free_toon(walls: Array[CollisionObject3D], frame: Transform3D) -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon == null or walls.is_empty():
+		return
+	if bool(toon.call("held_for_battle")):
+		# Looked at again when the battle lets go of the Toon.
+		_held_back.append([walls, frame])
+		set_process(true)
+		return
+	var feet: Vector3 = toon.call("battle_point")
+	var out := -frame.basis.y
+	var space := (get_parent() as Node3D).get_world_3d().direct_space_state
+	if feet.distance_to(frame.origin) > 45.0:
+		return
+	if not _SAFE.is_stuck(space, feet, out, walls):
+		# Behind or beside the building, the way out may be gone without touching anything.
+		if await _SAFE.can_leave(get_parent() as Node3D, feet):
+			return
+		if not is_inside_tree() or not is_instance_valid(toon) or bool(toon.call("held_for_battle")):
+			return
+		feet = toon.call("battle_point")
+		if feet.distance_to(frame.origin) > 45.0:
+			return
+	var side := clampf((feet - frame.origin).dot(frame.basis.x.normalized()), -4.6, 4.6)
+	var spot := _spots_clear_of(walls, frame, [side])[0]
+	toon.call("visit_friend", spot + Vector3.UP * 0.1, rad_to_deg(atan2(-out.x, -out.z)))
+
+
+## Shops that came back and buildings that landed while the Toon was in a battle.
+func _free_held() -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null and bool(toon.call("held_for_battle")):
+		return
+	var waiting := _held_back
+	_held_back = []
+	for item: Array in waiting:
+		var walls: Array[CollisionObject3D] = []
+		for wall: Variant in item[0]:
+			if is_instance_valid(wall):
+				walls.append(wall as CollisionObject3D)
+		await _free_toon(walls, item[1])
+
+
+## Once for each Cog building, when it is down.
+func _landed(block: int, building: Node3D) -> void:
+	if building == null or building.has_meta("landed"):
+		return
+	building.set_meta("landed", true)
+	var lift := elevator_node(block)
+	if lift == null:
+		return
+	var walls: Array[CollisionObject3D] = []
+	for found: Node in building.find_children("*", "StaticBody3D", true, false):
+		walls.append(found as CollisionObject3D)
+	_free_toon(walls, elevator_frame(block, lift))
+
+
 func elevator_spot(block: int) -> Vector3:
 	var have: Variant = _actors.get(block)
 	if not (have is Node3D) or not is_instance_valid(have):
@@ -2556,6 +2817,7 @@ func set_doors(block: int, closed: float) -> void:
 	var elevator: Node = (have as Node).get_meta("elevator")
 	if not is_instance_valid(elevator):
 		return
+	_lift_doors(elevator, closed)
 	if _move_mixed_elevator_doors(elevator, closed):
 		return
 	var slide := _DOOR_SLIDE * clampf(closed, 0.0, 1.0)
@@ -2637,6 +2899,7 @@ func _move_mixed_elevator_doors(elevator: Node, closed: float) -> bool:
 
 
 func _set_doors(elevator: Node, closed: bool) -> void:
+	_lift_doors(elevator, 1.0 if closed else 0.0)
 	if _move_mixed_elevator_doors(elevator, 1.0 if closed else 0.0):
 		return
 	var left := _find(elevator, "left-door")
@@ -2775,6 +3038,16 @@ func _suit_slot(landmark: Node3D) -> Node3D:
 	return found
 
 
+## The lot a Field Office stands on. An animated shop's slot is not squeezed to the lot like the
+## others, which would put the office 7 to one side.
+func _office_lot(landmark: Node3D) -> Transform3D:
+	var lot := _suit_slot(landmark).global_transform
+	if String(landmark.name).to_lower().contains("animated_building"):
+		lot.basis.x *= 0.543667
+	lot.origin -= lot.basis.y.normalized() * _OFFICE_OUT
+	return lot
+
+
 func _find_prefix(node: Node, prefix: String) -> Node3D:
 	if node is Node3D and String(node.name).begins_with(prefix):
 		return node as Node3D
@@ -2855,6 +3128,25 @@ func _squash_taken(landmark: Node3D, crush: float, darken: float) -> void:
 func _hide_taken(landmark: Node3D) -> void:
 	_squash_list(landmark, "block_nodes", 1.0, 0.0, true)
 	_squash_list(landmark, "door_props", 1.0, 0.0, true)
+
+
+## A Field Office brings solid walls for its whole lot. The shop's own would stand in front of
+## the elevator on some lots. The shapes are switched off and not the layer, which the street
+## sets again whenever this part of it comes into view.
+func _clear_office_lot(landmark: Node3D) -> void:
+	if landmark.has_meta("office_lot"):
+		return
+	landmark.set_meta("office_lot", true)
+	for item: Variant in landmark.get_meta("block_nodes", []):
+		if is_instance_valid(item) and item != landmark:
+			_switch_solids(item as Node, false)
+
+
+func _switch_solids(piece: Node, on: bool) -> void:
+	for body: Node in piece.find_children("*Solid", "StaticBody3D", true, false):
+		for shape: Node in body.get_children():
+			if shape is CollisionShape3D:
+				(shape as CollisionShape3D).disabled = not on
 
 
 func _squash_list(landmark: Node3D, key: String, crush: float, darken: float, hide: bool) -> void:

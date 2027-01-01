@@ -23,6 +23,9 @@ const _BEANS := "res://scenes/toons/jellybeans.gd"
 const _HOLIDAYS := "res://scenes/shticker/calendar_holidays.gd"
 const _NET := "res://scenes/net/toon_net.gd"
 const _SUITS := "res://scenes/streets/street_suits.gd"
+const _BUILDING := preload("res://scenes/buildings/building_rules.gd")
+## ~max gives a Toon at least this many Sprockets.
+const _MAX_SPROCKETS := 1000
 
 const _CODES: Array = [
 	["f", "p", "ym", "mm", "ds", "hh", "cr", "tbc"],
@@ -67,20 +70,13 @@ static func grant_held_sos() -> String:
 	return _store_sos(card, _CALLS)
 
 
-## chooseSOSCard. One call. Stars follow the field office difficulty, and a
-## difficulty above 5 does not file a card.
-static func grant_field_sos(difficulty: int) -> String:
-	if difficulty < 0 or difficulty > 5:
+## chooseSOSCard. One call. The more stars the Field Office has, 1 to 5, the more its SOS
+## card can have.
+static func grant_field_sos(stars: int) -> String:
+	if stars < 1:
 		return ""
-	var low := 0
-	var high := 1
-	if difficulty > 3:
-		low = 2
-		high = 2
-	elif difficulty > 1:
-		low = 1
-		high = 1
-	var card := _roll_band(low, high)
+	var span := _BUILDING.sos_stars(stars)
+	var card := _roll_band(span.x, span.y)
 	if card.is_empty():
 		return ""
 	var stored := _store_sos(card, 1)
@@ -328,9 +324,10 @@ static func max_stock(av_id: int = 0) -> String:
 				summons.append({"dept": dept, "type": cog_type, "kind": kind, "count": CAP})
 	record["summons"] = summons
 	record["pink"] = CAP
+	record["sprockets"] = maxi(int(record.get("sprockets", 0)), _MAX_SPROCKETS)
 	record["prototypes"] = _full_prototypes()
 	_write(record, av_id)
-	return "Filled %d SOS cards, %d unites, %d summons, %d Prototypes and the Pink Slips, with %d of each." % [cards.size(), unites.size(), summons.size(), _LAB.COUNT, CAP]
+	return "Filled %d SOS cards, %d unites, %d summons, %d Prototypes and the Pink Slips, with %d of each. You have %d Sprockets." % [cards.size(), unites.size(), summons.size(), _LAB.COUNT, CAP, int(record["sprockets"])]
 
 
 static func give_every_unite() -> String:
@@ -462,6 +459,73 @@ static func set_pink(count: int) -> String:
 	return "Pink slips set to %d." % int(record["pink"])
 
 
+## Field Offices pay these, and there is no most a Toon can hold.
+static func sprockets() -> int:
+	return maxi(int(_read().get("sprockets", 0)), 0)
+
+
+## Gives back the new total.
+static func add_sprockets(count: int) -> int:
+	var record := _read()
+	record["sprockets"] = sprockets() + maxi(count, 0)
+	_write(record)
+	return int(record["sprockets"])
+
+
+## Pays for something. False when the Toon has too few, and then nothing is taken. slip says what
+## it is for, and is saved together with the new total. If the game stops before the Toon has it,
+## the shop finds the slip later and gives the Sprockets back.
+static func take_sprockets(cost: int, slip: Dictionary = {}) -> bool:
+	var held := sprockets()
+	if cost < 0 or cost > held:
+		return false
+	var record := _read()
+	record["sprockets"] = held - cost
+	if not slip.is_empty():
+		record["sprocket_slip"] = slip
+	_write(record)
+	return true
+
+
+## What the Toon paid for and may not have yet, or nothing.
+static func sprocket_slip() -> Dictionary:
+	var slip: Variant = _read().get("sprocket_slip", {})
+	return slip if slip is Dictionary else {}
+
+
+## Throws the slip away. back is how many Sprockets the Toon gets back, in the same save. This
+## waits its turn behind the other saves, so it never gets to the disk before what was bought.
+static func clear_sprocket_slip(back := 0) -> void:
+	var record := _read()
+	record.erase("sprocket_slip")
+	record["sprockets"] = sprockets() + maxi(back, 0)
+	_kept_at = Time.get_ticks_msec()
+	_SAFE.write_soon(_PATH, JSON.stringify(_kept))
+
+
+static func set_sprockets(count: int) -> String:
+	var record := _read()
+	record["sprockets"] = maxi(count, 0)
+	_write(record)
+	return "Sprockets set to %d." % int(record["sprockets"])
+
+
+## The Rangers with a Sprocket stall this Toon has met, by department. Each one explains
+## Sprockets once.
+static func has_met_ranger(dept: String) -> bool:
+	return (_read().get("rangers_met", []) as Array).has(dept)
+
+
+static func meet_ranger(dept: String) -> void:
+	if has_met_ranger(dept):
+		return
+	var record := _read()
+	var met: Array = record.get("rangers_met", [])
+	met.append(dept)
+	record["rangers_met"] = met
+	_write(record)
+
+
 static func sos_cards() -> Array:
 	var cards: Array = (_read().get("sos", []) as Array).duplicate(true)
 	# A card filed long ago has the name the Toon had then.
@@ -538,6 +602,9 @@ static func restock_track(loadout: ToonLoadout, track: int) -> void:
 static func speak_unite(menu: int, item: int) -> String:
 	if not take_unite(menu, item):
 		return ""
+	# A Bounty can ask for a fight without any help. Jellybeans are no help in one.
+	if menu != 1:
+		ToonNet.facility_act("task_unite", {})
 	_apply_effect(menu, item)
 	_play_unite_fx(menu, item, _own_body())
 	_announce(menu, item)
@@ -667,7 +734,7 @@ static func _apply_effect(menu: int, item: int) -> bool:
 	if menu == 1:
 		var beans := int(_MONEY[clampi(item, 0, _MONEY.size() - 1)])
 		beans *= int(load(_HOLIDAYS).bean_scale("boss"))
-		load(_BEANS).add_beans(beans)
+		load(_BEANS).earn(beans)
 		return true
 	# The copy the Toon on the screen is using. Another copy would be lost at the next save.
 	var loadout: ToonLoadout = load(_POCKETS).in_play()
@@ -1083,7 +1150,7 @@ static func _write(record: Dictionary, av_id: int = 0) -> void:
 
 
 static func _nothing() -> Dictionary:
-	return {"sos": [], "unites": [], "summons": [], "pink": 0}
+	return {"sos": [], "unites": [], "summons": [], "pink": 0, "sprockets": 0}
 
 
 ## Every Toon's rewards by avatar id. The battle menu asks for these every frame, so

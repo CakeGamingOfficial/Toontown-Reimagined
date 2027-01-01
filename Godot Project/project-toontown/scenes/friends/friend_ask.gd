@@ -11,6 +11,8 @@ const _EDGE := 26.0
 ## The original's FriendInviter was half as wide as the screen is tall, and this far from the
 ## middle of the screen. FriendInvitee, with the Toon's head in it, was farther out and up.
 const _SMALL := 360.0
+## The narrowest a small card gets to fit beside the open book.
+const _NARROW := 240.0
 const _SMALL_AT := Vector2(0.3, 0.65)
 const _FACE_AT := Vector2(0.45, 0.75)
 const _FACE := 74.0
@@ -28,6 +30,14 @@ var _stack := false
 var _small := false
 ## News from someone else. It stays until it is answered, even while the book is open.
 var news := false
+## The free part of the screen beside the open Shticker Book, or nothing when it is closed.
+var beside_book := Rect2():
+	set(to):
+		if to == beside_book:
+			return
+		beside_book = to
+		if visible and _small:
+			_layout()
 ## Finds a small card a place where nothing else is.
 var clear_of := Callable()
 var _home := Vector2.ZERO
@@ -165,6 +175,10 @@ func _measure() -> Vector3:
 func _layout() -> void:
 	_laid = _measure()
 	var k := _laid.z
+	# News is shown over the book, and must not cover its tabs or its page.
+	var by_book := _small and news and beside_book.size.x >= _NARROW * k
+	if _small:
+		_wide = minf(_SMALL, beside_book.size.x / k) if by_book else _SMALL
 	var edge := 18.0 if _small else _EDGE
 	var room := _wide - edge * 2.0
 	var beside := _FACE if _face.is_valid() else 0.0
@@ -217,6 +231,8 @@ func _layout() -> void:
 		var at := _FACE_AT if _face.is_valid() else _SMALL_AT
 		var hub := Vector2(_laid.x * 0.5 + at.x * _laid.y * 0.5, (1.0 - at.y) * _laid.y * 0.5)
 		_home = Vector2(minf(hub.x - _card.size.x * 0.5, _laid.x - _card.size.x - 8.0 * k), maxf(hub.y - _card.size.y * 0.5, 24.0 * k))
+		if by_book:
+			_home.x = beside_book.get_center().x - _card.size.x * 0.5
 		_stay_clear()
 	_card.queue_redraw()
 

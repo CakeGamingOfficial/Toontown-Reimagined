@@ -5,6 +5,8 @@ extends RefCounted
 ## original species + muzzle + ear letters. Torso codes are size then
 ## shorts (s) or skirt (d).
 
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
+
 const SPECIES: PackedStringArray = ["d", "c", "h", "m", "r", "f", "p", "b", "s", "w", "g"]
 const SPECIES_NAME := {
 	"d": "Dog",
@@ -147,7 +149,11 @@ var legs := "m"
 var head_color := 17
 var arm_color := 17
 var leg_color := 17
+## The main color of the gloves. Classic gloves have only this one.
 var glove_color := 0
+## The pair of custom gloves, by its folder in assets/toons/gloves. Empty is Classic.
+var glove := ""
+var glove_trim := 0
 var top_tex := 0
 var top_color := 4
 var bot_tex := 0
@@ -235,7 +241,7 @@ static func fur_color(index: int) -> Color:
 	return FUR[clampi(index, 0, FUR.size() - 1)]
 
 
-## Head, arms, or legs. A custom hex wins over the palette index.
+## Head, arms, legs, or a glove's two colors, "glove" and "glove_trim". A custom hex wins over the palette index.
 ## The hex lives in metadata so a running editor does not need a new property.
 func painted_color(part: String) -> Color:
 	var hex := custom_hex(part)
@@ -247,6 +253,10 @@ func painted_color(part: String) -> Color:
 			index = arm_color
 		"leg":
 			index = leg_color
+		"glove":
+			index = glove_color
+		"glove_trim":
+			index = glove_trim
 		_:
 			return fur_color(0)
 	if hex.length() == 6:
@@ -269,6 +279,9 @@ func set_painted(part: String, color: Color) -> void:
 		set_meta("arm_hex", hex)
 	if part == "all" or part == "leg":
 		set_meta("leg_hex", hex)
+	# "all" is the Toon's fur. Gloves change only when they are asked for by name.
+	if part == "glove" or part == "glove_trim":
+		set_meta(part + "_hex", hex)
 
 
 func clear_painted(part: String) -> void:
@@ -278,6 +291,55 @@ func clear_painted(part: String) -> void:
 		_drop_hex("arm")
 	if part == "all" or part == "leg":
 		_drop_hex("leg")
+	if part == "glove" or part == "glove_trim":
+		_drop_hex(part)
+
+
+## The gloves by themselves, the way the closet and the outfits save them.
+func gloves() -> Dictionary:
+	return {
+		"id": int(_GLOVE_BOOK.by_design(glove).get("id", 0)),
+		"main": clampi(glove_color, 0, FUR.size() - 1),
+		"main_hex": custom_hex("glove"),
+		"trim": clampi(glove_trim, 0, FUR.size() - 1),
+		"trim_hex": custom_hex("glove_trim"),
+	}
+
+
+## Puts on what gloves() gave. A number that isn't on the list is Classic, and a color that
+## is missing or makes no sense is the one the pair comes in.
+func put_on_gloves(worn: Dictionary) -> void:
+	var usual := fresh_gloves(_whole(worn.get("id"), 0))
+	glove = String(_GLOVE_BOOK.by_id(int(usual["id"])).get("design", ""))
+	glove_color = _fur_index(worn.get("main"), int(usual["main"]))
+	glove_trim = _fur_index(worn.get("trim"), int(usual["trim"]))
+	if _GLOVE_BOOK.is_fixed(int(usual["id"])):
+		glove_color = int(usual["main"])
+		glove_trim = int(usual["trim"])
+		_drop_hex("glove")
+		_drop_hex("glove_trim")
+		return
+	_keep_hex("glove", worn.get("main_hex", ""))
+	_keep_hex("glove_trim", worn.get("trim_hex", ""))
+
+
+## A pair in the colors it comes in. Classic is white.
+static func fresh_gloves(id: int) -> Dictionary:
+	var row: Dictionary = _GLOVE_BOOK.by_id(id)
+	return {
+		"id": int(row.get("id", 0)),
+		"main": int(row.get("main", 0)), "main_hex": "",
+		"trim": int(row.get("trim", 0)), "trim_hex": "",
+	}
+
+
+## Saves and other players can send anything, so only a number is taken as one.
+static func _whole(value: Variant, or_else: int) -> int:
+	return int(value) if value is int or value is float else or_else
+
+
+static func _fur_index(value: Variant, or_else: int) -> int:
+	return clampi(_whole(value, or_else), 0, FUR.size() - 1)
 
 
 func _drop_hex(part: String) -> void:
@@ -372,7 +434,7 @@ static func random_body(gender_code: String) -> ToonStyle:
 
 
 func to_dict() -> Dictionary:
-	return {
+	var look := {
 		"first_name": first_name,
 		"last_name": last_name,
 		"gender": gender,
@@ -398,6 +460,15 @@ func to_dict() -> Dictionary:
 		"wish_name": wish_name,
 		"wish_state": wish_state,
 	}
+	# Every Toon's look goes to the other players many times a second, so plain gloves add nothing.
+	if not glove.is_empty():
+		look["glove"] = glove
+	if glove_trim != 0:
+		look["glove_trim"] = glove_trim
+	for part: String in ["glove", "glove_trim"]:
+		if not custom_hex(part).is_empty():
+			look[part + "_hex"] = custom_hex(part)
+	return look
 
 
 static func from_dict(data: Dictionary) -> ToonStyle:
@@ -414,7 +485,12 @@ static func from_dict(data: Dictionary) -> ToonStyle:
 	style._keep_hex("head", data.get("head_hex", ""))
 	style._keep_hex("arm", data.get("arm_hex", ""))
 	style._keep_hex("leg", data.get("leg_hex", ""))
-	style.glove_color = int(data.get("glove_color", 0))
+	style.glove_color = _fur_index(data.get("glove_color"), 0)
+	var pair: Variant = data.get("glove")
+	style.glove = _GLOVE_BOOK.clean(pair) if pair is String else ""
+	style.glove_trim = _fur_index(data.get("glove_trim"), 0)
+	style._keep_hex("glove", data.get("glove_hex", ""))
+	style._keep_hex("glove_trim", data.get("glove_trim_hex", ""))
 	style.top_tex = int(data.get("top_tex", 0))
 	style.top_color = int(data.get("top_color", 4))
 	style.bot_tex = int(data.get("bot_tex", 0))
@@ -430,8 +506,8 @@ static func from_dict(data: Dictionary) -> ToonStyle:
 
 
 func _keep_hex(part: String, value: Variant) -> void:
-	var raw := String(value).strip_edges().trim_prefix("#").to_lower()
-	if raw.length() == 6 and raw.is_valid_hex_number():
+	var raw := str(value).strip_edges().trim_prefix("#").to_lower()
+	if raw.length() == 6 and raw.is_valid_html_color():
 		set_meta(part + "_hex", raw)
 	else:
 		_drop_hex(part)

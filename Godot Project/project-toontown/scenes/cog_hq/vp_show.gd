@@ -4,7 +4,9 @@ extends Node
 ## the doobers are DistributedSellbotBoss. The boss model stays in panda space
 ## under the room, which already turns that space upright.
 
+const _WORN_HEAD := preload("res://scenes/cogs/worn_head.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const _ROLL_SPEED := 7.5
 const _RIDE := 8.0
 # The doors take 1.75 seconds to part, then the party waits in the open car
@@ -1279,8 +1281,7 @@ func _summon_toon() -> void:
 	_toon.name = "CagedToon"
 	_cage.add_child(_toon)
 	_toon.set("follows_ground", false)
-	if _toon.has_method("show_style"):
-		_toon.call("show_style", style)
+	_LOOKS.show(_toon as ToonActor, style, str(int(card.get("id", 0))))
 	_stand_in_cage()
 	var tags := _tags()
 	if tags != null and tags.has_method("add"):
@@ -2918,6 +2919,9 @@ func _place_party(spots: Array[Vector3]) -> void:
 		var spot: Vector3 = spots[mini(index, spots.size() - 1)]
 		var panda := _car_point(spot)
 		_stand_person(person, panda, heading, _movie == "intro")
+		# A worn suit only moves when it is told to, so it stood frozen for the whole ride.
+		if _suit_for(person) != null:
+			_pose_person(person, get_process_delta_time(), false, false)
 
 
 func _stick_toon_on_floor(at: Vector3, suited: bool, person: Node3D = null) -> Vector3:
@@ -2992,6 +2996,16 @@ func _suit_spec(anchor: Node3D) -> Dictionary:
 	return spec
 
 
+## Every player picks their own. Another player's choice comes with their Toon.
+func _wants_cog_head(anchor: Node3D) -> bool:
+	if _is_local(anchor):
+		return DisguisePage.cog_head()
+	var actor := _actor_of(anchor)
+	if actor == null or not actor.has_meta("peer"):
+		return false
+	return bool(ToonNet.latest("toon:%d" % int(actor.get_meta("peer"))).get("cog_head", false))
+
+
 func _is_local(anchor: Node3D) -> bool:
 	if anchor.name == "Player":
 		return true
@@ -3025,9 +3039,7 @@ func _wear_one(anchor: Node3D, spec: Dictionary) -> void:
 	if joint == null or head == null or neck == null:
 		suit.queue_free()
 		return
-	for piece in joint.get_children():
-		if piece is Node3D:
-			(piece as Node3D).visible = false
+	_WORN_HEAD.clear(suit, joint)
 	head.reparent(joint)
 	# The suit root already turns panda Z-up into Godot Y-up, the same way the
 	# cog head sits on this joint. Another upright basis points the face down.
@@ -3046,18 +3058,20 @@ func _wear_one(anchor: Node3D, spec: Dictionary) -> void:
 	suit.set_meta("toon_actor", actor)
 	suit.set_meta("toon_head", head)
 	suit.set_meta("toon_neck", neck)
+	_WORN_HEAD.wear(suit, _wants_cog_head(anchor))
 	_suits.append(suit)
 	var board := _tags()
 	if board != null and board.has_method("dress_suit"):
 		var toon_name := ToonActor.name_of(actor)
 		var card := "%s\n%s\nLevel %d" % [toon_name, String(spec["name"]), int(spec["level"])]
-		board.call("dress_suit", actor, card, float(spec["height"]) + 1.3, head)
+		board.call("dress_suit", actor, card, float(spec["height"]) + 1.3, joint)
 
 
 func _remove_suits() -> void:
 	for suit in _suits:
 		if not is_instance_valid(suit):
 			continue
+		_WORN_HEAD.wear(suit, false)
 		var head := suit.get_meta("toon_head") as Node3D
 		var neck := suit.get_meta("toon_neck") as Node3D
 		var actor := suit.get_meta("toon_actor") as Node3D

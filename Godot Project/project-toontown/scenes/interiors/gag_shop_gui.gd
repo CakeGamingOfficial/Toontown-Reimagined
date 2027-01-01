@@ -10,6 +10,7 @@ const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _GAGS := preload("res://scenes/battle/gag_board.gd")
+const _BOOST_MEDALS := preload("res://scenes/quests/boost_medals.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FILL := preload("res://scenes/interiors/auto_fill.gd")
 const _FILL_CARD := preload("res://scenes/interiors/auto_fill_card.gd")
@@ -97,6 +98,7 @@ var _home := Vector2.ZERO
 var _k := 1.0
 var _eyed := Vector2i(-1, -1)
 var _jar: TextureRect
+var _boosts := _BOOST_MEDALS.new()
 var _beans: Label
 var _status: Label
 var _clock: TextureRect
@@ -231,6 +233,8 @@ func _build() -> void:
 	add_child(_set_name)
 	_save = _shop_button("", _save_loadout)
 	_load = _shop_button("", _load_loadout)
+	add_child(_boosts)
+	add_to_group("gag_shop")
 	if riders != null:
 		add_child(riders)
 	_read_sets()
@@ -262,8 +266,10 @@ func _label() -> Label:
 ## Everything stands on one 900 by 540 panel, measured for a screen 720 high.
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
-	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.29, -0.70 if riders == null else -1.0, 1.29, 1.0))
 	_k = view.y / 720.0
+	# The boosts stand beside the card, unless the window is too square for that.
+	var beside := (view.x - 900.0 * _k) * 0.5 >= 134.0 * _k
+	_UI.grow_screen(self, view, _UI.aspect_area(view, -1.29, -1.0 if riders != null or not beside else -0.7, 1.62 if beside else 1.29, 1.0))
 	_board.position = Vector2.ZERO
 	_board.size = view
 	_home = Vector2((view.x - 900.0 * _k) * 0.5, 62.0 * _k)
@@ -273,9 +279,19 @@ func _layout() -> void:
 	_put(_set_next, Rect2(206.0, 230.0, 30.0, 34.0))
 	_put(_save, Rect2(34.0, 274.0, 98.0, 50.0))
 	_put(_load, Rect2(138.0, 274.0, 98.0, 50.0))
-	_put(_trash, Rect2(24.0, 354.0, 222.0, 66.0))
-	_put(_can, Rect2(30.0, 340.0, 66.0, 80.0))
+	var tight := not beside and (riders != null or _UI.handheld_on())
+	_put(_trash, Rect2(24.0, 350.0, 222.0, 46.0) if tight else Rect2(24.0, 354.0, 222.0, 66.0))
+	_put(_can, Rect2(34.0, 336.0, 50.0, 60.0) if tight else Rect2(30.0, 340.0, 66.0, 80.0))
 	_put(_status, Rect2(276.0, 40.0, 500.0, 34.0))
+	if beside:
+		_boosts.fit(Rect2(_home + Vector2(910.0, 44.0) * _k, Vector2(118.0, 450.0) * _k), 0.0)
+	elif tight:
+		# The riders are under the card, or the larger task and book are.
+		_boosts.fit(Rect2(_home + Vector2(24.0, 402.0) * _k, Vector2(222.0, 56.0) * _k))
+	else:
+		# Under the card, between the task and the book.
+		var from := view.x * 0.5 + 172.0 * _k
+		_boosts.fit(Rect2(from, 610.0 * _k, view.x - 126.0 * _k - from, 104.0 * _k))
 	_put(_done, Rect2(664.0, 462.0, 212.0, 56.0))
 	_fill.put(Rect2(_home + Vector2(402.0, 464.0) * _k, Vector2(142.0, 52.0) * _k), _px(22.0))
 	_fill_how.put(Rect2(_home + Vector2(552.0, 470.0) * _k, Vector2(98.0, 42.0) * _k), _px(17.0))

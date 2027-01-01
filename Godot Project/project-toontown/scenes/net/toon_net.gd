@@ -65,7 +65,10 @@ var _peers: Dictionary = {}
 ## Peer id to the toon's permanent avId. The bank row outlives the connection.
 var _avatars: Dictionary = {}
 var _silence_keep := false
+## What this player's claims said, oldest first, until the district answers them.
+var _claims_sent: Array[Dictionary] = []
 const _BANK := preload("res://scenes/net/toon_bank.gd")
+const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
 const _LIGHT := preload("res://scenes/net/status_light.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 var _next_id := 1
@@ -197,6 +200,12 @@ static func is_authority() -> bool:
 	return net._role != "client"
 
 
+## False on a dedicated server, and while the lost-connection dialog is up.
+static func playing() -> bool:
+	var net := live()
+	return net == null or not (net._dedicated or net._lost or net._rejoining)
+
+
 static func networked() -> bool:
 	var net := live()
 	return net != null and net._role != "offline"
@@ -270,6 +279,16 @@ static func name_of(id: int) -> String:
 	if net == null:
 		return ""
 	return net._name_of(id)
+
+
+## Every district's number. Welcome Valley is not one of them.
+static func district_ids() -> Array[int]:
+	var ids: Array[int] = []
+	var net := live()
+	if net != null:
+		for row in net._districts:
+			ids.append(int(row["id"]))
+	return ids
 
 
 static func id_named(the_district_name: String) -> int:
@@ -1651,7 +1670,16 @@ func _task_act(sender: int, action: String, payload: Dictionary) -> void:
 	if action == "task_building":
 		var traffic := get_node_or_null("/root/StreetTraffic")
 		if traffic != null:
-			traffic.call("task_building", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), String(payload.get("depts", "")).left(5), int(payload.get("floors", 1)))
+			var depts := ""
+			for letter: String in ["c", "l", "m", "s", "p"]:
+				if String(payload.get("depts", "")).contains(letter):
+					depts += letter
+			traffic.call("task_building", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), depts, clampi(int(payload.get("floors", 1)), 1, 5), clampi(int(payload.get("departments", 1)), 1, 5), bool(payload.get("here", false)))
+		return
+	if action == "task_boss":
+		var runs := get_node_or_null("/root/StreetTraffic/BuildingRuns")
+		if runs != null:
+			runs.call("note_visitor", sender, payload)
 		return
 	if action == "task_harder":
 		var runs := get_node_or_null("/root/StreetTraffic/BuildingRuns")
@@ -1662,6 +1690,8 @@ func _task_act(sender: int, action: String, payload: Dictionary) -> void:
 	if fights == null:
 		return
 	match action:
+		"task_unite":
+			fights.call("note_unite", sender)
 		"task_fight":
 			fights.call("open_task", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), sender, payload)
 		"task_second":
@@ -1867,10 +1897,9 @@ func _ask_building(district: int, slug: String, mode: String, plan: Dictionary) 
 			if traffic.has_method("retake_building"):
 				traffic.call("retake_building", district, slug, block)
 			return
-		plan["floors"] = clampi(int(plan.get("floors", 1)), 1, 5)
-		plan["difficulty"] = clampi(int(plan.get("difficulty", 0)), 0, 8)
-		if traffic.has_method("start_takeover"):
-			traffic.call("start_takeover", district, slug, plan)
+		var clean: Dictionary = traffic.call("clean_plan", slug, plan, mode == "take")
+		if not clean.is_empty():
+			traffic.call("start_takeover", district, slug, clean)
 		return
 	if _role == "client":
 		_request_building.rpc_id(1, district, slug, mode, plan)
@@ -2365,6 +2394,7 @@ static func keep_toon() -> void:
 	var record: Dictionary = _BANK.merge_exp(av_id, _BANK.capture())
 	if ToonNet.is_authority():
 		_BANK.store(av_id, record)
+		_BOOSTS.hear(av_id, record.get("boosts"))
 		net._avatars[ToonNet.peer_id()] = av_id
 		return
 	if net._role == "client":
@@ -2383,6 +2413,9 @@ static func claim_toon() -> void:
 		net._accept_claim(ToonNet.peer_id(), av_id, record)
 		return
 	if net._role == "client":
+		net._claims_sent.append(record.duplicate(true))
+		if net._claims_sent.size() > 4:
+			net._claims_sent.pop_front()
 		net._claim_toon.rpc_id(1, av_id, record)
 
 
@@ -2873,6 +2906,7 @@ func _on_connected() -> void:
 	_lost = false
 	_launch_joined = true
 	_role = "client"
+	_claims_sent.clear()
 	_forget_clock()
 	var social := ToonSocial.live()
 	if social != null:
@@ -2933,6 +2967,7 @@ func _on_dropped() -> void:
 
 
 func _exit_tree() -> void:
+	_BOOSTS.keep()
 	preload("res://scenes/net/safe_file.gd").finish()
 
 
@@ -3017,7 +3052,32 @@ func _return_to_place() -> void:
 		return
 	_TOON.teleport_in = true
 	_TOON.portal_in = true
+	if path.begins_with("res://scenes/streets/"):
+		_keep_street_spot(scene as Node3D, path)
 	ToonLoading.change_to(path)
+
+
+## A street has no arrival spots of its own, so the Toon comes back to where they stood, or
+## outside the Cog building they were in.
+func _keep_street_spot(scene: Node3D, path: String) -> void:
+	var toon := scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	if toon == null:
+		return
+	var feet: Vector3 = toon.call("battle_point")
+	var heading := float(toon.call("facing"))
+	var building := scene.get_node_or_null("CogBuilding")
+	var out: Vector4 = building.call("way_out") if building != null else Vector4.INF
+	if out != Vector4.INF:
+		feet = Vector3(out.x, out.y, out.z)
+		heading = out.w
+	var safe := preload("res://scenes/streets/safe_spot.gd")
+	if safe.floor_at(scene.get_world_3d().direct_space_state, feet) == Vector3.INF:
+		return
+	ToonSocial.visit_on = true
+	ToonSocial.visit_scene = path
+	ToonSocial.visit_point = safe.beside(scene, feet, heading)
+	ToonSocial.visit_beside = false
+	ToonSocial.visit_heading = heading
 
 
 func _ready_toon_spawner() -> void:
@@ -3843,6 +3903,7 @@ func _accept_claim(peer: int, av_id: int, record: Dictionary) -> void:
 	if av_id <= 0:
 		return
 	_avatars[peer] = av_id
+	_BOOSTS.hear(av_id, record.get("boosts"))
 	var kept := _BANK.recall(av_id)
 	record = _BANK.prefer_laff(_BANK.merge_exp(av_id, record), kept)
 	# The first claim, at the start of the toontorial, stores a journal from
@@ -3888,6 +3949,7 @@ func _keep_toon(record: Dictionary) -> void:
 	if av_id <= 0:
 		return
 	_avatars[sender] = av_id
+	_BOOSTS.hear(av_id, record.get("boosts"))
 	var kept := _BANK.recall(av_id)
 	var merged := _BANK.prefer_laff(_BANK.merge_exp(av_id, record), kept)
 	_BANK.store(av_id, merged)
@@ -3897,7 +3959,14 @@ func _keep_toon(record: Dictionary) -> void:
 func _claim_result(record: Dictionary) -> void:
 	if is_authority():
 		return
+	var sent: Dictionary = _claims_sent.pop_front() if not _claims_sent.is_empty() else {}
+	# Another Toon may have been picked since. This answer is not theirs.
+	if int(record.get("av_id", 0)) > 0 and int(record["av_id"]) != ToonRoster.avatar_id():
+		return
+	var kept := int(sent.get("av_id", 0)) == ToonRoster.avatar_id() and _BANK.keep_newer(record, sent, _BANK.capture())
 	_BANK.apply(record)
+	if kept:
+		keep_toon()
 
 
 @rpc("any_peer", "reliable")

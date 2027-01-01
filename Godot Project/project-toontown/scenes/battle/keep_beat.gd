@@ -15,6 +15,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const HALF := 0.5
 const EVERY := 3
 ## The first note comes sooner, so a Toon always sees one.
@@ -86,8 +87,8 @@ static func missed_beat(cog: Dictionary) -> bool:
 	return int(cog.get("was", 0)) - int(cog.get("hp", 0)) >= int(cog.get("need", 1))
 
 
-static func note_damage(toons: int) -> int:
-	return NOTE_DAMAGE + clampi(toons, 1, 4)
+static func note_damage(cog: Dictionary, toons: int) -> int:
+	return _SCALE.hit(cog, NOTE_DAMAGE + clampi(toons, 1, 4))
 
 
 static func _standing(fight: Dictionary) -> int:
@@ -146,7 +147,7 @@ static func _speed_up(boss: Dictionary, beats: Array) -> void:
 
 
 static func _count_in(fight: Dictionary, boss: Dictionary, beats: Array) -> void:
-	boss["need"] = NEED_EACH * maxi(_standing(fight), 1)
+	boss["need"] = _SCALE.need(boss, NEED_EACH * maxi(_standing(fight), 1))
 	var beat := _beat(boss, "count_in", COUNT_NAME, "%s is counting in a loud note!" % String(boss.get("name", "The Metronome")), "counts")
 	beat["banner"] = "A loud note is coming next round!"
 	beats.append(beat)

@@ -13,6 +13,8 @@ const _FRUIT := {
 	4000: "coconut",
 	3000: "watermelon",
 	9000: "pineapple",
+	19000: "acorn",
+	7000: "corn",
 }
 const _PLURAL := {
 	"apple": "apples",
@@ -21,6 +23,13 @@ const _PLURAL := {
 	"coconut": "coconuts",
 	"watermelon": "watermelons",
 	"pineapple": "pineapples",
+	"acorn": "acorns",
+	"corn": "ears of corn",
+}
+## The ones that are a playground's own treasure.
+const _MODELS := {
+	"acorn": "res://assets/neighborhoods/acorn_acres/props/acorn_treasure_solid.glb",
+	"corn": "res://assets/neighborhoods/funny_farm/playground_new/corn_treasure.glb",
 }
 const _SCALE := {
 	"apple": 0.7,
@@ -29,6 +38,8 @@ const _SCALE := {
 	"coconut": 0.7,
 	"watermelon": 0.6,
 	"pineapple": 0.45,
+	"acorn": 0.85,
+	"corn": 0.55,
 	"anvil": 1.0,
 }
 # RegionDropPlacer tables for one or two players, then three or four.
@@ -634,6 +645,8 @@ func _birth(drop: Dictionary) -> void:
 		offset.position.y = -0.5
 	elif kind == "pineapple":
 		offset.position.y = -1.7
+	elif kind == "acorn" or kind == "corn":
+		offset.position.y = -0.8
 	elif kind == "anvil":
 		offset.position.y = -1.0
 	spin.add_child(offset)
@@ -652,7 +665,7 @@ func _fruit_heading(kind: String) -> float:
 
 
 func _fruit_model(kind: String) -> Node3D:
-	var path := "res://assets/minigames/%s.glb" % kind
+	var path := String(_MODELS.get(kind, "res://assets/minigames/%s.glb" % kind))
 	var node := _prop(path)
 	if node != null:
 		return node
@@ -676,6 +689,10 @@ func _fruit_tint(kind: String) -> Color:
 			return Color(0.25, 0.7, 0.28)
 		"pineapple":
 			return Color(0.95, 0.82, 0.2)
+		"acorn":
+			return Color(0.6, 0.4, 0.2)
+		"corn":
+			return Color(0.95, 0.8, 0.25)
 		"anvil":
 			return Color(0.35, 0.35, 0.4)
 		_:

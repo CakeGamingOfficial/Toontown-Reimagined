@@ -72,7 +72,7 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 	if int(suit.get("owes", 0)) != 0:
 		var pays := maxi(int(suit.get("due", 1)), 1)
 		var whose := "You have" if int(suit["owes"]) == ToonNet.peer_id() else "One of your friends has"
-		found.append(_effect("bill", "Unpaid Bill", "%s a bill. Any gag that lands on him pays it off. After that he collects, and it does %d damage. He can't collect while he is lured.\n%s left to pay." % [whose, _NIGHT.COLLECTS, _count(pays, "turn")], _NIGHT.RED, pays, null))
+		found.append(_effect("bill", "Unpaid Bill", "%s a bill. Any gag that lands on him pays it off. After that he collects, and it does %d damage. He can't collect while he is lured.\n%s left to pay." % [whose, _NIGHT.bill(suit), _count(pays, "turn")], _NIGHT.RED, pays, null))
 	if int(suit.get("dark", 0)) > 0:
 		found.append(_effect("dark", "Lights Out", "Nobody can see how much health the Cogs have left.\nLasts %s." % _count(int(suit["dark"]), "more turn"), _NIGHT.NIGHT, int(suit["dark"]), null))
 	if bool(suit.get("iced", false)):

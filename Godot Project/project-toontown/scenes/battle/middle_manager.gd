@@ -19,6 +19,7 @@ extends RefCounted
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
+const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const PASSED_ON := 0.5
 const MORE := 1.25
 const GAP := 2
@@ -140,11 +141,11 @@ static func _standing(fight: Dictionary) -> int:
 
 
 static func need(fight: Dictionary) -> int:
-	return NEED + NEED_EACH * (clampi(_standing(fight), 1, 4) - 1)
+	return _SCALE.need(manager(fight), NEED + NEED_EACH * (clampi(_standing(fight), 1, 4) - 1))
 
 
 static func tree_damage(fight: Dictionary) -> int:
-	return TREE + EACH_TOON * clampi(_standing(fight), 1, 4)
+	return _SCALE.hit(manager(fight), TREE + EACH_TOON * clampi(_standing(fight), 1, 4))
 
 
 ## "was" is the health he started this round with.

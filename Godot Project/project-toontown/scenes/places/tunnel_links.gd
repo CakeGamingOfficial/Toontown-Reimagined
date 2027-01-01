@@ -331,8 +331,9 @@ static func run_speed() -> float:
 ## tunnel_origin +Y points out of the shaft onto the street. The original
 ## tunnel_sphere sits inside the opening, and tunnel in finishes at local Y 5
 ## on the sidewalk. The trip starts only after the toon steps into the shaft.
+## The shaft is 19 wide, and a toon along its side wall is going in too.
 static func in_mouth(local: Vector3) -> bool:
-	return local.y <= -0.35 and local.y >= -8.5 and absf(local.x) <= 7.0 and absf(local.z) <= 4.0
+	return local.y <= -0.35 and local.y >= -8.5 and absf(local.x) <= 9.5 and absf(local.z) <= 4.0
 
 
 const _PIVOT_X := -14.0

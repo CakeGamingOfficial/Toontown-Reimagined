@@ -5,12 +5,17 @@ extends Control
 ## whole poster, with the place, the reward and the Teleport button.
 
 signal track_pressed(quest_id: int)
-signal collect_pressed(quest_id: int)
+## The round button on a Daily or Weekly Task, and the X on a Just for Fun one.
+signal reset_pressed(slot: String)
+signal drop_pressed
+## A new day began while the page was open. Every day and week turns over at the same time.
+signal day_changed
 
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _ICONS := preload("res://scenes/quests/task_icons.gd")
 const _REEL := preload("res://scenes/quests/task_reel.gd")
+const _WATCH := preload("res://scenes/quests/shop_watch.gd")
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
 const _TINTS: Dictionary = {
 	"daily": Color(1.0, 0.55, 0.1),
@@ -25,11 +30,17 @@ var _task: Dictionary = {}
 var _number := 0
 var _open := true
 var _tracked := false
-var _collect: TextureButton
+var _round: _Round
 var _poster: QuestPoster
 var _look: Dictionary = {}
 var _tick := 0.0
+## The time that is left as it was drawn last.
+var _said := ""
+var _day := 0
 var _reel := _REEL.new()
+## What to say when the Cogs have the building this task leads to.
+var _taken := ""
+var _look_wait := 0.0
 
 
 func _init() -> void:
@@ -40,17 +51,29 @@ func _init() -> void:
 	_reel.filled.connect(queue_redraw)
 
 
-## task is empty for a Toon who is still in the Toontorial. button is one of the book's own.
-func show_special(slot: String, task: Dictionary, tracked: bool, button: TextureButton) -> void:
+## task is empty for a Toon who has none in this slot. resets is how many are saved for it, or
+## -1 to leave the round button out, as on the page that is held up by its hotkey.
+func show_special(slot: String, task: Dictionary, tracked: bool, resets: int, open := true) -> void:
 	_slot = slot
 	_task = task
 	_tracked = tracked
-	_reel.show_task({} if bool(task.get("collected", false)) else task)
-	if button == null:
+	_open = open
+	_day = _SPECIAL.stamp(_SPECIAL.DAILY)
+	var got := bool(task.get("collected", false))
+	_reel.show_task({} if got else task)
+	# In a small window the prize is too small to read on the ribbon.
+	tooltip_text = "" if got else String(task.get("reward_line", ""))
+	if task.is_empty() or got or bool(task.get("ready", false)) or resets < 0:
 		return
-	_collect = button
-	_collect.pressed.connect(func() -> void: collect_pressed.emit(int(_task.get("id", 0))))
-	add_child(_collect)
+	_round = _Round.new()
+	if slot == _SPECIAL.FUN:
+		_round.pressed.connect(func() -> void: drop_pressed.emit())
+		_round.tooltip_text = "Give up this task"
+	else:
+		_round.count = resets
+		_round.pressed.connect(func() -> void: reset_pressed.emit(_slot))
+		_round.tooltip_text = "Swap this task (%d reset%s left)" % [resets, "" if resets == 1 else "s"]
+	add_child(_round)
 
 
 func show_slot(number: int, open: bool) -> void:
@@ -65,6 +88,7 @@ func show_task(number: int, task: Dictionary, tracked: bool, poster: QuestPoster
 	_tracked = tracked
 	_poster = poster
 	_look = poster.small_look()
+	_see_shop()
 	_reel.show_task(task)
 	poster.trip_pressed.connect(poster.hide)
 
@@ -74,8 +98,20 @@ func place_poster(page_size: Vector2, card: Vector2) -> void:
 	if _poster == null:
 		return
 	var at := position + (size - card) * 0.5
-	_poster.position = at.clamp(Vector2.ZERO, page_size - card)
+	# The red note under the poster has to stay on the page too.
+	var whole := card + Vector2(0.0, card.y * QuestPoster.NOTE_TALL)
+	_poster.position = at.clamp(Vector2.ZERO, (page_size - whole).max(Vector2.ZERO))
 	_poster.layout(card)
+
+
+func _see_shop() -> void:
+	_look_wait = 1.0
+	var held: Dictionary = _WATCH.look(_task)
+	var now := "" if held.is_empty() else _WATCH.brief(held)
+	_poster.show_taken(held)
+	if now != _taken:
+		_taken = now
+		queue_redraw()
 
 
 func _show_poster() -> void:
@@ -86,29 +122,44 @@ func _show_poster() -> void:
 
 func layout(card: Vector2) -> void:
 	size = card
-	if _collect != null:
-		_collect.size = Vector2(card.x * 0.5, card.y * 0.21)
-		_collect.position = Vector2(card.x * 0.43, card.y * 0.6)
-		ToonGui.pill_fit(_collect)
-		ToonGui.style_label(_collect.get_child(0) as Label, Color(0.12, 0.12, 0.14), maxi(int(card.y * 0.115), 8), Color(0, 0, 0, 0), 0)
+	if _round != null:
+		_round.size = Vector2.ONE * _unit() * 0.215
+		_round.position = Vector2(card.x - card.y * 0.05 - _round.size.x, card.y * 0.164 - _round.size.y * 0.5)
+		_round.queue_redraw()
 	# The same spots and sizes as the still pictures in _draw_task and _draw_special.
 	if _poster != null:
-		_reel.place(Vector2(card.x * 0.185, card.y * 0.455), minf(card.y, card.x * 0.68) * 0.39 * float(_look["fit"]))
+		_reel.place(Vector2(card.x * 0.185, card.y * 0.455), minf(card.y * 0.92, card.x * 0.68) * 0.39 * float(_look["fit"]))
 	else:
-		_reel.place(Vector2(card.x * 0.21, card.y * 0.5), card.y * 0.33)
+		_reel.place(Vector2(card.x * 0.21, card.y * 0.5), _unit() * 0.33)
 	queue_redraw()
+
+
+## What the words and pictures of a special task go by. The card is wider than it is tall.
+func _unit() -> float:
+	return minf(size.y * 1.12, size.x * 0.72)
 
 
 ## The countdown to the next task moves while the page is open.
 func _process(delta: float) -> void:
 	if _poster != null and _poster.visible and not _poster.get_global_rect().has_point(get_global_mouse_position()) and not get_global_rect().has_point(get_global_mouse_position()):
 		_poster.hide()
+	if _poster != null and is_visible_in_tree():
+		_look_wait -= delta
+		if _look_wait <= 0.0:
+			_see_shop()
 	if _slot == "" or not is_visible_in_tree():
 		return
 	_tick += delta
 	if _tick >= 1.0:
 		_tick = 0.0
-		queue_redraw()
+		var left := _wait_words()
+		if left != _said:
+			_said = left
+			queue_redraw()
+		var today: int = _SPECIAL.stamp(_SPECIAL.DAILY)
+		if _slot == _SPECIAL.DAILY and today != _day:
+			_day = today
+			day_changed.emit()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -153,7 +204,7 @@ func _draw_slot() -> void:
 func _draw_task() -> void:
 	var tall := size.y
 	# The words and the picture go by the width, since these cards are nearly square.
-	var unit := minf(tall, size.x * 0.68)
+	var unit := minf(tall * 0.92, size.x * 0.68)
 	var the_ready := bool(_task.get("ready", false))
 	var tint: Color = _look["tint"]
 	var edge := tall * 0.032
@@ -180,13 +231,15 @@ func _draw_task() -> void:
 	var place := String(_task.get("brief", _task.get("where", ""))).get_slice("\n", 0)
 	if the_ready:
 		place = "See " + String(_task.get("return_name", "an HQ Officer"))
+	if _taken != "":
+		place = "Taken by Cogs!"
 	var top := band.end.y + edge * 0.5
 	var low := tall * (0.63 if goal > 1 and not the_ready else 0.755)
 	var left := hub.x + unit * 0.21
-	_words(String(_task.get("caption", "")), place, Rect2(left, top, area.end.x - edge * 1.5 - left, low - top), int(unit * 0.125), _GREEN.darkened(0.45) if the_ready else _ART.INK)
+	_words(String(_task.get("caption", "")), place, Rect2(left, top, area.end.x - edge * 1.5 - left, low - top), int(unit * 0.125), _WATCH.RED if _taken != "" else _GREEN.darkened(0.45) if the_ready else _ART.INK)
 	if goal > 1 and not the_ready:
 		var done := int(_task.get("progress", 0))
-		var tube := Rect2(size.x * 0.08, tall * 0.65, size.x * 0.84, unit * 0.135)
+		var tube := Rect2(size.x * 0.08, tall * 0.655, size.x * 0.84, unit * 0.12)
 		_ART.bar(self, tube, float(done) / goal, 0.0, _GREEN)
 		_ART.write(self, "%d of %d" % [done, goal], tube.get_center(), int(unit * 0.11), tube.size.x * 0.9, Color.WHITE, _ART.INK, maxi(int(unit * 0.035), 3))
 	var prize := String(_task.get("reward_line", "")).trim_prefix("Reward: ")
@@ -208,6 +261,7 @@ func _draw_lock(hub: Vector2, reach: float) -> void:
 
 func _draw_special() -> void:
 	var tall := size.y
+	var unit := _unit()
 	var the_ready := bool(_task.get("ready", false))
 	var got := bool(_task.get("collected", false))
 	var tint: Color = _TINTS[_slot]
@@ -218,41 +272,56 @@ func _draw_special() -> void:
 	_ART.card(self, area, tall * 0.11, tint, edge)
 	var band := Rect2(area.position + Vector2.ONE * edge, Vector2(area.size.x - edge * 2.0, tall * 0.2))
 	_ART.blob(self, band, tall * 0.08, tint.lightened(0.3), tint.darkened(0.1))
-	_ART.write(self, String(_SPECIAL.NAMES[_slot]), band.get_center(), int(tall * 0.16), band.size.x * 0.92, Color.WHITE, _ART.INK, maxi(int(tall * 0.045), 3), 0.5, ToonGui.sign_font())
+	# The round button takes the right end of the band.
+	var name_room := band.size.x * 0.92 if _round == null else band.size.x - _round.size.x * 1.3
+	_ART.write(self, String(_SPECIAL.NAMES[_slot]), Vector2(band.position.x + band.size.x * 0.04 + name_room * 0.5, band.get_center().y), int(tall * 0.16), name_room, Color.WHITE, _ART.INK, maxi(int(tall * 0.045), 3), 0.5, ToonGui.sign_font())
 	var middle := size.x * 0.68
 	var room := size.x * 0.52
 	var hub := Vector2(size.x * 0.21, tall * 0.5)
+	if _task.is_empty() and _open:
+		_ART.medal(self, hub, unit * 0.19, tint)
+		_ART.write(self, "+", hub, int(unit * 0.34), size.x, Color.WHITE, _ART.INK, maxi(int(unit * 0.045), 3))
+		_ART.write(self, "See an HQ Officer", Vector2(middle, tall * 0.46), int(unit * 0.125), room, _ART.INK)
+		_ART.write(self, "to pick one of three", Vector2(middle, tall * 0.62), int(unit * 0.1), room, _ART.INK)
+		return
 	if _task.is_empty():
-		_ART.medal(self, hub, tall * 0.19, _GREY)
-		_draw_lock(hub, tall * 0.085)
-		_lines("Finish the Toontorial first!", Vector2(middle, tall * 0.53), int(tall * 0.11), room)
+		_ART.medal(self, hub, unit * 0.19, _GREY)
+		_draw_lock(hub, unit * 0.085)
+		_lines("Finish the Toontorial first!", Vector2(middle, tall * 0.53), int(unit * 0.11), room)
 		return
 	if got:
-		_ART.medal(self, hub, tall * 0.19, _GREEN)
-		var arm := tall * 0.1
-		for pass_px: float in [arm * 0.85, arm * 0.5]:
-			draw_polyline(PackedVector2Array([hub + Vector2(-0.8, 0.0) * arm, hub + Vector2(-0.2, 0.65) * arm, hub + Vector2(0.9, -0.65) * arm]), _ART.INK if pass_px > arm * 0.6 else Color.WHITE, pass_px, true)
-		_ART.write(self, "All done!", Vector2(middle, tall * 0.45), int(tall * 0.14), room, _GREEN.darkened(0.3))
-		_ART.write(self, "New task in", Vector2(middle, tall * 0.61), int(tall * 0.095), room, _ART.INK)
-		_ART.write(self, _wait_words(), Vector2(middle, tall * 0.74), int(tall * 0.12), room, _ART.INK)
+		_ART.medal(self, hub, unit * 0.19, _GREEN)
+		_draw_check(hub, unit * 0.1)
+		_ART.write(self, "All done!", Vector2(middle, tall * 0.43), int(unit * 0.14), room, _GREEN.darkened(0.3))
+		_ART.write(self, "New task in", Vector2(middle, tall * 0.61), int(unit * 0.1), room, _ART.INK)
+		_ART.write(self, _wait_words(), Vector2(middle, tall * 0.76), int(unit * 0.12), room, _ART.INK)
 		return
 	var picture: Texture2D = _ICONS.of(_task)
-	_ART.medal(self, hub, tall * 0.19, (_GREEN if the_ready else tint).lightened(0.5), null, 0.0)
+	_ART.medal(self, hub, unit * 0.19, (_GREEN if the_ready else tint).lightened(0.5), null, 0.0)
 	# Each picture is drawn in its own shape, so none is squashed into the medal.
 	if not _reel.visible:
 		var shape := picture.get_size()
-		var fit := shape * (tall * 0.33 / maxf(maxf(shape.x, shape.y), 1.0))
+		var fit := shape * (unit * 0.33 / maxf(maxf(shape.x, shape.y), 1.0))
 		draw_texture_rect(picture, Rect2(hub - fit * 0.5, fit), false)
 	var goal := int(_task.get("goal", 1))
 	var done := int(_task.get("progress", 0))
-	_lines(String(_task.get("caption", "")), Vector2(middle, tall * (0.4 if goal > 1 or the_ready else 0.47)), int(tall * 0.115), room)
-	if not the_ready and goal > 1:
-		var tube := Rect2(size.x * 0.43, tall * 0.6, size.x * 0.5, tall * 0.13)
+	_lines(String(_task.get("caption", "")), Vector2(middle, tall * (0.41 if goal > 1 or the_ready else 0.48)), int(unit * 0.115), room)
+	if the_ready:
+		_ART.write(self, "See an HQ Officer", Vector2(middle, tall * 0.66), int(unit * 0.105), room, _GREEN.darkened(0.45))
+	elif goal > 1:
+		var tube := Rect2(size.x * 0.43, tall * 0.6, size.x * 0.5, unit * 0.13)
 		_ART.bar(self, tube, float(done) / goal, 0.0, _GREEN)
-		_ART.write(self, "%d of %d" % [done, goal], tube.get_center(), int(tall * 0.105), tube.size.x * 0.9, Color.WHITE, _ART.INK, maxi(int(tall * 0.035), 3))
-	# The prize on the left, and how long the task stays on the right.
+		_ART.write(self, "%d of %d" % [done, goal], tube.get_center(), int(unit * 0.105), tube.size.x * 0.9, Color.WHITE, _ART.INK, maxi(int(unit * 0.035), 3))
+	# The prize on the left, and what comes on top or how long the task stays on the right.
 	var foot := tall * 0.855
-	_RIBBON.draw(self, Rect2(size.x * 0.11, foot - tall * 0.0625, size.x * 0.34, tall * 0.125), "jellybeans", str(int(_task.get("prize", 0))))
+	var strip := unit * 0.125
+	var beans := str(int(_task.get("prize", 0)))
+	var extra := String(_task.get("reward_line", "")).trim_prefix("Reward: ")
+	if extra != "":
+		_RIBBON.draw(self, Rect2(size.x * 0.08, foot - strip * 0.5, size.x * 0.18, strip), "jellybeans", beans)
+		_RIBBON.draw(self, Rect2(size.x * 0.355, foot - strip * 0.6, size.x * 0.57, strip * 1.2), extra, _RIBBON.brief(extra))
+		return
+	_RIBBON.draw(self, Rect2(size.x * 0.11, foot - strip * 0.5, size.x * 0.34, strip), "jellybeans", beans)
 	var side := ""
 	if the_ready:
 		side = "Finished!"
@@ -260,7 +329,12 @@ func _draw_special() -> void:
 		side = "No time limit"
 	else:
 		side = _wait_words() + " left"
-	_ART.write(self, side, Vector2(size.x * 0.93, foot), int(tall * 0.095), size.x * 0.39, _ART.INK, Color.TRANSPARENT, 0, 1.0)
+	_ART.write(self, side, Vector2(size.x * 0.93, foot), int(unit * 0.095), size.x * 0.39, _ART.INK, Color.TRANSPARENT, 0, 1.0)
+
+
+func _draw_check(hub: Vector2, arm: float) -> void:
+	for pass_px: float in [arm * 0.85, arm * 0.5]:
+		draw_polyline(PackedVector2Array([hub + Vector2(-0.8, 0.0) * arm, hub + Vector2(-0.2, 0.65) * arm, hub + Vector2(0.9, -0.65) * arm]), _ART.INK if pass_px > arm * 0.6 else Color.WHITE, pass_px, true)
 
 
 ## What to do, and under it where or what is next, in the largest letters that fit the space.
@@ -315,11 +389,57 @@ func _lines(words: String, at: Vector2, px: int, room: float) -> void:
 		_ART.write(self, rows[index], at + Vector2(0.0, (index - (rows.size() - 1) * 0.5) * px * 1.12), px, room, _ART.INK)
 
 
+func _time_left() -> int:
+	return _SPECIAL.time_left(_slot)
+
+
 func _wait_words() -> String:
-	var left: int = _SPECIAL.time_left(_slot)
+	var left := _time_left()
 	var days := floori(left / 86400.0)
 	var hours := floori(left / 3600.0) % 24
 	var minutes := floori(left / 60.0) % 60
 	if days > 0:
 		return "%dd %dh" % [days, hours]
 	return "%dh %dm" % [hours, minutes] if hours > 0 else "%dm" % maxi(minutes, 1)
+
+
+## The small round button at the top right: an arrow going around the number of resets that are
+## left, or an X.
+class _Round extends Button:
+	## -1 is the X.
+	var count := -1
+
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		ToonGui.button_sounds(self)
+
+
+	func _draw() -> void:
+		var r := size.x * 0.5
+		if r < 4.0:
+			return
+		var hub := size * 0.5
+		var fill := Color(0.93, 0.27, 0.25)
+		if count == 0:
+			fill = Color(0.6, 0.62, 0.7)
+		elif count > 0:
+			fill = Color(0.2, 0.72, 0.3)
+		if is_hovered():
+			fill = fill.lightened(0.25)
+		draw_circle(hub, r, _ART.INK, true, -1.0, true)
+		draw_circle(hub, r * 0.86, fill, true, -1.0, true)
+		if count < 0:
+			var arm := r * 0.36
+			for side: float in [-1.0, 1.0]:
+				draw_line(hub + Vector2(-arm, -arm * side), hub + Vector2(arm, arm * side), Color.WHITE, r * 0.26, true)
+			return
+		var white := Color(1.0, 1.0, 1.0, 1.0 if count > 0 else 0.7)
+		draw_arc(hub, r * 0.62, deg_to_rad(-30.0), deg_to_rad(250.0), 24, white, r * 0.17, true)
+		var tip := hub + Vector2.from_angle(deg_to_rad(250.0)) * r * 0.62
+		var way := Vector2.from_angle(deg_to_rad(345.0))
+		draw_colored_polygon(PackedVector2Array([tip + way * r * 0.42, tip + way.orthogonal() * r * 0.32, tip - way.orthogonal() * r * 0.32]), white)
+		_ART.write(self, str(count), hub, int(r * 0.95), r, Color.WHITE, _ART.INK, maxi(int(r * 0.2), 2))

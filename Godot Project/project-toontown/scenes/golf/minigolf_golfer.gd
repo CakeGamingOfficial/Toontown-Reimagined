@@ -26,11 +26,12 @@ var _hand := "def_joint_left_hold"
 var _gripped := false
 
 
-func dress(style: ToonStyle) -> void:
+func dress(style: ToonStyle, effect := 0) -> void:
 	_toon = ToonActor.new()
 	_toon.name = "Golfer"
 	add_child(_toon)
 	_toon.show_style(style)
+	_toon.set_effect(effect)
 	_toon.set_look_enabled(false)
 	# Reading a clip takes a moment, and a swing must not stutter.
 	for clip: String in _CLIPS:
@@ -145,7 +146,12 @@ func _grip() -> void:
 	_gripped = true
 	var hand := _joint()
 	if _putter != null and hand != null:
-		_held = hand.global_transform.affine_inverse() * _putter.global_transform
+		_held = _palm(hand).affine_inverse() * _putter.global_transform
+
+
+## The hand without its size, so a flat toon's club is not bent out of shape.
+func _palm(hand: Node3D) -> Transform3D:
+	return Transform3D(hand.global_basis.orthonormalized(), hand.global_position)
 
 
 ## Halfway through, the toon lets go with the left hand and holds the club in the right.
@@ -156,7 +162,7 @@ func _carry(age: float) -> void:
 		_hand = "def_joint_right_hold"
 		var hand := _joint()
 		if hand != null:
-			_held = hand.global_transform.affine_inverse() * _putter.global_transform
+			_held = _palm(hand).affine_inverse() * _putter.global_transform
 	var holding := _joint()
 	if holding != null:
-		_putter.global_transform = holding.global_transform * _held
+		_putter.global_transform = _palm(holding) * _held

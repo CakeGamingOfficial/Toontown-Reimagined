@@ -4,6 +4,11 @@ extends RefCounted
 ## tools/taskicons/make.py. The ToonTask cards and posters show a head instead when the task
 ## is about one Cog or one Toon.
 
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
+const _BOSS := "res://assets/gui/quests/icons/bosses/boss_%s.png"
+const _BADGE := "res://assets/gui/bounty/badge.png"
+## The prizes that are not in the list on prize_ribbon.gd.
+const _PRIZES: Array[String] = ["res://assets/gui/quests/icons/ticket.png", "res://assets/gui/quests/icons/cheese.png"]
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 ## Which taskline a task belongs to: a storybook, a Cog gear or the Silly Meter.
 const STORY := preload("res://assets/gui/quests/icons/line_story.png")
@@ -88,6 +93,40 @@ const GAGS: Array[Texture2D] = [
 ]
 
 
+## Pictures that are only read once something shows them, by their path.
+static var _asked: Dictionary[String, Texture2D] = {}
+
+
+## A picture that may not be there yet, or null.
+static func picture(path: String) -> Texture2D:
+	if not _asked.has(path):
+		if not ResourceLoader.exists(path):
+			return null
+		_asked[path] = _AHEAD.take(path) as Texture2D
+	return _asked[path]
+
+
+## Reads the pictures for the ToonTasks page in the background, with the faces of these bosses.
+static func read_ahead(bosses: Array[String]) -> void:
+	var paths: Array[String] = [_BADGE]
+	paths.append_array(_PRIZES)
+	for code in bosses:
+		paths.append(_BOSS % code)
+	for path in paths:
+		if not _asked.has(path):
+			_AHEAD.ask(path)
+
+
+## The face of a boss, by its name in the Cog Gallery without the "boss_".
+static func boss(code: String) -> Texture2D:
+	return null if code == "" else picture(_BOSS % code)
+
+
+## The Bounty Badge.
+static func badge() -> Texture2D:
+	return picture(_BADGE)
+
+
 static func dept(code: String) -> Texture2D:
 	return _DEPT.get(code, COG)
 
@@ -95,7 +134,7 @@ static func dept(code: String) -> Texture2D:
 ## Nothing for a Daily, Weekly or Just for Fun task, which are in no taskline.
 static func line(task: Dictionary) -> Texture2D:
 	var quest_id := int(task.get("id", 0))
-	if quest_id <= 0 or task.has("special"):
+	if quest_id <= 0 or task.has("special") or task.has("extra"):
 		return null
 	if _LINE.is_line(quest_id):
 		var file: Dictionary = _LINE.lane(String(task.get("lane", ""))).get("file", {})
@@ -120,6 +159,8 @@ static func draw_line_mark(canvas: CanvasItem, mark: Texture2D, middle: Vector2,
 
 ## Nothing for a visit or a gag track, which show a Toon or a gag.
 static func of(task: Dictionary) -> Texture2D:
+	if String(task.get("kind", "")) == "bounty":
+		return boss(String(task.get("boss", "")))
 	var code := String(task.get("dept", ""))
 	if code != "" and String(task.get("kind", "")) == "cog":
 		return dept(code)

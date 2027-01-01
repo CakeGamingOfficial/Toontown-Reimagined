@@ -1,13 +1,16 @@
 extends RefCounted
 
 ## Puts the Toon Resistance where it belongs: Lord Lowden Clear's booth in Toon
-## Hall, and an outpost at each Cog HQ with its leader, two Rangers and a gag
-## seller. The original game has none of these. No Cog path comes near them, so
-## each one is a safe place to stop. The models come from tools/resistance.
+## Hall, and an outpost at each Cog HQ with its leader, two Rangers, a gag seller,
+## and a third Ranger with a stall that takes Sprockets. The original game has none
+## of these. No Cog path comes near them, so each one is a safe place to stop. The
+## models come from tools/resistance.
 
 const _TOON := preload("res://scenes/resistance/resistance_toon.gd")
+const _BUILDER := preload("res://scenes/resistance/stall_builder.gd")
 const _MODELS := "res://assets/resistance/"
 const _GAGS := "res://assets/battle/gags/"
+const _OFFICE := "res://assets/buildings/field_office/"
 const _FONT := "res://assets/toons/fonts/ImpressBT.ttf"
 const _CREAM := Color(1.0, 0.95, 0.8)
 const _INK := Color(0.2, 0.12, 0.1)
@@ -18,6 +21,10 @@ const _NAME := "ToonResistance"
 ## By scene file. "at" and "yaw" place the model. Each toon is where they stand
 ## on it, how far they turn from straight ahead, and their look in the order
 ## resistance_toon.gd takes it. A sign is its words, place, tilt, size and colors.
+## The rows that start with "shop" are the Sprocket stall: its box is its size and
+## middle, front is how far out its counter ends, gear is where the Sprocket hangs,
+## and goods are the model, which part of it, the place and the size. Each ranger
+## stays on one line, because tools/npc_looks/build.py reads them.
 const _SITES: Dictionary = {
 	"toon_hall.tscn": {
 		"model": "booth", "at": Vector3(-21.0, 0.0, 20.0), "yaw": 133.6,
@@ -38,6 +45,11 @@ const _SITES: Dictionary = {
 		"seller": [Vector3(-6.6, 0.0, 3.2), 0.0, "Clerk Rhea Bate", "rsl", "sd", "m", "f", 24, "sellC", "sellC_skirt", {"hat": 169, "glasses": 201}],
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 7.7, 4.45), Vector3(0.0, 0.0, -4.0), 74, _CREAM, _INK],
 		"gags": [["creampie", Vector3(-3.2, 3.8, 0.6), 1.5], ["bikehorn", Vector3(-1.2, 3.8, 0.9), 1.7], ["seashell", Vector3(0.6, 3.8, 0.8), 1.3], ["flowerpot", Vector3(2.2, 3.8, 0.0), 1.7], ["fruitpie", Vector3(3.7, 3.8, 0.6), 1.5]],
+		"shop": "sp_sell", "shop_at": Vector3(-29.0, 0.0, 29.0), "shop_yaw": 165.0, "shop_front": 4.52,
+		"shop_box": [Vector3(13.71, 12.0, 8.42), Vector3(0.10, 6.0, 0.31)], "shop_gear": Vector3(6.45, 7.49, 2.9),
+		"shop_sign": ["SPROCKET SHOP", Vector3(0.0, 11.78, 1.12), Vector3(0.0, 0.0, 1.5), 74, _CREAM, _INK],
+		"shop_goods": [["field_maze_cabinet", "", Vector3(-3.0, 3.8, 1.2), 2.4], ["sellbot/penthouse_props", "prop1", Vector3(2.6, 3.8, 1.4), 2.4]],
+		"ranger": [Vector3(-9.0, 0.0, 2.0), 14.0, "Marge Inn", "ssl", "ld", "s", "f", 16, "sellS", "sellS_skirt", {"hat": 135, "glasses": 204, "shoes": 416}],
 	},
 	"cashbot_trainyard.tscn": {
 		"model": "cashbot", "at": Vector3(-262.0, -63.3, 246.0), "yaw": 0.0,
@@ -51,6 +63,11 @@ const _SITES: Dictionary = {
 		"seller": [Vector3(7.8, 0.0, 5.4), 0.0, "Clerk Dimes", "dsl", "ms", "s", "m", 10, "cashC", "cashC_shorts", {"hat": 137}],
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 8.6, -0.1), Vector3.ZERO, 74, _RED, _NO_INK],
 		"gags": [["creampie", Vector3(-3.0, 2.9, 3.1), 1.5], ["fruitpie", Vector3(-1.0, 2.9, 3.1), 1.5], ["birthday-cake", Vector3(1.0, 2.9, 3.1), 1.5], ["tart", Vector3(3.0, 2.9, 3.1), 1.4]],
+		"shop": "sp_cash", "shop_at": Vector3(32.0, 0.0, 18.0), "shop_yaw": 30.0, "shop_front": 4.52,
+		"shop_box": [Vector3(14.68, 12.0, 8.47), Vector3(-0.12, 6.0, 0.28)], "shop_gear": Vector3(6.45, 6.59, 3.0),
+		"shop_sign": ["SPROCKET SHOP", Vector3(0.0, 11.64, 1.77), Vector3(0.0, 0.0, -2.6), 70, _CREAM, _INK],
+		"shop_goods": [["cashbot/piggy_bank", "", Vector3(-3.0, 3.8, 1.8), 2.3], ["cashbot/giant_coin", "", Vector3(2.6, 3.8, 1.8), 2.0]],
+		"ranger": [Vector3(-9.5, 0.0, 2.0), 14.0, "Robin Banks", "css", "sd", "l", "f", 26, "cashS", "cashS_skirt", {"hat": 174, "glasses": 216, "shoes": 409}],
 	},
 	"lawbot_courtyard.tscn": {
 		# The empty corner behind the courthouse steps.
@@ -65,6 +82,11 @@ const _SITES: Dictionary = {
 		"seller": [Vector3(-6.4, 0.0, 3.8), 0.0, "Clerk Dee Fence", "fll", "md", "l", "f", 19, "lawC", "lawC_skirt", {"glasses": 207, "hat": 130}],
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 11.6, -0.05), Vector3(0.0, 0.0, 3.0), 74, _CREAM, _INK],
 		"gags": [["creampie", Vector3(-3.0, 3.7, 1.9), 1.5], ["squirting-flower", Vector3(-1.0, 3.7, 1.9), 1.5], ["whistle", Vector3(0.7, 3.7, 1.9), 1.3], ["fruitpie", Vector3(2.9, 3.7, 1.9), 1.5], ["bikehorn", Vector3(-4.3, 6.8, -0.4), 1.8], ["flowerpot", Vector3(4.3, 6.8, -0.4), 2.0], ["megaphone", Vector3(4.3, 3.7, -0.4), 2.0], ["magnet", Vector3(-4.3, 3.7, -0.4), 2.0]],
+		"shop": "sp_law", "shop_at": Vector3(16.5, 0.0, 22.0), "shop_yaw": -84.0, "shop_front": 3.84,
+		"shop_box": [Vector3(14.30, 12.0, 7.74), Vector3(0.0, 6.0, -0.03)], "shop_gear": Vector3(4.0, 5.29, 3.7),
+		"shop_sign": ["SPROCKET SHOP", Vector3(0.0, 7.98, -0.23), Vector3(0.0, 0.0, 1.0), 46, _CREAM, _INK],
+		"shop_goods": [["lawbot/wall_fan", "", Vector3(-3.0, 3.8, 2.0), 2.0], ["lawbot/eagle_nest", "", Vector3(0.6, 3.8, 2.1), 2.4]],
+		"ranger": [Vector3(9.0, 0.0, 2.0), -14.0, "Barry Stir", "wss", "ls", "m", "m", 0, "lawS", "lawS_shorts", {"glasses": 203, "shoes": 448}],
 	},
 	"bossbot_country_club.tscn": {
 		"model": "bossbot", "at": Vector3(-62.0, 0.0, 70.0), "yaw": 25.0,
@@ -78,6 +100,11 @@ const _SITES: Dictionary = {
 		"seller": [Vector3(7.6, 0.0, 3.0), 0.0, "Clerk Mulligan", "sll", "ls", "s", "m", 9, "bossC", "bossC_shorts", {"hat": 128}],
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 12.0, 2.75), Vector3(0.0, 0.0, -3.0), 74, _CREAM, _INK],
 		"gags": [["creampie", Vector3(-4.0, 4.0, 1.2), 1.5], ["fruitpie", Vector3(-2.4, 4.0, 1.4), 1.3], ["bottle", Vector3(-1.0, 4.0, 0.6), 2.0], ["bugle", Vector3(0.6, 4.0, 1.2), 1.8], ["anvil", Vector3(-2.8, 4.0, -1.0), 2.0]],
+		"shop": "sp_boss", "shop_at": Vector3(28.0, 0.0, 18.0), "shop_yaw": -24.0, "shop_front": 4.08,
+		"shop_box": [Vector3(14.42, 12.0, 8.36), Vector3(-0.02, 6.0, -0.10)], "shop_gear": Vector3(6.3, 7.09, 3.7),
+		"shop_sign": ["SPROCKET SHOP", Vector3(0.0, 11.79, 2.02), Vector3(0.0, 0.0, -2.6), 70, _CREAM, _INK],
+		"shop_goods": [["bossbot/cheese_wheel", "", Vector3(-2.6, 3.8, 2.8), 2.0], ["bossbot/penthouse_props", "prop1", Vector3(2.4, 3.8, 2.8), 2.6]],
+		"ranger": [Vector3(-9.0, 0.0, 2.0), 14.0, "Ty Kuhn", "dss", "ss", "s", "m", 22, "bossS", "bossS_shorts", {"hat": 120, "shoes": 429}],
 	},
 	"protobot_yard.tscn": {
 		"model": "protobot", "at": Vector3(146.0, 0.0, -4.0), "yaw": -90.0,
@@ -91,6 +118,11 @@ const _SITES: Dictionary = {
 		"seller": [Vector3(6.6, 0.0, 3.4), 0.0, "Clerk Fizzle", "pls", "ms", "m", "m", 22, "protoC", "protoC_shorts", {"hat": 125}],
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 1.9, 3.3), Vector3(0.0, 0.0, -2.0), 44, _CREAM, _INK],
 		"gags": [["fruitpie", Vector3(-1.6, 3.9, 2.4), 1.4], ["aoogah", Vector3(0.2, 3.9, 2.4), 1.4], ["glass", Vector3(1.6, 3.9, 2.4), 1.3], ["magnet", Vector3(3.2, 3.9, 2.4), 1.6]],
+		"shop": "sp_proto", "shop_at": Vector3(-29.0, 0.0, 20.5), "shop_yaw": 0.0, "shop_front": 4.25,
+		"shop_box": [Vector3(13.21, 12.0, 7.93), Vector3(-0.10, 6.0, 0.29)], "shop_gear": Vector3(-6.6, 5.49, 3.8),
+		"shop_sign": ["SPROCKET SHOP", Vector3(0.0, 11.84, 3.32), Vector3(0.0, 0.0, 1.5), 64, _CREAM, _INK],
+		"shop_goods": [["protobot/wrong_button", "", Vector3(-2.8, 3.8, 0.8), 1.9], ["protobot/gravity_coil", "", Vector3(2.8, 3.8, 0.6), 2.8]],
+		"ranger": [Vector3(9.0, 0.0, 2.0), -14.0, "Patton Pending", "fsl", "ls", "l", "m", 10, "protoS", "protoS_shorts", {"hat": 156, "glasses": 205, "shoes": 437}],
 	},
 	"pipeline_pass.tscn": {
 		# Behind the broom closet. There is only room for the gag stand.
@@ -147,6 +179,8 @@ static func place(host: Node) -> void:
 		_ribbon(outpost, "TOON RESISTANCE")
 	if String(site["model"]) == "sellbot":
 		_model(root, "ramp", _STAIRS_AT, 0.0)
+	if site.has("shop"):
+		_open_shop(host, root, outpost, site)
 	if not site.has("stand"):
 		return
 	var stall := _model(root, String(site["stand"]), outpost.to_global(site["stand_at"] as Vector3), float(site["yaw"]) + float(site["stand_yaw"]))
@@ -156,6 +190,48 @@ static func place(host: Node) -> void:
 	for gag_row: Array in site["gags"]:
 		_gag(stall, String(gag_row[0]), gag_row[1] as Vector3, float(gag_row[2]))
 	_stand(host, root, stall, site["seller"] as Array, true)
+
+
+## The stall where a Ranger trades for Sprockets. Its model has nothing solid in it, so a box goes round
+## it. The rest goes up once the Toon is here.
+static func _open_shop(host: Node, root: Node3D, outpost: Node3D, site: Dictionary) -> void:
+	var stall := Node3D.new()
+	stall.name = "SprocketStall"
+	root.add_child(stall)
+	stall.global_position = outpost.to_global(site["shop_at"] as Vector3)
+	stall.rotation_degrees.y = float(site["yaw"]) + float(site["shop_yaw"])
+	var body := StaticBody3D.new()
+	body.name = "Counter"
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = (site["shop_box"] as Array)[0] as Vector3
+	shape.shape = box
+	shape.position = (site["shop_box"] as Array)[1] as Vector3
+	body.add_child(shape)
+	stall.add_child(body)
+	var builder := _BUILDER.new()
+	builder.files = [_MODELS + String(site["shop"]) + ".glb", _OFFICE + "sprocket.glb"]
+	builder.parts = [
+		func() -> void: _model(stall, String(site["shop"]), stall.global_position, 0.0),
+		func() -> void: _hang(stall, site),
+	]
+	for row: Array in site["shop_goods"]:
+		builder.files.append(_OFFICE + String(row[0]) + ".glb")
+		builder.parts.append(func() -> void: _shelve(stall, _prop(_OFFICE + String(row[0]) + ".glb", String(row[1])), row[2] as Vector3, float(row[3])))
+	var ranger: Array = site["ranger"]
+	builder.files.append_array(_TOON.files(ranger.slice(2)))
+	builder.parts.append(func() -> void: _stand(host, root, stall, ranger, false).call("keep_shop", String(site["model"]), stall, float(site["shop_front"])))
+	root.add_child(builder)
+
+
+## The words on the sign, and the Sprocket on its hook.
+static func _hang(stall: Node3D, site: Dictionary) -> void:
+	_sign(stall, site["shop_sign"] as Array)
+	var gear := _prop(_OFFICE + "sprocket.glb")
+	if gear != null:
+		stall.add_child(gear)
+		gear.position = site["shop_gear"] as Vector3
 
 
 static func _model(root: Node3D, model: String, at: Vector3, yaw: float) -> Node3D:
@@ -185,13 +261,14 @@ static func _model(root: Node3D, model: String, at: Vector3, yaw: float) -> Node
 	return node
 
 
-static func _stand(host: Node, root: Node3D, place_on: Node3D, row: Array, seller: bool) -> void:
+static func _stand(host: Node, root: Node3D, place_on: Node3D, row: Array, seller: bool) -> StaticBody3D:
 	var body := _TOON.new() as StaticBody3D
 	body.name = String(row[2]).replace(" ", "").replace(".", "")
 	body.set_meta("host", host)
 	root.add_child(body)
 	body.global_position = place_on.to_global(row[0] as Vector3)
 	body.call("dress", row.slice(2), place_on.global_rotation_degrees.y + 180.0 + float(row[1]), seller)
+	return body
 
 
 static func _sign(on: Node3D, row: Array) -> Label3D:
@@ -236,17 +313,36 @@ static func _ribbon(booth: Node3D, text: String) -> void:
 
 ## One of the game's own gags on a shelf, standing on its base at the size asked for.
 static func _gag(stall: Node3D, gag: String, at: Vector3, tall: float) -> void:
-	var packed := load(_GAGS + gag + ".glb") as PackedScene
+	_shelve(stall, _prop(_GAGS + gag + ".glb"), at, tall)
+
+
+## A model from another part of the game. With part, only that one thing out of it.
+static func _prop(path: String, part := "") -> Node3D:
+	var packed := load(path) as PackedScene
 	if packed == null:
+		return null
+	var whole := packed.instantiate() as Node3D
+	if part == "":
+		return whole
+	var piece := whole.find_child(part, true, false) as Node3D
+	if piece != null:
+		piece.owner = null
+		piece.get_parent().remove_child(piece)
+	whole.free()
+	return piece
+
+
+static func _shelve(stall: Node3D, prop: Node3D, at: Vector3, tall: float) -> void:
+	if prop == null:
 		return
 	var hold := Node3D.new()
 	stall.add_child(hold)
-	var prop := packed.instantiate() as Node3D
 	hold.add_child(prop)
 	var box := AABB()
 	var found := false
-	for item: Node in prop.find_children("*", "MeshInstance3D", true, false):
+	for item: Node in hold.find_children("*", "MeshInstance3D", true, false):
 		var mesh := item as MeshInstance3D
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var space := hold.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 		box = box.merge(space) if found else space
 		found = true

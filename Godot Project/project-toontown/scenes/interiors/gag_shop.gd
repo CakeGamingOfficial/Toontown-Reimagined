@@ -9,6 +9,7 @@ const _PLACES := preload("res://scenes/places/hood_places.gd")
 const _COLLISION := preload("res://scenes/playgrounds/playground_collision.gd")
 const _THEME := preload("res://scenes/interiors/themed_room.gd")
 const _TOON := preload("res://scenes/playgrounds/playground_toon.gd")
+const _NPC_LOOKS := preload("res://scenes/toons/npc_looks.gd")
 const MUSIC_VOLUME := 0.8
 
 # head, torso, legs, gender, then ToonDNA colors: arm, glove, leg, head,
@@ -110,7 +111,7 @@ func _place_clerks() -> void:
 		var actor := ToonActor.new()
 		actor.name = String(row[0])
 		body.add_child(actor)
-		actor.show_style(_style(row))
+		_NPC_LOOKS.show(actor, _style(row), str(ids[index]) if index < ids.size() else "")
 		_face(actor, origin)
 		var shape := CapsuleShape3D.new()
 		shape.radius = 0.6

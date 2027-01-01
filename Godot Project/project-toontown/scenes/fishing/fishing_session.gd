@@ -376,7 +376,7 @@ func _catch() -> void:
 			_reward.show_words("Bucket Full!", _FULL)
 	elif code == 3:
 		var beans := int(caught["beans"]) * int(_HOLIDAYS.bean_scale("fish"))
-		_BEANS.add_beans(beans)
+		beans = _BEANS.earn(beans)
 		_refresh_jar()
 		_reward.show_beans(beans)
 	elif code == 4:
@@ -450,7 +450,7 @@ func _close_modal() -> void:
 
 
 func _bingo_paid(amount: int) -> void:
-	_BEANS.add_beans(amount)
+	_BEANS.earn(amount)
 	_refresh_jar()
 
 

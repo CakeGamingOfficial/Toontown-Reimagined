@@ -8,6 +8,8 @@ const _COG := preload("res://scenes/cogs/street_cog.gd")
 const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 
 ## DistributedSuitPlannerAI for one street. The street wants the average of its
 ## min and max, then drifts inside that range. An upkeep every 10 seconds
@@ -529,6 +531,17 @@ func _load_street() -> bool:
 	return not _points.is_empty() and not _starts.is_empty() and _count > 0
 
 
+## The path the Cogs walk, as pairs of points: where each stretch starts and ends.
+func lane() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for index in _links.size():
+		for other in _links[index]:
+			if other > index:
+				out.append(_points[index])
+				out.append(_points[other])
+	return out
+
+
 ## One directed loop. The street center stays on the cog's left, so the
 ## walk stays on the right sidewalk until the end, then comes back the other side.
 func _build_route() -> void:
@@ -1000,7 +1013,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 		rolled = level
 	elif not _levels.is_empty():
 		rolled = int(_levels[randi() % _levels.size()])
-	cog["level"] = clampi(rolled, cog_type, cog_type + 4)
+	cog["level"] = _COG_LEVELS.fit(cog_type, rolled)
 	dress_summon(cog, parsed)
 	var shown := String(cog["name"])
 	if bool(parsed.get("laser", false)):
@@ -1166,8 +1179,9 @@ static func row_track(row: Dictionary) -> String:
 ## ~spawnbuilding sellbot 1 takes the closest toon building and makes it that
 ## many stories of that department. ~spawnbuilding flunky does the same as a
 ## real takeover by that cog. ~spawnbuilding fieldoffice makes a Sellbot Field
-## Office: one maze floor and the executive battle. A building that is already
-## a cog building is skipped.
+## Office: one maze floor and the executive battle. ~spawnbuilding fieldoffice
+## lawbot 3 picks the department and the stars, and room 4 at the end picks which of the
+## five rooms its minigame has. A building that is already a cog building is skipped.
 func spawn_building(query: String, near: Vector3) -> String:
 	var buildings := get_parent().get_node_or_null("StreetBuildings")
 	if buildings == null or not buildings.has_method("nearest_block"):
@@ -1201,14 +1215,38 @@ func spawn_building(query: String, near: Vector3) -> String:
 		if (named == depts.size() and named > 1) or (depts.size() == 1 and depts[0].to_lower() in ["all", "four", "every", "multi"]):
 			mix = String(buildings.call("mixed_key", depts))
 			if mix == "":
-				return "Name two or more departments, or ~spawnbuilding all 5 for the crowded building."
+				return "Name two or more departments, or ~spawnbuilding all 5 for the four usual ones."
 			if words.is_empty() or not words[words.size() - 1].is_valid_int():
 				return "Add the floor count, like ~spawnbuilding sellbot cashbot 3."
+			var least := _RULES.least_floors(_RULES.departments(mix))
+			if int(words[words.size() - 1]) < least:
+				return "A building with %s needs at least %d floors." % [_RULES.depts_words(_RULES.departments(mix)), least]
 			args = PackedStringArray([mix.trim_prefix("p").substr(0, 1), words[words.size() - 1]])
+	var stars := 0
+	var room := 0
 	if field_office:
-		track = "s" if args.is_empty() else String(buildings.call("track_named", args[0]))
-		if track == "":
-			return "Name one department, like ~spawnbuilding fieldoffice lawbot."
+		track = "s"
+		var words := " ".join(args).to_lower().replace("-", " ").split(" ", false)
+		var picks_room := false
+		for word in words:
+			var number := word.trim_suffix("s").trim_suffix("star")
+			if word == "room":
+				picks_room = true
+				continue
+			if picks_room:
+				picks_room = false
+				room = int(word) if word.is_valid_int() else 0
+				if room < 1 or room > _RULES.LAYOUTS:
+					return "A Field Office's room is a number from 1 to %d." % _RULES.LAYOUTS
+				continue
+			if number.is_valid_int():
+				stars = int(number)
+				if stars < 1 or stars > _RULES.MAX_STARS:
+					return "A Field Office has 1 to %d stars." % _RULES.MAX_STARS
+			elif not word in ["star", "stars"]:
+				track = String(buildings.call("track_named", word))
+				if track == "":
+					return "Name one department and the stars, like ~spawnbuilding fieldoffice lawbot 3."
 		floors = 2
 	elif not args.is_empty():
 		track = String(buildings.call("track_named", String(args[0])))
@@ -1223,7 +1261,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 		if cog.is_empty():
 			return "Invalid Cog specified."
 		track = String(cog.get("dept", "c"))
-	var shop: Dictionary = buildings.call("nearest_block", near, false)
+	var shop: Dictionary = buildings.call("nearest_block", near, false, field_office)
 	if shop.is_empty():
 		if field_office:
 			return "Couldn't spawn a Field Office."
@@ -1232,17 +1270,17 @@ func spawn_building(query: String, near: Vector3) -> String:
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
 	var difficulty := 0
 	if field_office:
-		var level := 1
-		if not _levels.is_empty():
-			level = int(_levels[randi() % _levels.size()])
-		# startTakeOver: a field office's SuitBuildingInfo index is the cog's level minus one.
-		difficulty = maxi(level - 1, 0)
+		# A Field Office is taken by a Cog one level above the street's strongest.
+		var level := int(buildings.call("office_level", _levels))
+		difficulty = level - 1
+		if stars == 0:
+			stars = _RULES.roll_stars(level, _zone)
 	elif not cog.is_empty():
 		var cog_type := int(cog.get("type", 1))
 		var level := cog_type
 		if not _levels.is_empty():
 			level = int(_levels[randi() % _levels.size()])
-		level = clampi(level, cog_type, cog_type + 4)
+		level = _COG_LEVELS.fit(cog_type, level)
 		floors = int(buildings.call("floors_for", level))
 		difficulty = int(buildings.call("takeover_index", level))
 	else:
@@ -1255,6 +1293,8 @@ func spawn_building(query: String, near: Vector3) -> String:
 		"title": String(shop.get("title", "")),
 		"cogdo": field_office,
 		"mix": mix,
+		"office_stars": stars,
+		"layout": room,
 	}
 	if not _apply_building("spawn", plan):
 		if field_office:
@@ -1263,7 +1303,7 @@ func spawn_building(query: String, near: Vector3) -> String:
 			return "Couldn't spawn a building."
 		return "Couldn't spawn building with Cog '%s'." % String(cog.get("name", query))
 	if field_office:
-		return "Successfully spawned a Field Office."
+		return "Successfully spawned a %s %s Field Office." % [_RULES.star_words(stars), String(buildings.call("dept_name", track))]
 	if mix != "":
 		return "Successfully spawned a %d-story %s building." % [floors, String(buildings.call("mixed_name", mix))]
 	if cog.is_empty():
@@ -1421,9 +1461,9 @@ func _authorize() -> void:
 			break
 		var cog := _pick_cog() if plan.is_empty() else _pick_planned(plan)
 		if cog.is_empty():
-			if not plan.is_empty() and traffic != null:
-				traffic.call("release_takeover", district_id, street_slug, int(plan.get("block", 0)))
 			break
+		if not plan.is_empty():
+			traffic.call("settle_claim", district_id, plan, int(cog.get("level", 0)))
 		var net_id := ToonNet.next_id()
 		cog["do_id"] = net_id
 		var route_id := _pick_route()
@@ -1616,11 +1656,7 @@ func _pick_track(track: String) -> Dictionary:
 	if _levels.is_empty() or _catalog.is_empty():
 		return {}
 	var level := int(_levels[randi() % _levels.size()])
-	var low := maxi(level - 4, 1)
-	var high := mini(level, _max_type)
-	if high < low:
-		high = low
-	var cog_type := randi_range(low, high)
+	var cog_type := _COG_LEVELS.pick_type(level, _max_type)
 	var dept := dept_row(track)
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
@@ -2124,11 +2160,7 @@ func _pick_cog() -> Dictionary:
 	if _levels.is_empty() or _catalog.is_empty():
 		return {}
 	var level := int(_levels[randi() % _levels.size()])
-	var low := maxi(level - 4, 1)
-	var high := mini(level, _max_type)
-	if high < low:
-		high = low
-	var cog_type := randi_range(low, high)
+	var cog_type := _COG_LEVELS.pick_type(level, _max_type)
 	var dept := _pick_dept()
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
@@ -2143,11 +2175,7 @@ func _pick_planned(plan: Dictionary) -> Dictionary:
 	if _catalog.is_empty():
 		return {}
 	var level := int(plan.get("level", 1))
-	var low := maxi(level - 4, 1)
-	var high := mini(level, _max_type)
-	if high < low:
-		high = low
-	var cog_type := randi_range(low, high)
+	var cog_type := _COG_LEVELS.pick_type(level, _max_type)
 	var dept := dept_row(String(plan.get("track", "c")))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
@@ -2174,9 +2202,9 @@ func _apply_invasion(cog: Dictionary) -> Dictionary:
 		if forced.is_empty():
 			return cog
 		var cog_type := int(forced.get("type", 1))
-		forced["level"] = clampi(int(cog.get("level", cog_type)), cog_type, cog_type + 4)
+		forced["level"] = _COG_LEVELS.fit(cog_type, int(cog.get("level", cog_type)))
 	elif dept != "":
-		forced = _pick_track(dept)
+		forced = _from_dept(_catalog, cog, dept)
 		if forced.is_empty():
 			return cog
 	dress_plan(forced, plan)
@@ -2207,7 +2235,7 @@ static func invade(cog: Dictionary, district: int, catalog: Array) -> Dictionary
 	if forced.is_empty():
 		return cog
 	var cog_type := int(forced.get("type", 1))
-	forced["level"] = clampi(int(cog.get("level", cog_type)), cog_type, cog_type + 4)
+	forced["level"] = _COG_LEVELS.fit(cog_type, int(cog.get("level", cog_type)))
 	dress_plan(forced, plan)
 	return forced
 
@@ -2226,13 +2254,13 @@ static func _from_dept(catalog: Array, cog: Dictionary, dept: String) -> Diction
 		if int(row.get("type", 0)) != cog_type:
 			continue
 		var forced := row.duplicate() as Dictionary
-		forced["level"] = clampi(int(cog.get("level", cog_type)), cog_type, cog_type + 4)
+		forced["level"] = _COG_LEVELS.fit(cog_type, int(cog.get("level", cog_type)))
 		return forced
 	if fallback.is_empty():
 		return {}
 	var picked := (fallback as Dictionary).duplicate() as Dictionary
 	var picked_type := int(picked.get("type", 1))
-	picked["level"] = clampi(int(cog.get("level", picked_type)), picked_type, picked_type + 4)
+	picked["level"] = _COG_LEVELS.fit(picked_type, int(cog.get("level", picked_type)))
 	return picked
 
 

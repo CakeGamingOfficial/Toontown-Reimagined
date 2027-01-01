@@ -8,6 +8,8 @@ extends Node
 
 const _GOON_LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+const _LOOKS := preload("res://scenes/toons/npc_looks.gd")
+const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _TOON_BOX := preload("res://scenes/chat/toon_box.gd")
 const _UI_SIZE := preload("res://scenes/shticker/ui_settings.gd")
@@ -278,6 +280,8 @@ var _stun_hold: Dictionary = {}
 var _air: Array[Dictionary] = []
 var _air_friends: Dictionary = {}
 var _juror_pool: Dictionary = {}
+## The clothes of Toons who come on later in the round. A file that is still being read is null.
+var _npc_files: Dictionary[String, Resource] = {}
 var _cannon_rest := 0.0
 # Where the last Toon came down, and how long the view stays on it.
 var _land_left := 0.0
@@ -444,6 +448,35 @@ var _field_send := 0.0
 var _magnet_shadow: MeshInstance3D
 var _crane_shadow: MeshInstance3D
 var _cable_shadow: MeshInstance3D
+
+
+func _exit_tree() -> void:
+	# Whatever was read for somebody who never came on is let go.
+	for path: String in _npc_files:
+		if _npc_files[path] == null:
+			_AHEAD.take(path)
+	_npc_files.clear()
+
+
+## Somebody comes on in the middle of the round, so their clothes are read before that.
+func _ask_npc(key: String) -> void:
+	for path: String in _LOOKS.files(key):
+		if _npc_files.has(path):
+			continue
+		if ResourceLoader.has_cached(path):
+			_npc_files[path] = load(path)
+			continue
+		_AHEAD.ask(path)
+		_npc_files[path] = null
+
+
+func _dress_npc(actor: ToonActor, style: ToonStyle, key: String) -> void:
+	# These stay in memory until the actor has them on.
+	var held: Array[Resource] = []
+	for path: String in _LOOKS.files(key):
+		held.append(_AHEAD.take(path))
+		_npc_files.erase(path)
+	_LOOKS.show(actor, style, key)
 
 
 func shutdown() -> void:
@@ -707,6 +740,8 @@ func start_cannons(boss: Node) -> void:
 	_barrel_p = 10.0
 	_flying = false
 	_retract_jury()
+	for look: int in _JUROR_HEADS.size():
+		_ask_npc("juror.%d" % look)
 	_place_chairs()
 	_place_battle_cannons()
 	_place_cj(Vector3(-2.798, -60.0, 0.0), 0.0)
@@ -3127,7 +3162,7 @@ func fling_toon(area: bool) -> void:
 			if back.length_squared() > 0.01:
 				back = back.normalized()
 		_fling_to = _fling_from + back * 5.0
-		if _mode == "vp" or _mode == "cfo" or _mode == "seltzer":
+		if not area:
 			var wall: Variant = _pie_wall(_fling_from + Vector3(0.0, 1.5, 0.0), _fling_to + Vector3(0.0, 1.5, 0.0) + back * 1.4, body)
 			if wall is Vector3:
 				var clear := Vector2((wall as Vector3).x - _fling_from.x, (wall as Vector3).z - _fling_from.z).length()
@@ -4006,7 +4041,7 @@ func _flying_juror(look: int) -> ToonActor:
 	var juror := ToonActor.new()
 	juror.name = "FlyingJuror"
 	_root.add_child(juror)
-	juror.show_style(_juror_style(look))
+	_dress_npc(juror, _juror_style(look), _juror_key(look))
 	juror.set_meta("look", look)
 	return juror
 
@@ -5728,7 +5763,7 @@ func _place_witness() -> void:
 	# The board above the toons reads this.
 	_witness.name = "Bumpy Bumblebehr"
 	geom.add_child(_witness)
-	_witness.show_style(_witness_style())
+	_dress_npc(_witness, _witness_style(), "story.bumpy")
 	_witness.position = Vector3(54.0, 100.0, 0.0)
 	_witness.basis = _panda_hpr(-90.0, 0.0, 0.0)
 
@@ -5772,6 +5807,10 @@ func _pose_witness() -> void:
 		_witness.pose_synced_loop("sit")
 
 
+func _juror_key(look: int) -> String:
+	return "juror.%d" % posmod(look, _JUROR_HEADS.size())
+
+
 func _juror_style(look: int) -> ToonStyle:
 	var style := ToonStyle.new()
 	var pick := posmod(look, _JUROR_HEADS.size())
@@ -5804,7 +5843,8 @@ func _seat_juror(chair: Dictionary) -> void:
 		juror.name = "ToonJuror"
 		seat.add_child(juror)
 		chair["juror"] = juror
-	juror.show_style(_juror_style(look))
+	# This body may have been another juror, and then their hat comes off too.
+	_dress_npc(juror, _juror_style(look), _juror_key(look))
 	chair["shown_look"] = look
 	juror.position = Vector3(0.0, -2.5, 0.95)
 	juror.basis = _panda_hpr(180.0, 0.0, 0.0)
@@ -7504,6 +7544,8 @@ func start_flee() -> void:
 	_anim_clip = ""
 	_down_hit = false
 	_mode = "cfo_flee"
+	# Mata Hairy comes back once he is gone.
+	_ask_npc("story.mata")
 	_flee_t = 0.0
 	_flee_line = 1
 	_held = -1
@@ -7597,8 +7639,7 @@ func _summon_mata() -> void:
 	_mata.name = "MataHairy"
 	host.add_child(_mata)
 	_mata.set("follows_ground", false)
-	if _mata.has_method("show_style"):
-		_mata.call("show_style", style)
+	_dress_npc(_mata as ToonActor, style, "story.mata")
 	var tags := host.find_child("Nametags", true, false)
 	if tags != null and tags.has_method("add"):
 		tags.call("add", _mata, "Mata Hairy", "npc")
@@ -10729,7 +10770,7 @@ func _place_gil(at: Vector3) -> void:
 		style.glove_color = 0
 		style.leg_color = 15
 		style.head_color = 15
-		_gil.show_style(style)
+		_dress_npc(_gil, style, "story.gil")
 	_gil.visible = true
 	_gil.position = at
 	_gil.basis = _panda_hpr(180.0, 0.0, 0.0)
@@ -11387,6 +11428,7 @@ func _tint_ceo_treads(slowed: float) -> void:
 func start_ceo_victory(boss: Node) -> void:
 	_boss = boss
 	_mode = "ceo_victory"
+	_ask_npc("story.gil")
 	_clock = 0.0
 	_ceo_win = 0
 	_victory_done = false

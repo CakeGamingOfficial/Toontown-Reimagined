@@ -223,7 +223,7 @@ func _pick_colors() -> void:
 		instructions = "Try to swim through as many of the %s rings as you can.  Use the arrow keys to swim.  Swim through all 16 for a Perfect bonus!" % _NAMES[_color]
 	else:
 		instructions = "Try to swim through the %s rings.  Other players will try for the other colored rings.  Use the arrow keys to swim.  Swim through all 16 for a Perfect bonus!" % _NAMES[_color]
-	var hood := int(_RIDE.hood)
+	var hood: int = _RIDE.like_hood()
 	var pattern: Array = _pattern(hood)
 	var colors: Array[int] = []
 	for index in count:

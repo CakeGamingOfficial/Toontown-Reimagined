@@ -4,6 +4,8 @@ extends RefCounted
 ## task is, the more it pays, and that is worked out from what the task asks
 ## for, so a new task gets a fair amount by itself.
 
+const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const _LEAST := 5
 const _MOST := 1000
 const _STEP := 5
@@ -82,17 +84,15 @@ static func _worth(info: Dictionary) -> float:
 		if String(info.get("holder_type", "")) == "track":
 			return tries * _cog(info, place, "", holder)
 		return tries * _cog(info, place, holder, "")
-	if kind == "building":
-		var each := 10.0 + 10.0 * float(maxi(int(info.get("floors", 1)), 1))
-		var track := String(info.get("track", ""))
-		if track != "" and track != "any":
+	if kind == "building" or kind == "field":
+		var part := _PARTS.simple_part(info)
+		var fewest := _PARTS.least_depts(part)
+		var each := float(_ONE["field"]) if kind == "field" else 10.0 + 10.0 * float(maxi(int(part.get("floors", 1)), _RULES.least_floors(fewest)))
+		if part.has("dept") and fewest < 2:
 			each *= 1.15
-		# One shared by several departments takes more finding, and is a tougher climb.
-		if int(info.get("mixed", 0)) > 1:
-			each *= 1.5
 		if place != 0:
 			each *= 1.15
-		return goal * each
+		return goal * each * _PARTS.toughness(part)
 	if kind == "mint" or kind == "supervisor":
 		return goal * float(_MINT.get(place, 110))
 	if kind == "exp":

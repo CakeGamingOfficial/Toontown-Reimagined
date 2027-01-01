@@ -10,6 +10,8 @@ const _SPATIAL: PackedStringArray = [
 	"res://scenes/toons/toon_face.gdshader",
 	"res://scenes/toons/toon_body_ghost.gdshader",
 	"res://scenes/toons/toon_face_ghost.gdshader",
+	"res://scenes/toons/toon_body_virtual.gdshader",
+	"res://scenes/toons/toon_face_virtual.gdshader",
 	"res://scenes/toons/mat_spotlight.gdshader",
 	"res://scenes/cogs/cog_shade.gdshader",
 	"res://scenes/cogs/cog_laser.gdshader",
@@ -31,10 +33,19 @@ const _SPATIAL: PackedStringArray = [
 	"res://assets/neighborhoods/toontown_central/cloud_card.gdshader",
 ]
 
+## The letters on the Bounty Boards. A font this fine takes about 10 ms for each letter the first
+## time, so all of them are worked out on another thread while the game starts. The font is kept,
+## since it forgets them once it is let go.
+const _CHALK_FONT := "res://assets/toons/fonts/LilitaOne-Regular.ttf"
+const _CHALK_LETTERS := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !?.,:'-"
+
 const _SKY: PackedStringArray = [
 	"res://assets/neighborhoods/toontown_central/toontown_sky.gdshader",
 	"res://scenes/sky/hood_sky.gdshader",
 ]
+
+static var _font: Font
+static var _writer: Thread
 
 var _viewport: SubViewport
 var _sky: WorldEnvironment
@@ -45,6 +56,7 @@ var _frames := 0
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	_learn_letters()
 	_viewport = SubViewport.new()
 	_viewport.name = "WarmupView"
 	_viewport.size = Vector2i(16, 16)
@@ -87,6 +99,36 @@ func _ready() -> void:
 	set_process(true)
 
 
+func _exit_tree() -> void:
+	if _writer != null:
+		_writer.wait_to_finish()
+		_writer = null
+
+
+func _learn_letters() -> void:
+	_font = load(_CHALK_FONT) as Font
+	if _font == null or _font.get_rids().is_empty():
+		return
+	_writer = Thread.new()
+	_writer.start(_write_letters.bind(_font.get_rids()[0]))
+
+
+static func _write_letters(font: RID) -> void:
+	var server := TextServerManager.get_primary_interface()
+	for at: int in _CHALK_LETTERS.length():
+		var letter := _CHALK_LETTERS.unicode_at(at)
+		# The size does not matter for this font. One drawing of a letter does for all of them.
+		server.font_render_range(font, Vector2i(32, 0), letter, letter)
+
+
+## Whether anything can be written in chalk now without a stop.
+static func letters_ready() -> bool:
+	if _writer != null and not _writer.is_alive():
+		_writer.wait_to_finish()
+		_writer = null
+	return _writer == null
+
+
 func _shader(path: String) -> Shader:
 	if not ResourceLoader.exists(path):
 		return null
@@ -108,9 +150,29 @@ func _warm_canvas(quad: QuadMesh) -> void:
 	cut.alpha_scissor_threshold = 0.5
 	var fade := plain.duplicate() as StandardMaterial3D
 	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# The chalk on the Bounty Boards. It has to be set up just like the one in bounty_board.gd,
+	# or it counts as another shader.
+	var chalk := StandardMaterial3D.new()
+	chalk.albedo_texture = tex
+	chalk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chalk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	chalk.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA
+	chalk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var writing := ColorRect.new()
+	writing.size = Vector2(2.0, 2.0)
+	var dust := ShaderMaterial.new()
+	dust.shader = _shader("res://scenes/quests/chalk.gdshader")
+	dust.set_shader_parameter("grain", tex)
+	writing.material = dust
+	_viewport.add_child(writing)
 	var lit := StandardMaterial3D.new()
 	lit.albedo_texture = tex
-	var mats: Array[StandardMaterial3D] = [plain, cut, fade, lit]
+	# The cloud of dust when a Toon gets a cheesy effect, set up as in cheesy_look.gd.
+	var cloud := lit.duplicate() as StandardMaterial3D
+	cloud.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloud.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	cloud.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mats: Array[StandardMaterial3D] = [plain, cut, fade, chalk, lit, cloud]
 	for material in mats:
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = quad

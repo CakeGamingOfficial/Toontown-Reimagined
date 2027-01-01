@@ -1,0 +1,493 @@
+{
+ "notes": [
+  "A design from the plan has no picture yet: the artist still has to paint it. Choose by name, materials and colors.",
+  "The default colors are suggestions made for this kit. The plan only says that Cog designs start in the colors of their department.",
+  "Main and trim take any Toon color below. NPCs do not use colors from the color picker.",
+  "Cog gloves suit Toons who tease or fight Cogs, or whose shop fits the material. Classic White stays right for many Toons."
+ ],
+ "toon_colors": {
+  "0": "White",
+  "1": "Peach",
+  "2": "Bright Red",
+  "3": "Red",
+  "4": "Maroon",
+  "5": "Sienna",
+  "6": "Brown",
+  "7": "Tan",
+  "8": "Coral",
+  "9": "Orange",
+  "10": "Yellow",
+  "11": "Cream",
+  "12": "Citrine",
+  "13": "Lime",
+  "14": "Sea Green",
+  "15": "Green",
+  "16": "Light Blue",
+  "17": "Aqua",
+  "18": "Blue",
+  "19": "Periwinkle",
+  "20": "Royal Blue",
+  "21": "Slate Blue",
+  "22": "Purple",
+  "23": "Lavender",
+  "24": "Pink",
+  "25": "Plum",
+  "26": "Black"
+ },
+ "designs": [
+  {
+   "design": "classic",
+   "name": "Classic",
+   "theme": "Classic",
+   "materials": "Plain cotton, the gloves every Toon wears today. The trim is not used: write the same number as the main color",
+   "default": {
+    "main": 0,
+    "main_name": "White",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "two_tone",
+   "name": "Two-Tone",
+   "theme": "Toon",
+   "materials": "Cotton",
+   "default": {
+    "main": 0,
+    "main_name": "White",
+    "trim": 3,
+    "trim_name": "Red"
+   }
+  },
+  {
+   "design": "candy_stripes",
+   "name": "Candy Stripes",
+   "theme": "Toon",
+   "materials": "Satin",
+   "default": {
+    "main": 0,
+    "main_name": "White",
+    "trim": 2,
+    "trim_name": "Bright Red"
+   }
+  },
+  {
+   "design": "polka_dots",
+   "name": "Polka Dots",
+   "theme": "Toon",
+   "materials": "Cotton, felt dots",
+   "default": {
+    "main": 10,
+    "main_name": "Yellow",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "sweethearts",
+   "name": "Sweethearts",
+   "theme": "Toon",
+   "materials": "Felt, lace",
+   "default": {
+    "main": 24,
+    "main_name": "Pink",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "fuzzy_paws",
+   "name": "Fuzzy Paws",
+   "theme": "Toon",
+   "materials": "Plush fur",
+   "default": {
+    "main": 7,
+    "main_name": "Tan",
+    "trim": 1,
+    "trim_name": "Peach"
+   }
+  },
+  {
+   "design": "patchwork",
+   "name": "Patchwork",
+   "theme": "Toon",
+   "materials": "Denim, mixed scraps",
+   "default": {
+    "main": 18,
+    "main_name": "Blue",
+    "trim": 9,
+    "trim_name": "Orange"
+   }
+  },
+  {
+   "design": "work_gloves",
+   "name": "Work Gloves",
+   "theme": "Toon",
+   "materials": "Suede, canvas",
+   "default": {
+    "main": 7,
+    "main_name": "Tan",
+    "trim": 6,
+    "trim_name": "Brown"
+   }
+  },
+  {
+   "design": "winter_mittens",
+   "name": "Winter Mittens",
+   "theme": "Toon",
+   "materials": "Knitted wool, fleece",
+   "default": {
+    "main": 3,
+    "main_name": "Red",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "rubber_duckies",
+   "name": "Rubber Duckies",
+   "theme": "Toon",
+   "materials": "Squeaky rubber",
+   "default": {
+    "main": 10,
+    "main_name": "Yellow",
+    "trim": 9,
+    "trim_name": "Orange"
+   }
+  },
+  {
+   "design": "oven_mitts",
+   "name": "Oven Mitts",
+   "theme": "Toon",
+   "materials": "Quilted cotton",
+   "default": {
+    "main": 14,
+    "main_name": "Sea Green",
+    "trim": 11,
+    "trim_name": "Cream"
+   }
+  },
+  {
+   "design": "cowpoke",
+   "name": "Cowpoke",
+   "theme": "Toon",
+   "materials": "Fringed leather",
+   "default": {
+    "main": 5,
+    "main_name": "Sienna",
+    "trim": 7,
+    "trim_name": "Tan"
+   }
+  },
+  {
+   "design": "night_at_the_opera",
+   "name": "Night at the Opera",
+   "theme": "Toon",
+   "materials": "Velvet, satin",
+   "default": {
+    "main": 26,
+    "main_name": "Black",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "rain_or_shine",
+   "name": "Rain or Shine",
+   "theme": "Toon",
+   "materials": "Clear vinyl, cotton lining",
+   "default": {
+    "main": 16,
+    "main_name": "Light Blue",
+    "trim": 10,
+    "trim_name": "Yellow"
+   }
+  },
+  {
+   "design": "jellybean",
+   "name": "Jellybean",
+   "theme": "Toon",
+   "materials": "Shiny jelly",
+   "default": {
+    "main": 13,
+    "main_name": "Lime",
+    "trim": 24,
+    "trim_name": "Pink"
+   }
+  },
+  {
+   "design": "cream_pie",
+   "name": "Cream Pie",
+   "theme": "Toon",
+   "materials": "Pie crust, whipped cream",
+   "default": {
+    "main": 7,
+    "main_name": "Tan",
+    "trim": 11,
+    "trim_name": "Cream"
+   }
+  },
+  {
+   "design": "used_car_dealer",
+   "name": "Used Car Dealer",
+   "theme": "Cog, Sellbot",
+   "materials": "Shiny plastic, chrome cuffs",
+   "default": {
+    "main": 3,
+    "main_name": "Red",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "cold_caller",
+   "name": "Cold Caller",
+   "theme": "Cog, Sellbot",
+   "materials": "Ribbed rubber, phone cord trim",
+   "default": {
+    "main": 3,
+    "main_name": "Red",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "sellbot_emblem",
+   "name": "Sellbot Emblem",
+   "theme": "Cog, Sellbot",
+   "materials": "The artist's choice, with the Sellbot emblem on the palm and the back of the hand",
+   "default": {
+    "main": 3,
+    "main_name": "Red",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "pinstripe_banker",
+   "name": "Pinstripe Banker",
+   "theme": "Cog, Cashbot",
+   "materials": "Wool, gold thread",
+   "default": {
+    "main": 15,
+    "main_name": "Green",
+    "trim": 10,
+    "trim_name": "Yellow"
+   }
+  },
+  {
+   "design": "penny_pincher",
+   "name": "Penny Pincher",
+   "theme": "Cog, Cashbot",
+   "materials": "Copper, leather",
+   "default": {
+    "main": 5,
+    "main_name": "Sienna",
+    "trim": 15,
+    "trim_name": "Green"
+   }
+  },
+  {
+   "design": "cashbot_emblem",
+   "name": "Cashbot Emblem",
+   "theme": "Cog, Cashbot",
+   "materials": "The artist's choice, with the Cashbot emblem on the palm and the back of the hand",
+   "default": {
+    "main": 15,
+    "main_name": "Green",
+    "trim": 10,
+    "trim_name": "Yellow"
+   }
+  },
+  {
+   "design": "fine_print",
+   "name": "Fine Print",
+   "theme": "Cog, Lawbot",
+   "materials": "Parchment, ink",
+   "default": {
+    "main": 11,
+    "main_name": "Cream",
+    "trim": 18,
+    "trim_name": "Blue"
+   }
+  },
+  {
+   "design": "red_tape",
+   "name": "Red Tape",
+   "theme": "Cog, Lawbot",
+   "materials": "Cotton wrapped in satin ribbon",
+   "default": {
+    "main": 0,
+    "main_name": "White",
+    "trim": 3,
+    "trim_name": "Red"
+   }
+  },
+  {
+   "design": "lawbot_emblem",
+   "name": "Lawbot Emblem",
+   "theme": "Cog, Lawbot",
+   "materials": "The artist's choice, with the Lawbot emblem on the palm and the back of the hand",
+   "default": {
+    "main": 18,
+    "main_name": "Blue",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "tee_time",
+   "name": "Tee Time",
+   "theme": "Cog, Bossbot",
+   "materials": "White leather, mesh",
+   "default": {
+    "main": 0,
+    "main_name": "White",
+    "trim": 6,
+    "trim_name": "Brown"
+   }
+  },
+  {
+   "design": "argyle_executive",
+   "name": "Argyle Executive",
+   "theme": "Cog, Bossbot",
+   "materials": "Knitted wool, suede",
+   "default": {
+    "main": 6,
+    "main_name": "Brown",
+    "trim": 7,
+    "trim_name": "Tan"
+   }
+  },
+  {
+   "design": "bossbot_emblem",
+   "name": "Bossbot Emblem",
+   "theme": "Cog, Bossbot",
+   "materials": "The artist's choice, with the Bossbot emblem on the palm and the back of the hand",
+   "default": {
+    "main": 6,
+    "main_name": "Brown",
+    "trim": 7,
+    "trim_name": "Tan"
+   }
+  },
+  {
+   "design": "lab_safety",
+   "name": "Lab Safety",
+   "theme": "Cog, Protobot",
+   "materials": "Thick rubber",
+   "default": {
+    "main": 9,
+    "main_name": "Orange",
+    "trim": 10,
+    "trim_name": "Yellow"
+   }
+  },
+  {
+   "design": "blueprint",
+   "name": "Blueprint",
+   "theme": "Cog, Protobot",
+   "materials": "Drafting paper, white ink",
+   "default": {
+    "main": 20,
+    "main_name": "Royal Blue",
+    "trim": 0,
+    "trim_name": "White"
+   }
+  },
+  {
+   "design": "protobot_emblem",
+   "name": "Protobot Emblem",
+   "theme": "Cog, Protobot",
+   "materials": "The artist's choice, with the Protobot emblem on the palm and the back of the hand",
+   "default": {
+    "main": 9,
+    "main_name": "Orange",
+    "trim": 10,
+    "trim_name": "Yellow"
+   }
+  }
+ ],
+ "not_allowed_earned": [
+  {
+   "design": "showroom_shine",
+   "name": "Showroom Shine"
+  },
+  {
+   "design": "vp_treads",
+   "name": "V.P. Treads"
+  },
+  {
+   "design": "vault_door",
+   "name": "Vault Door"
+  },
+  {
+   "design": "cfo_bullion",
+   "name": "C.F.O. Bullion"
+  },
+  {
+   "design": "legal_eagle",
+   "name": "Legal Eagle"
+  },
+  {
+   "design": "scales_of_justice",
+   "name": "Scales of Justice"
+  },
+  {
+   "design": "the_big_cheese",
+   "name": "The Big Cheese"
+  },
+  {
+   "design": "ceo_black_tie",
+   "name": "C.E.O. Black Tie"
+  },
+  {
+   "design": "circuit_breaker",
+   "name": "Circuit Breaker"
+  },
+  {
+   "design": "crd_spill",
+   "name": "C.R.D. Spill"
+  },
+  {
+   "design": "golden_gags",
+   "name": "Golden Gags"
+  },
+  {
+   "design": "fish_scales",
+   "name": "Fish Scales"
+  },
+  {
+   "design": "hole_in_one",
+   "name": "Hole in One"
+  },
+  {
+   "design": "checkered_flag",
+   "name": "Checkered Flag"
+  },
+  {
+   "design": "green_thumb",
+   "name": "Green Thumb"
+  },
+  {
+   "design": "world_traveler",
+   "name": "World Traveler"
+  },
+  {
+   "design": "laugh_riot",
+   "name": "Laugh Riot"
+  },
+  {
+   "design": "cog_crusher",
+   "name": "Cog Crusher"
+  },
+  {
+   "design": "daily_doer",
+   "name": "Daily Doer"
+  },
+  {
+   "design": "toon_hall_hero",
+   "name": "Toon Hall Hero"
+  }
+ ]
+}

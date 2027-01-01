@@ -8,6 +8,7 @@ extends Node3D
 
 const _BATCH := preload("res://scenes/playgrounds/street_batch.gd")
 const _LIQUIDS := preload("res://scenes/liquids/liquids.gd")
+const _SEAMS := preload("res://scenes/streets/curb_seams.gd")
 const _SOLIDS := "res://assets/neighborhoods/toontown_central/playground_solids.json"
 const _WALL_THICK := 1.0
 const _WALL_SPAN := 30.0
@@ -63,6 +64,8 @@ func build_street(flat: bool) -> void:
 	if _built or not _on_street():
 		return
 	_built = true
+	# The pavement's gaps are closed while the pieces are still apart.
+	_SEAMS.place(self)
 	if flat:
 		_BATCH.apply_flat(self)
 		_close_street()
@@ -157,7 +160,7 @@ func _add_collision(node: Node) -> void:
 
 
 func _collide_mesh(mesh: MeshInstance3D) -> void:
-	if not mesh.visible or mesh.mesh == null or mesh.has_meta("street_batched"):
+	if not mesh.visible or mesh.mesh == null or mesh.has_meta("street_batched") or mesh.has_meta("drawn_only"):
 		return
 	# Shop and cog fronts get one solid from their wall triangles. A trimesh
 	# on the door slab would close the opening the player has to walk up to.

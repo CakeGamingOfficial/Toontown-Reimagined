@@ -494,13 +494,18 @@ func _arm_blockers() -> void:
 
 
 func _touch_blockers(toon: Node3D) -> void:
-	if toon == null or _blocker_wait > 0.0 or bool(toon.call("battle_busy")):
+	if toon == null or bool(toon.call("battle_busy")):
 		return
+	var fight := get_parent().get_node_or_null("StreetFight")
 	for item in _blockers:
 		var node: Node3D = item["node"]
 		if node == null or not is_instance_valid(node):
 			continue
 		if node.to_local(toon.global_position).length() > float(item["radius"]):
+			continue
+		if fight != null:
+			fight.call("touch_row", int(item["cell"]))
+		if _blocker_wait > 0.0:
 			continue
 		var cog := _cell_cog(int(item["cell"]))
 		if cog == null:

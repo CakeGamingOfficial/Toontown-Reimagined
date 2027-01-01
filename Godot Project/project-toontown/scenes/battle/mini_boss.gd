@@ -126,6 +126,11 @@ static func _warden(fight: Dictionary) -> Dictionary:
 	return {}
 
 
+## The five that run a facility. "boss" alone is not enough: a helper from a tube can have it.
+static func is_facility_boss(cog: Dictionary) -> bool:
+	return is_saver(cog) or is_foreman(cog) or is_clerk(cog) or is_president(cog) or is_warden(cog)
+
+
 ## The Cog he is working on, if that is still going.
 static func _on_the_bench(fight: Dictionary) -> Dictionary:
 	for cog: Dictionary in fight.get("cogs", []):

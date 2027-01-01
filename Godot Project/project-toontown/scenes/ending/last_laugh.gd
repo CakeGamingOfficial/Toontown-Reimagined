@@ -436,12 +436,12 @@ func _build_set() -> void:
 	for row: Array in [["pink", -9.6, -9.0], ["blue", 9.8, -9.4], ["yellow", 7.0, -13.0], ["pink", -6.6, -13.4]]:
 		_model("streamer_" + String(row[0]), Vector3(float(row[1]), 17.5, float(row[2])), float(row[1]))
 	for row: Array in _FRIENDS:
-		_add(String(row[0]), _from_shop(int(row[1])), row[2] as Vector3, {"hat": int(row[3])}, "")
+		_add(String(row[0]), _from_shop(int(row[1])), row[2] as Vector3, {"hat": int(row[3])}, "", _shop_key(int(row[1])))
 	for row: Array in _LEADERS:
 		_ranger(String(row[0]), _RESISTANCE.crew(String(row[1]))[0] as Array, row[2] as Vector3)
 	_ranger("lowden", _RESISTANCE.crew("toon_hall.tscn")[0] as Array, _LOWDEN_AT)
-	_add("officer", _officer_style(), _OFFICER_AT, {}, "")
-	_add("flippy", _hall_style("_FLIPPY"), _FLIPPY_SPOT, {}, "")
+	_add("officer", _officer_style(), _OFFICER_AT, {}, "", _LOOKS.officer_key(2520, 0))
+	_add("flippy", _hall_style("_FLIPPY"), _FLIPPY_SPOT, {}, "", "2001")
 	var me := ToonRoster.selected_style()
 	if me == null:
 		me = ToonStyle.new()

@@ -202,8 +202,9 @@ func _solid(points: PackedVector2Array, top: Color, bottom: Color, line: float) 
 	draw_polygon(points, colors)
 
 
-## A picture of just somebody's head, live, for the card. It belongs to owner.
-static func face(the_owner: Node, style: ToonStyle) -> Texture2D:
+## A picture of just somebody's head, live, for the card. It belongs to owner. worn is the hat and the
+## glasses they have on.
+static func face(the_owner: Node, style: ToonStyle, worn: Dictionary = {}) -> Texture2D:
 	var port := SubViewport.new()
 	port.name = "TalkingHead"
 	port.own_world_3d = true
@@ -228,6 +229,8 @@ static func face(the_owner: Node, style: ToonStyle) -> Texture2D:
 	var actor := ToonActor.new()
 	world.add_child(actor)
 	actor.show_style(style)
+	# Before the body is hidden, or a backpack would float in the picture.
+	actor.wear_accessories(worn)
 	_hide_body(actor)
 	var cam := Camera3D.new()
 	# ToonHeadFrame uses the flat GUI camera. A close perspective lens sits
@@ -240,6 +243,10 @@ static func face(the_owner: Node, style: ToonStyle) -> Texture2D:
 	var head := actor.find_child("def_head", true, false) as Node3D
 	if head:
 		focus = head.global_position + Vector3(0.0, 0.24, 0.0)
+	if worn.has("hat"):
+		# Room for it over the head.
+		cam.size = 2.0
+		focus.y += 0.15
 	cam.global_position = focus + Vector3(0.0, 0.0, 4.0)
 	cam.look_at(focus, Vector3.UP)
 	cam.current = true
@@ -248,6 +255,8 @@ static func face(the_owner: Node, style: ToonStyle) -> Texture2D:
 
 static func _hide_body(node: Node) -> void:
 	var part := String(node.name)
+	if part.begins_with("catalog_hat") or part.begins_with("catalog_glasses"):
+		return
 	# ToonHeadFrame shows the head only. The shirt under this camera reads as Harry.
 	if node is MeshInstance3D and not _is_head_part(part):
 		node.visible = false

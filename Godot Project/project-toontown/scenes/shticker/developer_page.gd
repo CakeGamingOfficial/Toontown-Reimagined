@@ -29,10 +29,13 @@ const _TRAITS := preload("res://scenes/pets/doodle_traits.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
 const _PORTRAIT := preload("res://scenes/pets/doodle_portrait.gd")
 const _TRICKS := preload("res://scenes/pets/doodle_trainer.gd")
+const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
 const _WARDROBE := preload("res://scenes/shticker/dev_outfits.gd")
 const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _POSTER := preload("res://scenes/quests/quest_poster.gd")
 const _REVIEW := preload("res://scenes/toons/name_review.gd")
+const _LEVELS := preload("res://scenes/cogs/cog_levels.gd")
+const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const _SECTIONS: PackedStringArray = ["Tasks", "Cogs", "Toons", "Gags", "Words", "Tools", "Console", "Names", "Outfits", "Catalog"]
 const _ICONS: PackedStringArray = ["tasks", "cogs", "toons", "gags", "words", "tools", "console", "names", "outfits", "catalog"]
 const _TINTS: Array[Color] = [
@@ -63,6 +66,7 @@ const _LEAVES: PackedStringArray = [
 ]
 const _SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
 const _BEAN_STEPS: Array[int] = [100, 1000, 10000]
+const _SPROCKET_STEPS: Array[int] = [10, 100, 1000]
 const _FIELD_NAMES := {
 	"first_name": ["First name", "The first part of the toon's name."],
 	"last_name": ["Last name", "The rest of the toon's name."],
@@ -73,7 +77,8 @@ const _FIELD_NAMES := {
 	"head_color": ["Head color", "A number from the toon color list."],
 	"arm_color": ["Arm color", "A number from the toon color list."],
 	"leg_color": ["Leg color", "A number from the toon color list."],
-	"glove_color": ["Glove color", "A number from the toon color list. 0 is white."],
+	"glove_hex": ["Main hex", "Six letters and numbers such as ff8800. It is used in place of the color above."],
+	"glove_trim_hex": ["Trim hex", "Six letters and numbers such as ff8800. It is used in place of the color above."],
 	"top_tex": ["Shirt", "Which shirt the toon has on."],
 	"top_color": ["Shirt color", "A number from the clothing color list."],
 	"bot_tex": ["Shorts or skirt", "Which shorts or skirt the toon has on."],
@@ -89,11 +94,11 @@ const _FIELD_NAMES := {
 }
 const _TOON_FIELDS: PackedStringArray = [
 	"first_name", "last_name", "gender", "head", "torso", "legs",
-	"head_color", "arm_color", "leg_color", "glove_color",
+	"head_color", "arm_color", "leg_color", "glove", "glove_color", "glove_hex", "glove_trim", "glove_trim_hex",
 	"top_tex", "top_color", "bot_tex", "bot_color", "hp", "max_hp", "carry",
 ]
 const _LOOKS: PackedStringArray = [
-	"head", "torso", "legs", "head_color", "arm_color", "leg_color", "glove_color",
+	"head", "torso", "legs", "head_color", "arm_color", "leg_color",
 	"top_tex", "top_color", "bot_tex", "bot_color",
 ]
 const _GAG_FIELDS: PackedStringArray = ["name", "min", "max", "accuracy", "skill"]
@@ -116,7 +121,7 @@ const _KIND_NAMES: PackedStringArray = [
 	"Rescue a toon", "Recover a cog suit part", "Defeat v2.0 cogs",
 	"Defeat the Chief Justice", "Defeat the Chief Executive Officer",
 	"Clear a Lawbot office", "Clear a Cog Golf Course",
-	"Clear a Sellbot Field Office", "Defeat v3.0 cogs", "Defeat laser Skelecogs",
+	"Defeat a Field Office", "Defeat v3.0 cogs", "Defeat laser Skelecogs",
 	"Defeat waiter cogs", "Clear a Protobot building", "Defeat the Chief Research Director",
 	"Defeat any mini-boss", "Defeat any mega-boss", "Gain gag experience", "Use gags in battle",
 	"Catch fish", "Finish kart races", "Finish rounds of MiniGolf",
@@ -129,8 +134,12 @@ const _TASK_TEXT: PackedStringArray = [
 ]
 const _TASK_NUMBER: PackedStringArray = [
 	"goal", "hood", "zone", "npc", "from", "reward", "chance", "level",
-	"floors", "mixed", "tier", "newbie", "laff",
+	"floors", "mixed", "stars", "tier", "newbie", "laff",
 ]
+## How high the plus goes for the numbers that have a top.
+const _TASK_MOST := {
+	"chance": 100, "level": _LEVELS.HIGH_TOP, "floors": 5, "mixed": _RULES.MAX_DEPTS, "stars": _RULES.MAX_STARS,
+}
 const _TASK_CHECK: PackedStringArray = ["show_count", "start", "same", "invasion"]
 ## Fields that stay on screen for every objective. The rest appear only
 ## for the objective that uses them. hood and zone appear when the place
@@ -149,6 +158,7 @@ const _KIND_EXTRA := {
 	"skelecog": ["dept", "level", "inside"],
 	"recover": ["holder_type", "holder_name", "chance"],
 	"building": ["track", "floors", "mixed"],
+	"field": ["dept", "stars"],
 	"gag": ["gag_track", "gag_level"],
 	"exp": ["gag_track"],
 	"use": ["gag_track"],
@@ -163,6 +173,7 @@ const _INSIDE := {
 	"facility": "Any cog HQ facility", "factory": "A Sellbot Factory", "mint": "A Cashbot Mint", "office": "A Lawbot Office",
 	"course": "A Cog Golf Course", "hall": "A Protobot building",
 }
+const _OFFICE_DEPTS: PackedStringArray = ["Sellbot", "Cashbot", "Lawbot", "Bossbot", "Protobot"]
 const _DEPT_CODES: PackedStringArray = ["", "c", "l", "m", "s", "p"]
 const _DEPT_NAMES: PackedStringArray = ["any", "Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
 ## Poster wording used by the original tasks, and the hood or zone that
@@ -195,7 +206,15 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In Donald's Dreamland", "hood": 9000, "zone": 0},
 	{"where": "On Lullaby Lane", "hood": 0, "zone": 9100},
 	{"where": "On Pajama Place", "hood": 0, "zone": 9200},
+	{"where": "On Sleep Street", "hood": 0, "zone": 9300},
 	{"where": "In Acorn Acres", "hood": 19000, "zone": 0},
+	{"where": "On Hickory Hollow", "hood": 0, "zone": 19100},
+	{"where": "On S'more Street", "hood": 0, "zone": 19200},
+	{"where": "On Pancake Pass", "hood": 0, "zone": 19300},
+	{"where": "In Funny Farm", "hood": 7000, "zone": 0},
+	{"where": "On Barnyard Boulevard", "hood": 0, "zone": 7100},
+	{"where": "On Haywire Highway", "hood": 0, "zone": 7200},
+	{"where": "On Pitchfork Place", "hood": 0, "zone": 7300},
 	{"where": "In Chip 'n Dale's Park", "hood": 6000, "zone": 0},
 	{"where": "In Goofy Speedway", "hood": 8000, "zone": 0},
 	{"where": "Under the Cabin", "hood": 0, "zone": 20300},
@@ -226,7 +245,7 @@ const _PLACES: Array[Dictionary] = [
 const _TIPS := {
 	"key": "Save stores the task under this number.",
 	"kind": "What the toon has to do. This is the objective, such as defeating cogs, visiting an NPC, or clearing a factory.",
-	"dept": "Which cog department counts. Any means every department.",
+	"dept": "Which department counts, for cogs or for the Field Office. Any means every department.",
 	"inside": "The sort of building the cogs have to be beaten in. A Field Office is not a cog building.",
 	"where": "The place printed on the quest poster. Choosing a location also sets hood and zone, which decide where progress counts. A building name only changes the poster.",
 	"headline": "The word at the top of the quest poster, such as WANTED, VISIT, or RECOVER.",
@@ -239,7 +258,7 @@ const _TIPS := {
 	"holder_cog": "The cog that drops the item. Any cog means every cog. Fish means a fish from a pond.",
 	"holder_dept": "Every cog in this department can drop the item.",
 	"holder_level": "Cogs of this level or higher can drop the item.",
-	"track": "The department of the cog building. Any building means every department.",
+	"track": "The department of the cog building. Any building means every department. Picking one clears Fewest departments, because a task can only ask for one or the other.",
 	"turn_in": "Where the finished task is returned. hq is a Toon HQ. A number is that NPC's interior.",
 	"goal": "How many times the objective must be finished.",
 	"hood": "The playground or Cog HQ that counts. 0 means the hood is not the limit.",
@@ -248,9 +267,10 @@ const _TIPS := {
 	"from": "The NPC who is allowed to offer the task. 0 means any NPC for that tier.",
 	"reward": "The number of the reward the game gives, such as 604 for jellybeans or 100 for laff. The poster says what it is.",
 	"chance": "The percent chance that one defeat or catch recovers the item.",
-	"level": "The minimum cog level that counts. 0 means any level.",
+	"level": "The minimum cog level that counts, up to 20. 0 means any level. Cogs of the four lowest ranks stop at level 10, and the rest reach 20.",
 	"floors": "How many floors a cog building must have.",
-	"mixed": "The fewest departments that must share the building. 2 is any multi-department building, and 4 is one with four. 0 lets any building count.",
+	"mixed": "The fewest departments the building must have inside, from 2 to 5. It never matters which ones. 0 lets any building count.",
+	"stars": "The fewest stars the Field Office must have, from 1 to 5. For cogs beaten inside one, it is the office they were in. 0 lets any Field Office count.",
 	"tier": "Which task tier is allowed to offer this task.",
 	"newbie": "The laff a helped toon must be at or under. 0 uses the usual limit for that place.",
 	"laff": "Laff points given when the task is turned in.",
@@ -292,7 +312,8 @@ const _LABELS := {
 	"chance": "Chance to find it",
 	"level": "Minimum cog level",
 	"floors": "Building floors",
-	"mixed": "Departments sharing it",
+	"mixed": "Fewest departments",
+	"stars": "Fewest stars",
 	"tier": "Task tier",
 	"newbie": "Helped toon's laff",
 	"laff": "Laff reward",
@@ -338,7 +359,7 @@ const _COG := {
 const _PIECES := {
 	TASKS: ["Goal", "Poster", "Reward", "Speech"],
 	COGS: ["Cog", "Attacks", "Streets", "Invasions"],
-	TOONS: ["Look", "Colors", "Clothes", "Stats", "Gags", "Tasks", "Doodle"],
+	TOONS: ["Look", "Colors", "Clothes", "Gloves", "Stats", "Gags", "Tasks", "Doodle"],
 }
 ## Which piece of the Tasks tab a line is on. The rest are on Goal.
 const _TASK_PIECE := {
@@ -349,7 +370,7 @@ const _TASK_PIECE := {
 const _SPAWN_LINES: PackedStringArray = ["bossbot", "lawbot", "cashbot", "sellbot", "protobot"]
 const _TRIPS := {
 	2000: "Toontown Central", 1000: "Donald's Dock", 5000: "Daisy Gardens", 4000: "Minnie's Melodyland",
-	3000: "The Brrrgh", 9000: "Donald's Dreamland", 19000: "Acorn Acres", 6000: "Chip 'n Dale's Park", 8000: "Goofy Speedway",
+	3000: "The Brrrgh", 9000: "Donald's Dreamland", 19000: "Acorn Acres", 7000: "Funny Farm", 6000: "Chip 'n Dale's Park", 8000: "Goofy Speedway",
 	11000: "Sellbot HQ", 12000: "Cashbot HQ", 13000: "Lawbot HQ", 10000: "Bossbot HQ", 14000: "Protobot HQ",
 	17000: "Mini Golf",
 }
@@ -422,6 +443,10 @@ var _log: RichTextLabel
 var _errors_only := false
 var _cog_choices: Array[Dictionary] = []
 var _cog_at := 0
+## The stars a Field Office made from Tools gets. 0 rolls them the way the Cogs do.
+var _office_stars := 0
+## The room of its minigame. 0 leaves it to the game.
+var _office_room := 0
 var _zones: Array[int] = []
 var _zone_at := 1
 ## Which part of that place Go takes you to. 0 is the playground or courtyard.
@@ -447,9 +472,13 @@ var _attack_name: LineEdit
 var _attack_heads: Array[LineEdit] = []
 var _attack_cells: Dictionary = {}
 var _attack_at := 0
+## Says what the open attack does past the five levels in the table.
+var _growth_note: Label
 var _mix_level := 0
 ## Which part of the toon a color goes on.
 var _paint_on := "all"
+## Which color of the gloves the dots change.
+var _glove_on := "glove_color"
 var _reward_note: Label
 var _attack_rows: Array = []
 var _cog_write := false
@@ -599,7 +628,7 @@ func _place() -> void:
 	var strip_h := maxf(float(_px) * 2.7, _page.y * 0.08)
 	_status.position = Vector2(edge + 8.0, card_end - strip_h - 8.0)
 	_status.size = Vector2(wide - 16.0, strip_h)
-	_status.add_theme_font_size_override("font_size", int(_px * 0.85) if _status.text.length() > 100 else _px)
+	_status.add_theme_font_size_override("font_size", int(_px * 0.85) if _status.text.length() > 80 else _px)
 	var room := Rect2(edge + 14.0, card_y + 14.0, wide - 28.0, _status.position.y - card_y - 21.0)
 	var line_h := maxf(float(_px) * 1.75, _page.y * 0.055)
 	var side_w := room.size.x * 0.345
@@ -647,9 +676,18 @@ func _place_editor(room: Rect2, line_h: float) -> void:
 	var pieces: Array = _PIECES.get(_section, [])
 	var tabs := pieces.size() + (1 if record else 0)
 	var piece_w := (room.size.x - 4.0 * float(maxi(tabs - 1, 0))) / float(maxi(tabs, 1))
+	# Eight names only fit when the long ones get more of the row.
+	var letters := 0
+	for words: String in pieces:
+		letters += words.length() + 4
+	var left := room.position.x
 	for index in _modes.size():
 		var mode := _modes[index] as _FORM.Push
-		mode.put(Rect2(room.position.x + float(index) * (piece_w + 4.0), top, piece_w, line_h), _px)
+		var mode_w := piece_w
+		if _section == TOONS and index < pieces.size():
+			mode_w = (room.size.x - 4.0 * float(pieces.size() - 1)) * float(String(pieces[index]).length() + 4) / float(letters)
+		mode.put(Rect2(left, top, mode_w, line_h), _px)
+		left += mode_w + 4.0
 		var open := index == int(_piece.get(_section, 0)) and not _json_open
 		mode.recolor(_FORM.YELLOW if open else _FORM.GREY.lightened(0.35))
 		mode.mark(open)
@@ -748,8 +786,8 @@ func _draw_card() -> void:
 ## The strip at the bottom. Green is done, red wants another press, yellow needs a look.
 func _say(words: String) -> void:
 	_status.text = words
-	# The longest answers need a third line.
-	_status.add_theme_font_size_override("font_size", int(_px * 0.85) if words.length() > 100 else _px)
+	# Two lines only fit in smaller words.
+	_status.add_theme_font_size_override("font_size", int(_px * 0.85) if words.length() > 80 else _px)
 	var tint := _FORM.YELLOW
 	if words == _INTRO[_section]:
 		tint = _TINTS[_section]
@@ -1032,6 +1070,35 @@ func _build_tools() -> void:
 		amounts.append("+%d" % amount)
 		beans.append(_run_word.bind("~beans %d" % amount))
 	sheet.press_line("Jellybeans", "Fills your jar first, then the bank, then the vault.", amounts, beans)
+	var sprockets: Array[Callable] = []
+	var bundles: PackedStringArray = []
+	for amount in _SPROCKET_STEPS:
+		bundles.append("+%d" % amount)
+		sprockets.append(_run_word.bind("~sprockets %d" % amount))
+	sheet.press_line("Sprockets", "What Field Offices pay. There is no limit on how many you can hold.", bundles, sprockets)
+	var common: Array[Dictionary] = [{"word": "beans", "name": "Beans"}]
+	for track: int in ToonLoadout.TRACK_COUNT:
+		common.append({"word": ToonLoadout.TRACK_NAMES[track].to_lower(), "name": ToonLoadout.TRACK_NAMES[track]})
+	_boost_line(sheet, "Boosts", "25% more jellybeans or gag experience for an hour of play. Two run at once, and the rest wait. Press again to add an hour.", common, 0.16)
+	var suits: Array[Dictionary] = []
+	for dept in _OFFICE_DEPTS:
+		suits.append({"word": dept.to_lower(), "name": dept})
+	_boost_line(sheet, "Suit Boosts", "25% faster promotions for that Cog suit, for an hour of play.", suits, 0.24)
+	_boost_line(sheet, "Rare Boosts", "50% for every gag track or every suit. None takes away all of your boosts.", [{"word": "gags", "name": "All Gags"}, {"word": "promotion", "name": "All Suits"}, {"word": "off", "name": "None"}], 0.0)
+	sheet.head("Bounties & Special ToonTasks")
+	sheet.press_line("Bounty Badges", "What Bounties pay. They are for the Badge Shop at a Bounty Board.", ["+1", "+10", "+100"], [_run_word.bind("~badges 1"), _run_word.bind("~badges 10"), _run_word.bind("~badges 100")])
+	sheet.press_line("Pick a Bounty", "Gives you one with any boss, even one you never met. ~bounty weekly critic rounds picks a certain one.", ["Daily", "Weekly", "Mega-Boss"], [_run_word.bind("~bounty daily"), _run_word.bind("~bounty weekly"), _run_word.bind("~bounty mega")])
+	sheet.press_line("Win a Bounty", "Beats the one you have, so you can turn it in. Partly beats the weekly one without its challenge.", ["Daily", "Weekly", "Partly", "Mega"], [_run_word.bind("~bounty win daily"), _run_word.bind("~bounty win weekly"), _run_word.bind("~bounty part weekly"), _run_word.bind("~bounty win mega")])
+	sheet.press_line("Empty a Bounty", "Takes it away, so you can pick another one.", ["Daily", "Weekly", "Mega-Boss"], [_run_word.bind("~bounty clear daily"), _run_word.bind("~bounty clear weekly"), _run_word.bind("~bounty clear mega")])
+	sheet.press_line("ToonTask Resets", "Resets for your Daily and Weekly ToonTasks. 3 of each is the most.", ["+1", "Fill"], [_run_word.bind("~resets 1"), _run_word.bind("~resets 3")])
+	sheet.press_line("Skip Ahead", "Your Daily and Weekly ToonTasks and Bounties think that a new day or week started.", ["New Day", "New Week"], [_run_word.bind("~newday"), _run_word.bind("~newweek")])
+	sheet.head("Cheesy Effects")
+	sheet.press_line("Size", "Changes how big the whole toon is. Each one lasts an hour, and pressing it again adds another.", ["Big", "Small", "Flat Front", "Flat Side"], [_run_word.bind("~effect 5"), _run_word.bind("~effect 6"), _run_word.bind("~effect 7"), _run_word.bind("~effect 8")])
+	sheet.press_line("Head", "A different head for an hour. The pumpkin and the snowman come in a puff of dust.", ["Big", "Small", "Pumpkin", "Snowman"], [_run_word.bind("~effect 1"), _run_word.bind("~effect 2"), _run_word.bind("~effect 12"), _run_word.bind("~effect 14")])
+	sheet.press_line("Legs", "Longer or shorter legs for an hour.", ["Big", "Small"], [_run_word.bind("~effect 3"), _run_word.bind("~effect 4")])
+	sheet.press_line("Color", "Colors the toon for an hour. Big White is a big toon with no color.", ["No Color", "Green", "Big White", "Virtual"], [_run_word.bind("~effect 10"), _run_word.bind("~effect 15"), _run_word.bind("~effect 13"), _run_word.bind("~effect 16")])
+	sheet.press_line("See-Through", "Invisible leaves only the clothes.", ["Transparent", "Invisible"], [_run_word.bind("~effect 9"), _run_word.bind("~effect 11")])
+	sheet.press_line("Take It Off", "Puts the toon back to normal.", ["Normal"], [_run_word.bind("~effect off")])
 	sheet.head("Travel")
 	sheet.pick_line("Area", "The playground, Cog HQ or other place to travel to.", func() -> String:
 		var words := String(MagicWords.places()[_zones[_zone_at]])
@@ -1064,7 +1131,24 @@ func _build_tools() -> void:
 	)
 	sheet.pick_line("Invasion Cog", "Which Cog invades when you press Start.", func() -> String: return String(_cog_choices[_cog_at].get("name", "")) if not _cog_choices.is_empty() else "None", func(by: int) -> void: _cog_at = posmod(_cog_at + by, maxi(_cog_choices.size(), 1)))
 	sheet.press_line("Invasion", "Starts 1,000 of that Cog, or ends the invasion that is going.", ["Start", "Stop"], [_start_invasion, _run_word.bind("~invasion stop")])
+	sheet.pick_line("Field Office Stars", "How many stars the next line's Field Office gets. Any rolls them the way the Cogs would on that street.", func() -> String: return _RULES.star_words(_office_stars) if _office_stars > 0 else "Any", func(by: int) -> void: _office_stars = posmod(_office_stars + by, _RULES.MAX_STARS + 1))
+	sheet.pick_line("Field Office Room", "Which of the five rooms the next Field Office's minigame has. Any picks one, but never the same one twice in a row.", func() -> String: return "Room %d" % _office_room if _office_room > 0 else "Any", func(by: int) -> void: _office_room = posmod(_office_room + by, _RULES.LAYOUTS + 1))
+	var offices: Array[Callable] = []
+	for dept in _OFFICE_DEPTS:
+		offices.append(_make_office.bind(dept.to_lower()))
+	sheet.press_line("Field Office", "Turns the shop closest to you into that department's Field Office. Only works on a street. Closes the book.", _OFFICE_DEPTS, offices).split = 0.24
 	sheet.press_line("Look at", "Street blocks show which parts of a street are drawn. Closes the book.", ["Street Blocks", "Cog Paths"], [_run_word.bind("~showzones"), _run_word.bind("~showpaths")])
+
+
+func _boost_line(sheet: _FORM.Sheet, words: String, tip: String, boosts: Array[Dictionary], split: float) -> void:
+	var names: PackedStringArray = []
+	var actions: Array[Callable] = []
+	for boost: Dictionary in boosts:
+		names.append(String(boost["name"]))
+		actions.append(_run_word.bind("~boost %s" % boost["word"]))
+	var row := sheet.press_line(words, tip, names, actions)
+	if split > 0.0:
+		row.split = split
 
 
 func _word_switch(words: String, tip: String, word: String, read: Callable) -> void:
@@ -1218,7 +1302,7 @@ func _show_badge() -> void:
 		var dept := String(_cog_dept.read.call())
 		var head := _head_shot.of(code)
 		var first := _first_level()
-		_badge.show_it(_line("name"), "%s, levels %d to %d, %d attacks" % [_DEPT_NAMES[_DEPT_CODES.find(dept)], first, first + 4, _attacks_shown], head if head != null else _PARTS.DEPT_ICONS.get(dept), _PARTS.DEPT_TINTS.get(dept, tint))
+		_badge.show_it(_line("name"), "%s, levels %d to %d, %d attacks" % [_DEPT_NAMES[_DEPT_CODES.find(dept)], first, _top_level(), _attacks_shown], head if head != null else _PARTS.DEPT_ICONS.get(dept), _PARTS.DEPT_TINTS.get(dept, tint))
 	elif _section == GAGS:
 		if _gag_track < 0:
 			_badge.show_it("No gag open", "Pick one above.", _FORM.icon("gags"), tint)
@@ -1308,6 +1392,7 @@ func _surprise() -> void:
 		(_fields[field] as LineEdit).text = str(look.get(field))
 	for part: String in ["head", "arm", "leg", "top", "bottom"]:
 		_dropped[part] = true
+	_fill_gloves(ToonStyle.fresh_gloves(0))
 	_touch()
 	_say("A new look! Save keeps it, and Undo puts the old one back.")
 
@@ -1339,6 +1424,12 @@ func _ask_max() -> void:
 
 func _go() -> void:
 	_run_word(String(MagicWords.areas(_zones[_zone_at])[_area_at][1]))
+
+
+func _make_office(dept: String) -> void:
+	var stars := " %d" % _office_stars if _office_stars > 0 else ""
+	var room := " room %d" % _office_room if _office_room > 0 else ""
+	_run_word("~spawnbuilding fieldoffice %s%s%s" % [dept, stars, room])
 
 
 func _start_invasion() -> void:
@@ -1498,6 +1589,8 @@ func _build_task_form() -> void:
 	(_task_lines["floors"] as LineEdit).placeholder_text = "1"
 	_add_task_edit("mixed")
 	(_task_lines["mixed"] as LineEdit).placeholder_text = "0 is any building"
+	_add_task_edit("stars")
+	(_task_lines["stars"] as LineEdit).placeholder_text = "0 is any number"
 	_gag_track_pick = _task_choice("gag_track")
 	_fill_gag_tracks(false)
 	_gag_track_pick.item_selected.connect(_on_gag_track_picked)
@@ -1551,8 +1644,8 @@ func _add_task_edit(field: String) -> void:
 	var edit := _task_line(field)
 	if _TASK_NUMBER.has(field):
 		edit.text_changed.connect(_on_task_number.bind(field))
-		if field in ["goal", "level", "chance", "floors", "mixed", "laff", "tier", "newbie"]:
-			_add_knobs(edit, 5 if field == "chance" else 1, 0, 100 if field == "chance" else 100000)
+		if field in ["goal", "level", "chance", "floors", "mixed", "stars", "laff", "tier", "newbie"]:
+			_add_knobs(edit, 5 if field == "chance" else 1, 0, int(_TASK_MOST.get(field, 100000)))
 	else:
 		edit.text_changed.connect(_on_task_text.bind(field))
 	_task_lines[field] = edit
@@ -1732,8 +1825,8 @@ func _show_parts() -> void:
 	_badge.visible = record or _section == GAGS
 	_filter.visible = record or _section == GAGS
 	_poster.visible = _section == TASKS and piece == 1 and not json
-	_mirror.visible = _section == TOONS and piece < 4
-	_portrait.visible = _section == TOONS and piece == 6 and not _pet.is_empty()
+	_mirror.visible = _section == TOONS and piece < 5
+	_portrait.visible = _section == TOONS and piece == 7 and not _pet.is_empty()
 	_task_scroll.visible = _section == TASKS and not json
 	_panel.visible = (_section == COGS and not json) or _section == TOONS or _section == GAGS
 	var pieces: Array = _PIECES.get(_section, [])
@@ -1908,7 +2001,8 @@ func _show_toon(index: int) -> void:
 	(_fields["head_color"] as LineEdit).text = str(style.head_color)
 	(_fields["arm_color"] as LineEdit).text = str(style.arm_color)
 	(_fields["leg_color"] as LineEdit).text = str(style.leg_color)
-	(_fields["glove_color"] as LineEdit).text = str(style.glove_color)
+	# The wardrobe wins over the look, so those are the gloves the toon really has on.
+	_fill_gloves(CatalogCloset.gloves(str(style.av_id)) if style.av_id > 0 else style.gloves())
 	(_fields["top_tex"] as LineEdit).text = str(style.top_tex)
 	(_fields["top_color"] as LineEdit).text = str(style.top_color)
 	(_fields["bot_tex"] as LineEdit).text = str(style.bot_tex)
@@ -2151,6 +2245,13 @@ func _on_inside_picked(index: int) -> void:
 		return
 	var code := String(_inside_pick.get_item_metadata(index))
 	_write_task("inside", code, code.is_empty())
+	# Only a Field Office has stars to ask for.
+	if code != "field":
+		_task_write = true
+		(_task_lines["stars"] as LineEdit).text = ""
+		_task_write = false
+		_write_task("stars", 0, true)
+	_apply_task_rows()
 
 
 func _on_cog_picked(index: int) -> void:
@@ -2165,6 +2266,12 @@ func _on_track_picked(index: int) -> void:
 		return
 	var code := String(_track_pick.get_item_metadata(index))
 	_write_task("track", "any" if code.is_empty() else code, false)
+	# A task asks for a department or for a number of them, never both.
+	if code != "any" and code != "":
+		_task_write = true
+		(_task_lines["mixed"] as LineEdit).text = ""
+		_task_write = false
+		_write_task("mixed", 0, true)
 
 
 func _on_gag_track_picked(index: int) -> void:
@@ -2320,6 +2427,11 @@ func _on_task_number(text: String, field: String) -> void:
 	if not clean.is_valid_int():
 		return
 	_write_task(field, int(clean), false)
+	if field == "mixed" and int(clean) > 0 and not _task_write:
+		_task_write = true
+		_select_option(_track_pick, "any", true)
+		_task_write = false
+		_write_task("track", "any", false)
 
 
 func _on_task_next(text: String) -> void:
@@ -2493,6 +2605,8 @@ func _apply_task_rows() -> void:
 			row.visible = custom
 		elif the_name == "holder_cog" or the_name == "holder_dept" or the_name == "holder_level":
 			row.visible = kind == "recover" and the_name == holder_row
+		elif the_name == "stars" and extra.has("inside"):
+			row.visible = _inside_pick.selected >= 0 and String(_inside_pick.get_item_metadata(_inside_pick.selected)) == "field"
 		elif _TASK_ALWAYS.has(the_name):
 			row.visible = true
 		else:
@@ -2541,7 +2655,7 @@ func _task_blurb(record: Dictionary) -> String:
 
 
 func _build_dev_panel() -> void:
-	for index in 7:
+	for index in 8:
 		_modes.append(_push("", _FORM.YELLOW, _pick_piece.bind(index)))
 	_panel = ScrollContainer.new()
 	_panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2572,11 +2686,11 @@ func _build_toon_panel() -> void:
 		func() -> String: return _toon_part("torso").left(1),
 		func(code: String) -> void: _set_toon_part(code + _toon_part("torso").substr(1), "torso"))
 	_choices("look", "Legs", "How long the legs are.", ToonStyle.SIZE_NAME, Array(ToonStyle.SIZES), _toon_part.bind("legs"), _set_toon_part.bind("legs"))
-	_choices("paint", "Color the", "What the colors below go on.", ["All", "Head", "Arms", "Legs", "Gloves"], ["all", "head", "arm", "leg", "glove"],
+	_choices("paint", "Color the", "What the colors below go on.", ["All", "Head", "Arms", "Legs"], ["all", "head", "arm", "leg"],
 		func() -> String: return _paint_on,
 		func(part: String) -> void:
 			_paint_on = part
-			_touch(), 3)
+			_touch())
 	_dots("paint", "Color", ToonStyle.FUR, _paint_now, _pick_paint)
 	_choices("clothes", "Shirt", "None is lit while the toon wears one from the catalog.", ToonStyle.SHIRTS.slice(0, 3), [0, 1, 2],
 		func() -> int: return -1 if _from_catalog("top") else mini(int(_toon_part("top_tex")), 2),
@@ -2586,6 +2700,7 @@ func _build_toon_panel() -> void:
 	_dots("clothes", "Shirt color", ToonStyle.CLOTHES, func() -> int: return int(_toon_part("top_color")) if _toon_part("top_color") != "" else -1, _set_toon_part.bind("top_color"))
 	_choices("clothes", "Bottoms", "None is lit while the toon wears one from the catalog.", ["Plain Shorts", "Cuffed Shorts", "Belted Shorts", "Skirt"], ["0", "1", "2", "d"], _bottom_now, _pick_bottom, 2)
 	_dots("clothes", "Their color", ToonStyle.CLOTHES, func() -> int: return int(_toon_part("bot_color")) if _toon_part("bot_color") != "" else -1, _set_toon_part.bind("bot_color"))
+	_build_glove_panel()
 	_panel_head("stats", "Laff and Pouch")
 	for field: String in ["hp", "max_hp", "carry"]:
 		_fields[field] = _field_line("stats", field)
@@ -2643,6 +2758,73 @@ func _build_toon_panel() -> void:
 	book_row.add_child(_has_book)
 	_panel_rows.add_child(book_row)
 	_keep("journal", book_row)
+
+
+func _build_glove_panel() -> void:
+	for field: String in ["glove", "glove_color", "glove_trim"]:
+		_fields[field] = _hold("look " + field)
+	_choices("gloves", "Color the", "What the colors below go on. Classic gloves have no trim.", ["Main", "Trim"], ["glove_color", "glove_trim"],
+		func() -> String: return _glove_on,
+		func(field: String) -> void:
+			_glove_on = field
+			_touch())
+	_dots("gloves", "Color", ToonStyle.FUR, _glove_paint_now, _pick_glove_paint)
+	for field: String in ["glove_hex", "glove_trim_hex"]:
+		_fields[field] = _field_line("gloves", field)
+		(_fields[field] as LineEdit).max_length = 7
+		(_fields[field] as LineEdit).placeholder_text = "ff8800"
+	_push_row("gloves", [["The Colors They Come In", _FORM.YELLOW, func() -> void: _pick_gloves(_toon_part("glove"))]])
+	var names: PackedStringArray = ["Classic"]
+	var designs: Array = [""]
+	for row: Dictionary in _GLOVE_BOOK.all():
+		names.append(String(row["name"]))
+		designs.append(String(row["design"]))
+	_choices("gloves", "Pair", "Every pair there is. This toon does not have to own it.", names, designs, _toon_part.bind("glove"), _pick_gloves, 3)
+
+
+## Puts gloves in the lines of the page, the way ToonStyle.gloves() gives them.
+func _fill_gloves(worn: Dictionary) -> void:
+	(_fields["glove"] as LineEdit).text = String(_GLOVE_BOOK.by_id(int(worn["id"])).get("design", ""))
+	(_fields["glove_color"] as LineEdit).text = str(int(worn["main"]))
+	(_fields["glove_hex"] as LineEdit).text = String(worn["main_hex"])
+	(_fields["glove_trim"] as LineEdit).text = str(int(worn["trim"]))
+	(_fields["glove_trim_hex"] as LineEdit).text = String(worn["trim_hex"])
+
+
+## The gloves in the lines of the page.
+func _gloves_now() -> Dictionary:
+	return {
+		"id": int(_GLOVE_BOOK.by_design(_toon_part("glove")).get("id", 0)),
+		"main": int(_toon_part("glove_color")), "main_hex": _toon_part("glove_hex"),
+		"trim": int(_toon_part("glove_trim")), "trim_hex": _toon_part("glove_trim_hex"),
+	}
+
+
+## Another pair starts in the colors it comes in.
+func _pick_gloves(design: String) -> void:
+	if ToonRoster.get_slot(_toon_slot) == null:
+		_say("Pick a toon first, or press New.")
+		return
+	_fill_gloves(ToonStyle.fresh_gloves(int(_GLOVE_BOOK.by_design(design).get("id", 0))))
+	_touch()
+
+
+func _glove_paint_now() -> int:
+	var hex := "glove_hex" if _glove_on == "glove_color" else "glove_trim_hex"
+	if _toon_part(hex).strip_edges() != "" or _toon_part(_glove_on) == "" or (_glove_on == "glove_trim" and _toon_part("glove") == ""):
+		return -1
+	return int(_toon_part(_glove_on))
+
+
+func _pick_glove_paint(color: int) -> void:
+	if _glove_on == "glove_trim" and _toon_part("glove") == "":
+		_say("Classic gloves have no trim.")
+		return
+	if bool(_GLOVE_BOOK.by_design(_toon_part("glove")).get("fixed", false)):
+		_say("This pair only comes in its own colors.")
+		return
+	(_fields["glove_hex" if _glove_on == "glove_color" else "glove_trim_hex"] as LineEdit).text = ""
+	_set_toon_part(color, _glove_on)
 
 
 # ---- Doodles ----
@@ -2850,10 +3032,11 @@ func _build_cog_panel() -> void:
 	_attack_name = _panel_line("combat", "", "Name", "Clear the name to drop this attack.", "text")
 	_panel_lines.erase("")
 	_attack_name.text_changed.connect(_on_attack_name)
-	_attack_heads = _cells("Cog level", "The five levels this Cog comes in.", "")
+	_attack_heads = _cells("Cog level", "The Cog's first five levels. It can go higher than these.", "")
 	_cells("Damage", "How much laff it takes at each level.", "hp")
-	_cells("Chance to hit", "Out of 100, at each level.", "acc")
-	_cells("Picked", "How often the Cog picks this attack, next to its others.", "freq")
+	_cells("Chance to hit", "Out of 100, at each level. Higher levels use the last one.", "acc")
+	_cells("Picked", "How often the Cog picks this attack, next to its others. Higher levels use the last one.", "freq")
+	_growth_note = _panel_note("combat", "")
 	_choices("combat", "Shares at", "Which level the bar below is for.", ["1st", "2nd", "3rd", "4th", "5th"], [0, 1, 2, 3, 4],
 		func() -> int: return _mix_level,
 		func(level: int) -> void:
@@ -2870,11 +3053,11 @@ func _build_cog_panel() -> void:
 	_hold("levels")
 	var steps := PackedStringArray()
 	var levels: Array = []
-	for level in range(1, 13):
+	for level in range(1, _LEVELS.HIGH_TOP + 1):
 		steps.append(str(level))
 		levels.append(level)
-	_choices("spawn", "Cog levels", "Press every level that can show up here.", steps, levels,
-		func() -> Array: return _ints(_line("levels")), _flip_number.bind("levels"), 6).many = true
+	_choices("spawn", "Cog levels", "Press every level that can show up here. Above level 10, only Cogs of the four highest ranks come.", steps, levels,
+		func() -> Array: return _ints(_line("levels")), _flip_number.bind("levels"), 10).many = true
 	_add_knobs(_panel_line("spawn", "min", "Fewest Cogs", "The fewest Cogs this place tries to keep out.", "text"), 1, 0, 100)
 	_add_knobs(_panel_line("spawn", "max", "Most Cogs", "The most Cogs this place tries to keep out.", "text"), 1, 0, 100)
 	_panel_head("invasion", "How Often Each Kind Comes")
@@ -3035,7 +3218,7 @@ func _pick_head(size_code: String, at: int) -> void:
 func _paint_now() -> int:
 	var part := "head" if _paint_on == "all" else _paint_on
 	var style := ToonRoster.get_slot(_toon_slot)
-	if style == null or (part != "glove" and style.custom_hex(part) != "" and not _dropped.has(part)):
+	if style == null or (style.custom_hex(part) != "" and not _dropped.has(part)):
 		return -1
 	return int(_toon_part(part + "_color"))
 
@@ -3164,6 +3347,22 @@ func _show_attack_names() -> void:
 	_attack_choice._settle()
 	for index in _attack_heads.size():
 		_attack_heads[index].text = str(_first_level() + index)
+	_growth_note.text = _growth_words()
+
+
+## What the open attack grows to. The damage keeps climbing by its own average step.
+func _growth_words() -> String:
+	var first := _first_level()
+	var top := _top_level()
+	var row: Dictionary = _attack_rows[_attack_at]
+	var damage := _ints((row["hp"] as LineEdit).text)
+	if damage.is_empty() or (row["name"] as LineEdit).text.strip_edges() == "" or top < first + damage.size():
+		return "Damage keeps growing at the same pace past the fifth level."
+	return "Past level %d, damage keeps growing at the same pace, up to %d at level %d. The chances stay the same." % [first + damage.size() - 1, _LEVELS.hit(damage, top - first), top]
+
+
+func _top_level() -> int:
+	return _LEVELS.top_level(maxi(int(_line("type")), 1))
 
 
 ## A Cog's own lowest level. Its attack numbers start there.
@@ -3245,6 +3444,7 @@ func _dress(style: ToonStyle) -> void:
 		style.set(field, _toon_part(field))
 	for field: String in _LOOKS.slice(3):
 		style.set(field, int(_toon_part(field)))
+	style.put_on_gloves(_gloves_now())
 	for part: String in ["head", "arm", "leg"]:
 		if _dropped.has(part):
 			style.clear_painted(part)
@@ -3261,12 +3461,13 @@ func _panel_head(group: String, text: String) -> void:
 	_keep(group, row)
 
 
-func _panel_note(group: String, text: String) -> void:
+func _panel_note(group: String, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel_rows.add_child(label)
 	_keep(group, label)
+	return label
 
 
 func _panel_caption(title: String, hint: String) -> Label:
@@ -3329,7 +3530,7 @@ func _apply_dev_groups() -> void:
 	elif _section == COGS:
 		open = [["identity", "combat", "spawn", "invasion"][int(_piece[COGS])]]
 	elif _section == TOONS:
-		open = [["look", "paint", "clothes", "stats", "pouch", "journal", "doodle" if not _pet.is_empty() else "no doodle"][int(_piece[TOONS])]]
+		open = [["look", "paint", "clothes", "gloves", "stats", "pouch", "journal", "doodle" if not _pet.is_empty() else "no doodle"][int(_piece[TOONS])]]
 	for group: String in _panel_groups:
 		for node: CanvasItem in _panel_groups[group]:
 			node.visible = open.has(group)
@@ -3731,9 +3932,19 @@ func _save_toon() -> void:
 	if head.length() != 3 or torso.length() < 2 or legs.length() != 1:
 		_say("Head is three letters, torso is a size and shorts or skirt, and legs is s, m, or l.")
 		return
+	for field: String in ["glove_hex", "glove_trim_hex"]:
+		var hex := _toon_part(field).strip_edges().trim_prefix("#")
+		if hex != "" and (hex.length() != 6 or not hex.is_valid_html_color()):
+			_say("%s takes six letters and numbers, such as ff8800." % String(_FIELD_NAMES[field][0]))
+			return
 	_dress(style)
 	_dropped = {}
 	ToonRoster.update_slot(_toon_slot, style)
+	# The wardrobe keeps the gloves too. Without this it would put the old ones back on.
+	MagicWords.put_on_gloves(style.av_id, style.gloves())
+	_fill_gloves(style.gloves())
+	if _toon_slot == ToonRoster.selected_index() and get_tree().current_scene != null:
+		MagicWords.show_gloves(get_tree().current_scene)
 	var loadout := ToonLoadout.for_slot(_toon_slot)
 	var hp := int((_fields["hp"] as LineEdit).text)
 	var maximum := maxi(int((_fields["max_hp"] as LineEdit).text), 1)
@@ -3746,7 +3957,7 @@ func _save_toon() -> void:
 	_fill_toons()
 	_keep_clean()
 	if _toon_slot == ToonRoster.selected_index():
-		_say("Saved %s. Laff, gags, jellybeans, tasks and the doodle are in use now. A new look shows the next time this slot is played." % style.display_name())
+		_say("Saved %s. Laff, gags, jellybeans, tasks and the doodle are in use now. New gloves show right away, and any other new look the next time this slot is played." % style.display_name())
 	else:
 		_say("Saved %s. It applies the next time that slot is played." % style.display_name())
 

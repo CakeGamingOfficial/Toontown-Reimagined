@@ -1129,6 +1129,8 @@ func _local_box(piece: Node3D) -> AABB:
 	var first := true
 	var inv := piece.global_transform.affine_inverse()
 	for mesh in piece.find_children("*", "MeshInstance3D", true, false):
+		if _FURNITURE.is_loose(mesh):
+			continue
 		var inst := mesh as MeshInstance3D
 		var mesh_box := inst.get_aabb()
 		var to_piece := inv * inst.global_transform
@@ -1193,7 +1195,8 @@ func _world_box(node: Node3D) -> AABB:
 	if node is MeshInstance3D:
 		meshes.append(node as MeshInstance3D)
 	for mesh in node.find_children("*", "MeshInstance3D", true, false):
-		meshes.append(mesh as MeshInstance3D)
+		if not _FURNITURE.is_loose(mesh):
+			meshes.append(mesh as MeshInstance3D)
 	for inst in meshes:
 		var world := inst.global_transform * inst.get_aabb()
 		if first:
@@ -1391,6 +1394,8 @@ func _label(token: String) -> String:
 	var named := _FURNITURE.starter_name(_FURNITURE.item_id(token))
 	if named == "":
 		named = String(_names.get(key, ""))
+	if named == "" and bits[0] == "furniture":
+		named = _FURNITURE.shop_name(_FURNITURE.item_id(token))
 	if named == "":
 		named = bits[0].capitalize() if bits.size() >= 2 else "Furniture"
 	return named
