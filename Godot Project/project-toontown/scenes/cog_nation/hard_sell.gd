@@ -1,35 +1,22 @@
-extends "res://scenes/cog_nation/nation_place.gd"
+extends "res://scenes/cog_nation/district_place.gd"
 
-## Hard Sell Heights, the Sellbot corner of the Cog Nation city. city_place.gd sets it down. The
-## model, the things in it that move and the plan that says where they go come from
-## tools/pipeline_pass/hard_sell.py. Everything here is only for show, so nothing of it is sent
-## to the other players.
+## Hard Sell Heights, the Sellbot corner of the Cog Nation city. Its model and its plan come from
+## tools/pipeline_pass/hard_sell.py.
 
-const _MODEL := "hard_sell.glb"
-const _BITS := "hard_sell_bits.glb"
-const _SPEECH := preload("res://scenes/chat/speech_box.gd")
 const _RING_SFX := "res://assets/audio/sfx/telephone_ring.ogg"
 const _PICK_SFX := "res://assets/audio/sfx/telephone_pickup1.ogg"
 const _HANG_SFX := "res://assets/audio/sfx/telephone_hang_up.ogg"
 const _BELL_SFX := "res://assets/audio/sfx/SZ_trolley_bell.ogg"
-const _NO_SFX := "res://assets/audio/sfx/MG_neg_buzzer.ogg"
 
-## Further off than this nothing moves, and the small things that move are not drawn.
-const _AWAKE := 1000.0
-const _SMALL_SIGHT := 900.0
-## How long the two sets of bulbs take turns for.
-const _BLINK := 0.42
 ## The giant telephone: how often it rings, for how long and how far off that is heard.
 const _CALL := 14.0
 const _RINGS := 3.2
 const _CALL_HEARD := 330.0
 const _BOOTH_HEARD := 90.0
-## How close a Toon stands to the middle of a booth, of the bell and to the card reader.
+## How close a Toon stands to the middle of a booth and of the bell.
 const _IN_BOOTH := 3.8
 const _UNDER_BELL := 6.0
-const _AT_READER := 13.0
 const _SWING := 5.0
-const _TALK := 5.5
 const _NO_CARD := "KEY CARD, PLEASE.\nNO CARD? THEN PLEASE HOLD. FOREVER."
 ## What the six phones have to say, each in its turn.
 const _CALLS: Array[String] = [
@@ -50,53 +37,27 @@ const _CALLS: Array[String] = [
 const _NUMBER: Array[int] = [3, 7, 1, 9, 5, 2, 8, 4, 10, 6]
 const _DIAL_TIME := 3.4
 
-var _bits: Node3D
 var _cones: Array[Node3D] = []
 var _horns: Array[Node3D] = []
 var _phones: Array[Node3D] = []
 var _dancers: Array[Dictionary] = []
-var _signs: Array[Dictionary] = []
 var _dial: Node3D
 var _handset: Node3D
 var _bell: Node3D
 var _bell_rung := -100.0
 var _was_under := false
-var _bulbs_a: Node3D
-var _bulbs_b: Node3D
-var _reader := Vector3.INF
-var _was_reading := false
 var _booth_in := -1
 var _said := 0
 var _rang := -1
 var _booth_rang := -1
-var _middle := Vector3.ZERO
-var _bubble: PanelContainer
-var _words: Label
-var _talks_at := Vector3.ZERO
-var _talks_left := 0.0
 
 
-func _ready() -> void:
-	if Engine.is_editor_hint():
-		return
-	var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FOLDER + _MODEL.get_basename() + ".json"))
-	var model := load(_FOLDER + _MODEL) as PackedScene
-	var moving := load(_FOLDER + _BITS) as PackedScene
-	if not (found is Dictionary) or model == null or moving == null:
-		return
-	var plan: Dictionary = found
-	add_child(model.instantiate())
-	_bulbs_a = _part("bulbs_a")
-	_bulbs_b = _part("bulbs_b")
-	_walls(plan)
-	for row: Array in plan.get("slope", []):
-		_slope(row)
-	for row: Array in plan["label"]:
-		_name_plate(row)
-	get_parent().call("_plant", plan.get("many", {}))
-	_bits = moving.instantiate() as Node3D
-	add_child(_bits)
-	_put_up_signs(plan)
+func _init() -> void:
+	slug = "hard_sell"
+	no_card = _NO_CARD
+
+
+func _furnish(plan: Dictionary) -> void:
 	for row: Array in plan.get("pulse", []):
 		_cones.append(_set_down(row))
 	for row: Array in plan.get("roam", []):
@@ -113,107 +74,6 @@ func _ready() -> void:
 		_bell = _set_down(row)
 	for small: Node3D in _cones + _phones:
 		_hide_small(small)
-	_use_painted_light()
-	remove_child(_bits)
-	_bits.free()
-	var home: Array = plan["home"]
-	_middle = Vector3(home[0], home[1], home[2])
-	if plan.has("reader"):
-		var row: Array = plan["reader"]
-		_reader = Vector3(row[0], row[1], row[2])
-	_make_bubble()
-
-
-func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or _bubble == null:
-		return
-	_age += delta
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var blink := int(_age / _BLINK) % 2 == 0
-	_bulbs_a.visible = blink
-	_bulbs_b.visible = not blink
-	_work_talk(delta, camera)
-	if camera.global_position.distance_to(to_global(_middle)) > _AWAKE:
-		return
-	_work_moving()
-	_work_signs()
-	_work_calls(camera)
-	var place := get_parent().get_parent()
-	var toon := place.get_node_or_null("PlaygroundToon")
-	if toon == null or bool(toon.call("battle_busy")):
-		return
-	var who := place.get_node_or_null("Player") as Node3D
-	if who != null:
-		_work_toon(who.global_position)
-
-
-## A copy of one of the moving things, where its row says: [what, x, y, z, turn, size, ...].
-func _set_down(row: Array) -> Node3D:
-	var thing := (_bits.find_child(String(row[0]), true, false) as Node3D).duplicate() as Node3D
-	thing.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(row[4]))).scaled(Vector3.ONE * float(row[5])), Vector3(row[1], row[2], row[3]))
-	thing.set_meta("rest", thing.transform)
-	if row.size() > 6:
-		thing.set_meta("beat", float(row[6]))
-	add_child(thing)
-	return thing
-
-
-func _hide_small(thing: Node3D) -> void:
-	for part: Node in [thing] + thing.find_children("*", "MeshInstance3D", true, false):
-		if part is GeometryInstance3D:
-			(part as GeometryInstance3D).visibility_range_end = _SMALL_SIGHT
-
-
-## The steps up to the Call Center. The row says where the top and the foot are and how wide it is.
-func _slope(row: Array) -> void:
-	var top := Vector3(row[0], row[1], row[2])
-	var foot := Vector3(row[3], row[4], row[5])
-	var along := foot - top
-	var body := StaticBody3D.new()
-	body.name = "Slope"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	add_child(body)
-	var box := BoxShape3D.new()
-	box.size = Vector3(float(row[6]), 2.0, along.length())
-	var shape := CollisionShape3D.new()
-	shape.shape = box
-	var tilt := Basis.looking_at(along.normalized(), Vector3.UP)
-	shape.transform = Transform3D(tilt, (top + foot) * 0.5 - tilt.y)
-	body.add_child(shape)
-
-
-func _put_up_signs(plan: Dictionary) -> void:
-	for row: Array in plan.get("flash", []):
-		var lines: Array = row[0]
-		var made: Array[Label3D] = []
-		for line: Variant in lines:
-			made.append(_plate_of(String(line), row, String(row[7])))
-		_signs.append({"lines": made, "beat": float(row[8])})
-	for row: Array in plan.get("lean", []):
-		_plate_of(String(row[0]), row, String(row[7])).rotate_object_local(Vector3.RIGHT, deg_to_rad(float(row[8])))
-	for row: Array in plan.get("flat", []):
-		_plate_of(String(row[0]), row, String(row[7])).rotate_object_local(Vector3.RIGHT, -PI * 0.5)
-
-
-## The same as everywhere in Cog Nation, but words on more than one line fill their board too.
-func _name_plate(row: Array) -> void:
-	super(row)
-	var label := get_child(get_child_count() - 1) as Label3D
-	var lines := String(row[0]).split("\n")
-	if lines.size() < 2:
-		return
-	var wide := label.font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size).x
-	var tall := (label.font.get_height(label.font_size) + label.line_spacing) * float(lines.size())
-	label.pixel_size = minf(float(row[5]) / maxf(wide, 1.0), float(row[6]) / maxf(tall, 1.0))
-
-
-## The words of a row, [words, x, y, z, turn, width, height, color, ...], and the sign they make.
-func _plate_of(words: String, row: Array, ink: String) -> Label3D:
-	_name_plate([words, row[1], row[2], row[3], row[4], row[5], row[6], ink])
-	return get_child(get_child_count() - 1) as Label3D
 
 
 ## A tall paper Cog who dances on a fan: a row of pipes, each standing on the one below.
@@ -239,13 +99,6 @@ func _blow_up(row: Array) -> void:
 	joints.append(_piece("TubeTop", below, Vector3(0.0, 4.3, 0.0)))
 	_hide_small(stand)
 	_dancers.append({"joints": joints, "arms": arms, "beat": float(row[6])})
-
-
-func _piece(title: String, on: Node3D, at: Vector3) -> Node3D:
-	var thing := (_bits.find_child(title, true, false) as Node3D).duplicate() as Node3D
-	thing.position = at
-	on.add_child(thing)
-	return thing
 
 
 func _work_moving() -> void:
@@ -298,18 +151,7 @@ func _dance(dancer: Dictionary) -> void:
 		arm.rotation.z = -side * (1.0 if first else 0.0) + wave * (1.0 if first else 0.7)
 
 
-func _work_signs() -> void:
-	for board: Dictionary in _signs:
-		var lines: Array[Label3D] = board["lines"]
-		var beat := float(board["beat"])
-		var turn := int(_age / beat)
-		# The words go out for a blink before the next ones come on.
-		var lit := fposmod(_age, beat) > 0.12
-		for index: int in lines.size():
-			lines[index].visible = lit and index == turn % lines.size()
-
-
-func _work_calls(camera: Camera3D) -> void:
+func _work_sounds(camera: Camera3D) -> void:
 	var turn := int(_age / _CALL)
 	if turn != _rang and _handset != null:
 		_rang = turn
@@ -327,19 +169,7 @@ func _ring(from: Vector3, camera: Camera3D, heard: float) -> void:
 		_play(_RING_SFX, -10.0 - 16.0 * far / heard)
 
 
-func _play(path: String, loud: float) -> void:
-	var stream := ToonAudio.stream(path)
-	if stream == null:
-		return
-	var speaker := ToonAudio.effect_player()
-	speaker.stream = stream
-	speaker.volume_db = loud
-	add_child(speaker)
-	speaker.play()
-	speaker.finished.connect(speaker.queue_free)
-
-
-## What a Toon does here: rings the bell, picks up a phone or asks the card reader to open up.
+## What a Toon does here: rings the bell or picks up a phone.
 func _work_toon(at: Vector3) -> void:
 	if _bell != null:
 		var under := _flat_far(at, _bell.global_position) < _UNDER_BELL
@@ -361,45 +191,3 @@ func _work_toon(at: Vector3) -> void:
 			_play(_HANG_SFX, -7.0)
 			_talks_left = minf(_talks_left, 0.4)
 		_booth_in = inside
-	if _reader.is_finite():
-		var reading := _flat_far(at, to_global(_reader)) < _AT_READER
-		if reading and not _was_reading:
-			_play(_NO_SFX, -9.0)
-			_talk(_NO_CARD, to_global(_reader) + Vector3(0.0, 2.0, 0.0))
-		_was_reading = reading
-
-
-func _flat_far(from: Vector3, to: Vector3) -> float:
-	return Vector2(from.x - to.x, from.z - to.z).length()
-
-
-func _talk(words: String, at: Vector3) -> void:
-	ToonGui.show_speech(_words, words, 20)
-	_talks_at = at
-	_talks_left = _TALK
-
-
-func _work_talk(delta: float, camera: Camera3D) -> void:
-	_talks_left = maxf(_talks_left - delta, 0.0)
-	_bubble.visible = _talks_left > 0.0 and not camera.is_position_behind(_talks_at)
-	if _bubble.visible:
-		_bubble.reset_size()
-		var view := get_viewport().get_visible_rect()
-		var spot := camera.unproject_position(_talks_at)
-		ToonGui.seat_bubble(_bubble, spot, view)
-		ToonGui.clear_of_chat(_bubble, spot, view)
-
-
-## The voice on the line speaks in a Cog's box, which it gets for its lettering.
-func _make_bubble() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "PhoneTalk"
-	add_child(layer)
-	_bubble = PanelContainer.new()
-	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble.visible = false
-	_words = Label.new()
-	ToonGui.style_label(_words, Color(0.05, 0.05, 0.08), 20, Color(0, 0, 0, 0), 0)
-	_words.add_theme_font_override("font", ToonGui.suit_font())
-	_bubble.add_child(_words)
-	layer.add_child(_bubble)

@@ -4,41 +4,10 @@ python hard_sell.py "<assets/cog_nation>"     Panda's Python will do. It writes 
 Its own axes: the middle of the district is 0, +Z looks at Chairman Tower and a Toon comes in from there."""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import city_base
-from city_base import *
-TEX['glass']={'blend':.30,'tile':8.0}
-ANGLE=DISTRICTS[0][0]; COAT=hexc('a8404e'); DEEP=hexc('6e2b36'); ROSE=hexc('d9596a'); PINK=hexc('f0919a'); BLACK=hexc('2b2d3a'); LITE=hexc('fff0b0'); NIGHT=hexc('343a52'); RIM=hexc('d4dbe6')
-H=City('hard_sell'); H.dark=.47; H.lights=list(city_base.P.lights); lay_out(H); P=H; H.found=False
-class Spot:
-    """a place to build at: a mesh is put down here and words, walls and lights are given in its own measures"""
-    def __init__(s,x,z,turn=0.0,big=1.0,y=0.0):
-        ox,oz=pt(LOT,ANGLE); s.turn=inward(ANGLE)+turn; s.big=big; s.x=T(ox,0,oz)@RY(inward(ANGLE))@T(x,y,z)@RY(turn)@S(big)
-    def put(s,m,key=None): p=s.x.p((0,0,0)); H.put(key or 'sell_'+cell(p[0]*3,p[2]*3),m,s.x)
-    def words(s,text,at,w,h,ink='amber',turn=0.0): H.label(text,s.x.p(at),s.turn+turn,w*s.big,h*s.big,ink)
-    def flash(s,texts,at,w,h,ink='amber',turn=0.0,beat=1.6): p=s.x.p(at); H.plan.setdefault('flash',[]).append([texts]+[round(v,2) for v in(p[0],p[1],p[2],s.turn+turn,w*s.big,h*s.big)]+[ink,beat])
-    def solid(s,at,d,turn=0.0): p=s.x.p(at); H.box(p[0],p[1],p[2],d[0]*s.big,d[1]*s.big,d[2]*s.big,s.turn+turn)
-    def light(s,at,c=WARM,k=.9,far=420.0): p=s.x.p(at); H.found or H.lights.append((p[0],p[1],p[2],c,k,far))
-    def move(s,kind,part,at,turn=0.0,big=1.0,*more): p=s.x.p(at); H.plan.setdefault(kind,[]).append([part]+[round(v,3) for v in(p[0],p[1],p[2],s.turn+turn,s.big*big)]+list(more))
-    def slope(s,top,foot,w): H.plan.setdefault('slope',[]).append([round(v,2) for v in s.x.p(top)+s.x.p(foot)]+[w*s.big])
-    def bulbs(s,pts,r=.55,c=LITE):
-        """lamps that take turns: the dim ones are always there, and the two bright sets are shown in turn"""
-        for n,p in enumerate(pts):
-            m=Mesh(); m.ball(p,(r*.9,)*3,hexc('8a5f3a'),6,4); H.ck('bulb_base').merge(at_(m,s.x)); m=Mesh(); m.ball(p,(r*1.25,)*3,c,6,4); H.ck('bulbs_a' if n%2 else 'bulbs_b').merge(at_(m,s.x))
-def at_(m,x):
-    o=Mesh()
-    with o.at(x): o.merge(m)
-    return o
-def edge(w,h,x=0,y=0,z=0,gap=2.4):
-    """points all the way round a board"""
-    nx,ny=max(2,int(round(w/gap))),max(1,int(round(h/gap))); a,b=w/2,h/2
-    return [(x-a+w*i/nx,y+b,z) for i in range(nx)]+[(x+a,y+b-h*i/ny,z) for i in range(ny)]+[(x+a-w*i/nx,y-b,z) for i in range(nx)]+[(x-a,y-b+h*i/ny,z) for i in range(ny)]
-def horn(m,x,L,r,col=ROSE,hand=True):
-    """a loudspeaker that shouts along +Z"""
-    with m.at(x@RX(90)):
-        m.lathe([(0,-L*.10),(r*.30,-L*.10),(r*.34,-L*.02),(r*.27,L*.05),(r*.30,L*.34),(r*.46,L*.62),(r*.72,L*.84),(r,L)],col,20); m.lathe([(r*.95,L),(r*.66,L*.84),(r*.38,L*.60),(r*.16,L*.40),(0,L*.38)],DEEP,20)
-        m.ring((0,L,0),r*.985,r*.065,GOLD,24,6); m.ring((0,L*.06,0),r*.30,r*.05,GOLD,16,5); m.ball((0,L*.46,0),(r*.17,L*.10,r*.17),GOLD,10,6)
-    if hand:
-        with m.at(x): m.tube([(0,-r*.25,L*.02),(0,-r*.85,L*.05),(0,-r*.95,L*.22),(0,-r*.32,L*.34)],r*.075,BLACK,7)
+import district_base
+district_base.begin(0,'hard_sell','a8404e','6e2b36','d9596a')
+from district_base import *
+PINK=hexc('f0919a')
 def driver(m,x,r):
     """the round part of a loudspeaker. The middle of it moves, and is set down by the game."""
     with m.at(x):
@@ -73,19 +42,6 @@ def handset(L,r,col=COAT):
         m.ball((s*a*.86,r*.2,0),(r*1.35,r*1.35,r*1.35),col,14,9)
         with m.at(T(s*a*.86,0,0)): m.lathe([(0,-r*1.9),(r*1.75,-r*1.9),(r*2.0,-r*1.7),(r*2.0,-r*1.1),(r*1.5,-r*.3),(r*1.1,r*.4)],mul(col,.9),20); m.ring((0,-r*1.5,0),r*2.0,r*.16,GOLD,22,6); [m.ball((r*1.0*math.cos(t),-r*1.92,r*1.0*math.sin(t)),(r*.22,r*.08,r*.22),INK,6,4) for t in(PI*j/3 for j in range(6))]
     m.cyl((-a*.22,r*2.42,0),(-a*.16,r*2.48,0),r*1.14,GOLD,n=14); m.cyl((a*.16,r*2.48,0),(a*.22,r*2.42,0),r*1.14,GOLD,n=14); return m
-def board(m,w,h,y,z=0.0,col=None):
-    """a sign with a frame that bulbs fit on"""
-    m.box((0,y,z-.3),(w+4.4,h+4.4,2.2),col or DEEP); m.box((0,y,z+.7),(w+1.4,h+1.4,.7),GOLD); m.box((0,y,z+1.0),(w,h,.5),INK,bev=0)
-def suitdoor(m,x,w,h,coat):
-    with m.at(x): [m.merge(leaf_(w,h,s,coat)) for s in(-1,1)]; frame(m,w,h,IRON,0,1.1,1.8)
-def necktie(m,x,h,col=TAPE,band=GOLD):
-    """hangs down from the origin"""
-    with m.at(x@S(h/20.0)):
-        plate(m,[(-2.3,0),(2.3,0),(1.5,-3.2),(-1.5,-3.2)],0,1.9,mix(col,WHITE,.14)); plate(m,[(-1.5,-3.2),(1.5,-3.2),(3.6,-16.6),(0,-20),(-3.6,-16.6)],.1,1.4,col)
-        for k in range(3): y=-6.4-k*3.6; w=1.75+k*.56; plate(m,[(-w,y-.7),(w,y+1.0),(w+.1,y-.3),(-w-.1,y-2.0)],1.35,1.6,band)
-def price(m,x,s=1.0,col=GOLD):
-    """a price tag on a string"""
-    with m.at(x@S(s)): plate(m,[(-5,-3),(3,-3),(5.5,0),(3,3),(-5,3)],0,.5,col); plate(m,[(-4.3,-2.4),(2.8,-2.4),(4.7,0),(2.8,2.4),(-4.3,2.4)],.5,.6,CREAM); m.ring((3.4,0,.6),.6,.16,DARK,10,5,'z'); m.tube([(3.4,0,.3),(6.0,2.2,-.2),(6.6,5,-.5)],.12,INK,5)
 # ================================ the towers
 def brick_phone(s,signs,words,coat=NIGHT):
     """a portable telephone, the first kind, twelve floors of it"""
@@ -102,7 +58,6 @@ def brick_phone(s,signs,words,coat=NIGHT):
     for k in range(4): m.box((0,1.0+k*1.9,26.5-k*1.9),(24-k,2.0,7.6),RIM,bev=.3)
     m.cyl((-17,142,-4),(-17,200,-4),3.4,BLACK,r2=2.2,n=14); m.ball((-17,201,-4),(3.6,3.6,3.6),RED,12,8); [m.ring((-17,y,-4),3.3,.6,GOLD,14,5) for y in(146,160,174)]; m.box((8,144.6,-2),(28,5,18),DEEP); horn(m,T(8,151,-2),15,7); [m.ring((-17,201,-4),r,.5,GOLD,24,5,'z',(20,160)) for r in(8,12,16)]
     s.put(m); s.flash(signs,(0,98,16.6),37,18,'amber'); s.words(words,(0,29.6,23.4),20,2.4); s.bulbs(edge(41,22,0,98,16.6,3.4),.8); s.solid((0,80,0),(64,160,40)); s.solid((0,4,24),(26,8,14)); s.light((0,24,34)); s.light((0,98,44),(1,.8,.6),.7,1200); s.light((0,150,40),(1,.6,.6),.7,1500)
-WIN_=(232,214,222)
 def speaker_tower(s,signs,words):
     """loudspeakers piled on each other until the neighbors moved out"""
     m=Mesh(); m.sheets((0,3,0),(66,6,58),WHITE,'rust',6.6); m.box((0,6.6,0),(64,1.6,56),GOLD); y=7.4
@@ -155,22 +110,6 @@ def horn_tower(s,signs,words):
     s.put(m); s.move('roam','Horns',(0,144,0)); s.words(words,(0,29.6,32.4),20,2.4)
     with_=Mesh(); board(with_,40,11,0); s2=at_(with_,T(0,48,24)); s.put(s2); s.flash(signs,(0,48,25.6),38,9); s.bulbs(edge(42,13,0,48,25.2,3.0),.75); s.solid((0,80,0),(58,160,52)); s.solid((0,4,31),(26,8,14)); s.light((0,24,42)); s.light((0,60,56),WARM,.8,1500); [s.light((e*48,120,30),(1,.66,.66),.9,1900) for e in(-1,1)]
 # ================================ the shops of the street
-def shop(s,name,line,coat,topper,goods,signs=None,tall=34,w=42,d=34):
-    """a shop front at z 0, standing back along -Z"""
-    m=Mesh(); k=mul(coat,.64); m.sheets((0,1.3,-d/2),(w,2.6,d+1.6),WHITE,'rust',5.2); m.box((0,tall/2+2,-d/2),(w-1.2,tall-3,d-1.2),coat,bev=.8); block(m,(0,tall/2+6,-d/2-.4),(w-.9,tall*.42,d-.6),WIN_,'windows',26.0)
-    for e in(-1,1): m.sheets((e*(w/2-2.1),tall/2+1,-.6),(4.2,tall,4.2),WHITE,'bolt',4.2); m.box((e*(w/2-2.1),tall+1.4,-.6),(5.4,1.8,5.4),GOLD); m.box((e*(w/2-2.1),1.6,-.4),(5.2,3.2,5.2),DARK)
-    m.box((0,tall+.6,-d/2),(w+.8,2.4,d+1.2),DARK); m.box((0,tall+2.0,-d/2),(w-1,1.0,d-1),GOLD)
-    door=-10.0; suitdoor(m,T(door,2.6,-.2),10.5,13.4,NIGHT)                                                  # the door is on the left and the window on the right
-    m.box((7.2,10.3,-.4),(20.6,13.6,1.4),GOLD); m.box((7.2,10.3,.1),(19.0,12.0,1.0),hexc('ffdf98'),bev=0); m.box((7.2,4.0,1.2),(21,1.6,3.6),k)
-    with m.at(T(7.2,4.8,1.6)): goods(m)
-    for i in range(10): x=-w/2+4.4+(w-8.8)*(i+.5)/10; c=CREAM if i%2 else ROSE; q=(w-8.8)/20; m.poly([(x-q,17.2,6.6),(x+q,17.2,6.6),(x+q,20.8,.4),(x-q,20.8,.4)],c); m.poly([(x-q,17.2,6.6),(x-q,20.8,.4),(x+q,20.8,.4),(x+q,17.2,6.6)],mul(c,.5)); m.slab([(x-q,17.25),(x-q,16.0),(x-q*.5,15.2),(x+q*.5,15.2),(x+q,16.0),(x+q,17.25)],6.3,6.6,c)
-    m.box((0,20.9,.6),(w-8,.9,1.2),GOLD); board(m,w-10,6.0,26.2,.4); topper(m,tall+2.4); s.put(m)
-    s.words(name,(0,26.2,1.85),w-13,4.3); s.bulbs(edge(w-8.2,7.8,0,26.2,1.5,2.5),.52)
-    b=Mesh(); b.box((7.2,2.0,3.2),(19,2.4,.6),INK); s.put(b); s.words(line,(7.2,2.0,3.6),18,1.5,'cream'); s.solid((0,tall/2,-d/2+.4),(w,tall,d+2.4)); s.light((-2,13,11),WARM,1.0,300); s.light((8,30,16),(1,.8,.7),.55,500)
-    if signs:                                                                                                # one more sign that sticks out over the street
-        m=Mesh(); x=w/2-2.1; m.box((x,29,5.6),(1.0,1.2,9),IRON)
-        with m.at(T(x,23.5,7.4)@RY(90)): m.box((0,0,0),(9,9.6,1.4),DEEP); [m.box((0,0,q*.8),(7.6,8.2,.3),INK,bev=0) for q in(-1,1)]
-        s.put(m); [s.flash(signs,(x+q*1.0,23.5,7.4),7.0,7.4,'amber',q*90,1.1) for q in(-1,1)]
 def ice(m,y):
     with m.at(T(0,y,-14)): m.slab([(-15,0),(15,0),(11,12),(7,16),(-7,16),(-11,12)],-9,9,hexc('7fb4e0')); phone_dial(m,T(0,8,9.2),5.6,False); m.merge(at_(fingers(5.6),T(0,8,10))); m.merge(at_(handset(34,2.3,hexc('9fd0f2')),T(0,19.5,0)));
     for x in(-15,-12,-9,9,12.4,15.6): m.cyl((x,y+18.0,-13),(x,y+10.5-abs(x)%3,-13),1.1,hexc('e6f6ff'),r2=.1,n=7)
@@ -257,13 +196,6 @@ def booth(s,n):
     m.box((0,17.4,0),(10,2.6,10),COAT,bev=.5); m.box((0,17.4,4.9),(7.8,1.7,.5),INK,bev=0); m.box((0,19.0,0),(10.6,.8,10.6),GOLD); m.lathe([(4.6,19.3),(4.2,20.6),(2.6,21.6),(0,22)],COAT,16)
     m.box((0,5.2,-3.1),(3.6,5.0,1.4),BLACK); m.cyl((0,4.5,-2.4),(0,4.5,-2.0),1.15,CREAM,n=14); m.ring((0,4.5,-2.0),.7,.12,DARK,14,5,'z'); scowl(m,T(0,8.6,-2.9),.34); m.box((0,2.5,-2.5),(4.6,.5,2.4),GOLD); s.put(m); s.words('PHONE',(0,17.4,5.25),6.8,1.35,'cream'); s.solid((0,9,-4),(9,18,1.2)); s.solid((0,9,-2.7),(4.6,18,3.4)); [s.solid((e*4,9,0),(1.2,18,9)) for e in(-1,1)]
     s.light((0,13,1),WARM,.9,120); s.move('booth','Receiver',(0,6.0,-2.0),0,.8,n)
-def easel(s,text):
-    m=Mesh()
-    for e in(1,-1):
-        with m.at(T(0,0,e*1.5)@RX(-e*13)): m.box((0,4.4,0),(7.6,8.8,.6),hexc('8a5a3a')); m.box((0,4.6,e*.35),(6.6,7.4,.2),INK,bev=0)
-    m.box((0,8.7,0),(8,.7,1.4),GOLD); s.put(m); s.solid((0,4,0),(7.6,8,4)); A=Spot.__new__(Spot); A.big=s.big; A.turn=s.turn; A.x=s.x@T(0,0,1.5)@RX(-13); p=A.x.p((0,4.6,.62)); H.plan.setdefault('lean',[]).append([text]+[round(v,2) for v in(p[0],p[1],p[2],s.turn,6.0*s.big,6.6*s.big)]+['cream',-13])
-def billboard(s,signs,w,h,y,ink='amber'):
-    m=Mesh(); [(m.cyl((e*w*.34,0,-2),(e*w*.34,y+h*.4,-2),1.1,IRON,n=8),m.cyl((e*w*.34,0,-9),(e*w*.34,y+h*.2,-2),.7,IRON,n=6)) for e in(-1,0,1)]; board(m,w,h,y,0); m.sheets((0,y,-1.9),(w+2,h+2,.8),WHITE,'rust',6.0); scowl(m,T(0,y+h/2+4.6,0),1.3); [horn(m,T(e*(w/2-1),y+h/2+5,-1)@RY(e*20),8,3.8) for e in(-1,1)]; s.put(m); s.flash(signs,(0,y,1.7),w-2,h-1.4,ink); s.bulbs(edge(w+2.6,h+2.6,0,y,1.4,3.0),.72); s.light((0,y,20),WARM,.6,900)
 # ================================ laying it out
 def lay():
     call_center(Spot(0,-98,0,1.28))
@@ -311,10 +243,6 @@ def lay():
     m.sheets((0,31.4,0),(34,4.6,5.4),WHITE,'rust',5.0); m.box((0,34.4,0),(36,1.6,7),GOLD); glare(m,T(0,38.6,-.6),1.5); glare(m,T(0,38.6,.6)@RY(180),1.5); m.cyl((0,29,0),(0,27,0),1.1,IRON,n=8); A.put(m); A.move('bell','Bell',(0,28,0)); A.words('RING IF YOU SOLD SOMETHING',(0,31.4,2.95),31,2.3); A.words('RING IF YOU SOLD SOMETHING',(0,31.4,-2.95),31,2.3,'amber',180); A.light((0,22,12),WARM,1.1,500); A.light((0,22,-12),WARM,1.0,500)
     # the street, lamps and the boards that stand about on the walk
     A=Spot(0,0)
-    def street(x0,x1,z0,z1,c,mat,y):
-        nx,nz=max(1,int(round((x1-x0)/11))),max(1,int(round((z1-z0)/11)))
-        for i in range(nx):
-            for j in range(nz): city_base.floor_('street',[A.x.p((x0+(x1-x0)*u/nx,y,z0+(z1-z0)*v/nz)) for u,v in((i,j),(i+1,j),(i+1,j+1),(i,j+1))],c,mat)
     street(-240,240,-205,195,mix((226,214,222),COAT,.16),'pave',.05); street(-22,22,86,206,ROAD,'grey',.12); [street(e*22.7-.7,e*22.7+.7,86,206,GOLD,'plain',.16) for e in(-1,1)]; [street(-.7,.7,92+i*12,99+i*12,GOLD,'plain',.17) for i in range(10)]
     for e in(-1,1): street(min(e*79,e*104),max(e*79,e*104),-22,2,ROAD,'grey',.12); [street(min(e*79,e*104),max(e*79,e*104),z-.6,z+.6,GOLD,'plain',.16) for z in(-22,2)]
     for x0,x1,z0,z1,c,mat in((-196,-100,-62,42,hexc('5b6078'),'grey'),(100,196,-62,42,COAT,'grey')):
@@ -325,11 +253,8 @@ def lay():
     for x,z in SPOTS_: q=Spot(x,z); p=q.x.p((0,0,0)); q.light((0,11,0),WARM,.95,260); bit('Lamp',p[0],p[2],inward(ANGLE),1.0); q.solid((0,6,0),(2.6,12,2.6))
     for x,z,t,w in((-29,148,60,'FREE ADVICE\n$9.99'),(29,126,-60,'LAST DAY!\n(EVERY DAY)'),(-29,84,50,'LIMITED\nTIME ONLY\nSINCE 1926'),(30,168,-50,'TOONS PAY\nDOUBLE'),(-62,-76,20,'PLEASE\nDO NOT\nHANG UP'),(62,-76,-20,'ABC:\nALWAYS\nBE\nCOGS')): easel(Spot(x,z,t,1.15),w)
     for x,z,t,a in((-90,60,140,['BUY NOW','THINK LATER']),(90,60,-140,['HURRY!','WHY WAIT?'])): billboard(Spot(x,z,t),a,40,13,26); Spot(x,z,t).solid((0,16,-4),(36,32,12))
-# the lights hang on the things themselves, so everything is laid out twice: once to find them and once to be lit by them
-H.near={}; lay(); H.ready(); H.chunks.clear(); H.plan=dict(wall=[],box=[],label=[],prop=[],lamp=[]); H.found=True; lay()
+finish(lay)
 # ================================ what moves, each on its own
-K=Place('x'); K.dark=.96
-def bit_(name,m): K.put(name,m,X())
 m=Mesh()
 with m.at(RX(90)): m.lathe([(.90,0),(.86,.10),(.34,-.16),(0,-.16)],hexc('4a4d5e'),22)
 m.ring((0,0,.10),.86,.07,ROSE,22,6,'z'); m.ball((0,0,-.10),(.34,.34,.24),GOLD,14,7); bit_('Cone',m)
@@ -344,7 +269,4 @@ for k in range(7): a=k*PI*2/7; m.tube([(1.5*math.cos(a),11.5,1.5*math.sin(a)),(2
 bit_('TubeTop',m)
 m=Mesh(); m.lathe([(1.15,0),(1.3,1.4),(1.15,4.0)],COAT,12); m.ball((0,4.0,0),(1.2,.9,1.2),COAT,10,6); bit_('TubeArm',m)
 m=Mesh(); m.lathe([(4.6,0),(4.6,1.4),(3.6,3.4),(3.2,3.4)],DARK,16); m.ring((0,3.3,0),3.1,.5,GOLD,18,6); scowl(m,T(0,1.6,3.2),.42); bit_('TubeFan',m)
-write(OUT+'/hard_sell_bits.glb',[dict(name=q,mesh=K.chunks[q]) for q in sorted(K.chunks)],'=tex/')
-H.plan['home']=[round(v,2) for v in(pt(LOT,ANGLE)[0],0,pt(LOT,ANGLE)[1],inward(ANGLE))]; H.plan['floor']=2; H.save()
-for c,g in sorted(H.chunks.items(),key=lambda e:-sum(len(q[3]) for q in e[1].parts.values()))[:10]: print(c,sum(len(q[3]) for q in g.parts.values())//3,end='  ')
-print(); print({k:len(v) for k,v in H.plan.items() if hasattr(v,'__len__')})
+save()
