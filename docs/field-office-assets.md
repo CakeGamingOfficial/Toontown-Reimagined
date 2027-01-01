@@ -128,7 +128,7 @@ Each Cog HQ's Toon Resistance Outpost gets one new Ranger with a stall, where To
 | K1 | `sp_sell.glb` | A | 14 x 13 x 8 | 8,000 | | **Sellbot HQ, run by Marge Inn.** The back half of a burgundy used car. The open trunk is the counter, the raised lid is the roof, and a string of blank price tags hangs from it | Final |
 | K2 | `sp_cash.glb` | A | 14 x 13 x 8 | 8,000 | | **Cashbot HQ, run by Robin Banks.** A cracked-open green bank safe lying on its back. The round door is propped up as the roof, and the counter is a row of safe deposit boxes with stacks of coins beside it | Final |
 | K3 | `sp_law.glb` | A | 14 x 13 x 8 | 8,000 | | **Lawbot HQ, run by Barry Stir.** A wooden witness stand with a counter across the front, a giant gavel as the post for the sign, and a big scale of justice whose two pans are shelves | Final |
-| K4 | `sp_boss.glb` | A | 14 x 13 x 8 | 8,000 | | **Bossbot HQ, run by Ty Coon.** A giant golf trophy cup cut open at the front, with the counter inside it, copper handles and three golf clubs holding up a striped awning | Final |
+| K4 | `sp_boss.glb` | A | 14 x 13 x 8 | 8,000 | | **Bossbot HQ, run by Ty Kuhn.** A giant golf trophy cup cut open at the front, with the counter inside it, copper handles and three golf clubs holding up a striped awning | Final |
 | K5 | `sp_proto.glb` | A | 14 x 13 x 8 | 8,000 | | **Protobot HQ, run by Patton Pending.** A tilted drafting table as the counter, under a tent of rolled blueprint paper held up by four giant pencils, with one corner still only drawn in white lines | Final |
 
 **Uniforms.** Folder: `assets/resistance/uniform/`. The Rangers are ordinary Toons, so they need no model, only clothes. Start from the gag seller pictures, such as `sellC_shirt.png`, and keep every seam, pocket and edge in the same place, because they wrap around the same body. `tools/resistance/uniform.py` drew the originals. Keep the green Ranger shirt, scarf and star badge. Swap the striped apron for a brown leather tool vest with brass buckles, a brass Sprocket on the back, and a tool belt on the bottoms.
@@ -138,7 +138,7 @@ Each Cog HQ's Toon Resistance Outpost gets one new Ranger with a stall, where To
 | K6 | `sellS_shirt.png`, `sellS_sleeve.png`, `sellS_skirt.png` | A | 256 x 256, sleeve 128 x 128 | Marge Inn's uniform, with a red scarf (226, 62, 70) | Final |
 | K7 | `cashS_shirt.png`, `cashS_sleeve.png`, `cashS_skirt.png` | A | 256 x 256, sleeve 128 x 128 | Robin Banks's uniform, with a yellow scarf (255, 190, 40) | Final |
 | K8 | `lawS_shirt.png`, `lawS_sleeve.png`, `lawS_shorts.png` | A | 256 x 256, sleeve 128 x 128 | Barry Stir's uniform, with a light blue scarf (92, 178, 240) | Final |
-| K9 | `bossS_shirt.png`, `bossS_sleeve.png`, `bossS_shorts.png` | A | 256 x 256, sleeve 128 x 128 | Ty Coon's uniform, with an orange scarf (245, 136, 46) | Final |
+| K9 | `bossS_shirt.png`, `bossS_sleeve.png`, `bossS_shorts.png` | A | 256 x 256, sleeve 128 x 128 | Ty Kuhn's uniform, with an orange scarf (245, 136, 46) | Final |
 | K10 | `protoS_shirt.png`, `protoS_sleeve.png`, `protoS_shorts.png` | A | 256 x 256, sleeve 128 x 128 | Patton Pending's uniform, with a purple scarf (166, 104, 214) | Final |
 
 **Goods for sale.** The furniture and pictures reuse other art, so make nothing extra for them. Because players will put these in their houses, they get seen from every side and up close: finish the backs and bottoms too.
