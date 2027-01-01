@@ -6,6 +6,7 @@ extends "res://scenes/cog_hq/protobot_place.gd"
 ## the walls and the machines go. cog_shaft.gd runs the elevator between the two.
 
 const _FOLDER := "res://assets/cog_nation/"
+const _FEATS := preload("res://scenes/achievements/achievements.gd")
 const _RED_INK := Color(0.72, 0.15, 0.12)
 const _CREAM_INK := Color(1.0, 0.95, 0.82)
 const _LOG_MOUTH := Vector3(0.0, 0.0, 52.0)
@@ -108,7 +109,8 @@ func _walls(plan: Dictionary) -> void:
 	body.collision_layer = 1
 	body.collision_mask = 0
 	add_child(body)
-	_solid(body, Vector3(1400.0, 4.0, 1400.0), Vector3(0.0, -2.0, 0.0), 0.0, "Floor")
+	var wide := float(plan.get("floor", 1400.0))
+	_solid(body, Vector3(wide, 4.0, wide), Vector3(0.0, -2.0, 0.0), 0.0, "Floor")
 	for row: Array in plan["wall"]:
 		var from := Vector2(row[0], row[1])
 		var to := Vector2(row[2], row[3])
@@ -359,6 +361,8 @@ func _work_hide(delta: float) -> void:
 	if _hide.size() < 2 or _hide[0] == null or _hide[1] == null:
 		return
 	var wanted := _close_to_hide(get_parent().get_node_or_null("Player") as Node3D)
+	if wanted:
+		_FEATS.note_once("closet")
 	if not wanted:
 		for other: ToonActor in preload("res://scenes/cog_hq/facility_trips.gd").others(get_parent()):
 			wanted = wanted or _close_to_hide(other)

@@ -173,6 +173,10 @@ const BODY_RADIUS := 0.35
 # Street curbs rise 0.5. Plaza stairs rise 0.82, and the top one is 0.90.
 # Cashbot HQ treads rise 1.82, so the step has to clear that riser.
 const STEP_HEIGHT := 1.95
+# Brushing along a curb or a stair steps onto it, but not onto anything higher. The step
+# sideways is just enough to have the feet past the edge.
+const SIDE_RISE := 1.0
+const SIDE_STEP := 0.47
 const _SELLBOT_SUITS: Array = _WORN_SUIT.SELLBOT
 const _BOSSBOT_SUITS: Array = _WORN_SUIT.BOSSBOT
 const _CASHBOT_SUITS: Array = _WORN_SUIT.CASHBOT
@@ -473,9 +477,9 @@ func _on_geyser() -> bool:
 	return _ride() != null
 
 
-## The geyser in Chip 'n Dale's Park or the slide in Acorn Acres, while the toon is on it.
+## The geyser in Chip 'n Dale's Park, the slide in Acorn Acres or the train in Cog Nation, while the toon is on it.
 func _ride() -> Node:
-	for title: String in ["AcornGeyser", "AcornSlide"]:
+	for title: String in ["AcornGeyser", "AcornSlide", "CogTrain"]:
 		var ride := get_parent().get_node_or_null(title)
 		if ride != null and bool(ride.call("holds_camera")):
 			return ride
@@ -7893,10 +7897,19 @@ func _raise_onto_step() -> void:
 	var dir := ahead.normalized()
 	var feet := _body.global_position
 	var exclude: Array[RID] = [_body.get_rid()]
+	var onto := 0.25
+	var highest := STEP_HEIGHT
+	var beside := false
 	if not _ledge_ahead(space, feet, dir, exclude):
-		return
+		# Nearly alongside a curb, straight ahead never reaches it. Step onto it sideways.
+		dir = _curb_beside(dir)
+		if dir == Vector3.ZERO:
+			return
+		beside = true
+		onto = SIDE_STEP
+		highest = SIDE_RISE
 	var rise := _tread_ahead(space, feet, dir, exclude)
-	if rise < 0.05 or rise > STEP_HEIGHT:
+	if rise < 0.05 or rise > highest:
 		return
 	var up := PhysicsTestMotionParameters3D.new()
 	up.from = _body.global_transform
@@ -7911,12 +7924,28 @@ func _raise_onto_step() -> void:
 	raised.origin.y += rise + 0.04
 	var forward := PhysicsTestMotionParameters3D.new()
 	forward.from = raised
-	forward.motion = dir * 0.25
+	forward.motion = dir * onto
 	forward.margin = _body.safe_margin
 	if PhysicsServer3D.body_test_motion(_body.get_rid(), forward):
 		return
 	_body.global_position.y += rise
+	if beside:
+		_body.global_position += dir * onto
 	_body.velocity.y = 0.0
+
+
+## The way onto a low wall the toon is brushing along, or ZERO when it is not pressing on one.
+func _curb_beside(dir: Vector3) -> Vector3:
+	for index in _body.get_slide_collision_count():
+		var touched := _body.get_slide_collision(index)
+		for hit in touched.get_collision_count():
+			var normal := touched.get_normal(hit)
+			if normal.y > cos(_body.floor_max_angle) or normal.y < -0.1:
+				continue
+			var into := -Vector3(normal.x, 0.0, normal.z).normalized()
+			if into.dot(dir) > 0.05:
+				return into
+	return Vector3.ZERO
 
 
 func _ledge_ahead(space: PhysicsDirectSpaceState3D, feet: Vector3, dir: Vector3, exclude: Array[RID]) -> bool:
@@ -8230,6 +8259,7 @@ func _show_zone_title() -> void:
 		scene_path = current.scene_file_path
 	if scene_path.is_empty() and get_parent() != null:
 		scene_path = get_parent().scene_file_path
+	_FEATS.note_once("in:%d" % _LINKS.zone_for_scene(scene_path))
 	var info := _TITLE.caption(scene_path)
 	# EstateHood.spawnTitleText does nothing. Go Home still uses the map line.
 	if info.is_empty() or _PLACES.is_estate(scene_path) or _PLACES.is_house(scene_path) or _hud().get_node_or_null("ZoneTitle") != null:

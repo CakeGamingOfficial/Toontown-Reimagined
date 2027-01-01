@@ -30,7 +30,8 @@ const COGS := 2
 const SUITS := 3
 const LIFE := 4
 const WACKY := 5
-const GROUPS: PackedStringArray = ["Places", "Gags", "Cogs", "Cog Suits", "Toon Life", "Wacky"]
+const NATION := 6
+const GROUPS: PackedStringArray = ["Places", "Gags", "Cogs", "Cog Suits", "Toon Life", "Wacky", "Cog Nation"]
 const _ICONS := "res://assets/gui/quests/icons/%s.png"
 const _FUNNY := "res://assets/gui/achievements/%s.svg"
 const _MAPS := "res://assets/gui/worldmap/%s.png"
@@ -46,6 +47,9 @@ const _GOLD := Color(0.98, 0.7, 0.15)
 const DAILIES := 50
 const WEEKLIES := 10
 const _PURPLE := Color(0.6, 0.42, 0.85)
+## The gate into the Cog Nation city is still shut in the game that is handed out, so what can
+## only be earned there is left out. Make this true in the release that opens the gate.
+const _CITY_OPEN := false
 const _MILE := 5280.0
 const _BLACK := 26
 
@@ -84,6 +88,10 @@ static func _build() -> void:
 	for zone: int in _HQS:
 		var area := _MAP.area(zone)
 		_add("visit_%d" % zone, PLACES, String(area["name"]), "Visit %s" % area["name"], 1, "visit:%d" % zone, "map_%d" % zone, _TINTS[_dept_at(zone)])
+	_add("street_1400", PLACES, "Catch My Drift", "Visit Driftwood Drive", 1, "did:in:1400", _FUNNY % "street_drift", _BLUE)
+	_add("street_19100", PLACES, "Hickory Dickory Dock", "Visit Hickory Hollow", 1, "did:in:19100", _FUNNY % "street_hickory", _GOLD)
+	_add("street_19200", PLACES, "Gimme S'more", "Visit S'more Street", 1, "did:in:19200", _FUNNY % "street_smore", _PINK)
+	_add("street_19300", PLACES, "Flat Out Tasty", "Visit Pancake Pass", 1, "did:in:19300", _FUNNY % "street_pancake", _PURPLE)
 	_add("visit_all", PLACES, "World Traveler", "Visit every playground on the map", playgrounds, "playgrounds", _MAPS % "pin", _GOLD)
 	_add("visit_hqs", PLACES, "Behind Enemy Lines", "Visit every Cog HQ", _HQS.size(), "hqs", _ICONS % "cog", _GOLD)
 	for track: int in ToonLoadout.TRACK_COUNT:
@@ -126,6 +134,7 @@ static func _build() -> void:
 	_add("garden_all", LIFE, "Master Gardener", "Pick %d kinds of flowers and win the last garden trophy" % flowers, flowers, "flowers", _ICONS % "sprout", _GOLD)
 	_add("tasks_all", LIFE, "Busy Toon", "Finish %d Daily and %d Weekly ToonTasks" % [DAILIES, WEEKLIES], DAILIES + WEEKLIES, "doer", _ICONS % "scroll", _GOLD)
 	_build_wacky()
+	_build_nation()
 
 
 static func _build_wacky() -> void:
@@ -158,6 +167,25 @@ static func _build_wacky() -> void:
 	_add("wacky_all", WACKY, "Certifiably Silly", "Earn every other Wacky achievement", _rows.filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY).size(), "wacky", _FUNNY % "silly", _GOLD, "", true)
 
 
+## What is under the cabin in Chip 'n Dale's Park.
+static func _build_nation() -> void:
+	_add("nation_20300", NATION, "Going Down?", "Ride the secret elevator under the cabin", 1, "did:in:20300", _FUNNY % "nation_lift", _BLUE)
+	_add("nation_20100", NATION, "Pipe Dreams", "Reach Pipeline Pass", 1, "did:in:20100", _FUNNY % "nation_pipe", _GREEN)
+	_add("nation_20200", NATION, "Caught on Tape", "Reach Red Tape Row", 1, "did:in:20200", _FUNNY % "nation_tape", _PINK)
+	_add("nation_closet", NATION, "Supply and Demand", "Find the Resistance behind the supply closet", 1, "did:closet", _FUNNY % "nation_closet", _GOLD, "Not every door on Red Tape Row is really a closet...")
+	_add("fort_1", NATION, "Hold the Fort", "Beat a Cog Stronghold", 1, "did:fort", _FUNNY % "nation_fort", _BLUE)
+	_add("fort_pass", NATION, "Pipe Cleaner", "Beat all five Strongholds on Pipeline Pass", 5, "forts:deep", _FUNNY % "nation_forts", _GREEN)
+	_add("fort_row", NATION, "Cut the Red Tape", "Beat all five Strongholds on Red Tape Row", 5, "forts:row", _FUNNY % "nation_row", _PINK, "", true)
+	_add("fort_25", NATION, "School of Hard Knocks", "Beat 25 Cog Strongholds", 25, "did:fort", _FUNNY % "nation_fort", _GOLD, "", true)
+	if _CITY_OPEN or OS.has_feature("editor"):
+		_add("nation_20400", NATION, "City Slicker", "Reach the Cog Nation city", 1, "did:in:20400", _FUNNY % "nation_city", _PURPLE)
+		_add("train_1", NATION, "Crazy Train", "Ride the Nine-to-Five", 1, "did:train", _FUNNY % "nation_train", _BLUE)
+		_add("train_stops", NATION, "Whistle Stop Tour", "Hop off at every station in the city", 8, "stops", _FUNNY % "nation_map", _GREEN)
+		_add("train_round", NATION, "What Goes Around", "Ride all the way around the city without hopping off", 1, "did:train_round", _FUNNY % "nation_loop", _PINK, "", true)
+		_add("train_100", NATION, "Working Nine to Five", "Ride the Nine-to-Five to 100 stations", 100, "did:train", _FUNNY % "nation_pass", _GOLD, "", true)
+	_add("nation_all", NATION, "Cog in the Machine", "Earn every other Cog Nation achievement", _rows.filter(func(row: Dictionary) -> bool: return int(row["group"]) == NATION).size(), "nation", _FUNNY % "nation_all", _GOLD, "", true)
+
+
 static func _dept_at(zone: int) -> int:
 	return {10000: 0, 13000: 1, 12000: 2, 11000: 3, 14000: 4}.get(zone, 0)
 
@@ -176,6 +204,10 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 			hqs += 1
 		elif not _MAP.area(hood).is_empty():
 			playgrounds += 1
+	for kind: String in ["deep", "row"]:
+		known["forts:" + kind] = _with(known, "did:fort:%s_" % kind)
+	known["stops"] = _with(known, "did:stop:")
+	known["nation"] = rows().filter(func(row: Dictionary) -> bool: return int(row["group"]) == NATION and String(row["id"]) != "nation_all" and earned(String(row["id"])) > 0).size()
 	known["playgrounds"] = playgrounds
 	known["hqs"] = hqs
 	var full := 0
@@ -236,6 +268,11 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 	_add_days(known, Time.get_datetime_dict_from_system())
 	known["wacky"] = rows().filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY and String(row["id"]) != "wacky_all" and earned(String(row["id"])) > 0).size()
 	return known
+
+
+## How many different things that start like this have been counted.
+static func _with(known: Dictionary, start: String) -> int:
+	return known.keys().filter(func(what: String) -> bool: return what.begins_with(start)).size()
 
 
 ## The ones that only a certain day or hour can give.
@@ -302,6 +339,12 @@ static func note(what: String, many := 1) -> void:
 	did[what] = int(did.get(what, 0)) + many
 	mine["did"] = did
 	_keep(mine)
+
+
+## Remembers something that only has to happen once, such as being in a place.
+static func note_once(what: String) -> void:
+	if int((_mine().get("did", {}) as Dictionary).get(what, 0)) == 0:
+		note(what)
 
 
 ## Everything note() has counted for this Toon.

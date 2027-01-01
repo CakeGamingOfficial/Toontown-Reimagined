@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## Every guild ToonTask there is. The whole guild shares up to four at once, everything a member does counts
-## toward them, and when one is finished everyone in the guild can collect jellybeans, and the
-## guild itself earns guild coins.
+## toward them, and when one is finished its jellybeans go into the guild bank, and
+## the guild earns guild coins.
 ##
 ## A guild has a level from 1 to 6. It is how far along its members are on average, and then
 ## one more, so its tasks are always a little harder than they are used to.
@@ -12,7 +12,7 @@ extends RefCounted
 ##   title  the name of the task
 ##   words  what to do, with %d where the number goes
 ##   goal   how many for a guild of one or two Toons at level 1
-##   beans  what every member can collect, and coins what the guild earns, both at level 1
+##   beans  what goes into the guild bank, and coins what the guild earns, both at level 1
 ##   from   the lowest guild level that is offered this task
 ##   part   what counts, written like a part of a taskline task. See task_parts.gd
 ##   above  for Cogs of at least a certain level: how far that is above the guild's level.

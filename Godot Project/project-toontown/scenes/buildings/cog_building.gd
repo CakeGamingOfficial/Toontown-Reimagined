@@ -1159,6 +1159,8 @@ func _credit_deep(run: Dictionary, tasks: ToonTasks) -> void:
 	var card := String(load("res://scenes/cog_hq/boss_rewards.gd").call("grant_field_sos", _DEEP.SOS))
 	card = card.trim_prefix("Thanks for the rescue!").strip_edges()
 	var words := "You beat %s! Here are %d jellybeans.%s" % [String(run.get("title", "the Stronghold")), beans, "\n" + card if card != "" else ""]
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "fort")
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note_once", "fort:" + id)
 	tasks.note_building(String(run.get("track", "")), _DEEP.FLOORS - 1, int(_DEEP.of(id)["zone"]), _victor_laff(run))
 	tasks.take_quest_gains()
 	# The banner comes down first.

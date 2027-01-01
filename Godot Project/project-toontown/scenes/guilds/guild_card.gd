@@ -68,7 +68,7 @@ func _draw() -> void:
 	var middle := left + room * 0.5
 	_ART.write(self, _TASKS.words(id, level, goal), Vector2(middle, tall * 0.385), int(unit * 0.165), room, _ART.INK)
 	var foot := tall * 0.845
-	var pay := "%d beans each, %d guild coins" % [_BOOK.task_beans(id, level), _TASKS.coins(id, level)]
+	var pay := "Bank: %d beans, %d coins" % [_BOOK.task_beans(id, level), _TASKS.coins(id, level)]
 	if offer:
 		_ART.write(self, pay, Vector2(left, tall * 0.7), int(unit * 0.14), room - unit * 0.85, _ART.INK, Color.TRANSPARENT, 0, 0.0)
 		return

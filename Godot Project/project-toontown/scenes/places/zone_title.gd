@@ -82,6 +82,7 @@ const _ZONE: Dictionary = {
 	"res://scenes/cog_nation/pipeline_pass.tscn": 20100,
 	"res://scenes/cog_nation/red_tape_row.tscn": 20200,
 	"res://scenes/cog_nation/dig_room.tscn": 20300,
+	"res://scenes/cog_nation/cog_city.tscn": 20400,
 }
 
 const _HOOD: Dictionary = {
@@ -143,6 +144,7 @@ const _PLACE: Dictionary = {
 	20100: "Pipeline Pass",
 	20200: "Red Tape Row",
 	20300: "Under the Cabin",
+	20400: "Chairman Plaza",
 	10000: "Bossbot HQ Country Club",
 	10100: "Bossbot HQ Lobby",
 	10500: "The Front Two",

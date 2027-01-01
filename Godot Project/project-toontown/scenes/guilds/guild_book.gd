@@ -69,7 +69,7 @@ static func level() -> int:
 	return _LEVELS.level(int(mine().get("points", 0)))
 
 
-## What a guild ToonTask pays everyone, with what the guild's level adds.
+## What a guild ToonTask puts in the guild bank, with what the guild's level adds.
 static func task_beans(id: String, at: int) -> int:
 	return _LEVELS.beans(_TASKS.beans(id, at), level())
 
@@ -176,13 +176,15 @@ static func receive(msg: Dictionary) -> String:
 			_prizes = msg.get("prizes", [])
 			if _prizes.size() > before or (not _reminded and not _prizes.is_empty()):
 				_reminded = true
-				return "Your guild finished a ToonTask! Open your Friends list and press Guild to collect %d jellybeans." % beans_waiting()
+				return "Your guild has a prize for you! Open your Friends list and press Guild to collect %d jellybeans." % beans_waiting()
 			_reminded = true
 		"tasks":
 			if not mine().is_empty():
 				_guild["tasks"] = msg.get("tasks", [])
 		"started":
 			return "New guild ToonTask: %s!" % _TASKS.words(String(msg.get("task", "")), int(msg.get("level", 1)), int(msg.get("goal", 0)))
+		"finished":
+			return "Your guild finished %s! %d jellybeans went into the guild bank, and your guild earned %d coins." % [String(_TASKS.row(String(msg.get("task", ""))).get("title", "a ToonTask")).trim_suffix("!"), int(msg.get("beans", 0)), int(msg.get("coins", 0))]
 		"boosted":
 			var length := clampi(int(msg.get("length", 0)), 0, _BOOSTS.LENGTHS.size() - 1)
 			return "Your guild has %s for %s!" % [_BOOSTS.title(String(msg.get("booster", ""))), _BOOSTS.LENGTHS[length]["words"]]

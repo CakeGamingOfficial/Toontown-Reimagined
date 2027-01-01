@@ -287,6 +287,8 @@ func _fill_names() -> void:
 			row.setup(friend, _quick.bind(friend, "whisper"), _quick.bind(friend, "goto"))
 			row.pressed.connect(_show_card.bind(friend))
 			row.fit(_LIST.size.x - 14.0, _laid.z)
+		# New rows as tall as the old ones would leave the list thinking that it has nothing to scroll.
+		_scroll.queue_sort.call_deferred()
 	for child: Node in _names.get_children():
 		var row := child as _ROW
 		var here := FriendsBook.is_online(row.record)
@@ -997,46 +999,11 @@ func _try_start() -> void:
 		_GUILD.send("make", {"name": called})
 
 
-## Patty Perks opens this. Other upgrades can go in the same list later.
+## Patty Perks opens this.
 func show_guild_shop() -> void:
-	var captions: Array = []
-	var actions: Array = []
-	for kind: Dictionary in _BOOSTS.KINDS:
-		captions.append(kind["title"])
-		actions.append(_show_lengths.bind(String(kind["id"])))
-	captions.append("Cancel")
-	actions.append(_hide_dialog)
-	var running := _BOOSTS.words()
-	_guild_notice(
-		"Which booster would you like? It works for everyone in %s, and only counts down while they play.\n\nYour guild has %d guild coins.%s" % [_GUILD.called(), _coins(), "\nOn now: %s" % running if running != "" else ""],
-		captions, actions, {"title": "Guild Boosters", "stack": true})
-
-
-func _coins() -> int:
-	return int(_GUILD.mine().get("coins", 0))
-
-
-func _show_lengths(booster: String) -> void:
-	var captions: Array = []
-	var actions: Array = []
-	for index: int in _BOOSTS.LENGTHS.size():
-		var pick: Dictionary = _BOOSTS.LENGTHS[index]
-		captions.append("%s: %d coins" % [pick["words"], _GUILD.booster_cost(index)])
-		actions.append(_ask_boost.bind(booster, index))
-	captions.append("Back")
-	actions.append(show_guild_shop)
-	_guild_notice("How long would you like %s?\n\nYour guild has %d guild coins." % [_BOOSTS.title(booster), _coins()], captions, actions, {"title": "Guild Boosters", "stack": true})
-
-
-func _ask_boost(booster: String, length: int) -> void:
-	var pick: Dictionary = _BOOSTS.LENGTHS[length]
-	var cost := _GUILD.booster_cost(length)
-	if _GUILD.my_rank() < _HALL.OFFICER:
-		_guild_says("Only the leader and officers can buy boosters.")
-	elif _coins() < cost:
-		_guild_says("Your guild needs %d guild coins for that. Finish guild ToonTasks to earn more!" % cost)
-	else:
-		_guild_notice("Spend %d guild coins on %s for %s?" % [cost, _BOOSTS.title(booster), pick["words"]], ["Yes", "No"], [_guild_send.bind("boost", {"booster": booster, "length": length}), _hide_dialog], {"title": "Guild Boosters"})
+	var toon := _host()
+	if toon != null:
+		toon.call("_hold_for", (load("res://scenes/guilds/guild_shop.gd") as GDScript).new() as CanvasLayer)
 
 
 func _on_guild(msg: Dictionary) -> void:

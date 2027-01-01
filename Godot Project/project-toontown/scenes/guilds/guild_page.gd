@@ -276,6 +276,8 @@ func seat(k: float) -> void:
 			(child as _LEVEL_PAGE).seat(_WIDE - 14.0, k)
 		else:
 			_seat_card(child as _CARD, k)
+	# New rows as tall as the old ones would leave the list thinking that it has nothing to scroll.
+	_scroll.queue_sort.call_deferred()
 	for index: int in _tabs.size():
 		_tabs[index].call("seat", _LEFT + index * 90.0, 137.0, 88.0, 29.0, k)
 		_tabs[index].set("letters", 14.0)

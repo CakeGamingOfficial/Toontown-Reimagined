@@ -289,7 +289,7 @@ func _send() -> void:
 	if _arrival:
 		clip_pose = _clip_pose
 	else:
-		var posed := "" if _anim.begins_with("sling-") else _actor.remote_anim()
+		var posed := "" if _anim.begins_with("sling-") or _anim.begins_with("ride-") else _actor.remote_anim()
 		if posed != "":
 			anim = posed
 			clip_pose = _actor.remote_pose_time()
@@ -769,7 +769,7 @@ func mind_others(at: Vector3, wanted: Vector2, delta: float) -> Vector2:
 		if actor == null or not actor.is_inside_tree() or not actor.is_visible_in_tree() or bool(puppet.get("departing", false)):
 			continue
 		var anim := String(puppet.get("anim", ""))
-		if anim == "teleport" or anim == "arrival" or anim.begins_with("sit") or anim.begins_with("sling-"):
+		if anim == "teleport" or anim == "arrival" or anim.begins_with("sit") or anim.begins_with("sling-") or anim.begins_with("ride-"):
 			continue
 		var gap := actor.global_position - at
 		var apart := Vector2(gap.x, gap.z)
@@ -842,6 +842,16 @@ func _move_puppets(delta: float) -> void:
 			actor.hide_remote_book()
 			actor.set_meta("sling", anim)
 			continue
+		# The train in Cog Nation city puts its riders in their seats. See city_train.gd.
+		if anim.begins_with("ride-"):
+			_clear_portal(actor, puppet)
+			actor.hide_remote_book()
+			actor.set_swimming(false)
+			actor.set_meta("ride", anim)
+			continue
+		if actor.has_meta("ride"):
+			actor.remove_meta("ride")
+			actor.release_pose()
 		actor.set_sad(anim == "sad-walk" or anim == "sad-neutral")
 		if bool(puppet.get("fishing", false)):
 			_clear_portal(actor, puppet)

@@ -552,13 +552,14 @@ func _gain(id: String, av: int, run: int, many: int) -> void:
 		_finish(id, task)
 
 
-## Everyone in the guild gets a prize to collect, whether or not they are here now.
+## The jellybeans go into the guild bank, and the guild earns its coins.
 func _finish(id: String, task: Dictionary) -> void:
 	var done := String(task["id"])
 	var level := int(task["level"])
 	var before := _level(id)
 	var earned := _TASKS.coins(done, level)
-	_pay(id, done, _LEVELS.beans(_TASKS.beans(done, level), before))
+	var beans := _LEVELS.beans(_TASKS.beans(done, level), before)
+	_guild(id)["bank"] = mini(int(_guild(id).get("bank", 0)) + beans, _BANK_MOST)
 	_guild(id)["coins"] = int(_guild(id).get("coins", 0)) + earned
 	_guild(id)["points"] = int(_guild(id).get("points", 0)) + earned
 	# Everyone who is still here gets a hundred stars between them, by how much they did.
@@ -569,7 +570,7 @@ func _finish(id: String, task: Dictionary) -> void:
 			row["helped"] = int(row.get("helped", 0)) + roundi(100.0 * int(shares[key]) / maxi(int(task["goal"]), 1))
 	_turn_week(id)
 	_guild(id)["week_done"] = int(_guild(id)["week_done"]) + 1
-	var news: Array[Dictionary] = []
+	var news: Array[Dictionary] = [{"kind": "guild", "do": "finished", "task": done, "beans": beans, "coins": earned}]
 	for step: Dictionary in _LEVELS.WEEK:
 		if int(step["tasks"]) == int(_guild(id)["week_done"]):
 			_pay(id, "week", int(step["beans"]))
