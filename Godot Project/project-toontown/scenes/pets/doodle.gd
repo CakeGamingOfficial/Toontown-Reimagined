@@ -22,6 +22,8 @@ const _EYE := preload("res://scenes/pets/doodle_eye.gdshader")
 const _WEAR := preload("res://scenes/pets/doodle_wear.gd")
 const _CARD := preload("res://scenes/pets/doodle_card.gd")
 const _MOODS := preload("res://scenes/pets/doodle_moods.gd")
+const _FIND := preload("res://scenes/pets/doodle_find.gd")
+const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _FPS := {"petOut": 24.0, "playDead": 8.0, "happy": 12.0, "neutral": 12.0, "walk": 24.0, "run": 24.0, "sadwalk": 24.0, "walkHappy": 24.0, "jump": 24.0, "speak": 24.0, "toBeg": 24.0, "fromBeg": 24.0, "fromPlayDead": 24.0, "swallow": 24.0, "toDig": 24.0, "dig": 24.0, "fromDig": 24.0, "disappear": 24.0, "reappear": 24.0}
 const _PALETTE := "pets_palette_3cmla_1.png"
 const _PUPIL := "pets_palette_2tmla_1.png"
@@ -33,7 +35,7 @@ const _LIDS := {"turtle": Color(0.36, 0.6, 0.05), "giraffe": Color(0.98, 0.9, 0.
 const _STAND := 2.2
 const _TRICK_SOUNDS: Array[String] = ["jump", "beg", "play_dead", "rollover", "backflip", "heal_dance", "speak_v1"]
 ## These play through once and hold. Everything else goes round and round.
-const _ONCE: Array[String] = ["petIn", "petOut", "jump", "toBeg", "fromBeg", "playDead", "fromPlayDead", "backflip", "swallow", "speak"]
+const _ONCE: Array[String] = ["petIn", "petOut", "jump", "toBeg", "fromBeg", "playDead", "fromPlayDead", "backflip", "swallow", "speak", "toDig", "fromDig"]
 ## What one treat in training teaches, by how well it was timed: missed, good, perfect.
 const LESSON: Array[float] = [0.01, 0.03, 0.05]
 ## A trick it was only asked for teaches a little too.
@@ -55,8 +57,16 @@ const _HEEDED := {
 }
 const _CAME := {"excitement": 0.7, "loneliness": -0.4}
 const _WENT := {"loneliness": 0.1}
-const _BUSY_CLIPS: Array[String] = ["petIn", "petLoop", "petOut", "toBeg", "beg", "fromBeg", "eat", "swallow"]
+const _BUSY_CLIPS: Array[String] = ["petIn", "petLoop", "petOut", "toBeg", "beg", "fromBeg", "eat", "swallow", "toDig", "dig", "fromDig"]
 const _NEAR := 1.5
+## It digs where its Toon can see it, on open and even ground, and comes running first when it
+## is far away. When that does not work out it tries again a little later.
+const _DIG_NEAR := 25.0
+const _DIG_RETRY := 8.0
+const _PAWS := 1.7
+## No Toon may be standing this close to the hole.
+const _DIG_ROOM := 3.0
+const _DIG_TURNS: Array[float] = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]
 ## PetConstants and PetGoalMgr. Every second and a half the doodle weighs
 ## wandering against going to see each Toon it has noticed. What it is already
 ## doing counts a little extra, and that wears off over a minute.
@@ -123,6 +133,12 @@ var _act_floor := 0.0
 var _want_trick := -1
 ## A count, the trick, and what it healed. Other players' games watch the count.
 var trick_told: Array = [0, -1, 0]
+## What it has dug up since it came here: how many things, and what the last one was.
+var find_told: Array = [0, 0]
+var _dig_wait := INF
+var _digging := false
+var _dig_yaw := 0.0
+var _hole: Node3D
 var _called := 0.0
 var _want := ""
 var _caller: Node3D
@@ -307,6 +323,8 @@ func follow(body: Node3D) -> void:
 	_focus = body
 	_like(body)
 	_load_life()
+	if not roaming and not _VISIT.visiting():
+		_dig_wait = _FIND.wait(true, _LIFE.contented(_mood, _rows), _LIFE.unhappy(_mood, _rows))
 	var net := ToonNet.live()
 	if net != null and not net.home_note.is_connected(_on_note):
 		net.home_note.connect(_on_note)
@@ -348,6 +366,8 @@ func _process(delta: float) -> void:
 		_act_left -= delta
 		if _act_left <= 0.0:
 			_advance_act()
+		elif _digging:
+			rotation.y = rotate_toward(rotation.y, _dig_yaw, _TURN * 0.5 * delta)
 		elif _act_hop:
 			global_position.y = _act_floor + hop_height(_clock + delta)
 	else:
@@ -359,6 +379,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_blink += delta
 	_show_mood()
+	_mind_hole()
 	if _worth_posing(delta):
 		_pose()
 
@@ -407,6 +428,7 @@ func _leave_off() -> void:
 	_act_heal = 0
 	_act_trick = -1
 	_act_hop = false
+	_digging = false
 	_reverse = false
 	_start_frame = 0
 	_called = 0.0
@@ -610,9 +632,100 @@ func _follow(delta: float) -> void:
 			_idle()
 		else:
 			_roam(delta)
+		_dig_wait -= delta
+		if _dig_wait <= 0.0:
+			_start_dig()
 	_stand(delta)
 	if _act_left <= 0.0 and _wet():
 		_clip = "swim"
+
+
+## A hunch. It gets its nose down, digs, and something comes up.
+func _start_dig() -> void:
+	_dig_wait = _DIG_RETRY
+	if _KENNEL.digs_left(_FIND.A_DAY) <= 0:
+		_dig_wait = INF
+		return
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon == null or bool(toon.get("_locked")) or _mode == "stay" or _panel != null:
+		return
+	if _away() > _DIG_NEAR:
+		_come_to(_owner_body)
+		_want = "dig"
+		return
+	if _wet():
+		return
+	var turns := _DIG_TURNS.filter(func(turn: float) -> bool: return _good_ground(rotation.y + turn))
+	if turns.is_empty():
+		return
+	_digging = true
+	_dig_yaw = rotation.y + float(turns[0])
+	_begin([
+		{"clip": "toDig", "seconds": clip_seconds("toDig")},
+		{"clip": "dig", "seconds": clip_seconds("dig") * 6.0},
+		{"clip": "fromDig", "seconds": clip_seconds("fromDig"), "find": true},
+		{"clip": "happy", "seconds": 1.8},
+	], 0)
+
+
+func _good_ground(yaw: float) -> bool:
+	var space := get_world_3d().direct_space_state
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, yaw)
+	if _blocked(ahead * 0.5):
+		return false
+	for body: Node3D in _company():
+		if body.global_position.distance_to(global_position + ahead * _PAWS) < _DIG_ROOM:
+			return false
+	for reach: float in [0.0, _PAWS, _PAWS + 0.9]:
+		var top := global_position + ahead * reach + Vector3.UP * 2.0
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 4.0, _walls(), _own_shape()))
+		if hit.is_empty() or (hit["normal"] as Vector3).y < 0.96 or absf((hit["position"] as Vector3).y - global_position.y) > 0.35:
+			return false
+		if _water_at(top) > (hit["position"] as Vector3).y:
+			return false
+	return true
+
+
+## The prize is its Toon's as soon as it is out of the ground.
+func _dig_up() -> void:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon == null or _home_slot != _KENNEL.slot():
+		return
+	_KENNEL.note_dig()
+	var found := _FIND.give(toon, pet_title())
+	find_told = [int(find_told[0]) + 1, int(found[0])]
+	show_find(int(found[0]))
+	toon.call("show_notice", String(found[1]))
+	_mood = _LIFE.feel(_mood, {"boredom": -0.3, "playfulness": 0.1})
+	_dig_wait = _FIND.wait(false, _LIFE.contented(_mood, _rows), _LIFE.unhappy(_mood, _rows))
+
+
+## Everyone at the estate sees what came up.
+func show_find(kind: int) -> void:
+	if not is_visible_in_tree():
+		return
+	if not is_instance_valid(_hole):
+		_open_hole()
+	_hole.call("pop", kind)
+
+
+func _open_hole() -> void:
+	_hole = _FIND.new()
+	get_parent().add_child(_hole)
+	_hole.global_position = global_position + Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * _PAWS
+	_hole.rotation.y = rotation.y
+
+
+## The dirt flies for as long as it digs, here and in the games of the Toons who are visiting.
+func _mind_hole() -> void:
+	if gui:
+		return
+	if _clip == "dig":
+		if not is_instance_valid(_hole) and is_visible_in_tree():
+			_open_hole()
+	elif is_instance_valid(_hole):
+		_hole.call("finish")
+		_hole = null
 
 
 ## Called over, or fetching a treat. It comes straight here, whatever is in the way.
@@ -634,6 +747,8 @@ func _answer(delta: float) -> void:
 			_eat()
 		elif want == "trick":
 			_try_trick(_want_trick)
+		elif want == "dig":
+			_start_dig()
 		if _act_left <= 0.0:
 			_idle()
 		return
@@ -928,7 +1043,7 @@ func _pose() -> void:
 	var clip := _clip if _counts.has(_clip) else "neutral"
 	var count := maxi(int(_counts[clip]), 1)
 	var cursor := _clock * float(_FPS.get(clip, 12.0))
-	var once := posing or (_act_left > 0.0 and clip != "petLoop") or (remote and _ONCE.has(_clip))
+	var once := posing or (_act_left > 0.0 and not clip in ["petLoop", "dig"]) or (remote and _ONCE.has(_clip))
 	if once:
 		cursor = float(count - 1) - cursor if _reverse else cursor + float(_start_frame)
 		cursor = clampf(cursor, 0.0, float(count - 1))
@@ -1047,6 +1162,9 @@ func _show_mood() -> void:
 	var mood := told_mood if remote else feeling()
 	if not remote and _said != "" and mood != "confusion":
 		mood = "neutral"
+	if _digging or remote and _clip in ["toDig", "dig"]:
+		_mark.call("feel", "surprise" if _clip != "happy" else "happy")
+		return
 	_mark.call("feel", mood if _act_left <= 0.0 and not posing else "neutral")
 
 
@@ -1520,6 +1638,7 @@ func _advance_act() -> void:
 			_tell_trick(_act_trick, _act_heal)
 		_act_heal = 0
 		_act_trick = -1
+		_digging = false
 		_clip = "neutral"
 		return
 	var step: Dictionary = _acts.pop_front()
@@ -1530,6 +1649,8 @@ func _advance_act() -> void:
 	_act_hop = bool(step.get("hop", false))
 	_act_floor = global_position.y
 	_shown.clear()
+	if step.has("find"):
+		_dig_up()
 
 
 ## The clips of a trick, each as long as its own frames last. A battle uses the same ones.
@@ -1707,4 +1828,6 @@ func _hide_panel() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_hole):
+		_hole.call("finish")
 	_remember()

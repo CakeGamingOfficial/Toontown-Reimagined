@@ -180,6 +180,29 @@ static func update_life(mood: Dictionary, tricks: Array) -> void:
 	_write()
 
 
+## How many more times it digs something up today.
+static func digs_left(most: int) -> int:
+	var dug: Variant = current().get("dug", [])
+	if not dug is Array or (dug as Array).size() < 2 or int(dug[0]) != _today():
+		return most
+	return maxi(most - int(dug[1]), 0)
+
+
+static func note_dig() -> void:
+	var record := current()
+	if record.is_empty():
+		return
+	var dug: Variant = record.get("dug", [])
+	var so_far := int(dug[1]) if dug is Array and (dug as Array).size() > 1 and int(dug[0]) == _today() else 0
+	record["dug"] = [_today(), so_far + 1]
+	_write()
+
+
+## Days change when the daily gift does.
+static func _today() -> int:
+	return int((load("res://scenes/quests/special_tasks.gd") as GDScript).call("stamp", "daily"))
+
+
 static func clear() -> void:
 	_ensure()
 	var the_slot := _slot()

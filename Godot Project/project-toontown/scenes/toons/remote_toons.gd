@@ -246,6 +246,7 @@ func _send() -> void:
 	var pet_anim := "neutral"
 	var pet_trick: Array = [0, -1, 0]
 	var pet_mood := "neutral"
+	var pet_find: Array = [0, 0]
 	var record := _KENNEL.current()
 	var mine = _world.get_node_or_null("Doodle") if _world != null else null
 	var pet_present := false
@@ -265,6 +266,7 @@ func _send() -> void:
 			pet_anim = String(body.call("clip_name"))
 			pet_mood = String(body.call("feeling"))
 			pet_trick = (body.get("trick_told") as Array).duplicate()
+			pet_find = (body.get("find_told") as Array).duplicate()
 	var worn := _CLOSET.accessory_ids()
 	# A quest close-up hides the local mesh because the camera sits on that
 	# spot. Other toons still see you standing where the movie left you.
@@ -347,6 +349,7 @@ func _send() -> void:
 		"pet_anim": pet_anim,
 		"pet_trick": pet_trick,
 		"pet_mood": pet_mood,
+		"pet_find": pet_find,
 		"parcel": _actor.carrying_parcel(),
 		"suit_type": _sellbot_type(),
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
@@ -1279,6 +1282,7 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 	puppet["pet_anim"] = anim
 	node.set("told_mood", String(state.get("pet_mood", "neutral")))
 	_hear_trick(puppet, node, state.get("pet_trick"))
+	_see_find(puppet, node, state.get("pet_find"))
 	if node.global_position.distance_squared_to(point) > 144.0:
 		node.global_position = point
 		node.rotation.y = float(puppet["pet_yaw"])
@@ -1316,6 +1320,17 @@ func _hear_trick(puppet: Dictionary, node: Node3D, told: Variant) -> void:
 		host.heal(amount)
 
 
+## Something a visiting Toon's friend's doodle dug up. Only its own Toon keeps it.
+func _see_find(puppet: Dictionary, node: Node3D, told: Variant) -> void:
+	if not (told is Array) or (told as Array).size() < 2:
+		return
+	var last := int(puppet.get("find_count", -1))
+	puppet["find_count"] = int(told[0])
+	# The first look only finds out where the count is.
+	if last >= 0 and int(told[0]) != last:
+		node.call("show_find", int(told[1]))
+
+
 func _move_pet(puppet: Dictionary, delta: float) -> void:
 	var pet = puppet.get("pet")
 	if not (pet is Node3D) or not is_instance_valid(pet):
@@ -1338,6 +1353,7 @@ func _free_pet(puppet: Dictionary) -> void:
 	puppet.erase("pet")
 	puppet.erase("pet_key")
 	puppet.erase("trick_count")
+	puppet.erase("find_count")
 
 
 func _pet_key(dna: Array, pet_name: String) -> String:

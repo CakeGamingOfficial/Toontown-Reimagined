@@ -75,13 +75,14 @@ static func owns(item: Dictionary) -> bool:
 
 
 ## Catalog purchases land in the mailbox. The closet changes when the mail is accepted.
-static func order(item: Dictionary) -> void:
+## A present is there at once.
+static func order(item: Dictionary, now := false) -> void:
 	var owner := _slot()
 	if owner <= 0:
 		return
 	var rows := _slot_rows()
 	var posted := item.duplicate(true)
-	posted["due"] = int(Time.get_unix_time_from_system()) + _delivery_seconds(String(item.get("kind", "")))
+	posted["due"] = int(Time.get_unix_time_from_system()) + (0 if now else _delivery_seconds(String(item.get("kind", ""))))
 	rows.append(posted)
 	_mail[str(owner)] = rows
 	_write_mail()
