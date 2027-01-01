@@ -1,0 +1,208 @@
+extends "res://scenes/cog_hq/protobot_place.gd"
+
+## The first places of Cog Nation: the room dug out under the cabin in Chip 'n Dale's
+## Park (zone 20300) and Pipeline Pass (zone 20100). This sits on the model of each. The
+## models and their plans come from tools/pipeline_pass, which also says where the names,
+## the walls and the machines go. cog_shaft.gd runs the elevator between the two.
+
+const _FOLDER := "res://assets/cog_nation/"
+const _RED_INK := Color(0.72, 0.15, 0.12)
+const _CREAM_INK := Color(1.0, 0.95, 0.82)
+const _LOG_MOUTH := Vector3(0.0, 0.0, 52.0)
+const _HIDE_WIDE := 6.2
+const _HIDE_NEAR := 11.0
+## The machines that are running, and how far each one shakes.
+const _SHAKES: Dictionary[String, float] = {"borer": 0.05, "pump": 0.06}
+
+## How fast the molten metal in the pits creeps, and how fast it falls.
+const _POUR: Array[float] = [0.02, -0.55]
+
+var _age := 0.0
+var _shaken: Array[Node3D] = []
+var _wheels: Array[Node3D] = []
+var _molten: Array[StandardMaterial3D] = []
+var _hide: Array[Node3D] = []
+var _hide_wall: CollisionShape3D
+var _hide_open := 0.0
+var _hide_at := Vector3.INF
+
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	var file := get_parent().scene_file_path.get_file().get_basename()
+	var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(_FOLDER + file + ".json"))
+	if not (found is Dictionary):
+		return
+	var plan: Dictionary = found
+	_use_painted_light()
+	_walls(plan)
+	for row: Array in plan["label"]:
+		_name_plate(row)
+	for row: Array in plan["prop"]:
+		_machine(row)
+	if file == "dig_room":
+		preload("res://scenes/places/acorn_playground.gd").gate(self, "linktunnel_oz_6000_DNARoot", _LOG_MOUTH, Vector3(0.0, 0.0, -1.0), "CHIP 'N DALE'S PARK", false)
+		find_child("linktunnel_oz_6000_DNARoot", true, false).set_meta("link_from_zone", 20300)
+	for row: Array in plan.get("spin", []):
+		_wheel(row)
+	_use_painted_light()
+	_melt()
+	if plan.has("hide"):
+		_hide_door(plan["hide"])
+	if plan.has("deep"):
+		var doors: Node3D = (load("res://scenes/cog_nation/deep_doors.gd") as GDScript).new()
+		doors.set("doors", plan["deep"])
+		add_child(doors)
+	# Where a Toon stands who did not come by the tunnel or the elevator.
+	set_meta("street_drop", Vector4(0.0, 0.35, 34.0, 0.0))
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	_age += delta
+	for index: int in _shaken.size():
+		var engine := _shaken[index]
+		engine.position.y = absf(sin(_age * 21.0 + float(index) * 1.9)) * float(engine.get_meta("shake"))
+	for wheel: Node3D in _wheels:
+		wheel.rotate_object_local(Vector3.BACK, float(wheel.get_meta("turn")) * delta)
+	for index: int in _molten.size():
+		_molten[index].uv1_offset.y = fposmod(_age * _POUR[index], 1.0)
+	_work_hide(delta)
+
+
+func _walls(plan: Dictionary) -> void:
+	var body := StaticBody3D.new()
+	body.name = "NationSolid"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
+	_solid(body, Vector3(1400.0, 4.0, 1400.0), Vector3(0.0, -2.0, 0.0), 0.0, "Floor")
+	for row: Array in plan["wall"]:
+		var from := Vector2(row[0], row[1])
+		var to := Vector2(row[2], row[3])
+		var along := to - from
+		var middle := (from + to) * 0.5
+		_solid(body, Vector3(along.length() + 1.0, float(row[4]), 1.6), Vector3(middle.x, float(row[4]) * 0.5, middle.y), -along.angle())
+	for row: Array in plan["box"]:
+		_solid(body, Vector3(row[3], row[4], row[5]), Vector3(row[0], row[1], row[2]), deg_to_rad(float(row[6])))
+
+
+func _solid(body: StaticBody3D, size: Vector3, at: Vector3, turn: float, title: String = "") -> CollisionShape3D:
+	var box := BoxShape3D.new()
+	box.size = size
+	var shape := CollisionShape3D.new()
+	if title != "":
+		shape.name = title
+	shape.shape = box
+	shape.position = at
+	shape.rotation.y = turn
+	body.add_child(shape)
+	return shape
+
+
+## A name from the plan: the words, where they are, how they turn, their room and their color.
+func _name_plate(row: Array) -> void:
+	var words := String(row[0])
+	var ink := _INK
+	if String(row[7]) == "red":
+		ink = _RED_INK
+	elif String(row[7]) == "cream":
+		ink = _CREAM_INK
+	var label := _letter(words, Vector3.ZERO, Vector3(0.0, -1.0, 0.0), Vector2(row[5], float(row[6]) / float(words.count("\n") + 1)), ink)
+	var wide := label.font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, -1, 96).x
+	label.pixel_size = minf(label.pixel_size, float(row[5]) / maxf(wide, 1.0))
+	label.line_spacing = -18.0
+	label.position = Vector3(row[1], row[2], row[3])
+	label.rotation.y = deg_to_rad(float(row[4]))
+
+
+func _machine(row: Array) -> void:
+	var title := String(row[0])
+	var path := _FOLDER + "props/%s.glb" % title
+	if not ResourceLoader.exists(path):
+		return
+	var hold := Node3D.new()
+	hold.name = "Machine_%s" % title
+	hold.position = Vector3(row[1], row[2], row[3])
+	hold.rotation.y = deg_to_rad(float(row[4]))
+	add_child(hold)
+	var model := (load(path) as PackedScene).instantiate() as Node3D
+	if row.size() > 5:
+		model.scale = Vector3.ONE * float(row[5])
+	hold.add_child(model)
+	for item: Node in model.find_children("*", "MeshInstance3D", true, false):
+		(item as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _SHAKES.has(title):
+		model.set_meta("shake", _SHAKES[title])
+		_shaken.append(model)
+
+
+## The pits and the falls each get a paint of their own, so that they can move.
+func _melt() -> void:
+	for title: String in ["molten_pool", "molten_fall"]:
+		var part := find_child(title, true, false) as MeshInstance3D
+		if part == null or part.mesh == null:
+			continue
+		var paint := part.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		part.set_surface_override_material(0, paint)
+		_molten.append(paint)
+
+
+## A gear on the wall: where it is, the way it looks, how big it is and how fast it turns.
+func _wheel(row: Array) -> void:
+	var packed := load(_FOLDER + "wheel.glb") as PackedScene
+	if packed == null:
+		return
+	var wheel := packed.instantiate() as Node3D
+	wheel.position = Vector3(row[0], row[1], row[2])
+	wheel.rotation.y = deg_to_rad(float(row[3]))
+	wheel.scale = Vector3.ONE * float(row[4])
+	wheel.set_meta("turn", deg_to_rad(float(row[5])))
+	add_child(wheel)
+	_wheels.append(wheel)
+
+
+## The door marked as a broom closet is the Resistance's. It opens for a Toon who comes close.
+func _hide_door(row: Array) -> void:
+	_hide_at = Vector3(row[0], row[1], row[2])
+	var packed := load(_FOLDER + "hide_door.glb") as PackedScene
+	if packed == null:
+		return
+	var door := packed.instantiate() as Node3D
+	door.position = _hide_at
+	add_child(door)
+	_use_painted_light()
+	for side: String in ["LeafL", "LeafR"]:
+		_hide.append(door.find_child(side, true, false) as Node3D)
+	var body := StaticBody3D.new()
+	body.name = "HideDoor"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
+	_hide_wall = _solid(body, Vector3(12.0, 13.0, 1.0), _hide_at + Vector3(0.0, 6.5, 0.0), 0.0)
+
+
+func _work_hide(delta: float) -> void:
+	if _hide.size() < 2 or _hide[0] == null or _hide[1] == null:
+		return
+	var wanted := _close_to_hide(get_parent().get_node_or_null("Player") as Node3D)
+	if not wanted:
+		for other: ToonActor in preload("res://scenes/cog_hq/facility_trips.gd").others(get_parent()):
+			wanted = wanted or _close_to_hide(other)
+	var goal := 1.0 if wanted else 0.0
+	if is_equal_approx(goal, _hide_open):
+		return
+	if (wanted and _hide_open <= 0.0) or (not wanted and _hide_open >= 1.0):
+		_sound(_LIFT_SFX if wanted else _THUD_SFX)
+	_hide_open = move_toward(_hide_open, goal, delta * 1.5)
+	var slide := smoothstep(0.0, 1.0, _hide_open) * _HIDE_WIDE
+	_hide[0].position.x = -slide
+	_hide[1].position.x = slide
+	_hide_wall.disabled = _hide_open > 0.35
+
+
+func _close_to_hide(who: Node3D) -> bool:
+	return who != null and who.global_position.distance_to(_hide_at) < _HIDE_NEAR

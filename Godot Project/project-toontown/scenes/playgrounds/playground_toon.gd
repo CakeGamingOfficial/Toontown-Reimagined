@@ -6638,6 +6638,9 @@ func _ready_hud() -> void:
 	var street_zone := _BLDG.street_zone(_scene_path())
 	if street_zone == 0 and _scene_path().ends_with("toontown_central.tscn"):
 		street_zone = 2000
+	# It has a map like any street, but no Toon shops.
+	if street_zone == 0 and _scene_path().ends_with("pipeline_pass.tscn"):
+		street_zone = 20100
 	if street_zone != 0:
 		# Loaded by path so the street script and the map script do not preload each other.
 		var map_script := load("res://scenes/quests/quest_map.gd") as GDScript

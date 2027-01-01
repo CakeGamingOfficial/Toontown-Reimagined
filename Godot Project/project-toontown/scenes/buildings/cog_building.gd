@@ -110,6 +110,9 @@ const _POPCORN := preload("res://scenes/buildings/popcorn_win.gd")
 const _TANK_SHOW := preload("res://scenes/battle/tank_show.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _DAMP_SHOW := preload("res://scenes/battle/damp_show.gd")
+const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
+const _DEEP_FLOOR := preload("res://scenes/cog_nation/deep_floor.gd")
+const _DEEP_WIN := preload("res://scenes/cog_nation/deep_win.gd")
 const _DAMP_WIN := preload("res://scenes/buildings/damp_win.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
@@ -407,6 +410,9 @@ func ride_view() -> Dictionary:
 	var run := _mine()
 	if run.is_empty():
 		return {}
+	if _RUNS.is_deep(run):
+		var story := int(run.get("floor", 0))
+		return {"place": "Cog Stronghold, %s" % ("waiting room" if story == 0 else "floor %d of %d" % [story, _DEEP.FLOORS - 1])}
 	if String(run.get("place", "")) != "":
 		return {"place": String(_PLACES.of(String(run["place"]))["title"])}
 	var kind := "Field Office" if bool(run.get("cogdo", false)) else "Cog Building"
@@ -579,7 +585,8 @@ func _enter(run: Dictionary) -> void:
 func _check_harder(run: Dictionary) -> void:
 	var toon := _toon()
 	var tasks := ToonTasks.live()
-	if toon == null or tasks == null or int(run.get("floor", 0)) != 0:
+	# A Cog Stronghold is hard enough for everybody.
+	if toon == null or tasks == null or int(run.get("floor", 0)) != 0 or _RUNS.is_deep(run):
 		return
 	var id := int(run.get("id", 0))
 	var place := String(run["place"])
@@ -962,6 +969,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 			var prop := (load(path) as PackedScene).instantiate() as Node3D
 			_room.add_child(prop)
 			_win_props.append(prop)
+	if _RUNS.is_deep(run):
+		_DEEP_WIN.pose(_room, _win_props, camera, age, delta)
+		return
 	if String(run["place"]) == _PLACES.GROUNDBREAKER:
 		_WIN.pose(_room, _win_props, camera, age, delta)
 		return
@@ -1008,6 +1018,9 @@ func _credit_place(run: Dictionary) -> void:
 	for toon: Dictionary in run.get("toons", []):
 		if tasks != null and int(toon.get("id", 0)) == ToonNet.peer_id() and int(toon.get("hp", 0)) > 0:
 			var id := String(run["place"])
+			if _RUNS.is_deep(run):
+				_credit_deep(run, tasks)
+				return
 			if id == _PLACES.CRITIC:
 				_BEANS.add_beans(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)))
 			if bool(run.get("tough", false)):
@@ -1016,6 +1029,20 @@ func _credit_place(run: Dictionary) -> void:
 			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
 			# The victory screen is over by now, and the next battle did not earn this.
 			tasks.take_quest_gains()
+
+
+## A Cog Stronghold pays in jellybeans and the best SOS cards, and counts as a very tall building.
+func _credit_deep(run: Dictionary, tasks: ToonTasks) -> void:
+	_BEANS.add_beans(_DEEP.BEANS)
+	var card := String(load("res://scenes/cog_hq/boss_rewards.gd").call("grant_field_sos", _DEEP.SOS))
+	card = card.trim_prefix("Thanks for the rescue!").strip_edges()
+	var words := "You beat %s! Here are %d jellybeans.%s" % [String(run.get("title", "the Stronghold")), _DEEP.BEANS, "\n" + card if card != "" else ""]
+	tasks.note_building(String(run.get("track", "")), _DEEP.FLOORS - 1, _DEEP.ZONE, _victor_laff(run))
+	tasks.take_quest_gains()
+	# The banner comes down first.
+	await get_tree().create_timer(5.5).timeout
+	if is_inside_tree() and _toon() != null:
+		_toon().call("show_notice", words)
 
 
 func _credit_building(run: Dictionary) -> void:
@@ -1539,6 +1566,10 @@ func _ensure_room(run: Dictionary) -> void:
 			_back_floor(_room)
 	elif rooms == _PROTO_ROOMS:
 		_PROTO_FLOOR.new().dress(_room, kind)
+	var deep: Node3D = null
+	if _RUNS.is_deep(run):
+		deep = _DEEP_FLOOR.new()
+		deep.call("furnish", _room, kind, String(run.get("track", "")))
 	# The gallery brings its own simple collision, with ramps over the stairs.
 	if _room.find_children("*", "StaticBody3D", true, false).is_empty():
 		_solid_room(_room)
@@ -1548,6 +1579,9 @@ func _ensure_room(run: Dictionary) -> void:
 	var lift := load(String(_PLACES.of(place)["lift"])) as PackedScene if place != "" else _ELEVATOR
 	_car = _park_car("In", _find(_room, "elevator-in"), lift) if kind != "lobby" or place == "" else null
 	_out = _park_car("Out", _find(_room, "elevator-out"), lift)
+	if deep != null:
+		deep.call("paint_lift", _car)
+		deep.call("paint_lift", _out)
 	if place == "":
 		var depts := mix if mix != "" else String(run.get("track", "c"))
 		for car: Node3D in [_car, _out]:
@@ -1662,7 +1696,7 @@ func _load_ahead(run: Dictionary) -> void:
 		return
 	if place != "":
 		_warm_up(_PLACES.of(place))
-	var kind: String = _RUNS.room_kind(int(run.get("floor", 0)) + 1, int(run.get("floors", 1)))
+	var kind: String = _RUNS.room_for(run, int(run.get("floor", 0)) + 1)
 	var path := String(rooms.get(kind, ""))
 	if path != "":
 		_fetch(path)

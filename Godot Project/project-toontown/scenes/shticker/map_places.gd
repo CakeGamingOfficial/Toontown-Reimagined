@@ -98,6 +98,9 @@ static func gate(road: Dictionary) -> Vector2:
 
 ## Where to mark a playground, Cog headquarters or street. Vector2.INF when it is not on the map.
 static func mark(zone: int) -> Vector2:
+	# Cog Nation is a secret under Chip 'n Dale's Park, so the pin stays over the way in.
+	if zone - posmod(zone, 1000) == 20000:
+		return mark(6000)
 	for road: Dictionary in ROADS:
 		var side := (road["zones"] as Array).find(zone - posmod(zone, 100))
 		var shown := open_road(road)

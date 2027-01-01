@@ -42,6 +42,7 @@ const _COLORS: Dictionary = {
 	16000: [Color(0.2, 0.56, 0.95), Color(0.8, 0.95, 0.98), Color(0.55, 0.84, 0.42), Color(0.36, 0.72, 0.32)],
 	17000: [Color(0.2, 0.6, 0.8), Color(0.86, 0.96, 0.74), Color(0.34, 0.64, 0.34), Color(0.48, 0.8, 0.34)],
 	19000: [Color(0.2, 0.55, 0.9), Color(1.0, 0.88, 0.58), Color(0.93, 0.55, 0.2), Color(0.52, 0.7, 0.26)],
+	20000: [Color(0.16, 0.13, 0.2), Color(0.92, 0.6, 0.36), Color(0.38, 0.4, 0.5), Color(0.42, 0.29, 0.2)],
 	18000: [Color(0.42, 0.24, 0.82), Color(1.0, 0.72, 0.86), Color(0.98, 0.72, 0.26), Color(0.26, 0.7, 0.76)],
 }
 const _TUNNELS := preload("res://scenes/places/tunnel_links.gd")
@@ -485,7 +486,7 @@ func _dress(hood: int) -> void:
 	sky.set_shader_parameter("low", colors[1])
 	sky.set_shader_parameter("far_hill", colors[2])
 	sky.set_shader_parameter("near_hill", colors[3])
-	sky.set_shader_parameter("city", 1.0 if hood >= 10000 and hood < 15000 else 0.0)
+	sky.set_shader_parameter("city", 1.0 if (hood >= 10000 and hood < 15000) or hood == 20000 else 0.0)
 	sky.set_shader_parameter("stars", 1.0 if hood == 9000 else 0.0)
 	var place := _PLACES_ON_MAP.area(hood)
 	_photo.visible = not place.is_empty()

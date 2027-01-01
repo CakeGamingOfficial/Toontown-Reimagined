@@ -195,6 +195,9 @@ const _NEAR_HQ: Dictionary = {
 ## Where a toon who goes sad wakes up: the closest playground. A street belongs
 ## to its own playground. Returns 0 when the place has no playground of its own.
 static func sad_home(scene_path: String, zone_id: int) -> int:
+	# Cog Nation is under Chip 'n Dale's Park.
+	if scene_path.contains("/cog_nation/"):
+		return 6000
 	var file := scene_path.get_file()
 	for prefix in _NEAR_HQ:
 		if file.begins_with(String(prefix)):

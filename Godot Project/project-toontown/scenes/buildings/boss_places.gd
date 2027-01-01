@@ -6,6 +6,8 @@ extends RefCounted
 ##
 ## building_runs.gd runs the visit, the same way it runs a Cog building with two floors.
 
+## The Cog Strongholds are visited the same way, but are not part of any playground's taskline.
+const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
 const GROUNDBREAKER := "groundbreaker"
 const METRONOME := "metronome"
 const CRITIC := "critic"
@@ -301,6 +303,8 @@ static func seat_at(seat: int) -> Vector3:
 
 
 static func at(slug: String, block: int) -> String:
+	if slug == _DEEP.SLUG:
+		return _DEEP.at(slug, block)
 	for id: String in PLACES:
 		if String(PLACES[id]["slug"]) == slug and int(PLACES[id]["block"]) == block:
 			return id
@@ -315,7 +319,7 @@ static func for_shop(shop_zone: int) -> String:
 
 
 static func of(id: String) -> Dictionary:
-	return PLACES.get(id, {})
+	return PLACES[id] if PLACES.has(id) else _DEEP.of(id)
 
 
 ## The shops on a street without the ones a boss lives in, so no Cog building lands there.

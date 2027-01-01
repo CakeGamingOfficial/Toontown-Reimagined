@@ -79,6 +79,8 @@ const _ZONE: Dictionary = {
 	"res://scenes/streets/hickory_hollow.tscn": 19100,
 	"res://scenes/streets/smore_street.tscn": 19200,
 	"res://scenes/streets/pancake_pass.tscn": 19300,
+	"res://scenes/cog_nation/pipeline_pass.tscn": 20100,
+	"res://scenes/cog_nation/dig_room.tscn": 20300,
 }
 
 const _HOOD: Dictionary = {
@@ -100,6 +102,7 @@ const _HOOD: Dictionary = {
 	17000: "Chip 'n Dale's MiniGolf",
 	18000: "Party Grounds",
 	19000: "Acorn Acres",
+	20000: "Cog Nation",
 }
 
 const _PLACE: Dictionary = {
@@ -136,6 +139,8 @@ const _PLACE: Dictionary = {
 	19100: "Hickory Hollow",
 	19200: "S'more Street",
 	19300: "Pancake Pass",
+	20100: "Pipeline Pass",
+	20300: "Under the Cabin",
 	10000: "Bossbot HQ Country Club",
 	10100: "Bossbot HQ Lobby",
 	10500: "The Front Two",
@@ -247,7 +252,7 @@ static func _tint_for(hood: int) -> Color:
 			return Color(1.0, 0.9, 0.5)
 		19000:
 			return Color(1.0, 0.68, 0.3)
-		10000, 11000, 12000, 13000, 14000:
+		10000, 11000, 12000, 13000, 14000, 20000:
 			return Color(0.5, 0.5, 0.5)
 		_:
 			return Color(1.0, 0.5, 0.4)

@@ -8,8 +8,10 @@ extends Node
 const BOARD_TIME := 15.0
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
+const _SCALE := preload("res://scenes/cog_hq/party_scale.gd")
 const _BOARD := preload("res://scenes/cog_hq/protobot_board.gd")
 const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
 const CLOSE_TIME := 2.0
@@ -81,6 +83,17 @@ static func fight_at(run: Dictionary) -> Vector3:
 
 ## Floor 0 is suit_interior, the top floor is the boss office, and the
 ## floors between are the cubicle hall. Those models are the original rooms.
+static func room_for(run: Dictionary, level: int) -> String:
+	if is_deep(run):
+		return _DEEP.room(level)
+	return room_kind(level, int(run.get("floors", 1)))
+
+
+## A Cog Stronghold: a mini-boss's kind of visit with more floors. See deep_offices.gd.
+static func is_deep(run: Dictionary) -> bool:
+	return not _DEEP.of(String(run.get("place", ""))).is_empty()
+
+
 static func room_kind(level: int, floors: int) -> String:
 	if level <= 0:
 		return "lobby"
@@ -204,7 +217,12 @@ func _visit_place(place: String, district: int, peer: int, toon_name: String, hp
 		if String(item.get("place", "")) != place or int(item.get("district", -1)) != district:
 			continue
 		if _has(item, peer) and String(item.get("state", "")) != "gone":
-			return
+			if not is_deep(item) or not _is_sad(item, peer):
+				return
+			# They went sad in there and are back for more, while their friends are still at it.
+			item["toons"] = (item["toons"] as Array).filter(func(toon: Dictionary) -> bool: return int(toon.get("id", 0)) != peer)
+			_mark(item)
+			continue
 		# A Boarding Group has the waiting room to itself.
 		var theirs := (item["toons"] as Array).map(func(toon: Dictionary) -> int: return _boarding_leader(int(toon.get("id", 0))))
 		var ours := _boarding_leader(peer)
@@ -215,7 +233,7 @@ func _visit_place(place: String, district: int, peer: int, toon_name: String, hp
 	if run.is_empty():
 		run = {
 			"id": _next, "spot": _next, "place": place, "district": district, "slug": String(about["slug"]), "block": int(about["block"]),
-			"track": String(about["track"]), "mix": "", "difficulty": 0, "floors": 2, "cogdo": false, "title": String(about["title"]),
+			"track": String(about["track"]), "mix": "", "difficulty": 0, "floors": int(about.get("floors", 2)), "cogdo": false, "title": String(about["title"]),
 			"floor": 0, "room": "lobby", "state": "resting", "left": 0.0, "grace": 0.0, "depart": false, "bailed": false,
 			"toons": [], "aboard": [], "cogs": [], "fight": 0, "exit": [0.0, 0.0, 0.0],
 		}
@@ -223,6 +241,10 @@ func _visit_place(place: String, district: int, peer: int, toon_name: String, hp
 		_runs.append(run)
 	(run["toons"] as Array).append({"id": peer, "name": toon_name, "hp": hp, "max_hp": max_hp, "seat": _open_seat(run)})
 	_mark(run)
+
+
+func _is_sad(run: Dictionary, peer: int) -> bool:
+	return (run["toons"] as Array).any(func(toon: Dictionary) -> bool: return int(toon.get("id", 0)) == peer and int(toon.get("hp", 0)) <= 0)
 
 
 func _waiting(run: Dictionary) -> bool:
@@ -446,8 +468,11 @@ func _plan_floor(run: Dictionary) -> void:
 ## TTLocalizer.BattleBldgBossTaunt and CogdoBattleBldgBossTaunt, for the top floor only.
 ## A mini-boss has a scene of its own.
 func _boss_line(run: Dictionary) -> String:
-	if String(run.get("place", "")) != "" or int(run.get("floor", 0)) + 1 < int(run.get("floors", 1)):
+	if int(run.get("floor", 0)) + 1 < int(run.get("floors", 1)):
 		return ""
+	if String(run.get("place", "")) != "":
+		# One of the helpers says this. The boss comes up later.
+		return "%s does not see Toons without an appointment." % String((_PLACES.of(String(run["place"]))["boss"] as Dictionary)["name"]) if is_deep(run) else ""
 	return "I don't take meetings with Toons." if bool(run.get("cogdo", false)) else "I'm the boss."
 
 
@@ -587,14 +612,17 @@ func _ride_next(run: Dictionary) -> void:
 	for item in run.get("toons", []):
 		if item is Dictionary and _aboard(run, int((item as Dictionary).get("id", 0))):
 			riding.append(item)
-	if String(run.get("place", "")) != "" and riding.size() < (run["toons"] as Array).size():
+	var left := (run["toons"] as Array).filter(func(toon: Dictionary) -> bool: return not _aboard(run, int(toon.get("id", 0))))
+	if is_deep(run) and int(run.get("floor", 0)) > 0:
+		left = left.filter(func(toon: Dictionary) -> bool: return int(toon.get("hp", 0)) > 0)
+	if String(run.get("place", "")) != "" and not left.is_empty():
 		# The others stay in the waiting room and can go down later.
 		var stay := run.duplicate(true)
 		stay["id"] = _next
 		stay["state"] = "resting"
 		stay["depart"] = false
 		stay["aboard"] = []
-		stay["toons"] = (run["toons"] as Array).filter(func(toon: Dictionary) -> bool: return not _aboard(run, int(toon.get("id", 0)))).duplicate(true)
+		stay["toons"] = left.duplicate(true)
 		_next += 1
 		_runs.append(stay)
 		run["spot"] = _next
@@ -602,7 +630,7 @@ func _ride_next(run: Dictionary) -> void:
 	run["toons"] = riding
 	var story := int(run.get("floor", 0)) + 1
 	run["floor"] = story
-	run["room"] = room_kind(story, int(run.get("floors", 1)))
+	run["room"] = room_for(run, story)
 	run["cogs"] = []
 	run["fight"] = 0
 	run["state"] = "riding"
@@ -693,6 +721,8 @@ func floor_hop(district: int, slug: String, block: int, peer: int) -> void:
 
 
 func _floor_cogs(run: Dictionary) -> Dictionary:
+	if is_deep(run):
+		return _deep_cogs(run)
 	if String(run.get("place", "")) != "":
 		var plan := _boss_cogs(run)
 		if not run.has("tough"):
@@ -762,6 +792,58 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 		reserves.append(made)
 	var out := origin + Vector3(0.0, 0.0, -_room_depth(kind))
 	return {"active": active, "reserves": reserves, "room": kind, "out": [out.x, out.y, out.z]}
+
+
+## One floor of a Cog Stronghold. See deep_offices.gd for what is on it.
+func _deep_cogs(run: Dictionary) -> Dictionary:
+	var about := _PLACES.of(String(run["place"]))
+	var boss: Dictionary = about["boss"]
+	var story := int(run.get("floor", 0))
+	var party := clampi((run["toons"] as Array).size(), 1, MAX_TOONS)
+	var origin := room_at(run)
+	var deep := Vector3(0.0, 0.0, -_DEEP.depth(_DEEP.room(story)))
+	var number := 11000000 + posmod(int(run["id"]), 9000) * 100 + story * 12
+	var active: Array = []
+	var reserves: Array = []
+	for want: Dictionary in _DEEP.plan(story, party):
+		var index := active.size() + reserves.size()
+		var first := int(want["wave"]) == 0
+		var spot := _stand(origin, "office", active.size(), false, true) if first else origin + deep + (_out_seat(Vector3.ZERO, "", reserves.size()) + Vector3(0.0, 0.0, _room_depth("")))
+		var cog := _cog_by_code(String(boss["code"])) if bool(want["boss"]) else _deep_cog(String(about["track"]), int(want["type"]))
+		if cog.is_empty():
+			continue
+		cog["level"] = int(want["level"])
+		if bool(want["boss"]):
+			cog["level"] = _SCALE.level(int(boss["level"]), party)
+		elif bool(want["bare"]):
+			StreetSuits.dress_skeleton(cog)
+		elif bool(want["twice"]):
+			StreetSuits.dress_v2(cog)
+		var row := _cog_row(cog, number + index, spot)
+		if bool(want["boss"]):
+			var big := float(boss["size"])
+			var more: Vector2i = boss["more_hp"]
+			row.merge({
+				"name": String(boss["name"]), "titled": true, "boss": true, "harder": true, "keeps_size": true, "size": big,
+				"height": float(cog.get("height", 8.0)) * big, "more_hp": more.x + more.y * (party - 1),
+			}, true)
+		if first:
+			active.append(row)
+			continue
+		row["wave"] = int(want["wave"])
+		row["join"] = 100
+		row["from_h"] = 180.0
+		reserves.append(row)
+	var heads := _stand_headings("office", active.size())
+	for index: int in active.size():
+		(active[index] as Dictionary)["from_h"] = float(heads[index])
+	var out := origin + deep
+	return {"active": active, "reserves": reserves, "room": _DEEP.room(story), "out": [out.x, out.y, out.z]}
+
+
+func _deep_cog(track: String, type: int) -> Dictionary:
+	var same := _catalog.filter(func(cog: Variant) -> bool: return cog is Dictionary and String((cog as Dictionary).get("dept", "")) == track and int((cog as Dictionary).get("type", 0)) == type)
+	return (same.pick_random() as Dictionary).duplicate() if not same.is_empty() else _pick_cog(track, type).duplicate()
 
 
 ## A mini-boss sends its crew first: two of them for one Toon, never more at a time than

@@ -13,6 +13,7 @@ const KINDS := {
 	"office": {"slug": "lawbot_office", "lobby": "lawbot_da_lobby.tscn"},
 	"course": {"slug": "bossbot_course", "lobby": "bossbot_country_club.tscn"},
 	"blueprint": {"slug": "protobot_blueprint", "lobby": "protobot_yard.tscn"},
+	"shaft": {"slug": "cog_shaft", "lobby": "dig_room.tscn"},
 	"vp": {"slug": "sellbot_vp", "lobby": "sellbot_lobby.tscn"},
 	"cfo": {"slug": "cashbot_cfo", "lobby": "cashbot_lobby.tscn"},
 	"cj": {"slug": "lawbot_cj", "lobby": "lawbot_lobby.tscn"},
@@ -675,6 +676,10 @@ func _layouts(kind: String, which: int) -> Array[int]:
 		if which in [12500, 12600, 12700, 12800]:
 			for index in 20:
 				found.append(index)
+	elif kind == "shaft":
+		# The elevator under the cabin: 0 goes down and 1 comes up. Nothing is made for it.
+		if which == 0 or which == 1:
+			found.append(0)
 	elif which >= 0 and which < 4:
 		for index in 3:
 			found.append(which * 3 + index)

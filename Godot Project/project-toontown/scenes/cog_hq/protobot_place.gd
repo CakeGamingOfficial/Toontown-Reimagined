@@ -33,6 +33,8 @@ const _ARRIVE := {
 	"concept out": [_YARD, Vector3(-95.0, 0.35, -112.0), 180.0],
 	"boss in": [_CRD, Vector3(0.0, 0.35, 80.0), 0.0],
 	"boss out": [_LOBBY, Vector3(0.0, 0.35, -36.0), 180.0],
+	"nation down": ["res://scenes/cog_nation/pipeline_pass.tscn", Vector3(0.0, 0.35, 34.0), 0.0],
+	"nation up": ["res://scenes/cog_nation/dig_room.tscn", Vector3(0.0, 0.35, -26.0), 180.0],
 }
 
 ## The door a toon is on their way through, or empty. PlaygroundToon reads it.

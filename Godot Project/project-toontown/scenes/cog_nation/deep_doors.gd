@@ -1,0 +1,154 @@
+extends Node3D
+
+## The front doors of the Cog Strongholds in Pipeline Pass. A Toon who walks up to one is told
+## what is behind it, and then goes in. Nothing in this place belongs to the Toons, so there are
+## no buildings on it for the battle code to find; this stands in for the two parts of a street
+## it asks for, as the hatch in Toon Hall does.
+
+const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
+const _HATCH := preload("res://scenes/interiors/attic_hatch.gd")
+const _RUNS := preload("res://scenes/buildings/building_runs.gd")
+const _SHUTTLE := preload("res://scenes/cog_hq/facility_trips.gd")
+const _REACH := 3.3
+const _HALF := 4.2
+const _STEP_OFF := 7.0
+const _NEAR := 20.0
+
+## As [block, x, y, z, turn], from the plan of the model.
+var doors: Array = []
+
+var _scene: Node3D
+var _toon: Node
+var _rider: Node
+var _off := true
+var _busy := false
+## The ones this Toon has already said yes to since they came here.
+var _told: Dictionary[int, bool] = {}
+
+
+func _ready() -> void:
+	name = "DeepDoors"
+	add_to_group("boss_door")
+	_scene = get_tree().current_scene as Node3D
+	_street.call_deferred()
+
+
+func _street() -> void:
+	_scene = get_parent().get_parent() as Node3D
+	if _scene == null:
+		return
+	if not _scene.has_node("StreetBuildings"):
+		var stand := _HATCH.Stand.new()
+		stand.name = "StreetBuildings"
+		stand.district_id = ToonNet.district_id()
+		stand.street_slug = _DEEP.SLUG
+		stand.painter = (load("res://scenes/streets/street_buildings.gd") as GDScript).new()
+		_scene.add_child(stand)
+	if not _scene.has_node("CogBuilding"):
+		_rider = (load("res://scenes/buildings/cog_building.gd") as GDScript).new()
+		_rider.name = "CogBuilding"
+		_scene.add_child(_rider)
+	else:
+		_rider = _scene.get_node("CogBuilding")
+
+
+func _process(_delta: float) -> void:
+	if _toon == null and _scene != null:
+		_toon = _scene.get_node_or_null("PlaygroundToon")
+	if _busy or _toon == null or _rider == null or bool(_rider.call("inside")) or bool(_toon.get("_locked")) or bool(_toon.call("battle_busy")):
+		return
+	var here: Vector3 = _toon.call("battle_point")
+	var at := _door_by(here, _STEP_OFF)
+	if at.is_empty():
+		_off = true
+		return
+	var spot := _frame(at).affine_inverse() * here
+	if _off and absf(spot.x) < _HALF and spot.z < _REACH and spot.y < 4.0:
+		_off = false
+		_enter(at)
+
+
+func _frame(door: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(door[4]))), Vector3(door[1], door[2], door[3]))
+
+
+func _door_by(here: Vector3, reach: float) -> Array:
+	for door: Array in doors:
+		if Vector2(here.x - float(door[1]), here.z - float(door[3])).length() < reach:
+			return door
+	return []
+
+
+func _enter(door: Array, sure := false) -> void:
+	_busy = true
+	var block := int(door[0])
+	var about: Dictionary = _DEEP.of(_DEEP.at(_DEEP.SLUG, block))
+	if not sure:
+		if not _told.has(block):
+			var lines := PackedStringArray(["%s is a Cog Stronghold!" % String(about["title"]), "Six floors of the toughest Cogs, and a boss at the top.", "You should bring friends and plenty of gags."])
+			if not bool(await _toon.call("ask_choice", lines, "Go in", "Not now")) or not is_inside_tree():
+				_busy = false
+				return
+			_told[block] = true
+		if not bool(await _toon.call("confirm_danger", String(about["title"]))) or not is_inside_tree():
+			_busy = false
+			return
+	_toon.set("_locked", true)
+	_toon.call("_fade_black")
+	await get_tree().create_timer(0.45).timeout
+	if not is_inside_tree():
+		return
+	var frame := _frame(door)
+	var back := frame * Vector3(0.0, 0.2, _STEP_OFF + 1.5)
+	var facing := wrapf(float(door[4]) + 180.0, -180.0, 180.0)
+	_rider.call("visit_place", block, back, facing)
+	var there := false
+	for _try: int in 40:
+		await get_tree().create_timer(0.1).timeout
+		if not is_inside_tree():
+			return
+		if bool(_rider.call("inside")):
+			there = true
+			break
+	if not there:
+		_toon.call("visit_friend", back, facing)
+	_toon.set("_locked", false)
+	_toon.call("_lift_blackout")
+	_busy = false
+
+
+## boarding_group.gd asks this to see whether a group can start here.
+func near_boss() -> String:
+	if _toon == null or _rider == null or bool(_rider.call("inside")):
+		return ""
+	var door := _door_by(_toon.call("battle_point"), _NEAR)
+	return _DEEP.at(_DEEP.SLUG, int(door[0])) if not door.is_empty() else ""
+
+
+## The leader pressed GO. There are five of these, so everybody goes where the leader is.
+func visit_with_group(_id: String) -> void:
+	if _busy or _toon == null or _rider == null or bool(_rider.call("inside")) or bool(_toon.call("battle_busy")):
+		return
+	var door := _where_leader_is()
+	if not door.is_empty():
+		_enter(door, true)
+
+
+func _where_leader_is() -> Array:
+	var spot: Vector3 = _toon.call("battle_point")
+	var leader := int(BoardingParty.my_group().get("leader", 0))
+	if leader != ToonNet.peer_id():
+		for other: ToonActor in _SHUTTLE.others(_scene):
+			if int(other.get_meta("peer", 0)) == leader:
+				spot = other.global_position
+	if spot.y > 200.0:
+		# The leader is in the waiting room already, and the rooms are in a row by block.
+		for door: Array in doors:
+			if absf(_RUNS.room_origin(int(door[0])).x - spot.x) < 50.0:
+				return door
+		return []
+	var best: Array = []
+	for door: Array in doors:
+		if best.is_empty() or Vector2(spot.x - float(door[1]), spot.z - float(door[3])).length() < Vector2(spot.x - float(best[1]), spot.z - float(best[3])).length():
+			best = door
+	return best

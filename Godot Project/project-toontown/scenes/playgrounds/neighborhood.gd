@@ -115,6 +115,9 @@ func _ready_playground_treasures() -> void:
 		playground = "ff"
 	elif file == "acorn_oaks.tscn":
 		playground = "aa"
+	elif file == "pipeline_pass.tscn":
+		# In the outpost behind the broom closet.
+		playground = "cn"
 	if playground == "":
 		return
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, playground)
@@ -150,6 +153,7 @@ func _attach_returning_toon() -> void:
 	preload("res://scenes/cog_hq/protobot_ride.gd").place(self)
 	preload("res://scenes/cog_hq/protobot_lift.gd").place(self)
 	preload("res://scenes/cog_hq/protobot_hall_cogs.gd").place(self)
+	preload("res://scenes/cog_nation/cog_shaft.gd").place(self)
 	preload("res://scenes/cog_hq/boss_gate.gd").place(self)
 	preload("res://scenes/cog_hq/dept_boss.gd").place(self)
 	# Opening a boss room on its own is the elevator arrival. Otherwise the

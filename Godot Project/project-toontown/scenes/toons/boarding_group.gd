@@ -186,7 +186,7 @@ func _look_for_boss(delta: float, group: Dictionary) -> void:
 	var near := ""
 	var scene := get_tree().current_scene
 	var info := BoardingParty.zone_info() if scene != null else {}
-	if String(info.get("kind", "")) == BoardingParty.MINI_BOSS:
+	if BoardingParty.by_door(info):
 		var rider := scene.find_child("CogBuilding", true, false)
 		var door := get_tree().get_first_node_in_group("boss_door")
 		if rider != null and bool(rider.call("inside")):

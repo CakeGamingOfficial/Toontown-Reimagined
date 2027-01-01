@@ -29,6 +29,7 @@ const _CODE: Dictionary = {
 	14000: "protohq",
 	17000: "gz",
 	19000: "aa",
+	20000: "cn",
 }
 
 const _BRANCH: Dictionary = {
@@ -75,6 +76,8 @@ const _BRANCH: Dictionary = {
 	19100: "res://scenes/streets/hickory_hollow.tscn",
 	19200: "res://scenes/streets/smore_street.tscn",
 	19300: "res://scenes/streets/pancake_pass.tscn",
+	20100: "res://scenes/cog_nation/pipeline_pass.tscn",
+	20300: "res://scenes/cog_nation/dig_room.tscn",
 }
 
 
@@ -192,6 +195,8 @@ const _EXITS: Dictionary = {
 	19100: [19000, 1400],
 	19200: [19000],
 	19300: [19000],
+	20100: [20300],
+	20300: [6000],
 }
 
 

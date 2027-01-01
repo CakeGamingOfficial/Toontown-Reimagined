@@ -92,6 +92,18 @@ const _SITES: Dictionary = {
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 1.9, 3.3), Vector3(0.0, 0.0, -2.0), 44, _CREAM, _INK],
 		"gags": [["fruitpie", Vector3(-1.6, 3.9, 2.4), 1.4], ["aoogah", Vector3(0.2, 3.9, 2.4), 1.4], ["glass", Vector3(1.6, 3.9, 2.4), 1.3], ["magnet", Vector3(3.2, 3.9, 2.4), 1.6]],
 	},
+	"pipeline_pass.tscn": {
+		# Behind the broom closet. There is only room for the gag stand.
+		"model": "", "at": Vector3(105.0, 0.05, -210.0), "yaw": 0.0,
+		"crew": [
+			[Vector3(-12.5, 0.0, 3.0), -40.0, "Doug Tunnels", "bls", "ms", "s", "m", 5, "sell", "khaki_shorts", {"hat": 134, "backpack": 305}],
+		],
+		"signs": [["TOON RESISTANCE", Vector3(-19.4, 11.0, 0.0), Vector3(0.0, 90.0, 0.0), 130, _CREAM, _INK]],
+		"stand": "gs_sell", "stand_at": Vector3(1.0, 0.0, -8.6), "stand_yaw": 0.0,
+		"seller": [Vector3(-6.6, 0.0, 3.2), 0.0, "Clerk Mina Shaft", "fls", "md", "m", "f", 20, "sellC", "sellC_skirt", {"hat": 125}],
+		"stand_sign": ["GAG SHOP", Vector3(0.0, 7.7, 4.45), Vector3(0.0, 0.0, -4.0), 74, _CREAM, _INK],
+		"gags": [["creampie", Vector3(-3.2, 3.8, 0.6), 1.5], ["bikehorn", Vector3(-1.2, 3.8, 0.9), 1.7], ["glass", Vector3(0.6, 3.8, 0.8), 1.3], ["flowerpot", Vector3(2.2, 3.8, 0.0), 1.7], ["fruitpie", Vector3(3.7, 3.8, 0.6), 1.5]],
+	},
 }
 ## The stairs down into the Sellbot pit, from the edge nearest the HQ.
 const _STAIRS_AT := Vector3(-17.0, 0.04, 5.2)
@@ -135,6 +147,12 @@ static func place(host: Node) -> void:
 
 
 static func _model(root: Node3D, model: String, at: Vector3, yaw: float) -> Node3D:
+	if model == "":
+		var spot := Node3D.new()
+		root.add_child(spot)
+		spot.global_position = at
+		spot.rotation_degrees.y = yaw
+		return spot
 	var packed := load(_MODELS + model + ".glb") as PackedScene
 	if packed == null:
 		push_error("The Resistance model %s is missing" % model)

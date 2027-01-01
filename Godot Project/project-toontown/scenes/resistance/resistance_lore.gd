@@ -81,6 +81,12 @@ const TALKS: Dictionary = {
 		["The big clubhouse is where the C.E.O. has his dinner. You need a full Bossbot suit to be let in.", "Don't expect to be fed. You'll be the waiter."],
 		["The sign says to keep off the sand. Bossbots follow every sign they see.", "It's the best lock we have."],
 	],
+	"Doug Tunnels": [
+		["Shh! Close the door. Well, it closes itself. Shh anyway!", "Doug Tunnels, Toon Resistance. The Cogs think this is a broom closet.", "No Cog has ever looked inside. That would mean sweeping."],
+		["Out there is Pipeline Pass. The Cogs are digging from Toontown down to somewhere very big.", "I asked one where it goes. It said I would have to fill in a form.", "I ate the form."],
+		["The big doors at the far end go to Red Tape Row. They're shut tight.", "Nobody has filed Form 27-B yet. Nobody can find Form 27-A."],
+		["Catch your breath in here, and grab some treats. Mina has gags if you're low.", "The Cogs out there are big ones. Bring a friend, or bring a very long ladder."],
+	],
 	"Tess Tube": [
 		["Oh, hello! Tess Tube, inventor. Everything I make works!", "It just never does the thing I made it for.", "That toaster makes excellent weather."],
 		["This crate was marked \"Defective\", so nobody ever opened it.", "I put a workshop inside. Then I put too much workshop inside."],

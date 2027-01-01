@@ -3524,10 +3524,11 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	}
 	if cog.has("from_h"):
 		row["from_h"] = float(cog["from_h"])
-	if _THINK.is_mastermind(row):
+	if _THINK.is_mastermind(row) or cog.has("keeps_size"):
 		# He is bigger than his farmhands.
 		for key: String in ["size", "head_tall"]:
-			row[key] = float(cog.get(key, 1.0))
+			if cog.has(key):
+				row[key] = float(cog[key])
 	for key: String in ["perch", "immune", "seat", "in_tube", "batch"]:
 		if cog.has(key):
 			row[key] = cog[key]
@@ -3593,7 +3594,7 @@ func _place(fight: Dictionary) -> void:
 func _boss_row(fight: Dictionary, row: Array) -> Array[float]:
 	var spots: Array[float] = []
 	var cogs: Array = fight.get("cogs", [])
-	if not String(fight.get("slug", "")).begins_with("boss_") and not _CROWD.on(fight) or cogs.size() < 2 or cogs.size() > row.size():
+	if not String(fight.get("slug", "")).begins_with("boss_") and not _CROWD.on(fight) and not cogs.any(func(cog: Dictionary) -> bool: return float(cog.get("size", 1.0)) > 1.1) or cogs.size() < 2 or cogs.size() > row.size():
 		return spots
 	var at := 0.0
 	for index in cogs.size():

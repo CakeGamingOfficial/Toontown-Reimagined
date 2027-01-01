@@ -19,7 +19,7 @@ const FLY_TIME := 1.0
 const _ASK_EVERY := 2.0
 const _GIVE_UP := 5.0
 const _ANSWER := 3.0
-const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000}
+const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000, "cn": 20000}
 ## A word in the name of what a hunt is for, and what lies there instead of the treats.
 const _HUNTS := {"Bottle": "bottle", "Carrot": "carrot", "Chick": "chick", "Rubber Chicken": "rubber", "Lost Giggle": "giggle"}
 
@@ -278,6 +278,12 @@ func _configure() -> void:
 			_interval = 20.0
 			_max = 5
 			_points = _convert([[20.0, -40.0, 0.29], [-20.0, -66.0, 0.74], [50.0, -20.0, 0.18], [34.0, -82.0, 0.27], [70.0, -40.0, 0.13], [100.0, -40.0, 0.42], [-108.0, -60.0, 0.05], [-50.0, -100.0, 0.05], [-46.0, -14.0, 0.05], [-75.0, 14.0, 0.26], [76.0, 10.0, 0.48], [-36.0, 52.0, 4.18], [36.0, 52.0, 4.14], [-16.0, 78.0, 4.05], [16.0, 78.0, 4.05], [-80.0, 70.0, 4.43], [80.0, 70.0, 4.26], [104.0, 30.0, 0.34], [-104.0, -20.0, 0.1], [20.0, -108.0, 0.39]])
+		"cn":
+			_scene = "res://assets/neighborhoods/acorn_acres/props/acorn_treasure_solid.glb"
+			_heal = 10
+			_interval = 20.0
+			_max = 3
+			_points = _convert([[90.0, 203.0, 0.05], [121.0, 201.0, 0.05], [120.0, 212.0, 0.05], [97.0, 199.0, 0.05], [113.0, 199.0, 0.05]])
 
 
 func _convert(raw: Array) -> Array[Vector3]:

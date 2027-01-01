@@ -113,6 +113,9 @@ const _ZONES := {
 ## A mini-boss's street, or the hall he is over, is an area of its own. Its group is started at his
 ## door, anybody there can join it, and its leader picks Standard or Hard Mode. See _boss_zone.
 const MINI_BOSS := "miniboss"
+## A Cog Stronghold's group comes together at its door in the same way, but it has no Hard Mode.
+const STRONGHOLD := "stronghold"
+const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
 const _BOSSES := preload("res://scenes/buildings/boss_places.gd")
 
 const _TOO_SOON := "The Director is not seeing anybody yet. Finish the ToonTasks in Funny Farm first."
@@ -156,7 +159,17 @@ static func zone_info(file: String = "") -> Dictionary:
 	return _boss_zone(key)
 
 
+## True for the areas where a group is started at a door.
+static func by_door(info: Dictionary) -> bool:
+	return String(info.get("kind", "")) in [MINI_BOSS, STRONGHOLD]
+
+
 static func _boss_zone(file: String) -> Dictionary:
+	if file.get_basename() == _DEEP.SLUG:
+		return {
+			"max": 4, "seats": 4, "kind": STRONGHOLD, "promo": -1, "ride": "", "boss": STRONGHOLD, "names": ["a Cog Stronghold"], "laff": [0],
+			"lets": ["Let's take on a Cog Stronghold."], "going": ["We're going into a Cog Stronghold."],
+		}
 	for id: String in _BOSSES.PLACES:
 		if String(_BOSSES.PLACES[id]["slug"]) == file.get_basename() and file != "":
 			var boss := String((_BOSSES.PLACES[id]["boss"] as Dictionary)["name"])
@@ -170,7 +183,7 @@ static func _boss_zone(file: String) -> Dictionary:
 ## The area a Toon can start a group in right now. On a street that is only by the mini-boss's door.
 static func zone_here() -> Dictionary:
 	var info := zone_info()
-	if String(info.get("kind", "")) == MINI_BOSS and near_boss == "" and my_group().is_empty():
+	if by_door(info) and near_boss == "" and my_group().is_empty():
 		return {}
 	return info
 
@@ -259,7 +272,7 @@ static func allow_scene(path: String) -> bool:
 		return true
 	var info := zone_info(String(my_group().get("zone", "")))
 	# A street is not closed off like a Cog HQ. Whoever walks away leaves the group.
-	if String(info.get("kind", "")) == MINI_BOSS:
+	if by_door(info):
 		return true
 	var ride: Variant = info.get("ride", "")
 	return (ride as Array).has(path.get_file()) if ride is Array else path.get_file() == String(ride)
@@ -434,7 +447,7 @@ func drop(peer: int) -> void:
 
 
 func _start(sender: int, zone: String, hard: bool) -> void:
-	if String(zone_info(zone).get("kind", "")) != MINI_BOSS or not _group_of(sender).is_empty():
+	if not by_door(zone_info(zone)) or not _group_of(sender).is_empty():
 		return
 	var group := _fresh(sender, zone, int(_card(sender).get("district", ToonNet.district_id())))
 	group["open"] = true

@@ -3898,6 +3898,12 @@ func note_laugh() -> void:
 		save()
 
 
+## The cabin in Chip 'n Dale's Park, and everything under it, waits for a Toon who has
+## finished the main story, up to the party, and the Cog HQs, up to the last laugh.
+func nation_open() -> bool:
+	return ending_seen() and laugh_seen()
+
+
 var _crd_look := -1
 var _crd_beaten := false
 

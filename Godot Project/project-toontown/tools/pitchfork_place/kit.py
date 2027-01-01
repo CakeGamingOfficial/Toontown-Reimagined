@@ -160,6 +160,7 @@ def write(path,nodes,texdir):
     for nd in nodes:
         o={'name':nd['name']}
         if nd.get('pos'): o['translation']=list(nd['pos'])
+        if nd.get('matrix'): o['matrix']=nd['matrix']
         if nd.get('kids'): o['children']=nd['kids']
         if nd.get('mesh') and nd['mesh'].parts:
             pr=[]

@@ -1,6 +1,6 @@
 """Draws the street map cards for the streets that never had one.
 
-    python street_maps.py <project folder> <output folder> [barnyard haywire pitchfork sleep hickory driftwood smore pancake]
+    python street_maps.py <project folder> <output folder> [barnyard haywire pitchfork sleep hickory driftwood smore pancake pipeline]
 
 Needs Pillow. North on a card is -Z in the scene. SPAN is what each card covers:
 middle x, middle z and width, and _CORNER in scenes/quests/quest_map.gd must match.
@@ -9,7 +9,7 @@ import json,math,os,random,sys
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 ROOT,OUT=sys.argv[1],sys.argv[2]; HERE=os.path.dirname(os.path.abspath(__file__))
 SIZE,SS=1024,3; N=SIZE*SS
-SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380)}
+SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380),20100:(182,-162,600)}
 LEAN=.42  # how far a roof stands above its walls, for each unit of height
 FARM=ROOT+'/assets/neighborhoods/funny_farm/'
 FONT=ROOT+'/assets/toons/fonts/ImpressBT.ttf'
@@ -395,7 +395,53 @@ def pancake():
     keep=[(*back(p,6),12) for p in D['place']]+[(5,92,17),(110,0,20),(0,0,84)]; T=[hx('e8862c'),hx('d9502c'),hx('f0b53a'),hx('b9a63a'),hx('c96f2a')]
     sprinkle(s,R,land,shape([low],19,[(170,0,34,28)]),keep,lambda x,z:s.tree(x,z,T[int(x+z)%5],4.9),150)
     s.flush(); finish(s,[(acorn_sign,-140,128)],'acorn_acres_19300_english.png')
-ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake)
+def gear(s,x,z,r,c,y=0,n=10,hole=.38):
+    a,b=s.p(x,z,y); k=r*s.k
+    s.d.polygon([(a+k*q*math.cos(t),b+k*q*math.sin(t)) for i in range(n) for q,t in(((1,(i-.3)*2*math.pi/n)),((1,(i+.1)*2*math.pi/n)),((.78,(i+.24)*2*math.pi/n)),((.78,(i+.56)*2*math.pi/n)))],fill=c,outline=sh(c,.55)); s.disc(x,z,r*hole,sh(c,.5),y)
+def nation_sign():
+    im=Image.new('RGBA',(600,520),(0,0,0,0)); d=ImageDraw.Draw(im); I=hx('2b2d36')
+    for i in range(12):
+        t=i*math.pi/6; d.polygon([(300+q*math.cos(t+u),250+q*math.sin(t+u)) for q,u in((170,-.2),(238,-.12),(238,.12),(170,.2))],fill=hx('f2bd3c'),outline=I)
+    d.ellipse((92,42,508,458),fill=hx('f2bd3c'),outline=I,width=12); d.rounded_rectangle((140,70,460,330),40,fill=hx('8f9bb0'),outline=I,width=12)
+    for k in(-1,1):
+        d.ellipse((300+k*78-52,128,300+k*78+52,232),fill=hx('e23a2e'),outline=I,width=9); d.ellipse((300+k*70-14,172,300+k*70+14,200),fill=hx('ffe9a0')); d.polygon([(300+k*12,172),(300+k*150,96),(300+k*150,140),(300+k*12,206)],fill=I)
+    d.rectangle((185,256,415,304),fill=(255,255,255),outline=I,width=8); [d.line((x,256,x,304),fill=I,width=8) for x in(231,277,323,369)]
+    d.rounded_rectangle((10,312,590,506),30,fill=hx('3a3f4c'),outline=hx('f2bd3c'),width=14); words(d,300,366,'COG',100,hx('ffe08a'),I,10); words(d,300,452,'NATION',100,hx('ffe08a'),I,10); return im.resize((110,95),Image.LANCZOS)
+def cabin_sign():
+    im=Image.new('RGBA',(600,520),(0,0,0,0)); d=ImageDraw.Draw(im); B=hx('a5683a')
+    d.rectangle((110,190,490,440),fill=B,outline=hx('5b3820'),width=12); [d.line((110,y,490,y),fill=hx('7c4b28'),width=8) for y in range(232,440,42)]; d.polygon([(50,210),(300,40),(550,210)],fill=hx('4f8f4a'),outline=hx('2c5a2c'))
+    d.rounded_rectangle((20,270,580,470),34,fill=hx('f7e7c0'),outline=hx('5b3820'),width=14); words(d,300,325,'ELEVATOR',98,hx('d9502c'),hx('fff6e2'),6); words(d,300,414,'UP',98,hx('d9502c'),hx('fff6e2'),6); return im.resize((104,90),Image.LANCZOS)
+def pipeline():
+    """The tunnel seen with its roof off. The road is both lanes of the Cogs' own walk."""
+    F=ROOT+'/assets/cog_nation/'; D=load(F+'pipeline_pass.json'); W=load(F+'pipeline_pass_suits.json'); s=Card(20100); R=random.Random(33); shape,fill=painter(s)
+    way=[(p[0],p[2]) for p in W['points']]; way=way+way[:1]; far=D['far']; ends=[[(0,-4),(0,44)],[(way[len(way)//2][0],way[len(way)//2][1]),(far[0],far[1])]]; L=[way]+ends
+    hx0,hz0=D['hide'][0],D['hide'][2]
+    land=grow(shape(L,44,[(hx0,hz0,26,26)]),8*s.k); lip=ImageChops.offset(land,0,int(6*s.k)); fill(hx('4a2f22'),lip); fill(hx('8a5a3c'),land)
+    d=ImageDraw.Draw(s.im)
+    for i in range(1500):
+        x,z=R.uniform(s.x-s.w/2,s.x+s.w/2),R.uniform(s.z-s.w/2,s.z+s.w/2); a,b=map(int,s.p(x,z))
+        if 30<a<N-30 and 30<b<N-30 and min(land.getpixel((a+u,b+v)) for u,v in((0,0),(24,0),(-24,0),(0,24),(0,-24)))>200: r=R.uniform(1,3.2); s.disc(x,z,r,hx(R.choice(['9c6a48','7a4e34','a87854'])),0,hx('5f3c28'),.3)
+    fill(hx('6a4630'),shape(L,27)); fill(hx('f2bd3c'),shape(L,15.5)); fill(hx('2f323c'),shape(L,14.2)); fill(hx('9aa3b2'),shape(L,13))
+    for k in range(len(way)-1):                      # the joins of the steel plates
+        a,b=way[k],way[k+1]; l=math.hypot(b[0]-a[0],b[1]-a[1]) or 1; u=((b[0]-a[0])/l,(b[1]-a[1])/l); s.line([(a[0]-u[1]*4,a[1]+u[0]*4),(a[0]+u[1]*4,a[1]-u[0]*4)],hx('7d8696'),.9)
+    C={2:'7a4a2c',5:'3f8f5a',8:'4f7fc4',11:'4f5fa8',14:'a8466a'}
+    def tower(x,z,t,c):
+        # The front looks the way the plan turns it, and the tower stands behind it.
+        q=turn(x,z,t,[(-18,2),(18,2),(18,-20),(-18,-20)]); s.block(q,24,hx('5c6270'),hx(c),None); m=turn(x,z,t,[(0,-9)])[0]; gear(s,m[0],m[1],11.5,hx('f2bd3c'),24)
+        for k in(-1,1): s.disc(m[0]+k*4.2,m[1]-.5,3.5,hx('e23a2e'),24,hx('2b2d36'),.6); a=s.p(m[0]+k*.5,m[1]-1,24); b=s.p(m[0]+k*8.6,m[1]-5.6,24); s.d.line([a,b],fill=hx('2b2d36'),width=int(2*s.k))
+    for b,x,y,z,t in D['deep']: s.add(z+8,tower,x,z,t,C[b])
+    def office(x,z,t,i):
+        q=turn(x,z,t,[(-11,1),(11,1),(11,-11),(-11,-11)]); s.block(q,12,hx(['8d95a6','a89a86','7f8c86'][i%3]),hx('6b7180')); m=turn(x,z,t,[(0,-5)])[0]; s.disc(m[0],m[1],3,hx('f2bd3c'),12,hx('2b2d36'),.5)
+    near=[(r[1],r[3]) for r in D['deep']]; done=[]; road=shape(L,17); on=lambda m,x,z:m.getpixel(tuple(int(max(0,min(N-1,v))) for v in s.p(x,z)))>0
+    for i,r in enumerate(D['label']):
+        x,z,t=r[1],r[3],r[4]
+        if r[7]!='amber' or on(road,x,z) or math.hypot(x-hx0,z-hz0)<14 or any(math.hypot(x-a,z-b)<30 for a,b in near+done): continue
+        done.append((x,z)); s.add(z+4,office,x,z,t,i)
+    for r in D['spin'][::2]:
+        if on(land,r[0],r[2]): s.add(r[2],gear,s,r[0],r[2],r[4]*1.15,hx('c98b3a'),r[1]*.5)
+    # The hideout is a secret, so it is left off.
+    s.flush(); finish(s,[(cabin_sign,0,52),(nation_sign,far[0],far[1]-10)],'cog_nation_20100_english.png')
+ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake,pipeline=pipeline)
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True)
     for f in sys.argv[3:] or ALL: ALL[f]()

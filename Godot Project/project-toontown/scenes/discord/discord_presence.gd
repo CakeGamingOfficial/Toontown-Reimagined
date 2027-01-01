@@ -27,6 +27,7 @@ const _HOOD := {
 	14000: "Protobot HQ",
 	17000: "Chip 'n Dale's MiniGolf",
 	19000: "Acorn Acres",
+	20000: "Cog Nation",
 }
 
 var _rpc: DiscordRichPresence

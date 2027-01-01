@@ -56,6 +56,7 @@ const _CORNER := {
 	19100: [190.0, 190.0, -190.0, -190.0],
 	19200: [180.0, 200.0, -220.0, -200.0],
 	19300: [210.0, 187.0, -170.0, -193.0],
+	20100: [482.0, 462.0, -118.0, -138.0],
 }
 ## The street scenes were slid to the middle of the world when they were made,
 ## and the tables here still use the original spots. Adding this to a place in
@@ -160,6 +161,7 @@ const _COG_AT := {
 	19100: [0.335, -0.35],
 	19200: [0.335, -0.35],
 	19300: [0.335, -0.35],
+	20100: [0.335, -0.35],
 }
 var _tasks: ToonTasks
 var _zone := 0
@@ -838,6 +840,8 @@ func _dna(zone: int) -> String:
 			return "donalds_dreamland"
 		19000:
 			return "acorn_acres"
+		20000:
+			return "cog_nation"
 		_:
 			return ""
 
