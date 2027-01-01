@@ -57,7 +57,7 @@ def brick_phone(s,signs,words,coat=NIGHT):
     suitdoor(m,T(0,7.4,14.6),16,20,COAT); m.slab([(-12,27.6),(12,27.6),(9.6,31.6),(-9.6,31.6)],13,23,ROSE); m.box((0,27.4,22.6),(24.6,1.2,1.2),GOLD)
     for k in range(4): m.box((0,1.0+k*1.9,26.5-k*1.9),(24-k,2.0,7.6),RIM,bev=.3)
     m.cyl((-17,142,-4),(-17,200,-4),3.4,BLACK,r2=2.2,n=14); m.ball((-17,201,-4),(3.6,3.6,3.6),RED,12,8); [m.ring((-17,y,-4),3.3,.6,GOLD,14,5) for y in(146,160,174)]; m.box((8,144.6,-2),(28,5,18),DEEP); horn(m,T(8,151,-2),15,7); [m.ring((-17,201,-4),r,.5,GOLD,24,5,'z',(20,160)) for r in(8,12,16)]
-    s.put(m); s.flash(signs,(0,98,16.6),37,18,'amber'); s.words(words,(0,29.6,23.4),20,2.4); s.bulbs(edge(41,22,0,98,16.6,3.4),.8); s.solid((0,80,0),(64,160,40)); s.solid((0,4,24),(26,8,14)); s.light((0,24,34)); s.light((0,98,44),(1,.8,.6),.7,1200); s.light((0,150,40),(1,.6,.6),.7,1500)
+    s.put(m); s.flash(signs,(0,98,16.6),37,18,'amber'); s.words(words,(0,29.6,23.4),20,2.4); s.bulbs(edge(41,22,0,98,16.6,3.4),.8); s.solid((0,80,0),(64,160,40)); s.solid((0,4,24),(26,8,18)); s.light((0,24,34)); s.light((0,98,44),(1,.8,.6),.7,1200); s.light((0,150,40),(1,.6,.6),.7,1500)
 def speaker_tower(s,signs,words):
     """loudspeakers piled on each other until the neighbors moved out"""
     m=Mesh(); m.sheets((0,3,0),(66,6,58),WHITE,'rust',6.6); m.box((0,6.6,0),(64,1.6,56),GOLD); y=7.4
@@ -108,7 +108,7 @@ def horn_tower(s,signs,words):
         with m.at(T(e*25.4,64,0)@RY(e*90)): board(m,34,40,0); driver(m,T(0,-4,1.3),11); driver(m,T(0,13,1.3),4)
         s.move('pulse','Cone',(e*27.6,60,0),e*90,11,e*.4)
     s.put(m); s.move('roam','Horns',(0,144,0)); s.words(words,(0,29.6,32.4),20,2.4)
-    with_=Mesh(); board(with_,40,11,0); s2=at_(with_,T(0,48,24)); s.put(s2); s.flash(signs,(0,48,25.6),38,9); s.bulbs(edge(42,13,0,48,25.2,3.0),.75); s.solid((0,80,0),(58,160,52)); s.solid((0,4,31),(26,8,14)); s.light((0,24,42)); s.light((0,60,56),WARM,.8,1500); [s.light((e*48,120,30),(1,.66,.66),.9,1900) for e in(-1,1)]
+    with_=Mesh(); board(with_,40,11,0); s2=at_(with_,T(0,48,24)); s.put(s2); s.flash(signs,(0,48,25.6),38,9); s.bulbs(edge(42,13,0,48,25.2,3.0),.75); s.solid((0,80,0),(58,160,52)); s.solid((0,4,31),(26,8,18)); s.light((0,24,42)); s.light((0,60,56),WARM,.8,1500); [s.light((e*48,120,30),(1,.66,.66),.9,1900) for e in(-1,1)]
 # ================================ the shops of the street
 def ice(m,y):
     with m.at(T(0,y,-14)): m.slab([(-15,0),(15,0),(11,12),(7,16),(-7,16),(-11,12)],-9,9,hexc('7fb4e0')); phone_dial(m,T(0,8,9.2),5.6,False); m.merge(at_(fingers(5.6),T(0,8,10))); m.merge(at_(handset(34,2.3,hexc('9fd0f2')),T(0,19.5,0)));

@@ -46,7 +46,7 @@ def book_tower(s,signs,words):
         yy,h,d,t,w=at[n]; A=Spot.__new__(Spot); A.x=s.x@T(0,yy,0)@RY(t); A.turn=s.turn+t; A.big=s.big; A.words(name,(0,h/2,d/2+.9),w*.70,h*.42)
     m=Mesh(); board(m,44,9,42.5,31); [m.cyl((e*16,42.5,30),(e*13,42.5,22),1.0,IRON,n=6) for e in(-1,1)]; s.put(m); s.flash(signs,(0,42.5,32.4),42,7.6); s.bulbs(edge(46,11,0,42.5,32.2,3.0),.72); s.words(words,(0,29.6,37.8),20,2.4)
     for x,z,c in((-32,26,3),(33,24,4)): mm=Mesh(); [book(mm,T(x,k*3.2,z)@RY(k*17+x),11,3.2,8,BOOKS[(c+k)%7],True) for k in range(3)]; s.put(mm); s.solid((x,5,z),(12,10,9))
-    s.solid((0,80,0),(64,160,56)); s.solid((0,4,34),(26,8,14)); s.light((0,24,46)); s.light((0,72,56),WARM,.9,1600); s.light((0,126,50),WARM,.7,1500); [s.light((e*56,90,24),(.78,.86,1),.8,1900) for e in(-1,1)]; s.light((0,80,-60),(.78,.86,1),.8,1900)
+    s.solid((0,80,0),(64,160,56)); s.solid((0,4,34),(26,8,18)); s.light((0,24,46)); s.light((0,72,56),WARM,.9,1600); s.light((0,126,50),WARM,.7,1500); [s.light((e*56,90,24),(.78,.86,1),.8,1900) for e in(-1,1)]; s.light((0,80,-60),(.78,.86,1),.8,1900)
 def cabinet(s,signs,words):
     """your case is in there somewhere. It is not coming out."""
     m=Mesh(); ledge(m,68,60); STEELY=mix(COAT,STEEL,.45); m.box((0,20,-1),(60,26,52),COAT); m.box((0,34.5,-1),(63,3,55),GOLD); m.box((0,92,-4),(60,113,46),STEELY,bev=1.2); m.box((0,150,-1),(64,3.4,56),GOLD); [m.sheets((a*29,92,b),(3.6,113,3.6),WHITE,'bolt',3.6) for a in(-1,1) for b in(-26,19.6)]
@@ -59,7 +59,7 @@ def cabinet(s,signs,words):
     glare(m,T(0,158,8),2.7); s.put(m)
     for k,t in enumerate(('GUILTY: N TO Z','GUILTY: A TO M','NOT GUILTY: (EMPTY)','LUNCH')): s.move('drawer','Drawer',(0,49.5+k*27,19.6),0,1.0,k*1.9,t)
     m=Mesh(); board(m,50,8,172,2); [m.cyl((e*18,151,0),(e*18,170,0),1.1,IRON,n=7) for e in(-1,1)]; s.put(m); s.flash(signs,(0,172,3.5),48,6.8); s.bulbs(edge(52,10,0,172,3.2,3.0),.72); s.words(words,(0,29.6,36.2),20,2.4)
-    s.solid((0,80,-2),(64,160,54)); s.solid((0,4,34),(26,8,14)); s.light((0,24,46)); s.light((0,70,60),WARM,.9,1600); s.light((0,128,56),WARM,.9,1700); [s.light((e*56,90,10),(.78,.86,1),.8,1900) for e in(-1,1)]; s.light((0,90,-60),(.78,.86,1),.9,1900)
+    s.solid((0,80,-2),(64,160,54)); s.solid((0,4,34),(26,8,18)); s.light((0,24,46)); s.light((0,70,60),WARM,.9,1600); s.light((0,128,56),WARM,.9,1700); [s.light((e*56,90,10),(.78,.86,1),.8,1900) for e in(-1,1)]; s.light((0,90,-60),(.78,.86,1),.9,1900)
 def hourglass(s,signs,words):
     """they bill by the hour, and the hour never ends"""
     m=Mesh(); ledge(m,66,60); m.cyl((0,7,0),(0,36,0),27,COAT,n=32); block(m,(0,22,1),(46,16,50),WIN_,'windows',13.0)
@@ -68,7 +68,7 @@ def hourglass(s,signs,words):
     m.lathe([(21,43),(18,52),(9,62),(0,67)],SAND,28); m.lathe([(2.2,97),(12,110),(19,122),(20.4,128),(0,126.5)],SAND,28); m.cyl((0,60,0),(0,98,0),.9,mix(SAND,WHITE,.3),n=8); m.ring((0,96,0),3.3,1.3,GOLD,18,7); glare(m,T(0,164,1),3.0); glare(m,T(0,164,-1)@RY(180),3.0); door_(m,27.6); s.put(m)
     g=Mesh(); g.lathe([(21.5,43),(23,54),(20.5,70),(12,86),(3.0,96),(12,106),(20.5,122),(23,138),(21.5,149.5)],hexc('d6ecff'),28,'glass'); s.put(g,'glass'); s.move('fall','SandBit',(0,93,0),0,.35,28)
     m=Mesh(); board(m,46,9,49,30); [m.cyl((e*16,49,29),(e*14,44,18),1.0,IRON,n=6) for e in(-1,1)]; s.put(m); s.flash(signs,(0,49,31.5),44,7.6); s.bulbs(edge(48,11,0,49,31.2,3.0),.72); s.words(words,(0,29.6,38.4),20,2.4)
-    s.solid((0,80,0),(54,160,54)); s.solid((0,80,0),(50,160,50),45); s.solid((0,4,35),(26,8,14)); s.light((0,24,46)); s.light((0,70,50),WARM,1.0,1500); s.light((0,126,50),WARM,1.0,1500); [s.light((e*50,96,-20),(.78,.86,1),.9,1700) for e in(-1,1)]
+    s.solid((0,80,0),(54,160,54)); s.solid((0,80,0),(50,160,50),45); s.solid((0,4,35),(26,8,18)); s.light((0,24,46)); s.light((0,70,50),WARM,1.0,1500); s.light((0,126,50),WARM,1.0,1500); [s.light((e*50,96,-20),(.78,.86,1),.9,1700) for e in(-1,1)]
 def statue(s,signs,words):
     """the Statue of Limitations. Whatever you wanted, it is too late."""
     m=Mesh(); ledge(m,66,60); m.sheets((0,24,-2),(54,34,48),WHITE,'rust',8.0); block(m,(0,25,-1.6),(40,18,50),WIN_,'windows',13.0); m.box((0,42,-2),(60,3,54),GOLD); m.box((0,46,-2),(46,6,42),DARK); D=mul(VERD,.8)
@@ -81,7 +81,7 @@ def statue(s,signs,words):
     with m.at(T(-12,96,19)): m.cyl((0,0,-1.6),(0,0,.6),10.6,GOLD,n=28); m.cyl((0,0,.6),(0,0,.9),9.4,CREAM,n=28); [m.box((8*math.sin(k*PI/6),8*math.cos(k*PI/6),1.1),(.7,.7,.3) if k%3 else (1.3,1.3,.3),INK,bev=0) for k in range(12)]
     door_(m,23.6); s.put(m); s.move('clock','HandL',(-12,96,20.4),0,.86,3.4); s.move('clock','HandS',(-12,96,20.8),0,.86,.28)
     m=Mesh(); board(m,50,8.6,42,27.4); s.put(m); s.flash(signs,(0,42,28.9),48,7.2); s.bulbs(edge(52,10.6,0,42,28.6,3.0),.72); s.words(words,(0,29.6,34.4),20,2.4)
-    s.solid((0,80,-2),(60,160,54)); s.solid((0,4,32),(26,8,14)); s.light((0,24,42)); s.light((0,66,54),WARM,.9,1500); s.light((-10,112,54),WARM,1.0,1700); s.light((20,160,34),WARM,.7,1100); [s.light((e*50,90,-20),(.78,.86,1),.8,1700) for e in(-1,1)]; s.light((0,110,-52),(.78,.86,1),.8,1500)
+    s.solid((0,80,-2),(60,160,54)); s.solid((0,4,32),(26,8,18)); s.light((0,24,42)); s.light((0,66,54),WARM,.9,1500); s.light((-10,112,54),WARM,1.0,1700); s.light((20,160,34),WARM,.7,1100); [s.light((e*50,90,-20),(.78,.86,1),.8,1700) for e in(-1,1)]; s.light((0,110,-52),(.78,.86,1),.8,1500)
 # ================================ the shops
 def base_(m,y,w=32,d=18): m.box((0,y+1,-13),(w,2,d),DARK); m.box((0,y+2.1,-13),(w-2,.6,d-2),GOLD)
 def t_gavel(m,y): base_(m,y); m.cyl((0,y+2,-10),(0,y+5,-10),9,OAK,n=26,capcol=WOOD_); m.ring((0,y+4.6,-10),8.8,.6,GOLD,26,6)

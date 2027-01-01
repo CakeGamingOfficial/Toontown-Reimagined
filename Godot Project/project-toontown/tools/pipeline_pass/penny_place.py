@@ -85,7 +85,7 @@ def register_tower(s,signs,words):
         for i in range(6):
             d=(-24,34); L=math.hypot(*d); yy=5+j*9.6; q=(0,34/L,-24/L); n=(0,24/L,34/L); p=(-23+i*9.2,58+q[1]*yy+n[1]*4.9,20+q[2]*yy+n[2]*4.9)
             P.plan.setdefault('lean',[]).append([['1','5','10','50','NO','+'][i] if j%2 else ['2','3','25','99','PAY','='][i]]+[round(v,2) for v in s.x.p(p)]+[round(s.turn,2),4.4*s.big,2.6*s.big,'red' if i<4 else 'cream',-math.degrees(math.atan2(24,34))])
-    s.solid((0,60,0),(64,120,54)); s.solid((0,4,36),(26,8,14)); s.light((0,24,48)); s.light((0,80,46),WARM,.9,1500); [s.light((e*52,90,26),(.8,1,.8),.8,1700) for e in(-1,1)]; s.light((0,128,30),WARM,.7,1300); s.light((0,60,-60),WARM,.9,1700)
+    s.solid((0,60,0),(64,120,54)); s.solid((0,4,36),(26,8,18)); s.light((0,24,48)); s.light((0,80,46),WARM,.9,1500); [s.light((e*52,90,26),(.8,1,.8),.8,1700) for e in(-1,1)]; s.light((0,128,30),WARM,.7,1300); s.light((0,60,-60),WARM,.9,1700)
 def safe_tower(s,signs,words):
     """if one safe is good, five are better"""
     m=Mesh(); ledge(m,64,58); y=7.4
@@ -113,7 +113,7 @@ def bead_tower(s,signs,words):
     glare(m,T(0,137,5.4),2.5); door_(m,14.4)
     for e in(-1,1): m.sheets((e*22,20,10),(14,25,8),WHITE,'bolt',7); m.box((e*22,33,10),(16,2,10),GOLD)
     s.put(m); m=Mesh(); b=at_(Mesh(),X()); board(b,60,10,0); s.put(at_(b,T(0,160,2))); s.flash(signs,(0,160,3.6),57,8); s.bulbs(edge(62,12,0,160,3.2,3.0),.75); s.words(words,(0,29.6,25.0),20,2.4)
-    s.solid((0,80,-2),(84,160,46)); s.solid((0,4,24),(26,8,14)); s.light((0,24,36)); s.light((0,66,44),WARM,.9,1500); s.light((0,112,44),WARM,.9,1500); [s.light((e*56,120,20),(.8,1,.85),.7,1700) for e in(-1,1)]
+    s.solid((0,80,-2),(84,160,46)); s.solid((0,4,24),(26,8,18)); s.light((0,24,36)); s.light((0,66,44),WARM,.9,1500); s.light((0,112,44),WARM,.9,1500); [s.light((e*56,120,20),(.8,1,.85),.7,1700) for e in(-1,1)]
 # ================================ the shops
 def base_(m,y,w=32,d=18): m.box((0,y+1,-13),(w,2,d),DARK); m.box((0,y+2.1,-13),(w-2,.6,d-2),GOLD)
 def pinch(m,y): base_(m,y); m.cyl((0,y+2,-13),(0,y+9,-13),3.4,IRON,r2=2.2,n=12); m.ring((0,y+9,-13),2.6,.8,GOLD,16,6); coin(m,T(0,y+21,-12),5.2,1.4,COPPER,'face')
