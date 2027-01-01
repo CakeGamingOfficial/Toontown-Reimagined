@@ -5,7 +5,7 @@ extends RefCounted
 ## original species + muzzle + ear letters. Torso codes are size then
 ## shorts (s) or skirt (d).
 
-const SPECIES: PackedStringArray = ["d", "c", "h", "m", "r", "f", "p", "b", "s", "w"]
+const SPECIES: PackedStringArray = ["d", "c", "h", "m", "r", "f", "p", "b", "s", "w", "g"]
 const SPECIES_NAME := {
 	"d": "Dog",
 	"c": "Cat",
@@ -17,6 +17,7 @@ const SPECIES_NAME := {
 	"b": "Bear",
 	"s": "Pig",
 	"w": "Sheep",
+	"g": "Frog",
 }
 const HEADS := {
 	"d": ["dls", "dss", "dsl", "dll"],
@@ -29,6 +30,7 @@ const HEADS := {
 	"b": ["bls", "bss", "bsl", "bll"],
 	"s": ["sls", "sss", "ssl", "sll"],
 	"w": ["wls", "wss", "wsl", "wll"],
+	"g": ["gls", "gss", "gsl", "gll"],
 }
 const SIZES: PackedStringArray = ["s", "m", "l"]
 const SIZE_NAME: PackedStringArray = ["Short", "Medium", "Tall"]
@@ -110,6 +112,7 @@ const BODY_SCALE := {
 	"b": 0.85,
 	"s": 0.77,
 	"w": 0.8,
+	"g": 0.75,
 }
 ## OTPGlobals legHeightDict and torsoHeightDict. A skirt or shorts letter does
 ## not change the torso height, so only the size letter is used.

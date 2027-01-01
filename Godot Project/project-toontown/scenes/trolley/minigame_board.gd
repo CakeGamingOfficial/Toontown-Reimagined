@@ -286,6 +286,6 @@ func _toon_name(style: ToonStyle) -> String:
 
 
 func _head_height(style: ToonStyle) -> float:
-	if style != null and style.species() in ["p", "b", "s", "w"]:
+	if style != null and style.species() in ["p", "b", "s", "w", "g"]:
 		return 3.5669
 	return 3.21496

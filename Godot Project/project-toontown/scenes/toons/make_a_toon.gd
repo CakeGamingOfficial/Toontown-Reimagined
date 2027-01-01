@@ -70,6 +70,7 @@ const _SPECIES_HEADS: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/laff/bearhead.png"),
 	preload("res://assets/gui/tutorial/laff/pighead.png"),
 	preload("res://assets/gui/tutorial/laff/sheephead.png"),
+	preload("res://assets/gui/tutorial/laff/froghead.png"),
 ]
 
 ## Where the original's camera stands.

@@ -19,6 +19,7 @@ const _ANIMAL := {
 	"b": "bear",
 	"s": "pig",
 	"w": "sheep",
+	"g": "frog",
 	"mk": "mickey",
 }
 

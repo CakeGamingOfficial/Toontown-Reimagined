@@ -2,8 +2,8 @@ extends SceneTree
 ## Pictures of accessories on every head and body, to check the fit.
 ##   godot --path . -s tools/accessories/fit_sheet.gd -- OUT_FOLDER ID_OR_MODEL[:slot:index] ...
 const FACES := preload("res://scenes/friends/friend_faces.gd")
-const KINDS := "dchmrfpbsw"
-const COLORS: Array[int] = [10, 9, 5, 16, 1, 12, 19, 4, 14, 8]
+const KINDS := "dchmrfpbswg"
+const COLORS: Array[int] = [10, 9, 5, 16, 1, 12, 19, 4, 14, 8, 11]
 
 
 func _initialize() -> void:
@@ -17,16 +17,16 @@ func _go() -> void:
 	var bodies := _room(Vector2i(2000, 460), 7.4)
 	var on_heads: Array[ToonActor] = []
 	var on_bodies: Array[ToonActor] = []
-	for i in 20:
-		on_heads.append(_toon(heads, KINDS[i % 10] + ("l" if i < 10 else "s") + "s", "ms", "m" if i % 3 else "f", COLORS[i % 10]))
+	for i in KINDS.length() * 2:
+		on_heads.append(_toon(heads, KINDS[i % KINDS.length()] + ("l" if i < KINDS.length() else "s") + "s", "ms", "m" if i % 3 else "f", COLORS[i % KINDS.length()]))
 	for i in 9:
 		on_bodies.append(_toon(bodies, KINDS[i] + "ss", ["s", "m", "l"][i % 3] + "s", "m", COLORS[i]))
 	for step in 12:
 		await process_frame
-	for i in 20:
+	for i in KINDS.length() * 2:
 		var toon := on_heads[i]
 		var skull := toon.call("_find", toon, "def_head") as Node3D
-		toon.global_position += Vector3(-9.0 + 2.0 * (i % 10), (1.15 if i < 10 else -1.15) - 0.75, 0.0) - skull.global_position
+		toon.global_position += Vector3(-9.1 + 1.82 * (i % KINDS.length()), (1.15 if i < KINDS.length() else -1.15) - 0.75, 0.0) - skull.global_position
 		for part: Node in toon.find_children("*", "MeshInstance3D", true, false):
 			if not skull.is_ancestor_of(part):
 				(part as MeshInstance3D).layers = 0

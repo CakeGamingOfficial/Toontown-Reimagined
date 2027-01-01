@@ -23,6 +23,7 @@ const _HEADS := {
 	"b": preload("res://assets/gui/tutorial/laff/bearhead.png"),
 	"s": preload("res://assets/gui/tutorial/laff/pighead.png"),
 	"w": preload("res://assets/gui/tutorial/laff/sheephead.png"),
+	"g": preload("res://assets/gui/tutorial/laff/froghead.png"),
 }
 const _SMILE := preload("res://assets/gui/tutorial/laff/smile.png")
 const _FROWN := preload("res://assets/gui/tutorial/laff/frown.png")
@@ -39,7 +40,7 @@ const _TEETH: Array[Texture2D] = [
 const _FRACTIONS: Array[float] = [0.0, 0.166666, 0.333333, 0.5, 0.666666, 0.833333]
 const _SAD := Color(0.58039216, 0.80392157, 0.34117647)
 ## min x, min z, max x, max z. Dog, cat, horse, mouse, rabbit, and duck share
-## one card. Monkey, bear, pig, and sheep share the wider card.
+## one card. Monkey, bear, pig, sheep, and frog share the wider card.
 const _SQUARE_HEAD := Vector4(-1.71498, -1.71498, 1.5, 1.5)
 const _WIDE_HEAD := Vector4(-2.02808, -1.82995, 2.04846, 1.73695)
 const _MOUTH := Vector4(-1.5, -1.5, 1.5, 1.5)
@@ -109,7 +110,7 @@ func setup(style: ToonStyle) -> void:
 	if style:
 		species = style.species()
 		_fur = style.painted_color("head")
-	_head_card = _WIDE_HEAD if species in ["p", "b", "s", "w"] else _SQUARE_HEAD
+	_head_card = _WIDE_HEAD if species in ["p", "b", "s", "w", "g"] else _SQUARE_HEAD
 	_head = _card(_HEADS.get(species, _HEADS["d"]))
 	_face = _card(_SMILE)
 	_eyes = Control.new()

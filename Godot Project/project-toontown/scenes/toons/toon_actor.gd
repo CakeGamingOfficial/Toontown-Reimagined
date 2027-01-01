@@ -2128,6 +2128,14 @@ func _place_accessory(body: Node, item: Dictionary, key: String, anchor_name: St
 
 const _WOOL_HAT := 1.18
 const _WOOL_LIFT := Vector3(0.0, 0.0, 0.1)
+## A frog's eyes sit wider apart than a bear's, and its two bumps are wider than a bear's crown.
+## How much bigger each thing is, and how far it moves, on a tall head and on a short one.
+const _FROG_FIT := {
+	"hatl": [1.3, Vector3(0.0, 0.03, -0.09)],
+	"hats": [1.38, Vector3(0.0, 0.03, -0.02)],
+	"glassesl": [1.26, Vector3(0.0, -0.01, 0.04)],
+	"glassess": [1.26, Vector3(0.0, -0.03, 0.02)],
+}
 ## Bows, hearts, crowns, and other hats that leave a sheep's big front curl showing.
 const _LIGHT_HATS: Array[int] = [103, 106, 107, 108, 109, 116, 118, 120, 130, 131, 132, 133, 134, 147, 148, 166, 169, 175, 198]
 
@@ -2137,9 +2145,10 @@ func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
 	var slot := String(item.get("slot", ""))
 	var extra: Dictionary = book.get(slot + "_extra", {})
 	var special: Dictionary = extra.get(str(int(item.get("index", 0))), {})
-	# The sheep's head is built on the bear's, so it wears things the same way.
+	# The sheep's and the frog's heads are built on the bear's, so they wear things the same way.
 	var sheep := key.begins_with("w")
-	if sheep:
+	var frog := key.begins_with("g")
+	if sheep or frog:
 		key = "b" + key.substr(1)
 	var cells: Array = special.get(key, [])
 	if cells.is_empty():
@@ -2151,6 +2160,9 @@ func _accessory_xform(item: Dictionary, key: String) -> Transform3D:
 	if sheep and slot == "hat":
 		# A hat sits up on the wool instead of down on the skull.
 		worn = Transform3D(worn.basis.scaled(Vector3.ONE * _WOOL_HAT), worn.origin + _WOOL_LIFT)
+	if frog and _FROG_FIT.has(slot + key.substr(1)):
+		var fit: Array = _FROG_FIT[slot + key.substr(1)]
+		worn = Transform3D(worn.basis.scaled(Vector3.ONE * float(fit[0])), worn.origin + (fit[1] as Vector3))
 	return worn
 
 
