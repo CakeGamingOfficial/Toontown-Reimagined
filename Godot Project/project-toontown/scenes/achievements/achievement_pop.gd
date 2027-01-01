@@ -8,6 +8,7 @@ const _PICTURE := preload("res://scenes/achievements/achievement_art.gd")
 const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
 const _LEVEL_ART := preload("res://scenes/activities/level_art.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _SOUND := preload("res://assets/audio/sfx/GUI_achievement.ogg")
 const _EVERY := 2.0
 const _STAY := 4.5
@@ -20,6 +21,8 @@ var loadout: ToonLoadout
 var _next := _EVERY
 var _queue: Array[Dictionary] = []
 var _shown := {}
+## A card to drag around while the pieces of the screen are being moved.
+var _sample := false
 var _age := 0.0
 var _area := Rect2()
 var _voice := AudioStreamPlayer.new()
@@ -52,6 +55,11 @@ func _process(delta: float) -> void:
 	visible = not _covering()
 	if not visible:
 		return
+	var wanted := _UI.moving and _UI.moving_page == 1
+	if wanted or _sample:
+		_sample = wanted
+		queue_redraw()
+		return
 	if not _shown.is_empty():
 		_age += delta
 		if _age > _STAY + _SLIDE * 2.0:
@@ -78,10 +86,28 @@ func _process(delta: float) -> void:
 		_voice.play()
 
 
+## Where the card is, for Move Screen Items. Empty when there is none.
+func screen_rect() -> Rect2:
+	return get_global_transform() * _area if is_visible_in_tree() and _sample else Rect2()
+
+
+## Off the edge of the screen closest to where the card sits, which is the top until it is moved.
+func _off_screen(area: Rect2, gap: float) -> Vector2:
+	var above := Vector2(area.position.x, -area.size.y - gap)
+	if not _UI.was_moved("achievements"):
+		return above
+	var ways: Array[Vector2] = [above, Vector2(area.position.x, size.y + gap), Vector2(-area.size.x - gap, area.position.y), Vector2(size.x + gap, area.position.y)]
+	ways.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(area.position) < b.distance_to(area.position))
+	return ways[0]
+
+
 ## In the middle, but under a message from the game and to the left of an open Friends list.
 func _seat(box: Vector2, k: float) -> Vector2:
 	var hud := get_parent().get_parent()
 	var spot := Vector2((size.x - box.x) * 0.5, size.y * 0.15)
+	# A card that was moved stays right where it was put.
+	if _sample or _UI.was_moved("achievements"):
+		return _UI.moved("achievements", spot, box, size)
 	var note := hud.get_node_or_null("GameNotice") as Control
 	if note != null and note.visible:
 		spot.y = maxf(spot.y, note.position.y + note.size.y + 12.0 * k)
@@ -96,22 +122,24 @@ func _seat(box: Vector2, k: float) -> Vector2:
 
 
 func _draw() -> void:
-	if _shown.is_empty():
+	if _shown.is_empty() and not _sample:
 		return
+	var card := _shown if not _shown.is_empty() else {"title": "Your Achievements", "words": "New ones will show up here", "art": "res://assets/gui/quests/icons/laff.png", "tint": _ART.GOLD}
 	var k := clampf(size.y / 640.0, 0.7, 2.5)
 	var box := Vector2(330.0, 84.0) * k
 	var in_view := minf(smoothstep(0.0, _SLIDE, _age), 1.0 - smoothstep(_STAY + _SLIDE, _STAY + _SLIDE * 2.0, _age))
 	var area := Rect2(_seat(box, k), box)
-	area.position.y = lerpf(-box.y - 20.0 * k, area.position.y, in_view)
+	if not _sample:
+		area.position = _off_screen(area, 20.0 * k).lerp(area.position, in_view)
 	_area = area
-	var tint: Color = _shown["tint"]
+	var tint: Color = card["tint"]
 	_ART.card(self, area, 18.0 * k, _ART.GOLD, 5.0 * k)
 	var hub := area.position + Vector2(46.0, 42.0) * k
 	_ART.medal(self, hub, 31.0 * k, tint.lightened(0.35), null, 0.0)
-	_PICTURE.draw(self, String(_shown["art"]), hub, 42.0 * k)
+	_PICTURE.draw(self, String(card["art"]), hub, 42.0 * k)
 	var left := area.position.x + 88.0 * k
 	var wide := box.x - 104.0 * k
 	var y := area.position.y
-	_ART.write(self, String(_shown.get("head", "Rare Achievement Earned!" if bool(_shown.get("rare", false)) else "Achievement Earned!")), Vector2(left, y + 19.0 * k), int(14.0 * k), wide, Color(0.85, 0.4, 0.05), Color.TRANSPARENT, 0, 0.0)
-	_ART.write(self, String(_shown["title"]), Vector2(left, y + 41.0 * k), int(22.0 * k), wide, _ART.INK, Color.TRANSPARENT, 0, 0.0)
-	_ART.write(self, String(_shown["words"]), Vector2(left, y + 63.0 * k), int(14.0 * k), wide, Color(_ART.INK, 0.8), Color.TRANSPARENT, 0, 0.0)
+	_ART.write(self, String(card.get("head", "Rare Achievement Earned!" if bool(card.get("rare", false)) else "Achievement Earned!")), Vector2(left, y + 19.0 * k), int(14.0 * k), wide, Color(0.85, 0.4, 0.05), Color.TRANSPARENT, 0, 0.0)
+	_ART.write(self, String(card["title"]), Vector2(left, y + 41.0 * k), int(22.0 * k), wide, _ART.INK, Color.TRANSPARENT, 0, 0.0)
+	_ART.write(self, String(card["words"]), Vector2(left, y + 63.0 * k), int(14.0 * k), wide, Color(_ART.INK, 0.8), Color.TRANSPARENT, 0, 0.0)

@@ -6,6 +6,7 @@ extends Control
 signal left_course
 
 const _HUES := preload("res://scenes/gui/color_help.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _G := preload("res://scenes/gui/game_art.gd")
 const _CLOCK := preload("res://scenes/gui/game_clock.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
@@ -120,7 +121,8 @@ func _lay_out(phase: String) -> void:
 	var view := size
 	var timed := phase == "tee" or phase == "aim" or phase == "card"
 	_clock.visible = timed and not (_open and phase != "card")
-	_clock.call("put", Vector2(view.x - 66.0 * k, 72.0 * k), 44.0 * k)
+	var face := Rect2(view.x - 123.0 * k, 15.0 * k, 114.0 * k, 114.0 * k)
+	_clock.call("put", face.get_center() + _UI.shift("golf_clock", face, view), 44.0 * k)
 	var whole := MiniGolfRules.AIM_TIME
 	if phase == "tee":
 		whole = MiniGolfRules.TEE_TIME
@@ -130,7 +132,8 @@ func _lay_out(phase: String) -> void:
 	_clock.call("show_time", float(game.get("timer", 0.0)), whole)
 	_card_button.visible = phase != "card" and phase != "fly" and phase != ""
 	_card_button.say("Close" if _open else "Score Card")
-	_fit(_card_button, Vector2(view.x - 82.0 * k, view.y - 34.0 * k), Vector2(136.0, 40.0) * k, 18.0 * k)
+	var button_area := Rect2(view.x - 150.0 * k, view.y - 54.0 * k, 136.0 * k, 40.0 * k)
+	_fit(_card_button, button_area.get_center() + _UI.shift("golf_button", button_area, view), button_area.size, 18.0 * k)
 	_exit.visible = phase == "card"
 	_fit(_exit, Vector2(view.x * 0.5, _board_box(k).end.y - 34.0 * k), Vector2(170.0, 42.0) * k, 20.0 * k)
 
@@ -149,12 +152,16 @@ func _draw() -> void:
 	elif phase == "card":
 		_draw_board(k, true)
 	else:
+		draw_set_transform(_UI.shift("golf_card", Rect2(14.0 * k, 14.0 * k, 272.0 * k, (76.0 if _rows() < 2 else 84.0 + 40.0 * _rows()) * k), size))
 		_draw_hole(k)
 		_draw_toons(k)
+		draw_set_transform(Vector2.ZERO)
 		if _open:
 			_draw_board(k, false)
 		else:
+			draw_set_transform(_UI.shift("golf_power", Rect2(size.x * 0.5 - 240.0 * k, size.y - 130.0 * k, 480.0 * k, 118.0 * k), size))
 			_draw_hints(k, phase)
+			draw_set_transform(Vector2.ZERO)
 			_draw_turn(k, phase)
 	if not _open and phase != "card":
 		_G.shout(self, _shout, _under, _shout_ink, Vector2(size.x * 0.5, size.y * 0.36), _shout_age, 2.6, k)

@@ -9,6 +9,7 @@ signal acted(what: String)
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _BUTTON := preload("res://scenes/friends/friend_button.gd")
 const _FACES := preload("res://scenes/friends/friend_faces.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const WIDE := 270.0
 const _HEAD := 136.0
 const _ROW := 42.0
@@ -29,6 +30,7 @@ var _view: SubViewport
 var _camera: Camera3D
 var _portrait: ToonActor
 var _laid := Vector3.ZERO
+var _spots := -1
 
 
 func _ready() -> void:
@@ -45,7 +47,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible and _measure() != _laid:
+	if visible and (_measure() != _laid or _spots != _UI.spots_changed):
 		_layout()
 
 
@@ -134,7 +136,8 @@ func _layout() -> void:
 	_laid = _measure()
 	var k := _laid.z
 	size = Vector2(WIDE, _tall()) * k
-	position = Vector2(_laid.x - size.x - 14.0 * k, 26.0 * k)
+	_spots = _UI.spots_changed
+	position = _UI.moved("toon_card", Vector2(_laid.x - size.x - 14.0 * k, 26.0 * k), size, Vector2(_laid.x, _laid.y))
 	_close.call("seat", WIDE - 27.0, -16.0, 34.0, 34.0, k)
 	_box.position = Vector2(12.0, 26.0) * k
 	_box.size = Vector2.ONE * 100.0 * k

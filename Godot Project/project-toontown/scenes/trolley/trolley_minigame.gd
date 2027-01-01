@@ -263,9 +263,15 @@ func _stage() -> void:
 
 func _on_view_resized() -> void:
 	if _clock_face != null:
-		_clock_face.call("put", _aspect_rect(1.16, 0.83, 0.0, 0.0).position, float(_font_px(0.125)))
+		_seat_clock()
 	if _board != null:
 		_board.relayout()
+
+
+func _seat_clock() -> void:
+	var radius := float(_font_px(0.125))
+	var face := Rect2(_aspect_rect(1.16, 0.83, 0.0, 0.0).position - Vector2.ONE * radius * 1.3, Vector2.ONE * radius * 2.6)
+	_clock_face.call("put", face.get_center() + preload("res://scenes/shticker/ui_settings.gd").shift("trolley_clock", face, _clock_face.get_viewport_rect().size), radius)
 
 
 func _layout_clock(force: bool) -> void:
@@ -274,7 +280,7 @@ func _layout_clock(force: bool) -> void:
 	# A game that starts its clock over, for a new round, counts from the new time.
 	if force or duration > _clock_was + 0.05:
 		_clock_whole = maxf(duration, 0.1)
-		_clock_face.call("put", _aspect_rect(1.16, 0.83, 0.0, 0.0).position, float(_font_px(0.125)))
+		_seat_clock()
 	_clock_was = duration
 	_clock_face.call("show_time", duration, _clock_whole)
 

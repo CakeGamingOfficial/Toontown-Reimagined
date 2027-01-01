@@ -4,6 +4,7 @@ extends Control
 ## Each kind of news has its own color, picture and headline. It only draws and moves
 ## itself: speed_chat.gd decides what to show and when.
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _POP := "res://assets/audio/sfx/GUI_balloon_popup.ogg"
 const _WIDEST := 470.0
@@ -111,7 +112,10 @@ func put_away() -> void:
 func seat(view: Vector2, k: float) -> void:
 	k = minf(k, (view.x - 16.0) / maxf(size.x, 1.0))
 	scale = Vector2.ONE * k
-	position = Vector2((view.x - size.x * k) * 0.5, (12.0 + _slide) * k)
+	position = _UI.moved("news", Vector2((view.x - size.x * k) * 0.5, 12.0 * k), size * k, view)
+	# It drops in from over the top edge, unless it was moved away from there.
+	if not _UI.was_moved("news"):
+		position.y += _slide * k
 	queue_redraw()
 
 

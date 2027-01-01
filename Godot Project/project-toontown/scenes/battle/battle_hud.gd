@@ -343,6 +343,12 @@ func _layout() -> void:
 	_stack = Rect2()
 	if shown > 0 and _state in ["faceoff", "input", "movie"] and _look != _UI.LOOK_NEW_CLASSIC:
 		_stack = Rect2(Vector2(10.0, bottom - stack_h) * big, Vector2(card_w, stack_h) * big)
+	var row_step := minf(card_w + gap, (view.x - 12.0) / maxf(shown, 1.0))
+	var area := Rect2(10.0, bottom - stack_h, card_w, stack_h)
+	if _look == _UI.LOOK_NEW_CLASSIC:
+		area = Rect2(view.x * 0.5 - row_step * shown * 0.5, bottom - card_h, row_step * shown, card_h)
+	var push := _UI.shift("toon_cards", area, view) if shown > 0 else Vector2.ZERO
+	_stack.position += push * big
 	for index in 4:
 		var card := _cards[index]
 		var slot := order.find(index)
@@ -357,6 +363,7 @@ func _layout() -> void:
 			var step := minf(card_w + gap, (view.x - 12.0) / shown)
 			card_w = step - gap
 			card.position = Vector2(view.x * 0.5 + (float(shown) * 0.5 - 1.0 - index) * step + gap * 0.5, bottom - card_h)
+		card.position += push
 		card.size = Vector2(card_w, card_h)
 		_fill_card(index, _toons[index], _battle_position(index, count))
 	_place_clock(view)
@@ -408,6 +415,14 @@ func _layout_classic() -> void:
 	var count := mini(_toons.size(), 4)
 	var spots := _ODD if count % 2 == 1 else _EVEN
 	var start := 0 if count >= 3 else 1
+	var unit := view.y * 0.5
+	var card_size := _STATUS_SIZE * _PANEL_SCALE * unit
+	var push := Vector2.ZERO
+	if count > 0:
+		var ends := [spots[start], spots[start + count - 1]]
+		var low: float = ends.min()
+		var high: float = ends.max()
+		push = _UI.shift("toon_cards", Rect2(Vector2(view.x * 0.5 + low * unit, unit - _CLASSIC_Z * unit) - card_size * 0.5, card_size + Vector2((high - low) * unit, 0.0)), view)
 	for index in 4:
 		var card := _cards[index]
 		var on := showing and index < count
@@ -416,6 +431,7 @@ func _layout_classic() -> void:
 			continue
 		var spot := spots[start + index]
 		ToonGui.place(card, view, spot, _CLASSIC_Z, _STATUS_SIZE.x * _PANEL_SCALE, _STATUS_SIZE.y * _PANEL_SCALE)
+		card.position += push
 		_fill_classic(index, _toons[index], view)
 	_place_clock(view)
 	_place_wait(view, count)
@@ -566,7 +582,7 @@ func _choose_new(view: Vector2) -> void:
 			arrow.size = Vector2(88.0, 44.0) * u
 			arrow.position = Vector2(view.x * 0.5 + spots[slot] * view.y * 0.5, _banner_top(view, u) - 50.0 * u) - Vector2(arrow.size.x * 0.5, 0.0)
 	_back.size = Vector2(46.0, 46.0) * u
-	_back.position = Vector2(view.x * 0.5 - 208.0 * u, _banner_top(view, u))
+	_back.position = Vector2(view.x * 0.5 - 208.0 * u, _banner_top(view, u)) + _banner_push(view, u)
 
 
 ## Words above "Which Cog?" have to end over this line.
@@ -575,6 +591,11 @@ func roof() -> float:
 		return INF
 	var view := get_viewport().get_visible_rect().size / scale.y
 	return _banner_top(view, _TRAY.unit(view.y * scale.y)) * scale.y
+
+
+## These words go wherever the battle's messages were moved to.
+func _banner_push(view: Vector2, u: float) -> Vector2:
+	return _UI.shift("battle_note", Rect2(view.x * 0.5 - 208.0 * u, _banner_top(view, u), 358.0 * u, 46.0 * u), view)
 
 
 func _banner_top(view: Vector2, u: float) -> float:
@@ -588,6 +609,7 @@ func _draw_banner() -> void:
 	var u := _TRAY.unit(view.y * scale.y)
 	var bob := sin(_clock_time * 4.0) * 2.0 * u
 	var area := Rect2(view.x * 0.5 - 150.0 * u, _banner_top(view, u) + bob, 300.0 * u, 46.0 * u)
+	area.position += _banner_push(view, u)
 	_ART.card(_banner, area, 20.0 * u, Color(1.0, 0.6, 0.12), 4.0 * u)
 	_ART.write(_banner, _banner_text, area.get_center(), int(23.0 * u), area.size.x * 0.88, Color.WHITE, _ART.INK, int(7.0 * u))
 
@@ -693,6 +715,7 @@ func _place_clock(view: Vector2) -> void:
 	if not on:
 		return
 	ToonGui.place(_clock, view, clock_x(view), 0.842, 0.7417 * 0.4, 0.7292 * 0.4)
+	_clock.position = _UI.moved("battle_clock", _clock.position, _clock.size, view)
 	_clock_num.text = str(_seconds)
 	var urgent := _seconds <= 5
 	var px := _px(view.y * 0.5, 0.34 * 0.4 if _seconds < 10 else 0.27 * 0.4)

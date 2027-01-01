@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The boss's health, across the top middle of the screen. boss_rounds.gd calls
 ## show_health every frame of the last round, then finish or hide_bar after it.
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _SHADER := preload("res://scenes/cog_hq/boss_bar.gdshader")
 const _WIDE := 1.15
 const _TALL := 0.088
@@ -180,7 +181,11 @@ func _layout() -> void:
 	var size := _face.size
 	# It drops in from above, a little too far, and settles.
 	var in_by := ease_back(_slide) if _open else _slide
-	_face.position.y -= (1.0 - in_by) * size.y * 2.6
+	var push := _UI.shift("boss_bar", Rect2(_face.position - Vector2(size.y, size.y * 1.05), size + Vector2(size.y * 2.0, size.y * 1.5)), view)
+	_face.position += push
+	# Moved away from the top, it only fades in.
+	if push == Vector2.ZERO:
+		_face.position.y -= (1.0 - in_by) * size.y * 2.6
 	var beat := Time.get_ticks_msec() * 0.001
 	_face.position += Vector2(sin(beat * 71.0), cos(beat * 83.0)) * _shake * _shake * size.y * 0.16
 	var pad := size.y * 1.1

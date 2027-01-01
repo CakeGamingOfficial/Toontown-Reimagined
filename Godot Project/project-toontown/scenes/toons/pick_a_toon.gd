@@ -50,6 +50,7 @@ func _ready() -> void:
 	if ToonNet.is_dedicated():
 		_show_dedicated()
 		return
+	var goodbye := _bury()
 	_build()
 	resized.connect(_layout)
 	_layout()
@@ -66,6 +67,52 @@ func _ready() -> void:
 		arrive_from_black = false
 		_fade_in()
 	_prepare_options()
+	if goodbye != "":
+		_say_goodbye(goodbye)
+
+
+## Takes away every permadeath Toon that went sad, and says what they did.
+func _bury() -> String:
+	var lines: PackedStringArray = []
+	for index: int in ToonRoster.SLOT_COUNT:
+		var toon := ToonRoster.get_slot(index)
+		if toon == null:
+			continue
+		var loadout := ToonLoadout.for_slot(index)
+		if not loadout.fallen:
+			continue
+		var done := ToonTasks.for_slot(index).finished_ids().size()
+		lines.append("%s went sad, and it was their only life.\n\nThey reached %d Laff and finished %d ToonTask%s. Goodbye, %s!" % [toon.display_name(), loadout.max_hp, done, "" if done == 1 else "s", toon.display_name()])
+		ToonRoster.clear_slot(index)
+	return "\n\n".join(lines)
+
+
+func _say_goodbye(words: String) -> void:
+	var dim := ColorRect.new()
+	dim.name = "Goodbye"
+	dim.color = Color(0.03, 0.05, 0.2, 0.6)
+	dim.z_index = 70
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	_confirm = dim
+	_refresh_shield()
+	var ok := _FORM.Push.new("OK", _FORM.GREEN)
+	ok.name = "OK"
+	ok.pressed.connect(_close_confirm)
+	var place := func() -> void:
+		var k := size.y / 720.0
+		ok.put(Rect2(size.x * 0.5 - 75.0 * k, size.y * 0.5 + 82.0 * k, 150.0 * k, 46.0 * k), int(22.0 * k))
+		dim.queue_redraw()
+	dim.draw.connect(func() -> void:
+		var k := size.y / 720.0
+		var box := Rect2(size * 0.5 - Vector2(290.0, 150.0) * k, Vector2(580.0, 300.0) * k)
+		_ART.card(dim, box, 26.0 * k, _FORM.BLUE, 6.0 * k)
+		_ART.write(dim, "Goodbye, Toon", Vector2(box.get_center().x, box.position.y + 40.0 * k), int(34.0 * k), box.size.x - 40.0 * k, Color(1.0, 0.85, 0.2), _ART.INK, int(9.0 * k))
+		preload("res://scenes/gui/bright_card.gd").wrap(dim, words, Rect2(box.position + Vector2(36.0, 72.0) * k, Vector2(508.0, 150.0) * k), int(20.0 * k), _ART.INK)
+	)
+	dim.resized.connect(place)
+	dim.add_child(ok)
+	place.call()
 
 
 func _exit_tree() -> void:
@@ -458,6 +505,15 @@ func _slot(index: int) -> Control:
 		flame.tooltip_text = "Hard Mode"
 		flame.mouse_filter = Control.MOUSE_FILTER_PASS
 		panel.add_child(flame)
+	if ToonLoadout.for_slot(index).one_life != 0:
+		var heart := Label.new()
+		heart.name = "OneLife"
+		heart.text = "1 Life"
+		heart.tooltip_text = "Permadeath: this Toon is deleted if they go sad"
+		heart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heart.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		heart.mouse_filter = Control.MOUSE_FILTER_PASS
+		panel.add_child(heart)
 
 	var trash := TextureButton.new()
 	trash.name = "Trash"
@@ -516,6 +572,11 @@ func _layout_slot(panel: Control, _index: int) -> void:
 	if flame != null:
 		flame.position = Vector2(panel.size.x * 0.05, panel.size.y * 0.69)
 		flame.size = Vector2.ONE * panel.size.y * 0.23
+	var heart := panel.get_node_or_null("OneLife") as Label
+	if heart != null:
+		heart.position = Vector2(panel.size.x * 0.03, panel.size.y * (0.57 if flame != null else 0.76))
+		heart.size = Vector2(panel.size.x * 0.24, panel.size.y * 0.12)
+		ToonGui.style_label(heart, Color(1.0, 0.42, 0.45), int(panel.size.y * 0.085), _ART.INK, int(panel.size.y * 0.04))
 
 
 func _hover_slot(panel: Control, plate: Control, over: bool) -> void:

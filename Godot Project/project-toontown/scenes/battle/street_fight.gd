@@ -1909,6 +1909,8 @@ func _begin_sad(peer: int, beat: Dictionary) -> void:
 			loadout.zero_gags()
 			loadout.set_hp(0, loadout.max_hp)
 			loadout.save()
+			# Right away, so that closing the game now changes nothing.
+			loadout.fall()
 		_hud.hide_all()
 		_banner.text = ""
 	var actor := _actor_for(peer)
@@ -2103,10 +2105,7 @@ func _leave_sad() -> void:
 		hood = tasks.playground_hood()
 	if hood == 0:
 		hood = _PLACES.TTC
-	_ARRIVAL.went_sad = true
-	_ARRIVAL.teleport_in = true
-	_ARRIVAL.portal_in = true
-	ToonLoading.change_to(_PLACES.scene_for(hood))
+	_ARRIVAL.leave_sad(hood)
 
 
 func _start_win() -> void:

@@ -286,5 +286,7 @@ func _layout() -> void:
 	_label.add_theme_constant_override("line_spacing", int(round(float(px) * -0.12)))
 	var box := Vector2(view.x, float(px) * 2.6)
 	var center := Vector2(view.x * 0.5, view.y * 0.5 - (-0.5) * unit)
-	_label.position = center - box * 0.5
+	var wide := ToonGui.sign_font().get_multiline_string_size(_label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
+	var words := Rect2(center - Vector2(wide, box.y) * 0.5, Vector2(wide, box.y))
+	_label.position = center - box * 0.5 + preload("res://scenes/shticker/ui_settings.gd").shift("zone_title", words, view)
 	_label.size = box

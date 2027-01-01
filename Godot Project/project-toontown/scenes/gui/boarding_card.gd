@@ -5,6 +5,7 @@ extends Control
 
 signal hopped_off
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _G := preload("res://scenes/gui/game_art.gd")
 const _CLOCK := preload("res://scenes/gui/game_clock.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
@@ -51,7 +52,8 @@ func show_time(left: float, total: float) -> void:
 
 
 func _box(k: float) -> Rect2:
-	return Rect2(size.x * 0.5 - 300.0 * k, size.y - 128.0 * k, 600.0 * k, 112.0 * k)
+	var home := Rect2(size.x * 0.5 - 300.0 * k, size.y - 128.0 * k, 600.0 * k, 112.0 * k)
+	return Rect2(_UI.moved("ride_card", home.position, home.size, size), home.size)
 
 
 func _process(_delta: float) -> void:

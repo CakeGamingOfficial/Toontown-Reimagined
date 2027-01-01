@@ -477,6 +477,11 @@ func _layout() -> void:
 	var stack_h := float(commands.size()) * command + float(maxi(commands.size() - 1, 0)) * gap
 	var stack_x := view.x - margin - command
 	var stack_y := view.y - margin - stack_h
+	var lane_right := stack_x - 16.0
+	if not _tutorial:
+		var aside := _UI.shift("battle_buttons", Rect2(stack_x - command - gap, stack_y, command * 2.0 + gap, stack_h), view)
+		stack_x += aside.x
+		stack_y += aside.y
 	for index in commands.size():
 		var button := commands[index]
 		_place_command(button, stack_x, stack_y + float(index) * (command + gap), command, true)
@@ -488,7 +493,6 @@ func _layout() -> void:
 	if not _tutorial:
 		var card_h := clampf(view.y * big * 0.09, 72.0, 96.0)
 		lane_left = 10.0 + card_h * 2.55 + 16.0
-	var lane_right := stack_x - 16.0
 	var lane_w := maxf(lane_right - lane_left, 1.0)
 	var name_w := maxf(well, 88.0)
 	var tracks_w := float(open_tracks.size()) * name_w + float(maxi(open_tracks.size() - 1, 0)) * gap
@@ -530,6 +534,12 @@ func _layout() -> void:
 			tallest = float(rows) * well + float(maxi(rows - 1, 0)) * step
 		else:
 			tallest = float(deepest) * well + float(maxi(deepest - 1, 0)) * step
+	if not _tutorial:
+		var over := tallest + 92.0
+		var push := _UI.shift("gags", Rect2(lane_left + (lane_w - tracks_w) * 0.5, strip_y - over, tracks_w, view.y - strip_y + over), view)
+		lane_left += push.x
+		lane_right += push.x
+		strip_y += push.y
 	var popup_bottom := strip_y - 8.0
 	var popup_top := popup_bottom - tallest
 	var info_h := 78.0
@@ -633,11 +643,19 @@ func _layout() -> void:
 		ToonGui.style_label(_prompt_text, Color(1, 0.95, 0.7), 16, Color(0.08, 0.1, 0.16), 4)
 
 
+## How far the whole Classic menu was moved.
+var _by := Vector2.ZERO
+
+
 func _layout_classic() -> void:
 	# The inventory sits at z 0.1. The battle frame is scaled by 0.9, and the
 	# menu card itself is image_scale 0.8.
 	const FRAME := 0.9
 	const CARD := 0.8
+	_by = Vector2.ZERO
+	var card_size := _size(2.925 * CARD * FRAME, 1.3958 * CARD * FRAME)
+	if not _tutorial:
+		_by = _UI.shift("gags", Rect2(_point(0.0, 0.1) - card_size * 0.5, card_size), get_viewport().get_visible_rect().size)
 	_place(_menu, 0.0, 0.1, 2.925 * CARD * FRAME, 1.3958 * CARD * FRAME)
 	var origin_x := -0.26 * FRAME
 	var origin_z := 0.1 + 0.35 * FRAME
@@ -659,6 +677,9 @@ func _layout_classic() -> void:
 		the_name.position = _point(origin_x + -0.785 * FRAME, row_z + 0.01 * 1.1 * FRAME) - Vector2(0.0, name_size.y * 0.5)
 		the_name.size = name_size
 		ToonGui.style_label(the_name, Color(0.2, 0.2, 0.2), _px_of(0.05 * FRAME), Color(0, 0, 0, 0), 0)
+		the_name.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		# The name rests just over its bar, so the bar never covers the letters.
+		the_name.position.y = _point(0.0, row_z + 0.01 * 1.1 * FRAME).y - ToonGui.font().get_ascent(_px_of(0.05 * FRAME))
 		if open:
 			var bar_size := _size(0.3 * FRAME, 0.05 * 1.1 * FRAME)
 			var bar_at := _point(origin_x + -0.645 * FRAME, row_z + -0.025 * 1.1 * FRAME)
@@ -669,6 +690,8 @@ func _layout_classic() -> void:
 			ToonGui.style_label(_skills[track], Color(0, 0, 0, 0.8), _px_of(0.04 * FRAME), Color(0, 0, 0, 0), 0)
 			_paint_bar(track)
 			ToonGui.fit_width(_skills[track], _px_of(0.04 * FRAME), bar_size.x * 0.96)
+			_skills[track].position.y = _point(0.0, row_z + -0.0375 * 1.1 * FRAME).y - ToonGui.font().get_ascent(_skills[track].get_theme_font_size("font_size"))
+			_skills[track].vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		for level in ToonLoadout.LEVEL_COUNT:
 			var index := track * ToonLoadout.LEVEL_COUNT + level
 			var shown := open and _loadout != null and _loadout.gag_usable(track, level)
@@ -724,31 +747,83 @@ func _layout_classic() -> void:
 		ToonGui.style_title(_prompt_text, Color(0.05, 0.05, 0.08), _px_of(0.055))
 
 
+## InventoryNew.detailFrame. Every line sits where the original puts it, and the words get
+## smaller before they reach past the yellow card or into the line under them.
 func _seat_classic() -> void:
-	const frame := 0.9
-	var card := _menu
-	var yellow := _card_rect(card, 0.7734, 0.2070, 0.1875, 0.4258)
-	var plate := _card_rect(card, 0.7930, 0.2852, 0.1484, 0.1328)
-	var pad := yellow.size.x * 0.08
-	var inner_x := yellow.position.x + pad
-	var inner_w := yellow.size.x - pad * 2.0
-	var name_rect := Rect2(inner_x, yellow.position.y, inner_w, plate.position.y - yellow.position.y)
-	_fit_line(_detail_name, name_rect, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 0.045 * frame)
+	const FRAME := 0.9
+	const LINE := 0.04 * FRAME
+	var yellow := _card_rect(_menu, 0.7734, 0.2070, 0.1875, 0.4258)
+	var plate := _card_rect(_menu, 0.7930, 0.2852, 0.1484, 0.1328)
+	var inner := yellow.grow_individual(-yellow.size.x * 0.07, 0.0, -yellow.size.x * 0.07, 0.0)
+	var middle := 0.865 * FRAME
+	var top := 0.1 + 0.27 * FRAME
+	_on_base(_detail_name, inner, _point(middle, top).y, 0.045 * FRAME, HORIZONTAL_ALIGNMENT_CENTER)
+	# The blue plate of this card reaches lower than the original's, so the rest starts lower too.
+	top -= 0.035 * FRAME
+	_on_base(_detail_amount, inner, _point(middle, top - 0.185 * FRAME).y, LINE, HORIZONTAL_ALIGNMENT_RIGHT)
+	_on_base(_detail_credit, inner, _point(middle, top - 0.365 * FRAME).y, LINE, HORIZONTAL_ALIGNMENT_LEFT)
 	var side := plate.size.y * 0.82
 	_detail_icon.position = plate.position + (plate.size - Vector2(side, side)) * 0.5
 	_detail_icon.size = Vector2(side, side)
-	var line_h := plate.size.y * 0.48
-	var amount := Rect2(inner_x, plate.position.y + plate.size.y, inner_w, line_h)
-	_fit_line(_detail_amount, amount, HORIZONTAL_ALIGNMENT_RIGHT, VERTICAL_ALIGNMENT_CENTER, 0.04 * frame)
-	var credit := Rect2(inner_x, yellow.position.y + yellow.size.y - line_h - pad * 0.25, inner_w, line_h)
-	var data_top := amount.position.y + amount.size.y
-	_fit_line(_detail_data, Rect2(inner_x, data_top, inner_w, credit.position.y - data_top), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, 0.04 * frame)
-	_fit_line(_detail_credit, credit, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER, 0.04 * frame)
-	_fit_line(_total, plate, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 0.05 * frame)
+	_fit_line(_total, plate, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER, 0.05 * FRAME)
+	# The facts take three lines. A warning adds more, and they all share the same space.
+	var face := ToonGui.font()
+	var from := _point(middle, top - 0.205 * FRAME).y
+	var to := _point(middle, top - (0.33 if _detail_credit.visible else 0.37) * FRAME).y
+	var px := _px_of(LINE)
+	var lines := PackedStringArray()
+	while true:
+		lines = _wrapped(_detail_data.text, face, px, inner.size.x)
+		if px <= 6 or float(lines.size() * px) * 1.02 <= to - from and _widest(lines, face, px) <= inner.size.x:
+			break
+		px -= 1
+	_fit_line(_detail_data, Rect2(inner.position.x, from, inner.size.x, to - from), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP, LINE)
+	_detail_data.clip_text = false
+	_detail_data.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_detail_data.add_theme_font_size_override("font_size", px)
+	# The original's lines are as far apart as its letters are tall.
+	var step := (to - from) / float(maxi(lines.size(), 3))
+	_detail_data.add_theme_constant_override("line_spacing", int(round(step - face.get_height(px))))
+	_detail_data.position.y = from + step * 0.86 - face.get_ascent(px)
+	if _detail_credit.get_theme_font_size("font_size") > px:
+		_detail_credit.add_theme_font_size_override("font_size", px)
+		_detail_credit.position.y = _point(middle, top - 0.365 * FRAME).y - face.get_ascent(px)
 	for label: Label in [_detail_name, _detail_amount, _detail_data, _detail_credit, _total]:
 		var ink := Color(0.5, 0.0, 0.0) if label == _detail_credit and _no_credit else _COMMAND_INK
 		label.add_theme_color_override("font_color", ink)
 		label.add_theme_constant_override("outline_size", 0)
+
+
+## One line of words resting on `base`, the way the original places its text.
+func _on_base(label: Label, room: Rect2, base: float, tall: float, align: HorizontalAlignment) -> void:
+	var face := ToonGui.font()
+	_fit_line(label, Rect2(room.position.x, base, room.size.x, 1.0), align, VERTICAL_ALIGNMENT_TOP, tall)
+	label.clip_text = false
+	ToonGui.fit_width(label, _px_of(tall), room.size.x)
+	label.size = Vector2(room.size.x, 1.0)
+	label.position = Vector2(room.position.x, base - face.get_ascent(label.get_theme_font_size("font_size")))
+
+
+func _wrapped(words: String, face: Font, px: int, wide: float) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for row: String in words.split("\n"):
+		var line := ""
+		for word: String in row.split(" "):
+			var longer := word if line == "" else line + " " + word
+			if line != "" and face.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > wide:
+				lines.append(line)
+				line = word
+			else:
+				line = longer
+		lines.append(line)
+	return lines
+
+
+func _widest(lines: PackedStringArray, face: Font, px: int) -> float:
+	var wide := 0.0
+	for line: String in lines:
+		wide = maxf(wide, face.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	return wide
 
 
 ## The bright screens paint their own words, so the usual ones are put away.
@@ -990,9 +1065,9 @@ func _show_detail(track: int, level: int) -> void:
 	if track == ToonLoadout.TOON_UP and others == 0:
 		_detail_data.text = "Toon-Up is for other Toons.\nYou are the only one here."
 	if soaked.has(track) and track != denied:
-		_detail_data.text += "\nThe Wet Blanket soaked this track.\nHalf damage!"
+		_detail_data.text += "\nSoaked: half damage!" if _look == _UI.LOOK_CLASSIC else "\nThe Wet Blanket soaked this track.\nHalf damage!"
 	if track == heard and track != denied:
-		_detail_data.text += "\n%s\nHalf damage to him!" % heard_by
+		_detail_data.text += "\nHeard: half damage to him!" if _look == _UI.LOOK_CLASSIC else "\n%s\nHalf damage to him!" % heard_by
 	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit)
@@ -1492,7 +1567,7 @@ func _fit_line(label: Label, rect: Rect2, horizontal: HorizontalAlignment, verti
 func _point(ax: float, az: float) -> Vector2:
 	var view := get_viewport().get_visible_rect().size
 	var aspect := view.x / maxf(view.y, 1.0)
-	return Vector2((ax / aspect + 1.0) * 0.5 * view.x, (1.0 - az) * 0.5 * view.y)
+	return Vector2((ax / aspect + 1.0) * 0.5 * view.x, (1.0 - az) * 0.5 * view.y) + _by
 
 
 func _size(aw: float, ah: float) -> Vector2:

@@ -71,6 +71,7 @@ var _asking := -1
 var _quit_open := false
 var _laid := Vector2.ZERO
 var _laid_size := 1.0
+var _laid_spots := -1
 var _listed := ""
 var _stilled: Node = null
 
@@ -158,13 +159,14 @@ func _process(delta: float) -> void:
 	_stand_still(member and (_confirm >= 0.0 or _counting(group)))
 	var view := get_viewport().get_visible_rect().size
 	var big := _UI_SETTINGS.size_up()
-	if view != _laid or big != _laid_size:
+	if view != _laid or big != _laid_size or _laid_spots != _UI_SETTINGS.spots_changed:
 		_laid = view
+		_laid_spots = _UI_SETTINGS.spots_changed
 		_laid_size = big
 		_layout(view)
 	var readout := get_node_or_null("/root/DevConsole")
 	if readout != null and readout.has_method("step_aside"):
-		readout.call("step_aside", _panel.position.x + _panel.size.x + _hide.size.x if _panel.visible else 0.0)
+		readout.call("step_aside", _panel.position.x + _panel.size.x + _hide.size.x if _panel.visible and not _UI_SETTINGS.was_moved("group") else 0.0)
 
 
 ## The list steps aside for a Cog battle and the shticker book.
@@ -547,8 +549,8 @@ func _layout(view: Vector2) -> void:
 	# Handheld Mode grows the list as far as the chat box and laff meter allow.
 	var s := view.y / 720.0
 	var k := s * clampf((_FLOOR - _TOP) / high, 0.6, _laid_size)
-	_panel.position = Vector2(12.0 * s, _TOP * s)
 	_panel.size = Vector2(_WIDE, high) * k
+	_panel.position = _UI_SETTINGS.moved("group", Vector2(12.0 * s, _TOP * s), _panel.size, view)
 	_place_in(_back, 0.0, 0.0, _WIDE, high, k)
 	_back.add_theme_stylebox_override("panel", _box(_PAPER, _BLUE, 20.0 * k, 5.0 * k, 5.0 * k))
 	_place_in(_banner, 14.0, -15.0, _WIDE - 28.0, 34.0, k)
@@ -586,12 +588,12 @@ func _layout(view: Vector2) -> void:
 	_paint(_leave, _ORANGE, k)
 	_go.add_theme_font_override("font", ToonGui.sign_font())
 	_go.add_theme_font_size_override("font_size", int((24.0 if _confirm < 0.0 else 18.0) * k))
-	_show.position = Vector2(12.0 * s, (_TOP - 8.0) * s)
 	_show.size = Vector2(178.0, 38.0) * k
+	_show.position = _UI_SETTINGS.moved("group", Vector2(12.0 * s, (_TOP - 8.0) * s), _show.size, view)
 	_paint(_show, _RED, k)
 	_show.add_theme_color_override("font_color", _YELLOW)
-	_start.position = _show.position
 	_start.size = Vector2(226.0, 40.0) * k
+	_start.position = _UI_SETTINGS.moved("group", Vector2(12.0 * s, (_TOP - 8.0) * s), _start.size, view)
 	_paint(_start, _GREEN, k)
 	ToonGui.place(_dialog, view, 0.15, 0.35, 1.15 * _laid_size, 0.7 * _laid_size)
 	var box := _dialog.size

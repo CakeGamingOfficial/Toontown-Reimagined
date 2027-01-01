@@ -264,6 +264,38 @@ static func silly_event() -> String:
 	return _SILLY_TURNS[int(now.get("hour", 0)) / _SILLY_HOURS % _SILLY_TURNS.size()]
 
 
+## The turns of Silly Saturdays, for the calendar. They repeat every six hours, so the morning
+## and the afternoon are the same.
+static func silly_turns() -> PackedStringArray:
+	var rows: PackedStringArray = ["Every %d hours, AM and PM:" % _SILLY_HOURS]
+	for index: int in _SILLY_TURNS.size():
+		var spans: PackedStringArray = []
+		var hour := index * _SILLY_HOURS
+		while hour < 12:
+			spans.append("%d to %d" % [12 if hour == 0 else hour, hour + _SILLY_HOURS])
+			hour += _SILLY_TURNS.size() * _SILLY_HOURS
+		rows.append("%s: %s" % [String(_EVENTS[_SILLY_TURNS[index]][0]).trim_prefix("The Toontown "), " and ".join(spans)])
+	return rows
+
+
+static func is_silly_day(row: String) -> bool:
+	return row == String(_NAMES[_SILLY_SATURDAY])
+
+
+## How long this turn has left, and what comes after it.
+static func _silly_rest() -> String:
+	var now := ToonNet.clock()
+	var hour := int(now.get("hour", 0))
+	var left := (_SILLY_HOURS - hour % _SILLY_HOURS) * 60 - int(now.get("minute", 0))
+	var time := "%d hours" % _SILLY_HOURS if left > _SILLY_HOURS * 60 - 5 else ("%d minutes" % left if left != 1 else "minute")
+	var words := "It's on for the next %s" % time
+	# Midnight ends the day, unless the holiday was started by hand.
+	if hour + _SILLY_HOURS >= 24 and not running(_SILLY_SATURDAY):
+		return words + "."
+	var next := _SILLY_TURNS[(hour / _SILLY_HOURS + 1) % _SILLY_TURNS.size()]
+	return words + ", and then %s." % _event_name(next)
+
+
 static func _events_on() -> Dictionary:
 	var found := {}
 	for event: String in _EVENTS:
@@ -278,13 +310,18 @@ static func _event_lines(before: Dictionary, now: Dictionary) -> Array[String]:
 	for event: String in before:
 		if now.has(event):
 			continue
+		if before[event] and silly_event() != "":
+			# The next turn is starting, and its own line says so.
+			continue
 		if before[event]:
 			found.append("That's all for %s for now!" % _event_name(event))
 		else:
 			found.append(_holiday_end_line(_EVENTS[event][2][0]))
 	for event: String in now:
-		if not before.has(event):
-			found.append(_holiday_start_line(_EVENTS[event][2][0]))
+		if before.has(event):
+			continue
+		var line := _holiday_start_line(_EVENTS[event][2][0])
+		found.append("Silly Saturday! %s %s" % [line.replace(" is about to begin!", " has begun!"), _silly_rest()] if now[event] else line)
 	return found
 
 
@@ -1056,7 +1093,10 @@ static func take_alerts() -> PackedStringArray:
 		_seen_holidays = holidays
 		_seen_events = events
 		for event: String in events:
-			the_lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
+			if events[event]:
+				the_lines.append("Welcome! It's Silly Saturday, and %s is in progress. %s" % [_event_name(event), _silly_rest()])
+			else:
+				the_lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
 		_seen_street = street
 		_seen_county = county
 		_alerts_ready = true

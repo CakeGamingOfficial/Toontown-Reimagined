@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal fired
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _SHEET := preload("res://scenes/gui/bright_card.gd")
 const _WIDE := 430.0
@@ -50,9 +51,9 @@ func _seat() -> void:
 	var view := get_viewport().get_visible_rect().size
 	_k = _LOOK.step(view, 720.0)
 	_score.size = Vector2(_WIDE, _TALL) * _k
-	_score.position = Vector2((view.x - _score.size.x) * 0.5, 10.0 * _k)
+	_score.position = _UI.moved("cannon_score", Vector2((view.x - _score.size.x) * 0.5, 10.0 * _k), _score.size, view)
 	_pad.size = Vector2.ONE * _PAD * _k
-	_pad.position = Vector2((view.x - _pad.size.x) * 0.5, view.y - _pad.size.y - 14.0 * _k)
+	_pad.position = _UI.moved("cannon_pad", Vector2((view.x - _pad.size.x) * 0.5, view.y - _pad.size.y - 14.0 * _k), _pad.size, view)
 	_score.queue_redraw()
 	_pad.queue_redraw()
 

@@ -3076,10 +3076,7 @@ func _defeat() -> void:
 		fight.call("_begin_sad", ToonNet.peer_id(), {})
 		return
 	var the_arrival := load("res://scenes/playgrounds/playground_toon.gd")
-	the_arrival.went_sad = true
-	the_arrival.teleport_in = true
-	the_arrival.portal_in = true
-	ToonLoading.change_to(_PLACES.scene_for(_playground_home()))
+	the_arrival.leave_sad(_playground_home())
 
 
 func _loadout() -> ToonLoadout:

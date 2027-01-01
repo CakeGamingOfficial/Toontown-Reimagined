@@ -90,6 +90,9 @@ func layout(view: Vector2) -> void:
 	_seat(menu._run, Rect2(right + side + gap, low, side, side))
 	menu._lock.visible = menu._lock_ready and menu.hold_choices
 	_seat(menu._lock, Rect2(right, high - gap - 50.0 * _u, side * 2.0 + gap, 50.0 * _u))
+	var aside := _push("battle_buttons", Rect2(right, high - gap - 50.0 * _u, side * 2.0 + gap, view.y - edge - high + gap + 50.0 * _u), view)
+	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock]:
+		button.position += aside
 	var left := edge if menu._tutorial else edge + toon_card(_u).x + 14.0 * _u
 	var lane := maxf(right - 14.0 * _u - left, 1.0)
 	var tracks: Array[int] = []
@@ -105,6 +108,9 @@ func layout(view: Vector2) -> void:
 	var wide := minf((lane - pad * (count + 1)) / count, 128.0 * _u)
 	var full := wide * count + pad * (count + 1)
 	_tray = Rect2(left + (lane - full) * 0.5, view.y - 99.0 * _u, full, 94.0 * _u)
+	# The open row needs room over the tracks wherever they are.
+	var push := _push("gags", Rect2(_tray.position.x, row_top(view, _u), full, _tray.end.y - row_top(view, _u)), view)
+	_tray.position += push
 	_arrow = Rect2(_tray.position + Vector2(9.0, 64.0) * _u, Vector2(full - 18.0 * _u, 25.0 * _u))
 	for index: int in tracks.size():
 		var pick := menu._track_picks[tracks[index]]
@@ -124,7 +130,8 @@ func layout(view: Vector2) -> void:
 		var well := step * 0.9
 		var size_of := Vector2(step * _LEVELS + 18.0 * _u, well + 20.0 * _u)
 		var middle := menu._track_picks[open].position.x + wide * 0.5
-		var at := clampf(middle - size_of.x * 0.5, left, maxf(left + lane - size_of.x, left))
+		var at := clampf(middle - size_of.x * 0.5, left + push.x, maxf(left + push.x + lane - size_of.x, left + push.x))
+		at = clampf(at, edge * 0.5, maxf(view.x - size_of.x - edge * 0.5, edge * 0.5))
 		_row = Rect2(at, _tray.position.y - 12.0 * _u - size_of.y, size_of.x, size_of.y)
 		for level: int in _LEVELS:
 			var slot := menu._slots[open * _LEVELS + level]
@@ -142,14 +149,22 @@ func layout(view: Vector2) -> void:
 	var over := _row if _row.size.x > 0.0 else _tray
 	var span := minf(500.0 * _u, view.x - edge * 2.0)
 	_round = Rect2(clampf(over.get_center().x - span * 0.5, edge, maxf(view.x - span - edge, edge)), over.position.y - 82.0 * _u, span, 48.0 * _u)
+	if _round.position.y < 2.0:
+		_round.position.y = _tray.end.y + 8.0 * _u
 	seat_info()
 	queue_redraw()
+
+
+## In the Toontorial everything stays where Tutorial Tom points at it.
+func _push(id: String, area: Rect2, view: Vector2) -> Vector2:
+	return Vector2.ZERO if menu._tutorial else _UI.shift(id, area, view)
 
 
 func _layout_page(view: Vector2) -> void:
 	_u = minf(_u, view.x / 790.0)
 	var size_of := Vector2(760.0, 364.0) * _u
 	_page = Rect2(Vector2(view.x * 0.5, view.y * 0.5 - 36.0 * _u) - size_of * 0.5, size_of)
+	_page.position += _push("gags", Rect2(_page.position, size_of + Vector2(0.0, 59.0 * _u)), view)
 	_note = Rect2(_page.end.x - 176.0 * _u, _page.position.y + 14.0 * _u, 162.0 * _u, 210.0 * _u)
 	var side := Vector2(78.0, 58.0) * _u
 	var x := _note.position.x
@@ -233,6 +248,9 @@ func seat_info() -> void:
 	var under := _row if _row.size.x > 0.0 else _tray
 	var x := clampf(under.get_center().x - size_of.x * 0.5, pad, maxf(menu._view().x - size_of.x - pad, pad))
 	_note = Rect2(x, maxf(under.position.y - 10.0 * _u - size_of.y, pad * 0.5), size_of.x, size_of.y)
+	var below := _tray.end.y + 8.0 * _u
+	if under.position.y - 10.0 * _u - size_of.y < 0.0 and below + size_of.y < menu._view().y:
+		_note.position.y = below
 	data.position = _note.position + Vector2(pad, top)
 	data.size = Vector2(wide, tall)
 	data.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

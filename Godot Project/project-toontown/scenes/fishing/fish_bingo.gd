@@ -52,6 +52,8 @@ const _FREE := 12
 ## The card's shape, in the same steps its words and squares are measured in.
 const _WIDE := 18.6
 const _TALL := 27.6
+## For Move Screen Items.
+const PLAY_TALL := _TALL
 
 const _FRAME: Array[Color] = [
 	Color(1.0, 0.68, 0.12),
@@ -464,15 +466,10 @@ func _paint() -> void:
 ## Above the bucket, on the right. The Help and Exit buttons move up in a squarer
 ## window, and the card then stays to the left of them.
 func _arrange(view: Vector2) -> void:
-	var half := view.y * 0.5
-	var big := dock_size(view)
-	var foot := half * (1.0 - (-1.0 + 0.42 * big))
-	_px = minf(half * 0.86 * big, foot - half * (0.05 + 0.37 * maxf(_UI.size_up(), 1.0))) / _TALL
-	var tall := 3.6 if _folded else (_TALL if _phase == "play" else 21.0)
-	size = Vector2(_WIDE, tall) * _px
-	var reach := view.x / view.y
-	var right := minf(1.24 * big, reach - 0.03) if reach >= 1.55 else 1.08 * big
-	position = Vector2(view.x * 0.5 + right * half - size.x, foot - size.y)
+	var usual := home(view, 3.6 if _folded else (_TALL if _phase == "play" else 21.0))
+	_px = usual.size.x / _WIDE
+	size = usual.size
+	position = _UI.moved("bingo", usual.position, size, view)
 	var each := 3.36 * _px
 	for index: int in _cells.size():
 		var square := _cells[index]
@@ -618,5 +615,17 @@ func _draw_party() -> void:
 
 ## How much larger Handheld Mode draws the dock. The exit button, 1.256 from the
 ## middle, has to stay in the window.
+## Where the card sits until it is moved, when it is this many squares tall.
+static func home(view: Vector2, tall: float) -> Rect2:
+	var half := view.y * 0.5
+	var big := dock_size(view)
+	var foot := half * (1.0 - (-1.0 + 0.42 * big))
+	var px := minf(half * 0.86 * big, foot - half * (0.05 + 0.37 * maxf(_UI.size_up(), 1.0))) / _TALL
+	var box := Vector2(_WIDE, tall) * px
+	var reach := view.x / view.y
+	var right := minf(1.24 * big, reach - 0.03) if reach >= 1.55 else 1.08 * big
+	return Rect2(Vector2(view.x * 0.5 + right * half - box.x, foot - box.y), box)
+
+
 static func dock_size(view: Vector2) -> float:
 	return maxf(minf(_UI.size_up(), (view.x / view.y - 0.02) / 1.256), 1.0)

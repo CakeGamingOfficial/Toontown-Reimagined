@@ -391,7 +391,11 @@ func _draw_day_facts(on: Sketch) -> void:
 	y = line(on, "%s %d" % [_MONTHS[_picked.y], _picked.z], y, px, _CORAL.darkened(0.45)) - px * 0.3
 	rule(on, y, _CORAL)
 	y += 6.0
-	var rows := _events(_picked)
+	var rows: PackedStringArray = []
+	for row: String in _events(_picked):
+		rows.append(row)
+		if _HOLIDAYS.is_silly_day(row):
+			rows.append_array(_HOLIDAYS.silly_turns())
 	if rows.is_empty():
 		prose(on, "Nothing special is planned. A good day to go fishing!", Rect2(12.0, y, on.size.x - 27.0, minf(on.size.y - y - 10.0, px * 7.0)), px, Color(FORM.INK, 0.75))
 		return

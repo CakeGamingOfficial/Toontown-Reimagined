@@ -591,6 +591,16 @@ func _go_home_sad() -> void:
 		hood = _tasks.playground_hood()
 	if hood == 0:
 		hood = _PLACES.TTC
+	leave_sad(hood)
+
+
+## Every way of going sad ends here. The Toon wakes up in a playground, or a permadeath Toon is
+## over, and Pick a Toon says goodbye to them.
+static func leave_sad(hood: int) -> void:
+	var loadout := ToonLoadout.in_play()
+	if loadout != null and loadout.fall():
+		ToonLoading.change_to(_PICK_SCENE)
+		return
 	went_sad = true
 	teleport_in = true
 	portal_in = true
@@ -1099,7 +1109,8 @@ func _note_run() -> void:
 	ToonGui.style_label(_run_note, Color(1, 1, 1), maxi(int(view.y * 0.034), 14), Color(0, 0, 0, 0.9), 6)
 	_run_note.text = "Run On" if _UI_SETTINGS.run_on() else "Run Off"
 	_run_note.size = Vector2(view.x * 0.3, view.y * 0.06)
-	_run_note.position = Vector2(view.x * 0.35, view.y * 0.8)
+	var run_area := Rect2(view.x * 0.5 - view.y * 0.11, view.y * 0.8, view.y * 0.22, view.y * 0.06)
+	_run_note.position = Vector2(view.x * 0.35, view.y * 0.8) + _UI_SETTINGS.shift("run_note", run_area, view)
 	_run_note.modulate.a = 1.0
 	_run_note.visible = true
 	_run_fade = _run_note.create_tween()

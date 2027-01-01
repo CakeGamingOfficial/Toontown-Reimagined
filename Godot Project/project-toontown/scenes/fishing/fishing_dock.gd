@@ -229,6 +229,8 @@ func arrange(view: Vector2) -> void:
 	var big: float = _BINGO.dock_size(view)
 	_put(_jar, view, big, -1.0, -0.745, -0.785, 0.42, 0.42)
 	_put(_bucket, view, big, -1.0, 0.769, -0.785, 0.42, 0.42)
+	_jar.position = _UI.moved("fish_jar", _jar.position, _jar.size, view)
+	_bucket.position = _UI.moved("fish_bucket", _bucket.position, _bucket.size, view)
 	_JAR.seat_number(_beans, _jar.get_rect())
 	_JAR.seat_number(_fish, _bucket.get_rect())
 	_put(cast_button, view, big, _CAST_FOOT, 0.0, -0.5, 0.19, 0.19)
@@ -236,9 +238,13 @@ func arrange(view: Vector2) -> void:
 	var lift := 0.42 if view.x / view.y < 1.55 else 0.0
 	_put(exit_button, view, big, -1.0, 1.1725, -0.895 + lift, 0.17, 0.19)
 	_put(help_button, view, big, -1.0, 1.1725, -0.69 + lift, 0.17, 0.19)
+	var away := _UI.shift("fish_buttons", exit_button.get_rect().merge(help_button.get_rect()), view)
+	exit_button.position += away
+	help_button.position += away
 	# A narrow window or Handheld Mode moves the clock clear of the friends button.
 	var face := Vector2(0.36, 0.34) * maxf(_UI.size_up(), 1.0)
 	ToonGui.place(_clock, view, minf(1.16, view.x / view.y - 0.38 - face.x * 0.5), 0.99 - face.y * 0.5, face.x, face.y)
+	_clock.position = _UI.moved("fish_clock", _clock.position, _clock.size, view)
 	_clock.queue_redraw()
 	# A full pull has to stay in the window.
 	_pull.size = Vector2.ONE * minf(cast_button.size.x, view.y * 0.115)

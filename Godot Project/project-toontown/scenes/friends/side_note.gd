@@ -5,6 +5,7 @@ extends CanvasLayer
 ## edge, clear of the buttons there. Clicking one opens that friend's card.
 
 const _SPEECH := preload("res://scenes/chat/speech_box.gd")
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _MOVER := preload("res://scenes/shticker/screen_mover.gd")
 ## The purple of a line from the game.
 const _RIM := Color(0.8, 0.3, 0.6)
@@ -97,6 +98,8 @@ func _seat() -> void:
 	var scale_by := clampf(view.y / _REF_HEIGHT, 0.4, 4.0)
 	var px := maxi(int(round(_TEXT_PX * scale_by)), 9)
 	var taken := _busy()
+	var own_place := _UI.was_moved("friend_notes")
+	var stack := Rect2()
 	for note in _notes:
 		var box := note["box"] as PanelContainer
 		if int(note["px"]) != px:
@@ -109,6 +112,15 @@ func _seat() -> void:
 			paint.call("pad", Vector2(11.0, 7.0) * scale_by)
 		box.reset_size()
 		var size := box.get_combined_minimum_size()
+		if own_place:
+			# The player picked a place, so they pile up there instead, toward the middle.
+			var seat := Rect2(_UI.moved("friend_notes", _spot(0, view, size).position, size, view), size)
+			if stack.has_area():
+				seat.position.y = stack.end.y + 6.0 * scale_by if stack.position.y < view.y * 0.5 else stack.position.y - size.y - 6.0 * scale_by
+			stack = seat
+			box.position = seat.position
+			areas.append(seat)
+			continue
 		var cell := int(note["cell"])
 		if cell < 0 or _hits(_spot(cell, view, size), taken):
 			cell = _free_cell(view, size, taken, maxi(cell, 0))

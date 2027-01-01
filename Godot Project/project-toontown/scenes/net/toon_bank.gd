@@ -227,6 +227,7 @@ static func capture() -> Dictionary:
 		"hp": loadout.hp,
 		"max_hp": loadout.max_hp,
 		"laff_cap": loadout.laff_cap,
+		"one_life": loadout.one_life,
 		"laff_seq": _laff_seq,
 		"max_carry": loadout.max_carry,
 		"counts": loadout.pocket_counts(),

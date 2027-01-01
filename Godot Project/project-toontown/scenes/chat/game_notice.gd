@@ -81,4 +81,4 @@ func _place() -> void:
 	reset_size()
 	var shown := minf(clampf(_age / _SLIDE, 0.0, 1.0), clampf((_stay - _age) / _SLIDE, 0.0, 1.0))
 	modulate.a = shown
-	position = Vector2((view.x - size.x) * 0.5, view.y * _HIGH - (1.0 - shown) * 18.0 * big)
+	position = _UI.moved("notice", Vector2((view.x - size.x) * 0.5, view.y * _HIGH), size, view) - Vector2(0.0, (1.0 - shown) * 18.0 * big)

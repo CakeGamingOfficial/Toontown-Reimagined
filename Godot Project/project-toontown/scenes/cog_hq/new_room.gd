@@ -361,7 +361,4 @@ func _go_sad() -> void:
 		hood = tasks.playground_hood()
 	if hood == 0:
 		hood = _PLACES.TTC
-	_ARRIVAL.went_sad = true
-	_ARRIVAL.teleport_in = true
-	_ARRIVAL.portal_in = true
-	ToonLoading.change_to(_PLACES.scene_for(hood))
+	_ARRIVAL.leave_sad(hood)

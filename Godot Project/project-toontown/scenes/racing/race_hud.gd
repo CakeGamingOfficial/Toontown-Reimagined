@@ -6,6 +6,7 @@ extends Control
 
 signal leave
 
+const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _G := preload("res://scenes/gui/game_art.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _BRIGHT := preload("res://scenes/gui/bright_card.gd")
@@ -87,7 +88,9 @@ func _process(delta: float) -> void:
 	if _age >= 0.0:
 		_age += delta
 	var k := _G.step(self)
-	_out.put(Rect2(14.0 * k, 64.0 * k, 118.0 * k, 34.0 * k), int(16.0 * k))
+	var leave_area := Rect2(14.0 * k, 64.0 * k, 118.0 * k, 34.0 * k)
+	leave_area.position += _UI.shift("race_leave", leave_area, size)
+	_out.put(leave_area, int(16.0 * k))
 	queue_redraw()
 
 
@@ -95,14 +98,21 @@ func _draw() -> void:
 	if size.y < 2.0:
 		return
 	var k := _G.step(self)
+	draw_set_transform(_UI.shift("race_road", Rect2(size.x * 0.5 - 314.0 * k, 10.0 * k, 628.0 * k, 80.0 * k), size))
 	_draw_progress(k)
+	draw_set_transform(_UI.shift("race_map", Rect2(size.x - 172.0 * k, 14.0 * k, 158.0 * k, 166.0 * k), size))
 	_draw_map(k)
+	draw_set_transform(_UI.shift("race_gag", Rect2(18.0 * k, size.y * 0.5 - 10.0 * k, 104.0 * k, 130.0 * k), size))
 	_draw_gag(k)
+	draw_set_transform(_UI.shift("race_speed", Rect2(size.x - 189.0 * k, size.y - 177.0 * k, 170.0 * k, 170.0 * k), size))
 	_draw_dial(k)
+	draw_set_transform(Vector2.ZERO)
 	if photo:
 		_ART.write(self, "Photo Finish!", Vector2(size.x * 0.5, size.y * 0.55), int(62.0 * k), size.x * 0.9, _G.LOOK.ORANGE, Color.WHITE, int(13.0 * k), 0.5, ToonGui.sign_font())
 	else:
+		draw_set_transform(_UI.shift("race_place", Rect2(12.0 * k, size.y - 140.0 * k, 160.0 * k, 130.0 * k), size))
 		_draw_place(k)
+		draw_set_transform(Vector2.ZERO)
 	if wrong and fmod(_time, 0.5) < 0.3:
 		_ART.write(self, "Wrong Way!", Vector2(size.x * 0.5, size.y * 0.32), int(60.0 * k), size.x * 0.9, Color(0.95, 0.12, 0.1), Color.WHITE, int(13.0 * k), 0.5, ToonGui.sign_font())
 	if note != "":

@@ -488,6 +488,7 @@ func _layout() -> void:
 	var at := Vector2(book.end.x - side, book.position.y - side - 6.0)
 	if at.y < 0.0:
 		at.y = book.end.y + 6.0
+	at = preload("res://scenes/shticker/ui_settings.gd").moved("map", at, Vector2(side, side), view)
 	_open_button.position = at
 	_open_button.size = Vector2(side, side)
 	_close_button.position = at

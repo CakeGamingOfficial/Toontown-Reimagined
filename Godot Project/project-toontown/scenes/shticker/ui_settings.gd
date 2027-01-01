@@ -38,6 +38,8 @@ static var _loaded := false
 static var _spots: Dictionary = {}
 ## True while the pieces are being moved, so all of them stay in view.
 static var moving := false
+## The page of Move Screen Items that is open.
+static var moving_page := 0
 ## Goes up each time a piece is dragged or put back.
 static var spots_changed := 0
 
@@ -49,6 +51,11 @@ static func moved(id: String, home: Vector2, size: Vector2, view: Vector2) -> Ve
 		return home
 	var at := home + (_spots[id] as Vector2) * view
 	return at.clamp(Vector2.ZERO, (view - size).max(Vector2.ZERO))
+
+
+## How far a piece that draws itself has to be pushed from its usual place.
+static func shift(id: String, area: Rect2, view: Vector2) -> Vector2:
+	return moved(id, area.position, area.size, view) - area.position
 
 
 static func was_moved(id: String) -> bool:
@@ -67,10 +74,11 @@ static func save_spots() -> void:
 	_write()
 
 
-static func clear_spots() -> void:
+static func clear_spots(ids: Array) -> void:
 	_ensure()
 	spots_changed += 1
-	_spots.clear()
+	for id: String in ids:
+		_spots.erase(id)
 	_write()
 
 

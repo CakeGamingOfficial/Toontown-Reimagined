@@ -29,6 +29,7 @@ const _TITLE_SCALES: Array[float] = [0.18, 0.18, 0.18, 0.16, 0.15]
 ## NameShop MAX_NAME_WIDTH. Both preview boxes wrap after this many font sizes.
 const _NAME_WRAP := 8.0
 const _UBER_LIMITS: Array[int] = [1, 5, 15, 25, 50]
+const _ONE_LIFE := "This Toon has only one life. The first time they go sad, they are deleted forever, and you go back to Pick a Toon. Their gags, jellybeans and everything else go with them.\n\nIt starts after the Toontorial. Once you agree, it cannot be turned off!"
 const _UBER := "An Uber Toon never has more Laff than the limit you pick here. Laff boosts from ToonTasks turn into jellybeans.\n\nOnce your Toon is made, the limit is there for good!"
 const _HARD := "It is the same story, but ToonTasks ask for more, the Cogs you track down are a level higher, and mini-bosses are tougher when you lead the group. ToonTasks pay about twice the jellybeans, too.\n\nOnce you agree, this Toon stays in Hard Mode for good. It cannot be turned off!"
 const _SFX_BACK := "res://assets/toons/audio/GUI_create_toon_back.mp3"
@@ -156,6 +157,8 @@ var _finishing := false
 var _hard := false
 ## The most Laff an Uber Toon can have. 0 is no limit.
 var _uber := 0
+## Permadeath was agreed to. Like Hard Mode, it stays.
+var _one_life := false
 ## How far the toon is turned from facing the camera.
 var _turn := 0.0
 var _grabbed := false
@@ -550,6 +553,11 @@ func _build_gender() -> void:
 	uber.pressed.connect(_ask_uber)
 	_shop_box.add_child(uber)
 	_track(uber, -0.78, -0.65, 0.52, 0.13)
+	var life := _FORM.Push.new("", _FORM.GREY)
+	life.name = "OneLife"
+	life.pressed.connect(_ask_one_life)
+	_shop_box.add_child(life)
+	_track(life, 0.78, -0.65, 0.52, 0.13)
 	_paint_page = func() -> void:
 		cards[0].choose(_style != null and _style.gender == "m")
 		cards[1].choose(_style != null and _style.gender == "f")
@@ -559,6 +567,9 @@ func _build_gender() -> void:
 		uber.say("Uber: %d Laff" % _uber if _uber > 0 else "Uber: Off")
 		uber.recolor(Color(0.72, 0.55, 1.0) if _uber > 0 else _FORM.GREY)
 		uber.mark(_uber > 0)
+		life.say("Permadeath: On" if _one_life else "Permadeath: Off")
+		life.recolor(Color(0.95, 0.3, 0.35) if _one_life else _FORM.GREY)
+		life.mark(_one_life)
 		_ready_steps()
 
 
@@ -591,6 +602,22 @@ func _ask_hard() -> void:
 func _agree_hard() -> void:
 	_stay()
 	_hard = true
+	if _paint_page.is_valid():
+		_paint_page.call()
+
+
+func _ask_one_life() -> void:
+	if _finishing:
+		return
+	if _one_life:
+		_question("Permadeath", _FORM.RED, "This Toon has only one life. Be careful out there!", ["OK"], [_FORM.GREEN], [_stay])
+		return
+	_question("Permadeath?", _FORM.RED, _ONE_LIFE, ["No Thanks", "I Agree"], [_FORM.YELLOW, _FORM.RED], [_stay, _agree_one_life])
+
+
+func _agree_one_life() -> void:
+	_stay()
+	_one_life = true
 	if _paint_page.is_valid():
 		_paint_page.call()
 
@@ -1998,9 +2025,10 @@ func _celebrate() -> void:
 		ToonRoster.set_slot(ToonRoster.pending_slot, _style)
 		if _hard:
 			ToonTasks.for_slot(ToonRoster.pending_slot).start_hard()
-		if _uber > 0:
+		if _uber > 0 or _one_life:
 			var loadout := ToonLoadout.for_slot(ToonRoster.pending_slot)
 			loadout.laff_cap = -_uber
+			loadout.one_life = -1 if _one_life else 0
 			loadout.save()
 	ToonRoster.select_slot(ToonRoster.pending_slot)
 	for control: Control in [_shop_box, _trail, _back, _back_caption, _next, _next_caption, _cancel_caption, get_node("Cancel"), get_node("Options")]:

@@ -130,11 +130,13 @@ func _draw() -> void:
 	var hub := Vector2(view.x * 0.5, view.y * (0.8 if big > 1.0 else 0.825))
 	if not page:
 		# Just above the gag page. The Cogs have the upper half, with their cards and icons.
-		hub.y = view.y * (0.96 if _low else (0.68 if big <= 1.0 else 0.58)) - tall * 0.5
+		hub.y = view.y * (0.96 if _low and not _UI.was_moved("battle_note") else (0.68 if big <= 1.0 else 0.58)) - tall * 0.5
 		_under = hub.y + tall * 0.5
-		hub.y -= _lift
+		if not _UI.was_moved("battle_note"):
+			hub.y -= _lift
 	else:
 		_under = 0.0
+	hub += _UI.shift("battle_note", Rect2(hub - Vector2(wide, tall) * 0.5, Vector2(wide, tall)), view)
 	var grow := 1.0 - 0.25 * pow(1.0 - clampf(_age / _POP, 0.0, 1.0), 2.0)
 	draw_set_transform(hub * (1.0 - grow), 0.0, Vector2.ONE * grow)
 	var card := Rect2(hub - Vector2(wide, tall) * 0.5, Vector2(wide, tall))
