@@ -693,7 +693,7 @@ func _say(actor: Node3D, words: String, seconds: float) -> void:
 ## The Cog buildings or Field Offices on this street that would do for a part of a task.
 func _towers(part: Dictionary) -> Array[Dictionary]:
 	var street := get_parent().get_node_or_null("StreetBuildings")
-	return _fitting(street.call("_rows") if street != null else [], part, _place)
+	return _fitting(street.call("_rows") if street != null and street.has_method("_rows") else [], part, _place)
 
 
 func _fitting(rows: Array, part: Dictionary, zone: int) -> Array[Dictionary]:

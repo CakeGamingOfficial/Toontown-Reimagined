@@ -37,6 +37,14 @@ const _SIGHT := 6000.0
 ## How far over the steps the camera stays.
 const _CAMERA_OVER := 1.0
 
+## The districts that are built, by their number in the plan. A crane still stands on the others.
+const _DISTRICTS: Dictionary[int, String] = {0: "res://scenes/cog_nation/hard_sell.gd"}
+
+## The view starts a little further from the eye the higher up it is: this much for every foot.
+## Seen from the train, the roads and the floor under them would flicker through each other.
+const _EYE := 0.002
+const _EYE_MOST := 0.8
+
 var _beams: Array[Node3D] = []
 var _airship: Node3D
 var _stairs: Array[Dictionary] = []
@@ -60,6 +68,7 @@ func _ready() -> void:
 	_hide_far()
 	_plant(plan.get("many", {}) as Dictionary)
 	_mark_plot(plan.get("plot", []) as Array)
+	_build_districts(plan.get("crane", []) as Array)
 	_light_beams(plan.get("beam", []) as Array)
 	_raise_sparks(plan.get("moat", []) as Array)
 	_send_airship()
@@ -82,6 +91,8 @@ func _process(delta: float) -> void:
 	super(delta)
 	if Engine.is_editor_hint():
 		return
+	if camera != null:
+		camera.near = clampf(to_local(camera.global_position).y * _EYE, 0.05, _EYE_MOST)
 	for stairs: Dictionary in _stairs:
 		_work_stairs(stairs)
 	for index: int in _oil.size():
@@ -248,6 +259,31 @@ func _pour_oil() -> void:
 		part.set_surface_override_material(0, paint)
 		_oil.append(paint)
 		_oil_speed.append(_OIL[title])
+
+
+## Every district that is ready, and a crane where one is still to come.
+func _build_districts(cranes: Array) -> void:
+	var packed := load(_FOLDER + "city_cranes.glb") as PackedScene
+	var models := packed.instantiate() as Node3D if packed != null else null
+	var body := StaticBody3D.new()
+	body.name = "CraneSolid"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
+	for index: int in cranes.size():
+		var crane := models.find_child("crane_%d" % index, true, false) if models != null else null
+		if _DISTRICTS.has(index):
+			if crane != null:
+				crane.free()
+			var district := (load(_DISTRICTS[index]) as GDScript).new() as Node3D
+			district.name = "District%d" % index
+			add_child(district)
+			continue
+		var row: Array = cranes[index]
+		_solid(body, Vector3(row[3], row[4], row[5]), Vector3(row[0], row[1], row[2]), deg_to_rad(float(row[6])))
+	if models != null:
+		models.name = "Cranes"
+		add_child(models)
 
 
 ## Three marks on the empty lot: the front door, the elevator behind it and the map's mark.
