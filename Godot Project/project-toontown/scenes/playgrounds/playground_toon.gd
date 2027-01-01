@@ -595,7 +595,7 @@ func _go_home_sad() -> void:
 
 
 ## Every way of going sad ends here. The Toon wakes up in a playground, or a permadeath Toon is
-## over, and Pick a Toon says goodbye to them.
+## over, and Pick a Toon asks what happens to them.
 static func leave_sad(hood: int) -> void:
 	var loadout := ToonLoadout.in_play()
 	if loadout != null and loadout.fall():

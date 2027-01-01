@@ -29,7 +29,7 @@ const _TITLE_SCALES: Array[float] = [0.18, 0.18, 0.18, 0.16, 0.15]
 ## NameShop MAX_NAME_WIDTH. Both preview boxes wrap after this many font sizes.
 const _NAME_WRAP := 8.0
 const _UBER_LIMITS: Array[int] = [1, 5, 15, 25, 50]
-const _ONE_LIFE := "This Toon has only one life. The first time they go sad, they are deleted forever, and you go back to Pick a Toon. Their gags, jellybeans and everything else go with them.\n\nIt starts after the Toontorial. Once you agree, it cannot be turned off!"
+const _ONE_LIFE := "This Toon has only one life. The first time they go sad, you go back to Pick a Toon. There you delete them forever, or keep them and lose permadeath for good.\n\nIt starts after the Toontorial. Once you agree, only going sad can end it!"
 const _UBER := "An Uber Toon never has more Laff than the limit you pick here. Laff boosts from ToonTasks turn into jellybeans.\n\nOnce your Toon is made, the limit is there for good!"
 const _HARD := "It is the same story, but ToonTasks ask for more, the Cogs you track down are a level higher, and mini-bosses are tougher when you lead the group. ToonTasks pay about twice the jellybeans, too.\n\nOnce you agree, this Toon stays in Hard Mode for good. It cannot be turned off!"
 const _SFX_BACK := "res://assets/toons/audio/GUI_create_toon_back.mp3"

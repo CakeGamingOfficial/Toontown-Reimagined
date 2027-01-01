@@ -130,10 +130,13 @@ var max_carry := CARRY
 ## An Uber Toon's Laff never goes over this. 0 is no limit. It is picked in Make a Toon and is
 ## below zero until the Toontorial is over, since the Flunky's lesson needs 15 Laff.
 var laff_cap := 0
-## Permadeath, picked in Make a Toon: this Toon is gone for good the first time they go sad.
+## Permadeath, picked in Make a Toon: the first time this Toon goes sad, Pick a Toon asks the
+## player to let them go for good or to keep them without permadeath.
 ## 0 is off, and it is below zero until the Toontorial is over, like the limit above.
 var one_life := 0
-## They went sad, so Pick a Toon takes them away. It is saved, and quitting does not get out of it.
+## They went sad and the player kept them, so permadeath is over for this Toon.
+const SPARED := 2
+## They went sad, so Pick a Toon asks what happens to them. It is saved, and quitting does not get out of it.
 var fallen := false
 var _counts: Array = []
 var _unlocked: Array = []
@@ -665,8 +668,8 @@ func apply_dict(record: Dictionary) -> void:
 	var limit := int(record.get("laff_cap", 0))
 	if limit > 0 or laff_cap == 0:
 		laff_cap = limit
-	if int(record.get("one_life", 0)) > 0:
-		one_life = 1
+	# A spared Toon stays spared, even when an older copy still has the mark.
+	one_life = maxi(one_life, int(record.get("one_life", 0))) if int(record.get("one_life", 0)) > 0 else one_life
 	max_hp = maxi(int(record.get("max_hp", max_hp)), 1)
 	if laff_cap > 0:
 		max_hp = mini(max_hp, laff_cap)
@@ -714,12 +717,23 @@ func most_laff() -> int:
 
 ## This Toon just went sad. True when it was their only life. Nothing brings them back then.
 func fall() -> bool:
-	if one_life <= 0:
+	if one_life != 1:
 		return false
 	# Saved every time, in case an older copy of this Toon was saved in between.
 	fallen = true
 	save()
 	return true
+
+
+func has_one_life() -> bool:
+	return one_life == 1 or one_life < 0
+
+
+## The player keeps a Toon that fell. They are a normal Toon from now on.
+func spare() -> void:
+	one_life = SPARED
+	fallen = false
+	save()
 
 
 ## The first step outside the Toontorial, where an Uber Toon's limit and a permadeath Toon's
