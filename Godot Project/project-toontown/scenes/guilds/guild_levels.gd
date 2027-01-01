@@ -26,11 +26,11 @@ const PERKS: Array[Dictionary] = [
 	{"level": 9, "words": "35% more jellybeans from guild ToonTasks", "more": 0.35},
 	{"level": 10, "words": "A golden guild name", "gold": true},
 ]
-## Every member can collect this many jellybeans for each new level, times the level.
+## The guild bank gets this many jellybeans for each new level, times the level.
 const LEVEL_BEANS := 50
 ## Guilds from before levels get this many points for each ToonTask they had finished.
 const OLD_TASK := 15
-## The weekly goal: how many guild ToonTasks, what everyone gets, and what the guild gets.
+## The weekly goal: how many guild ToonTasks, and the jellybeans and coins the guild gets.
 const WEEK: Array[Dictionary] = [
 	{"tasks": 3, "beans": 100, "coins": 10},
 	{"tasks": 6, "beans": 200, "coins": 20},

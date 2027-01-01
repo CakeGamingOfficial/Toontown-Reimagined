@@ -559,7 +559,7 @@ func _finish(id: String, task: Dictionary) -> void:
 	var before := _level(id)
 	var earned := _TASKS.coins(done, level)
 	var beans := _LEVELS.beans(_TASKS.beans(done, level), before)
-	_guild(id)["bank"] = mini(int(_guild(id).get("bank", 0)) + beans, _BANK_MOST)
+	_bank(id, beans)
 	_guild(id)["coins"] = int(_guild(id).get("coins", 0)) + earned
 	_guild(id)["points"] = int(_guild(id).get("points", 0)) + earned
 	# Everyone who is still here gets a hundred stars between them, by how much they did.
@@ -573,12 +573,12 @@ func _finish(id: String, task: Dictionary) -> void:
 	var news: Array[Dictionary] = [{"kind": "guild", "do": "finished", "task": done, "beans": beans, "coins": earned}]
 	for step: Dictionary in _LEVELS.WEEK:
 		if int(step["tasks"]) == int(_guild(id)["week_done"]):
-			_pay(id, "week", int(step["beans"]))
+			_bank(id, int(step["beans"]))
 			_guild(id)["coins"] = int(_guild(id)["coins"]) + int(step["coins"])
-			news.append({"kind": "guild", "do": "week", "tasks": int(step["tasks"])})
+			news.append({"kind": "guild", "do": "week", "tasks": int(step["tasks"]), "beans": int(step["beans"])})
 	for reached: int in range(before + 1, _level(id) + 1):
-		_pay(id, "level", _LEVELS.LEVEL_BEANS * reached)
-		news.append({"kind": "guild", "do": "leveled", "level": reached})
+		_bank(id, _LEVELS.LEVEL_BEANS * reached)
+		news.append({"kind": "guild", "do": "leveled", "level": reached, "beans": _LEVELS.LEVEL_BEANS * reached})
 	_tasks(id).erase(task)
 	_guild(id)["done"] = int(_guild(id).get("done", 0)) + 1
 	_offer(id, done)
@@ -589,15 +589,11 @@ func _finish(id: String, task: Dictionary) -> void:
 			_social._tell(_social._peer_of(key.to_int()), line)
 
 
-## Something for everyone in the guild to collect.
-func _pay(id: String, what: String, beans: int) -> void:
-	var prizes: Dictionary = _root["prizes"]
-	for key: String in _members(id):
-		var pile: Array = prizes.get(key, [])
-		pile.append({"task": what, "beans": beans})
-		prizes[key] = pile
+func _bank(id: String, beans: int) -> void:
+	_guild(id)["bank"] = mini(int(_guild(id).get("bank", 0)) + beans, _BANK_MOST)
 
 
+## Prizes used to go to each member. This is for the ones nobody has collected yet.
 func _collect(av: int, peer: int) -> void:
 	var pile: Array = (_root["prizes"] as Dictionary).get(str(av), [])
 	if pile.is_empty():

@@ -128,7 +128,7 @@ func _draw() -> void:
 		else:
 			_ART.write(self, str(int(step["tasks"])), Vector2(x, _WEEK + 50.0) * _k, int(12.0 * _k), 18.0 * _k, Color.WHITE, _LOOK.INK, maxi(int(3.0 * _k), 2))
 		_say("%d beans" % int(step["beans"]), minf(x, _wide - 32.0), _WEEK + 69.0, 11.5, 60.0)
-	_say("Everyone gets the prizes. New goal in %d day%s." % [days, "" if days == 1 else "s"], middle, _WEEK + 85.0, 11.5, _wide - 16.0)
+	_say("Beans go to the guild bank. New goal in %d day%s." % [days, "" if days == 1 else "s"], middle, _WEEK + 85.0, 11.5, _wide - 16.0)
 	# The message and the name.
 	var talks := bool(_LEVELS.perk(at, "message", false))
 	_card(_WORDS, 55.0, _LOOK.ORANGE, "Guild Message")

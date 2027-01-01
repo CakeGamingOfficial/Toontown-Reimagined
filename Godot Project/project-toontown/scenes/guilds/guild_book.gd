@@ -189,9 +189,9 @@ static func receive(msg: Dictionary) -> String:
 			var length := clampi(int(msg.get("length", 0)), 0, _BOOSTS.LENGTHS.size() - 1)
 			return "Your guild has %s for %s!" % [_BOOSTS.title(String(msg.get("booster", ""))), _BOOSTS.LENGTHS[length]["words"]]
 		"leveled":
-			return "Your guild is now level %d! Open your Friends list and press Guild to see what is new." % int(msg.get("level", 1))
+			return "Your guild is now level %d! %d jellybeans went into the guild bank. Open your Friends list and press Guild to see what is new." % [int(msg.get("level", 1)), int(msg.get("beans", 0))]
 		"week":
-			return "Weekly goal reached: %d guild ToonTasks! Collect your jellybeans on the Guild page." % int(msg.get("tasks", 0))
+			return "Weekly goal reached: %d guild ToonTasks! %d jellybeans went into the guild bank." % [int(msg.get("tasks", 0)), int(msg.get("beans", 0))]
 		"made":
 			_BEANS.take_beans(PRICE)
 		"gave":
