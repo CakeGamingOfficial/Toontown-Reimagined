@@ -16,6 +16,7 @@ const _SHOE: PackedVector2Array = [
 
 var _on := false
 var _hint := ""
+var _what := "Run"
 var _age := 0.0
 var _fade: Tween
 
@@ -31,7 +32,8 @@ static func home(view: Vector2) -> Rect2:
 	return Rect2(view.x * 0.5 - view.y * 0.18, view.y * 0.794, view.y * 0.36, view.y * 0.082)
 
 
-func pop(on: bool, hint: String, area: Rect2) -> void:
+func pop(on: bool, hint: String, area: Rect2, what := "Run") -> void:
+	_what = what
 	_on = on
 	_hint = hint
 	_age = 0.0
@@ -71,7 +73,7 @@ func _draw() -> void:
 	var left := tall * 1.12
 	var room := size.x - left - tall * 0.2
 	var title_y := tall * (0.36 if _hint != "" else 0.5)
-	_ART.write(self, "Run On!" if _on else "Run Off", Vector2(left + room * 0.5, title_y), int(tall * 0.4), room, tint.darkened(0.3))
+	_ART.write(self, (_what + " On!") if _on else (_what + " Off"), Vector2(left + room * 0.5, title_y), int(tall * 0.4), room, tint.darkened(0.3))
 	if _hint != "":
 		_ART.write(self, _hint, Vector2(left + room * 0.5, tall * 0.69), int(tall * 0.24), room, _ART.INK)
 

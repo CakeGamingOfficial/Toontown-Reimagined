@@ -122,7 +122,7 @@ func _physics_process(_delta: float) -> void:
 		_armed = true
 		_told = false
 		return
-	if not _armed or not _KEYS.held("forward"):
+	if not _armed or not _KEYS.ahead():
 		return
 	_armed = false
 	# DistributedCogHQDoorAI.requestEnter locks only the exterior door.

@@ -1632,6 +1632,15 @@ func _facility_act(sender: int, action: String, payload: Dictionary) -> void:
 	if action.begins_with("task_"):
 		_task_act(sender, action, payload)
 		return
+	# The treasures in the playgrounds come in this way too, for the same reason.
+	if action.begins_with("treasure_"):
+		var treasures := get_node_or_null("TreasureBoard")
+		if treasures == null:
+			treasures = (load("res://scenes/playgrounds/treasure_board.gd") as GDScript).new()
+			treasures.name = "TreasureBoard"
+			add_child(treasures)
+		treasures.call("act", sender, int(_peers.get(sender, district_id())), action, payload)
+		return
 	var trips := get_node_or_null("/root/StreetTraffic/FacilityTrips")
 	if trips != null:
 		trips.call("act", sender, int(_peers.get(sender, district_id())), action, payload)

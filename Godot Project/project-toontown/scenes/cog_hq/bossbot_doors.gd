@@ -72,7 +72,7 @@ func _physics_process(_delta: float) -> void:
 	if not close:
 		_ready_walk = true
 		return
-	if not _ready_walk or not _KEYS.held("forward"):
+	if not _ready_walk or not _KEYS.ahead():
 		return
 	if BoardingParty.has_active_group():
 		BoardingParty.warn_leave()

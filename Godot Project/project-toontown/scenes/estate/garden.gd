@@ -386,6 +386,32 @@ static func water(estate: int, plot: int) -> String:
 	return "You watered the %s." % title(plant)
 
 
+## Gives every plant that has room one watering. Returns how many got some.
+static func water_all(estate: int) -> int:
+	var spots := plots(estate)
+	var count := 0
+	for plot: int in spots.size():
+		var plant: Dictionary = spots[plot]
+		if not _grows(plant) or maxi(int(plant.get("water", 0)), 0) >= WATER_MAX:
+			continue
+		plant["water"] = mini(maxi(int(plant.get("water", 0)), 0) + can_power(), WATER_MAX)
+		_gain_can(1)
+		count += 1
+	if count > 0:
+		_save()
+	return count
+
+
+## The plots of another Toon's garden that a guest could water now.
+static func thirsty(estate: int) -> Array[int]:
+	var found: Array[int] = []
+	var spots := plots(estate)
+	for plot: int in spots.size():
+		if _grows(spots[plot]) and int((spots[plot] as Dictionary).get("water", 0)) < WATER_MAX:
+			found.append(plot)
+	return found
+
+
 ## Watering another Toon's plant. It is practice for the guest, and their game asks
 ## the owner's to do the watering.
 static func water_for(plant: Dictionary) -> String:

@@ -398,11 +398,13 @@ func _show(plot: int) -> void:
 		if not _VISIT.mine(_estate):
 			if planted != 2 and not wilted:
 				_panel.choice("Water", _water.bind(plot))
+				_panel.choice("Water All", _water_all.bind(plot))
 			_panel.choice("Close", _close)
 			return
 		if planted != 2:
 			if not wilted:
 				_panel.choice("Water", _water.bind(plot))
+				_panel.choice("Water All", _water_all.bind(plot))
 			if wilted:
 				_panel.choice("Clear", _pick.bind(plot))
 			elif int(plant.get("stage", 0)) >= 3:
@@ -613,6 +615,27 @@ func _water(plot: int) -> void:
 	_note_water(line)
 	_dress(plot)
 	_result("Garden", line, plot)
+
+
+## The whole garden in one go. Each plant gets as much as one watering gives.
+func _water_all(plot: int) -> void:
+	var count := 0
+	if _VISIT.visiting():
+		for thirsty: int in _GARDEN.thirsty(_estate):
+			_GARDEN.water_for(_GARDEN.plots(_estate)[thirsty])
+			ToonNet.home_act(_VISIT.owner_peer(), "water", {"seat": _estate, "plot": thirsty, "power": _GARDEN.can_power()})
+			count += 1
+	else:
+		count = _GARDEN.water_all(_estate)
+		_dress_all()
+	for _each: int in count:
+		ToonTasks.live().note_play("water")
+	_panel.wipe()
+	_panel.say("Garden", "Every plant has all the water it can hold." if count == 0 else "You watered %d plant%s!" % [count, "" if count == 1 else "s"])
+	if count > 0:
+		_panel.choice("Water Again", _water_all.bind(plot))
+	_panel.choice("More", _show.bind(plot))
+	_panel.choice("Close", _close)
 
 
 ## A plant that already has all the water it can hold does not count for a ToonTask.

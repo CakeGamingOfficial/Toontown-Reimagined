@@ -4,6 +4,9 @@ extends Node
 ## spawnInterval seconds fills one empty point. A treasure stays where it is
 ## until someone grabs it. DistributedSZTreasureAI heals when laff is missing
 ## and DistributedTreasure.setReject flashes the picture when it is not.
+##
+## Online, the server decides all of that in treasure_board.gd and everyone sees the same
+## treasures. On your own, or with a server that does not know about them, they are kept here.
 
 const SHADOW_TEXTURE := "res://assets/neighborhoods/toontown_central/props/drop_shadow.png"
 const GRAB_SOUND := "res://assets/audio/sfx/SZ_DD_treasure.ogg"
@@ -11,6 +14,11 @@ const REJECT_SOUND := "res://assets/audio/sfx/ring_miss.ogg"
 const SCALE := 0.9
 const GRAB_REACH := 2.15
 const FLY_TIME := 1.0
+## Seconds to wait for the server: between asking what lies here, before giving up on that, and
+## for an answer about a treasure this Toon touched.
+const _ASK_EVERY := 2.0
+const _GIVE_UP := 5.0
+const _ANSWER := 3.0
 const _HOODS := {"tt": 2000, "dd": 1000, "dg": 5000, "mm": 4000, "br": 3000, "dl": 9000, "oz": 19000, "ff": 7000}
 ## A word in the name of what a hunt is for, and what lies there instead of the treats.
 const _HUNTS := {"Bottle": "bottle", "Carrot": "carrot", "Chick": "chick", "Rubber Chicken": "rubber", "Lost Giggle": "giggle"}
@@ -26,6 +34,12 @@ var _slots: Array[Dictionary] = []
 var _wait := 20.0
 var _grab: AudioStream
 var _reject: AudioStream
+## "alone" keeps its own, "asking" is waiting for the server, and "shared" shows the server's.
+var _mode := "alone"
+var _asked := 0.0
+var _ask_left := 0.0
+var _channel := ""
+var _last: Dictionary = {}
 
 
 static func attach(host: Node, playground: String) -> void:
@@ -35,6 +49,17 @@ static func attach(host: Node, playground: String) -> void:
 	treasures.name = "PlaygroundTreasures"
 	treasures.set("kind", playground)
 	host.add_child(treasures)
+
+
+## How many spots a playground has, how many treasures lie there at most, and the seconds
+## between new ones. The server reads these.
+static func rules(playground: String) -> Dictionary:
+	var treasures: Node = (load("res://scenes/playgrounds/playground_treasures.gd") as GDScript).new()
+	treasures.set("kind", playground)
+	treasures.call("_configure")
+	var found := {"spots": (treasures.get("_points") as Array).size(), "most": treasures.get("_max"), "every": treasures.get("_interval")}
+	treasures.free()
+	return found
 
 
 ## DistributedSZTreasureAI.healAmount. Streets use the hood id (2000 is
@@ -81,6 +106,14 @@ func _ready() -> void:
 	_grab = ToonAudio.stream(GRAB_SOUND)
 	_reject = ToonAudio.stream(REJECT_SOUND)
 	_build(packed)
+	if ToonNet.networked():
+		_mode = "asking"
+	else:
+		_fill()
+
+
+func _fill() -> void:
+	_mode = "alone"
 	for _n in _max:
 		_place_one()
 	_wait = _interval
@@ -98,10 +131,89 @@ func _process(delta: float) -> void:
 	if _look <= 0.0:
 		_look = 0.5
 		_dress_hunt()
+	_listen(delta)
+	if _mode != "alone":
+		return
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = _interval
 		_place_one()
+
+
+## What the server says lies here. It is asked again until it answers.
+func _listen(delta: float) -> void:
+	if not ToonNet.networked():
+		if _mode != "alone":
+			_clear()
+			_fill()
+		return
+	var channel := "treasures:%d:%s" % [ToonNet.district_id(), kind]
+	if channel != _channel:
+		_channel = channel
+		_asked = 0.0
+		_ask_left = 0.0
+		_last = {}
+		if _mode == "shared":
+			_clear()
+			_mode = "asking"
+	var state := ToonNet.latest(channel)
+	if state.is_empty():
+		_asked += delta
+		_ask_left -= delta
+		if _ask_left <= 0.0:
+			_ask_left = _ASK_EVERY
+			ToonNet.facility_act("treasure_look", {"kind": kind})
+		if _mode == "asking" and _asked > _GIVE_UP:
+			_fill()
+		return
+	if _mode != "shared":
+		_clear()
+		_mode = "shared"
+		_last = {}
+	if state != _last:
+		_last = state
+		_match(state)
+
+
+func _clear() -> void:
+	for slot in _slots:
+		_put_away(slot)
+
+
+func _match(state: Dictionary) -> void:
+	var out := {}
+	for row: Array in state.get("out", []):
+		out[int(row[0])] = int(row[1])
+	var took := {}
+	for row: Array in state.get("took", []):
+		took[int(row[0])] = int(row[1])
+	for index: int in _slots.size():
+		var slot := _slots[index]
+		var number := int(slot.get("number", 0))
+		if number > 0 and int(out.get(index, 0)) != number:
+			slot["number"] = 0
+			if String(slot["state"]) != "empty":
+				_gone(slot, int(took.get(number, 0)))
+	for index: int in out:
+		if index >= 0 and index < _slots.size() and int(_slots[index].get("number", 0)) != int(out[index]):
+			_show(index)
+			_slots[index]["number"] = int(out[index])
+
+
+## Somebody has it. It flies to them, and if that is this Toon it does them good.
+func _gone(slot: Dictionary, peer: int) -> void:
+	if peer == 0:
+		_put_away(slot)
+		return
+	if peer == ToonNet.peer_id():
+		_enjoy(_toon())
+		_start_fly(slot)
+		return
+	_paint(slot, 0.0)
+	_start_fly(slot)
+	var remotes: Variant = _toon().get("_remotes") if _toon() != null else null
+	slot["taker"] = remotes.call("actor_for", peer) if remotes is Object and is_instance_valid(remotes) else null
+	slot["far"] = true
 
 
 func _configure() -> void:
@@ -229,6 +341,12 @@ func _tick(slot: Dictionary, delta: float, player: Node3D, toon: Node, camera: C
 	if state == "fly":
 		_advance_fly(slot, delta, player)
 		return
+	if state == "asked":
+		slot["elapsed"] = float(slot["elapsed"]) + delta
+		if float(slot["elapsed"]) > _ANSWER:
+			slot["state"] = "out"
+			slot["inside"] = false
+		return
 	if state == "flash":
 		_advance_flash(slot, delta)
 		return
@@ -252,10 +370,22 @@ func _try(slot: Dictionary, toon: Node) -> void:
 	if int(toon.call("laff_missing")) <= 0 and not hunting:
 		_start_flash(slot)
 		return
-	if hunting:
+	if _mode == "shared":
+		slot["state"] = "asked"
+		slot["elapsed"] = 0.0
+		ToonNet.facility_act("treasure_grab", {"kind": kind, "spot": _slots.find(slot), "number": int(slot["number"])})
+		return
+	_enjoy(toon)
+	_start_fly(slot)
+
+
+func _enjoy(toon: Node) -> void:
+	if toon == null:
+		return
+	var tasks := ToonTasks.live()
+	if tasks != null and tasks.wants_play("treat"):
 		tasks.note_events([{"kind": "treat", "place": int(_HOODS.get(kind, 0))}])
 	toon.call("heal", _heal)
-	_start_fly(slot)
 
 
 func _start_flash(slot: Dictionary) -> void:
@@ -291,6 +421,8 @@ func _start_fly(slot: Dictionary) -> void:
 	slot["state"] = "fly"
 	slot["elapsed"] = 0.0
 	slot["from"] = root.global_position
+	slot["taker"] = null
+	slot["far"] = false
 	var shadow := slot["shadow"] as Node3D
 	if shadow != null:
 		shadow.visible = false
@@ -305,14 +437,21 @@ func _advance_fly(slot: Dictionary, delta: float, player: Node3D) -> void:
 	u = u * u * (3.0 - 2.0 * u)
 	var start: Vector3 = slot["from"]
 	var target := start + Vector3(0.0, 3.0, 0.0)
-	if player != null:
-		target = player.global_position + Vector3(0.0, 3.0, 0.0)
+	var taker: Variant = slot.get("taker") if bool(slot.get("far", false)) else player
+	if is_instance_valid(taker):
+		target = (taker as Node3D).global_position + Vector3(0.0, 3.0, 0.0)
 	root.global_position = start.lerp(target, u)
 	if elapsed < FLY_TIME:
 		return
+	_put_away(slot)
+
+
+func _put_away(slot: Dictionary) -> void:
+	var root := slot["root"] as Node3D
 	root.visible = false
 	root.global_position = slot["home"]
 	slot["state"] = "empty"
+	slot["number"] = 0
 	var shadow := slot["shadow"] as Node3D
 	if shadow != null:
 		shadow.visible = true

@@ -11,20 +11,20 @@ extends RefCounted
 const _PATH := "user://keybinds.cfg"
 const _AXIS := 1000
 
-const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "use", "menu", "photo"]
+const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "use", "menu", "photo", "auto"]
 const LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Use", "Toon Menu", "Photo Mode",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Use", "Toon Menu", "Photo Mode", "Auto-Run",
 ]
-const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN, KEY_E, KEY_Q, KEY_P]
+const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN, KEY_E, KEY_Q, KEY_P, KEY_X]
 
-const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "cogs", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "menu", "photo"]
+const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "cogs", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "menu", "photo", "auto"]
 const PAD_LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Toon Menu", "Photo Mode",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Toon Menu", "Photo Mode", "Auto-Run",
 ]
 const PAD_DEFAULTS: Array[int] = [
 	int(JOY_BUTTON_DPAD_UP), int(JOY_BUTTON_DPAD_DOWN), int(JOY_BUTTON_DPAD_LEFT), int(JOY_BUTTON_DPAD_RIGHT),
 	int(JOY_BUTTON_A), _AXIS + int(JOY_AXIS_TRIGGER_LEFT), int(JOY_BUTTON_Y), int(JOY_BUTTON_START), int(JOY_BUTTON_LEFT_SHOULDER), int(JOY_BUTTON_RIGHT_SHOULDER), -1,
-	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), -1, -1, -1, int(JOY_BUTTON_BACK), -1,
+	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), -1, -1, -1, int(JOY_BUTTON_BACK), -1, -1,
 ]
 
 const _DEAD := 0.22
@@ -35,6 +35,8 @@ static var _axis_high: Dictionary = {}
 static var _ready := false
 ## The controller was the last thing the player touched. toon_cursor.gd keeps this.
 static var on_pad := false
+## The Toon walks by itself until something stops it. playground_toon.gd looks after this.
+static var auto_run := false
 ## How fast the mouse and the right stick turn the camera. 1 is the usual speed.
 static var _mouse_speed := 1.0
 static var _stick_speed := 1.0
@@ -56,6 +58,11 @@ static func held(action: String) -> bool:
 	if _pad_pressed(action):
 		return true
 	return _direction_down(action)
+
+
+## Walking forward, by the key or by Auto-Run. Minigames ask for the key itself with held().
+static func ahead() -> bool:
+	return auto_run or held("forward")
 
 
 ## The bound control, or a second key a minigame has always had, such as an arrow.
@@ -421,6 +428,10 @@ static func _ensure() -> void:
 	for index in PAD_ACTIONS.size():
 		var pad_name := PAD_ACTIONS[index]
 		_pad[pad_name] = int(config.get_value("pad", pad_name, PAD_DEFAULTS[index]))
+	# Auto-Run came last, so it takes whichever key is left when the others have theirs.
+	var new_auto := not config.has_section_key("keys", "auto")
+	if new_auto:
+		_keys["auto"] = KEY_NONE
 	# Run came later. Someone may already use its key or button for something else.
 	if not config.has_section_key("keys", "run"):
 		for free: Key in [KEY_R, KEY_Z, KEY_X, KEY_F4]:
@@ -468,6 +479,11 @@ static func _ensure() -> void:
 	for tilt: String in ["look_up", "look_down"]:
 		if not config.has_section_key("keys", tilt) and not _only(tilt, _keys, ACTIONS):
 			_keys[tilt] = KEY_NONE
+	if new_auto:
+		for last: Key in [KEY_X, KEY_V, KEY_Z, KEY_F4, KEY_NONE]:
+			_keys["auto"] = last
+			if _only("auto", _keys, ACTIONS):
+				break
 
 
 static func _only(action: String, binds: Dictionary, actions: PackedStringArray) -> bool:

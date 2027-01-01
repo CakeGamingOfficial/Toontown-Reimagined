@@ -422,6 +422,7 @@ var _feel := _WALK_FEEL.new()
 var _swim := _SWIM_FEEL.new()
 var _right_yaw := 0.0
 var _running := false
+var _auto_fresh := false
 var _reversing := false
 var _active := false
 
@@ -874,6 +875,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_KEYS.auto_run = false
 	_keep_quests()
 
 
@@ -1006,11 +1008,13 @@ func _physics_process(delta: float) -> void:
 		_leave_water()
 		return
 	if _battle_hold:
+		_KEYS.auto_run = false
 		if _body != null:
 			_body.velocity = Vector3.ZERO
 		_leave_water()
 		return
 	if not _active or _locked:
+		_KEYS.auto_run = false
 		_leave_water()
 		return
 	# Doors and tunnels measure from where the toon really is.
@@ -1081,6 +1085,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_note_run()
 		get_viewport().set_input_as_handled()
 		return
+	if _KEYS.event_is(event, "auto"):
+		_KEYS.auto_run = not _KEYS.auto_run and not _group_hold
+		_auto_fresh = false
+		_note_run(true)
+		get_viewport().set_input_as_handled()
+		return
 	if _KEYS.event_is(event, "camera") and Engine.get_process_frames() - _cam_follow_frame <= 2:
 		var back := event is InputEventKey and (event as InputEventKey).shift_pressed
 		_set_cam_view(_cam_view + (-1 if back else 1))
@@ -1099,13 +1109,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## A card near the bottom of the screen, so the key never leaves anyone guessing.
-func _note_run() -> void:
+func _note_run(auto := false) -> void:
 	if _run_note == null or not is_instance_valid(_run_note):
 		_run_note = _RUN_NOTE.new()
 		_hud().add_child(_run_note)
 	var view := get_viewport().get_visible_rect().size
 	var area := _RUN_NOTE.home(view)
 	area.position += _UI_SETTINGS.shift("run_note", area, view)
+	if auto:
+		_run_note.pop(_KEYS.auto_run, "%s or a walking key stops" % _KEYS.hint("auto") if _KEYS.auto_run else "", area, "Auto-Run")
+		return
 	var on := _UI_SETTINGS.run_on()
 	var key := _KEYS.label("run")
 	if key == "" and _KEYS.pad_label("run") != "None":
@@ -4303,7 +4316,7 @@ func _try_house_door() -> void:
 	if not near:
 		_door_ready = true
 		return
-	if not _door_ready or not _KEYS.held("forward"):
+	if not _door_ready or not _KEYS.ahead():
 		return
 	_door_ready = false
 	if inside:
@@ -4361,7 +4374,7 @@ func _try_gag_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_door_ready = true
 		return
-	if not _door_ready or not _KEYS.held("forward"):
+	if not _door_ready or not _KEYS.ahead():
 		return
 	_door_ready = false
 	if inside:
@@ -4427,7 +4440,7 @@ func _try_pet_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_pet_ready = true
 		return
-	if not _pet_ready or not _KEYS.held("forward"):
+	if not _pet_ready or not _KEYS.ahead():
 		return
 	_pet_ready = false
 	if inside:
@@ -4537,7 +4550,7 @@ func _try_kart_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_kart_ready = true
 		return
-	if not _kart_ready or not _KEYS.held("forward"):
+	if not _kart_ready or not _KEYS.ahead():
 		return
 	_kart_ready = false
 	if inside:
@@ -4632,7 +4645,7 @@ func _try_hall_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_hall_ready = true
 		return
-	if not _hall_ready or not _KEYS.held("forward"):
+	if not _hall_ready or not _KEYS.ahead():
 		return
 	_hall_ready = false
 	if inside:
@@ -4811,7 +4824,7 @@ func _try_library_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_lib_ready = true
 		return
-	if not _lib_ready or not _KEYS.held("forward"):
+	if not _lib_ready or not _KEYS.ahead():
 		return
 	_lib_ready = false
 	if inside:
@@ -4921,7 +4934,7 @@ func _try_teller_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_teller_ready = true
 		return
-	if not _teller_ready or not _KEYS.held("forward"):
+	if not _teller_ready or not _KEYS.ahead():
 		return
 	_teller_ready = false
 	if inside:
@@ -5046,7 +5059,7 @@ func _try_hq_door() -> void:
 	if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 		_hq_ready = true
 		return
-	if not _hq_ready or not _KEYS.held("forward"):
+	if not _hq_ready or not _KEYS.ahead():
 		return
 	_hq_ready = false
 	if inside:
@@ -5197,7 +5210,7 @@ func _try_building_door() -> void:
 		if here.distance_to(Vector2(trigger.x, trigger.z)) > reach:
 			_bldg_ready = true
 			return
-	if not _bldg_ready or not _KEYS.held("forward"):
+	if not _bldg_ready or not _KEYS.ahead():
 		return
 	_bldg_ready = false
 	if inside:
@@ -6691,12 +6704,25 @@ func _ride_flower() -> void:
 			return
 
 
+## Auto-Run goes on until a key for walking is pressed, or something stops the Toon. The key
+## that was already down when it began has to be let go first.
+func _mind_auto_run(back_held: bool) -> void:
+	if not _KEYS.auto_run:
+		return
+	var pushing := _KEYS.held("forward")
+	if back_held or (pushing and _auto_fresh) or _group_hold or _player.holding_book() or MagicWords.detached_camera():
+		_KEYS.auto_run = false
+	elif not pushing:
+		_auto_fresh = true
+
+
 func _walk(delta: float) -> void:
 	if _player == null or _body == null:
 		return
 	_feel.begin()
-	var forward_held := _KEYS.held("forward")
 	var back_held := _KEYS.held("back")
+	_mind_auto_run(back_held)
+	var forward_held := _KEYS.ahead()
 	var left_held := _KEYS.held("left")
 	var right_held := _KEYS.held("right")
 	var aim_held := _KEYS.aim_held()
@@ -6755,7 +6781,7 @@ func _walk(delta: float) -> void:
 	if slant != 0.0:
 		side_step = slant
 		move_heading = _heading + slant
-	speed *= lerpf(STICK_CREEP, 1.0, _KEYS.stride())
+	speed *= 1.0 if _KEYS.auto_run else lerpf(STICK_CREEP, 1.0, _KEYS.stride())
 	if speed > 0.0 and _UI_SETTINGS.run_on() and not _is_sad():
 		speed *= RUN_BOOST
 	speed *= MagicWords.run_scale()
@@ -7047,7 +7073,7 @@ func _place_camera() -> void:
 
 ## LocalAvatar.clearPageUpDown, which the original ran as soon as the avatar moved.
 func _tip_ends_by_walking() -> void:
-	if _cam_tip != 0 and (_KEYS.held("forward") or _KEYS.held("back") or _KEYS.held("left") or _KEYS.held("right")):
+	if _cam_tip != 0 and (_KEYS.ahead() or _KEYS.held("back") or _KEYS.held("left") or _KEYS.held("right")):
 		_cam_tip = 0
 
 
@@ -7337,7 +7363,7 @@ func _stick_look(delta: float) -> void:
 		return
 	var yaw := -look.x * 110.0 * delta
 	_tilt_camera(look.y * 70.0 * delta)
-	var steering := _KEYS.held("forward") or _KEYS.held("back")
+	var steering := _KEYS.ahead() or _KEYS.held("back")
 	if _KEYS.aim_held() and steering:
 		if not _cam_steering:
 			_heading += _cam_yaw
@@ -7425,7 +7451,7 @@ func _steer_camera(event: InputEvent) -> void:
 		var yaw := -drag.x * 0.18
 		# Down looks down. The camera climbs the sphere and stays aimed at the toon.
 		_tilt_camera(drag.y * 0.1)
-		var steering := _KEYS.held("forward") or _KEYS.held("back")
+		var steering := _KEYS.ahead() or _KEYS.held("back")
 		if right and steering:
 			# Forward and back keep the camera behind the toon and follow the drag.
 			if not _cam_steering:
@@ -7823,7 +7849,7 @@ func _try_tunnel() -> void:
 	if best < 0:
 		_tunnel_ready = true
 		return
-	if not _tunnel_ready or not (_KEYS.held("forward") or _KEYS.held("back")):
+	if not _tunnel_ready or not (_KEYS.ahead() or _KEYS.held("back")):
 		return
 	_tunnel_ready = false
 	var chosen: Dictionary = _tunnels[best]
