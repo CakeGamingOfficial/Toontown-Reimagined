@@ -385,6 +385,36 @@ def bow_tie():
     bow(.17, stripes("#3f6fe8", "#ffffff", n=8, slant=.0), "#2a4fc0", at, tails=False)
 
 
+def dealer():
+    """The card dealer's visor. Only the slot machine gives it."""
+    ring(.205, .03, "#26232f", 36, 8, at=(0, 0, .06), scale=(1, 1, 1.7))
+    ring(.212, .018, GOLD, 36, 6, at=(0, 0, .012), scale=(1, 1, .8))
+    n, verts, faces, uvs = 20, [], [], []
+    for lift in (0, .016):
+        for i in range(n + 1):
+            t = math.pi + math.pi * i / n
+            verts += [(.25 * math.cos(t), .02 + .40 * math.sin(t), lift + .03 + .05 * math.sin(t)), (.205 * math.cos(t), .02 + .205 * math.sin(t), lift + .05)]
+    m = 2 * (n + 1)
+    for i in range(n):
+        a = 2 * i
+        faces += [[m + a, m + a + 2, m + a + 3, m + a + 1], [a, a + 1, a + 3, a + 2], [a, a + 2, m + a + 2, m + a]]
+        uvs += [[(0, 0), (0, 0), (1, 1), (1, 1)]] * 2 + [[(0, 0)] * 4]
+    add(verts, faces, lambda u, v: mix("#2fae62", (v > .9, "#1d8748"), (v < .08, "#1d8748"), ((v > .3) & (v < .42), "#6fdc94")), uvs)
+    before = len(kit.PARTS)
+    lathe([(0, 0), (.062, 0), (.064, .006), (.064, .018), (.062, .024), (0, .024)], lambda u, v: mix("#e5343f", ((u * 8 % 1) < .35, "#ffffff")), 24)
+    for part in kit.PARTS[before:]:
+        part.data.transform(Matrix.Translation((0, -.225, .085)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    hat()
+
+
+def chip_collar():
+    """Also only from the slot machine."""
+    strap("#26232f")
+    buckle()
+    hang(blob(28, lambda a: .092), lambda u, v: mix("#e5343f", ((np.arctan2(v - .5, u - .5) / (2 * math.pi) * 8 % 1) < .4, "#ffffff"), (np.hypot(u - .5, v - .5) < .34, "#a3162a"), (np.hypot(u - .5, v - .5) < .29, "#fff6e0")), .03, .14, edge="#c52535")
+    hang(heart(.034), "#e5343f", .042, .14)
+
+
 def tail_bow(paint, knot, size=.25):
     bow(size, paint, knot, (0, 0, 0))
     hit = BODY.ray_cast(Vector((0, .70, 3)), Vector((0, 0, -1)), 4.0)
@@ -402,6 +432,7 @@ THINGS = {
     "bow_pink": lambda: tail_bow("#ff86b8", "#e85494"), "bow_dots": lambda: tail_bow(dots("#3fa9ff", "#ffffff"), "#1f7fd8"),
     "bow_stripes": lambda: tail_bow(stripes("#ffd43b", "#ff8a3d", n=10), "#e86a1f"), "bow_plaid": lambda: tail_bow(plaid, "#a8202f"),
     "bow_rainbow": lambda: tail_bow(rainbow, "#a66bf0"), "bow_gold": lambda: tail_bow(GOLD, GOLD2, .28),
+    "hat_dealer": dealer, "collar_chip": chip_collar,
 }
 OUT.mkdir(parents=True, exist_ok=True)
 for name, make in THINGS.items():

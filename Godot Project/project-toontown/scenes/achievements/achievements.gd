@@ -22,6 +22,7 @@ const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _GAGS := preload("res://scenes/battle/battle_menu.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _PRIZES := preload("res://scenes/slots/slot_prizes.gd")
 const _DAY := preload("res://scenes/sky/day_cycle.gd")
 const _PATH := "user://achievements.json"
 const PLACES := 0
@@ -30,8 +31,9 @@ const COGS := 2
 const SUITS := 3
 const LIFE := 4
 const WACKY := 5
-const NATION := 6
-const GROUPS: PackedStringArray = ["Places", "Gags", "Cogs", "Cog Suits", "Toon Life", "Wacky", "Cog Nation"]
+const CASINO := 6
+const NATION := 7
+const GROUPS: PackedStringArray = ["Places", "Gags", "Cogs", "Cog Suits", "Toon Life", "Wacky", "Casino", "Cog Nation"]
 const _ICONS := "res://assets/gui/quests/icons/%s.png"
 const _FUNNY := "res://assets/gui/achievements/%s.svg"
 const _MAPS := "res://assets/gui/worldmap/%s.png"
@@ -134,6 +136,7 @@ static func _build() -> void:
 	_add("garden_all", LIFE, "Master Gardener", "Pick %d kinds of flowers and win the last garden trophy" % flowers, flowers, "flowers", _ICONS % "sprout", _GOLD)
 	_add("tasks_all", LIFE, "Busy Toon", "Finish %d Daily and %d Weekly ToonTasks" % [DAILIES, WEEKLIES], DAILIES + WEEKLIES, "doer", _ICONS % "scroll", _GOLD)
 	_build_wacky()
+	_build_casino()
 	_build_nation()
 
 
@@ -165,6 +168,26 @@ static func _build_wacky() -> void:
 	_add("new_year", WACKY, "Happy Toon Year!", "Play on New Year's Day", 1, "new_year", _FUNNY % "hat", _PINK, "Start things off with a laugh...", true)
 	_add("fool", WACKY, "April Toon", "Play on April Toons' Day", 1, "fool", _FUNNY % "fool", _GREEN, "The silliest day of the year. No kidding...", true)
 	_add("wacky_all", WACKY, "Certifiably Silly", "Earn every other Wacky achievement", _rows.filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY).size(), "wacky", _FUNNY % "silly", _GOLD, "", true)
+
+
+## What the slot machine gives for playing it. slot_odds.gd counts the spins.
+static func _build_casino() -> void:
+	_add("slot_1", CASINO, "Beginner's Luck", "Spin the slot machine", 1, "did:slot:spins", _FUNNY % "lever", _PINK)
+	_add("slot_100", CASINO, "Regular Customer", "Spin the slot machine 100 times", 100, "did:slot:spins", _FUNNY % "chip", _BLUE)
+	_add("slot_1000", CASINO, "Lever Puller", "Spin the slot machine 1,000 times", 1000, "did:slot:spins", _FUNNY % "arm", _PURPLE, "", true)
+	_add("slot_spent", CASINO, "Big Spender", "Spend 10,000 jellybeans on spins", 10000, "did:slot:spent", _FUNNY % "wallet", _GREEN)
+	_add("slot_won", CASINO, "Bean Machine", "Win 10,000 jellybeans", 10000, "did:slot:won", _FUNNY % "beans", _GOLD)
+	_add("slot_best", CASINO, "High Roller", "Win 5,000 jellybeans at once", 5000, "did:slot:best", _FUNNY % "tophat", _PURPLE)
+	_add("slot_jackpot", CASINO, "Piece of Cake", "Hit a jackpot", 1, "did:slot:jackpots", _FUNNY % "cakes", _PINK, "", true)
+	_add("slot_mega", CASINO, "Rolling in It", "Win the Mega Jackpot", 1, "did:slot:mega", _FUNNY % "dive", _GOLD, "", true)
+	_add("slot_aboard", CASINO, "All Aboard!", "Line up three Trolleys", 1, "did:slot:aboard", _ICONS % "trolley", _BLUE)
+	_add("slot_free", CASINO, "On the House", "Play 50 free games", 50, "did:slot:free", _FUNNY % "ticket", _GREEN)
+	_add("slot_pies", CASINO, "Food Fight", "Play the pie throw", 1, "did:slot:pies", _FUNNY % "pie", _GOLD)
+	_add("slot_pied", CASINO, "Just My Pie Cup of Tea", "Splat 100 Cogs in the pie throw", 100, "did:slot:pied", _FUNNY % "splat", _BLUE)
+	_add("slot_perfect", CASINO, "Pie-Perfect", "Splat every Cog in one pie throw", 1, "did:slot:perfect", _FUNNY % "bullseye", _PINK, "", true)
+	_add("slot_cogs", CASINO, "The House Always Wins", "Lose your bet to two Cogs 25 times", 25, "did:slot:cogs", _FUNNY % "house", _PURPLE)
+	_add("slot_gifts", CASINO, "Gift Horse", "Win 5 presents", 5, "did:slot:gifts", _FUNNY % "present", _GREEN)
+	_add("slot_all", CASINO, "Casino Collection", "Own every casino prize", _PRIZES.LIST.size(), "casino", _FUNNY % "crown", _GOLD, "", true)
 
 
 ## What is under the cabin in Chip 'n Dale's Park.
@@ -242,6 +265,7 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 		tops += int(DisguisePage.suit_maxed(dept))
 	known["tops"] = tops
 	known["friends"] = FriendsBook.count()
+	known["casino"] = _PRIZES.owned()
 	known["guild"] = int(_GUILD.called() != "")
 	known["fish"] = _FISH.collected()
 	known["kart"] = int(KartGarage.has_kart())
@@ -345,6 +369,21 @@ static func note(what: String, many := 1) -> void:
 static func note_once(what: String) -> void:
 	if int((_mine().get("did", {}) as Dictionary).get(what, 0)) == 0:
 		note(what)
+
+
+## Counts a few things at once. In `best`, only the highest number so far is kept.
+static func note_all(added: Dictionary, best := {}) -> void:
+	if ToonRoster.avatar_id() <= 0:
+		return
+	var mine := _mine()
+	var did: Dictionary = mine.get("did", {})
+	for what: String in added:
+		if int(added[what]) != 0:
+			did[what] = int(did.get(what, 0)) + int(added[what])
+	for what: String in best:
+		did[what] = maxi(int(did.get(what, 0)), int(best[what]))
+	mine["did"] = did
+	_keep(mine)
 
 
 ## Everything note() has counted for this Toon.

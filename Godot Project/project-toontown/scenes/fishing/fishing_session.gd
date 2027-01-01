@@ -363,8 +363,9 @@ func _catch() -> void:
 		genus = int(caught["genus"])
 		species = int(caught["species"])
 		var tasks := ToonTasks.live()
+		var items: PackedStringArray = []
 		if tasks != null:
-			tasks.note_fish(_zone, genus, species)
+			items = tasks.note_fish(_zone, genus, species)
 		(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "caught")
 		var weight := int(caught["weight"])
 		var kind := _TANK.catch_code(genus, species, weight)
@@ -372,8 +373,11 @@ func _catch() -> void:
 			var news := "New Species!" if kind == 9 else ("New Record!" if kind == 10 else "")
 			_reward.show_fish(genus, _TANK.species_name(genus, species), _TANK.weight_line(weight), _TANK.bean_value(genus, species, weight), news)
 			_learn(_LEVELS.fish_lines(_TANK.rarity(genus, species), kind))
-		else:
+			_reward.show_item(items)
+		elif items.is_empty():
 			_reward.show_words("Bucket Full!", _FULL)
+		else:
+			_reward.show_item_only(items)
 	elif code == 3:
 		var beans := int(caught["beans"]) * int(_HOLIDAYS.bean_scale("fish"))
 		beans = _BEANS.earn(beans)

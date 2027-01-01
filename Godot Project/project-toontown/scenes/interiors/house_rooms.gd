@@ -6,6 +6,7 @@ extends Node3D
 ## gives the furniture a house comes with the same look. tools/estate_rooms makes it all.
 
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
+const _UPSTAIRS := preload("res://scenes/interiors/house_upstairs.gd")
 const _MODEL := "res://assets/estate/rooms/estate_rooms.glb"
 const _TEX := "res://assets/estate/rooms/tex/"
 const _LOOK := 0.5
@@ -39,6 +40,8 @@ static var _paints: Dictionary = {}
 static var _now := ""
 static var _seat := 0
 
+## The second storey and the stairs up to it.
+var upstairs: _UPSTAIRS
 var _shown := -1
 var _wait := _LOOK
 
@@ -148,6 +151,9 @@ static func _flames() -> ShaderMaterial:
 
 
 func _ready() -> void:
+	upstairs = _UPSTAIRS.new()
+	add_child(upstairs)
+	upstairs.build(get_parent())
 	_build()
 
 
@@ -170,17 +176,28 @@ func _busy() -> bool:
 	return leaf != null and leaf.visible
 
 
-## The ceiling is lifted off while the owner looks down on the room to decorate it.
-func lift_roof(off: bool) -> void:
+## The ceiling is lifted off while the owner looks down on the room to decorate it. With it
+## goes the floor above, and the furniture there.
+func lift_roof(off: bool, up: bool = false) -> void:
 	var over := get_node_or_null("Over") as Node3D
 	if over != null:
 		over.visible = not off
+	upstairs.show_floor(-1 if not off else int(up))
+	var root := get_parent().get_node_or_null("OrderedFurniture")
+	if root == null:
+		return
+	for node in root.get_children():
+		var piece := node as Node3D
+		if piece != null:
+			piece.visible = not off or _UPSTAIRS.is_up(piece.global_position) == up
 
 
 func _build() -> void:
 	_shown = _HOUSE.wanted(_seat)
 	_now = _name_of(_shown)
 	for old in get_children():
+		if old == upstairs:
+			continue
 		remove_child(old)
 		old.free()
 	for part: Array in [["trim", "Trim"], ["over", "Over"]]:
@@ -188,7 +205,14 @@ func _build() -> void:
 		piece.name = String(part[1])
 		piece.basis = Basis.IDENTITY
 		add_child(piece)
-	add_child(_shade())
+	add_child(_shade(_WALLS, 0.0))
+	var above := {"Shade": _shade([_WALLS[0]], _UPSTAIRS.LIFT)}
+	for part: Array in [["stairs", "Stairs"], ["up", "Trim"], ["upover", "Over"]]:
+		var piece := _piece(String(part[0]))
+		piece.name = String(part[1])
+		piece.basis = Basis.IDENTITY
+		above[part[1]] = piece
+	upstairs.dress(above)
 	for old_arch: String in ["arch", "arch1"]:
 		var arch := get_parent().find_child(old_arch, true, false) as Node3D
 		if arch != null:
@@ -204,10 +228,10 @@ func _build() -> void:
 
 ## A soft shadow where the walls meet the floor and under the top trim. Without it
 ## the room is one flat colour from corner to corner.
-func _shade() -> MeshInstance3D:
+func _shade(walls: Array, base: float) -> MeshInstance3D:
 	var made := SurfaceTool.new()
 	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for path: Array in _WALLS:
+	for path: Array in walls:
 		var count := path.size() - 1
 		for index in count:
 			var a: Vector2 = path[index]
@@ -220,6 +244,7 @@ func _shade() -> MeshInstance3D:
 			_strip(made, _at(a, out_a, 0.03, 12.1), _at(b, out_b, 0.03, 12.1), _at(b, out_b, 0.03, 8.6), _at(a, out_a, 0.03, 8.6), 0.20)
 	var shade := MeshInstance3D.new()
 	shade.name = "Shade"
+	shade.position.y = base
 	shade.mesh = made.commit()
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

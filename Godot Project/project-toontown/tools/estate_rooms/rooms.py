@@ -8,7 +8,15 @@ LIVING=[(-19,26),(7,26),(10,25),(14,22),(16,17),(16,7),(13.7,1.8),(10,-1),(7,-2)
 BEDROOM=[(-1,-3),(-1,-26),(-24,-26),(-24,-3),(-1,-3)]
 FOYER=[(-16,27),(-16,33),(-8,33),(-8,27),(-16,27)]
 # the same walls with the ways through left out, for whatever runs along the floor
-LOW=[[(-8,26),(7,26),(10,25),(14,22),(16,17),(16,7),(13.7,1.8),(10,-1),(7,-2),(-1,-2)],[(-9,-2),(-19,-2),(-19,26),(-16,26)],[(-1,-3),(-1,-26),(-24,-26),(-24,-3),(-9,-3)],[(-16,27),(-16,33),(-14.6,33)],[(-9.4,33),(-8,33),(-8,27)]]
+LOW=[[(-8,26),(7,26),(10,25),(14,22),(16,17),(16,7),(13.7,1.8),(10,-1),(7,-2),(-1,-2)],[(-9,-2),(-19,-2),(-19,-1)],[(-19,7),(-19,26),(-16,26)],[(-1,-3),(-1,-26),(-24,-26),(-24,-3),(-9,-3)],[(-16,27),(-16,33),(-14.6,33)],[(-9.4,33),(-8,33),(-8,27)]]
+# upstairs: the same room again, one storey up, and the stair hall beside both
+LIFT=15.5
+HALL=[(-32,30),(-20,30),(-20,-2),(-32,-2),(-32,30)]
+HALL_LOW=[[(-20,-1),(-20,-2),(-32,-2),(-32,30),(-20,30),(-20,7)]]
+UP_LOW=[[(-19,25),(-19,26),(7,26),(10,25),(14,22),(16,17),(16,7),(13.7,1.8),(10,-1),(7,-2),(-19,-2),(-19,17)]]
+LAND_LOW=[[(-20,17),(-20,16)],[(-32,24),(-32,30),(-20,30),(-20,25)]]
+HALL_UP=[[(-20,17),(-20,-2),(-32,-2),(-32,30),(-20,30),(-20,25)]]
+STEP0,STEP1,STEPS=2.0,24.0,24      # the stairs run along z, from x -32 to -26
 def corners(path):
     """where each corner of the path moves for every foot out from the wall"""
     n=len(path); shut=math.dist(path[0],path[-1])<.01; N=[]
@@ -250,6 +258,86 @@ def overhead(t):
     m.dim=1.42; t.top(m,t); m.dim=1.15
     for x,z in((-1.5,12),(-12.5,-14.5)):
         with m.at(T(x,0,z)): t.head(m,t)
+    return m
+# ---- the second storey ------------------------------------------------------------------------------
+BASE=[(.24,0),(.24,.62),(.12,.78),(.0,.8)]; RAIL=[(.0,2.36),(.2,2.42),(.22,2.62),(.0,2.7)]; PICT=[(.0,12.08),(.2,12.14),(.22,12.34),(.0,12.42)]
+def slope(z): return LIFT*(z-STEP0)/(STEP1-STEP0)
+def post(m,t,x,z,y,h=3.9):
+    with m.at(T(x,y,z)):
+        m.box((0,.4,0),(.8,.8,.8),t.main); m.lathe([(.26,.8),(.34,1.1),(.2,1.5),(.27,2.3),(.2,2.9),(.34,3.2)],t.trim,8); m.box((0,h-.45,0),(.72,.5,.72),t.main); m.ball((0,h+.12,0),(.4,.4,.4),GOLD,10,7)
+def railing(m,t,a,b):
+    """from a to b, each (x,y,z) on the floor; the rail follows the slope"""
+    l=math.hypot(b[0]-a[0],b[2]-a[2]); n=max(2,int(l/1.15)); up=lambda p,h:(p[0],p[1]+h,p[2])
+    m.tube([up(a,3.1),up(b,3.1)],.24,mul(t.wood,1.12),8); m.tube([up(a,.35),up(b,.35)],.13,t.trim,6)
+    for i in range(1,n):
+        u=i/n; p=[a[k]+(b[k]-a[k])*u for k in range(3)]
+        with m.at(T(*p)): m.lathe([(.1,.3),(.17,.8),(.1,1.3),(.15,1.9),(.09,2.5),(.11,3.05)],t.trim,6)
+def side(m,x,pts,col,mat,face=1):
+    """a flat piece standing along z; pts are (z,y)"""
+    m.poly([(x,y,z) for z,y in (pts if face>0 else pts[::-1])],col,mat)
+def stairs(t):
+    """seen from downstairs: the archway, the stairs and the foot of the hall"""
+    m=Mesh(); m.dim=1.14; W=mul(t.wood,1.06); d=(STEP1-STEP0)/STEPS; h=LIFT/STEPS
+    with m.at(T(-19.5,0,3)@RY(90)): archway(m,t,0,-.5,.5)
+    for p in HALL_LOW:
+        for prof in(BASE,RAIL): sweep(m,p,prof,t.trim)
+    sweep(m,HALL,PICT,t.trim)
+    for i in range(STEPS):
+        z=STEP0+i*d; y=(i+1)*h
+        m.poly([(-32,y-h,z),(-32,y,z),(-26,y,z),(-26,y-h,z)],mul(t.trim,.9)); m.poly([(-32,y,z),(-32,y,z+d),(-26,y,z+d),(-26,y,z)],W,t.mat)
+        m.box((-29,y-.07,z-.02),(6,.14,.22),W)
+        m.poly([(-30.9,y-h,z-.03),(-30.9,y+.03,z-.03),(-27.1,y+.03,z-.03),(-27.1,y-h,z-.03)],mul(t.main,.9)); m.poly([(-30.9,y+.03,z-.14),(-30.9,y+.03,z+d),(-27.1,y+.03,z+d),(-27.1,y+.03,z-.14)],t.main)
+        for x in(-30.75,-27.25): m.poly([(x-.14,y+.045,z-.14),(x-.14,y+.045,z+d),(x+.14,y+.045,z+d),(x+.14,y+.045,z-.14)],t.trim)
+        side(m,-26,[(z+d,0),(z,0),(z,y),(z+d,y)] if y<14 else [(z+d,0),(z,0),(z,14),(z+d,14)],W,t.mat)
+    # the skirting that climbs the wall, the trim along the open side, and panels under it
+    for x,w in((-31.86,.28),(-26,.34)):
+        for z0,z1 in((STEP0-.2,STEP1),): 
+            a,b=slope(z0)+.35,slope(z1)+(.55 if x<-30 else .35); lo=1.0
+            P=[(z0,a-lo),(z1,b-lo),(z1,b+.35),(z0,a+.35)]
+            if x>-30: P=[(z0,a-lo),(16.6,slope(16.6)+.35-lo),(16.6,slope(16.6)+.7),(z0,a+.35)]
+            side(m,x+w/2,P[::-1],t.trim,'plain'); side(m,x-w/2,P,t.trim,'plain'); q,r=P[3],P[2]; m.poly([(x-w/2,q[1],q[0]),(x-w/2,r[1],r[0]),(x+w/2,r[1],r[0]),(x+w/2,q[1],q[0])],mul(t.trim,1.05))
+    for z0 in(5.5,9.5,13.5,17.5,21.0):
+        z1=min(z0+3.2,23.6); y0,y1=min(slope(z0)-1.6,12.6),min(slope(z1)-1.6,12.6)
+        if y0<1.0: y0=1.0
+        side(m,-25.94,[(z1,.9),(z0,.9),(z0,max(1.3,y0)),(z1,y1)],mul(W,.88),t.mat)
+    side(m,-25.95,[(24,0),(2,0),(2,.62),(24,.62)],t.trim,'plain')
+    m.poly([(-32,0,24),(-26,0,24),(-26,14,24),(-32,14,24)],W,t.mat)
+    railing(m,t,(-26,slope(2.6),2.6),(-26,slope(16),16)); post(m,t,-26,2.1,0)
+    # little plaques that climb the wall with you
+    for k,z in enumerate((6.5,12.0,17.5)):
+        with m.at(T(-31.95,slope(z)+6.6,z)@RY(90)):
+            m.lathe_at=0; m.ball((0,0,0),(1.5,1.5,.16),t.trim,18,4); m.ball((0,0,.08),(1.25,1.25,.16),mul(t.second,1.05) if k%2 else mul(t.main,1.05),18,4)
+            with m.at(T(0,0,.3)@S(.8)): t.badge(m,t)
+    return m
+def upstairs(t):
+    """the trim of the second storey, hidden while the owner decorates downstairs"""
+    m=Mesh(); m.dim=1.14; W=mul(t.wood,1.06)
+    with m.at(T(0,LIFT,0)):
+        with m.at(T(-19.5,0,21)@RY(90)): archway(m,t,0,-.5,.5)
+        for p in UP_LOW+LAND_LOW: sweep(m,p,BASE,t.trim)
+        for p in UP_LOW+HALL_UP: sweep(m,p,RAIL,t.trim)
+        for p in(LIVING,HALL): sweep(m,p,PICT,t.trim)
+        railing(m,t,(-26,0,24),(-26,0,16)); railing(m,t,(-26,0,16),(-20.1,0,16))
+        for x,z in((-26,24),(-26,16)): post(m,t,x,z,-.2)
+    sweep(m,HALL,[(.0,13.95),(.22,14.05),(.3,14.75),(.22,15.45),(.0,15.55)],t.wood,t.mat)
+    m.box((-23,14.75,15.9),(6.2,1.5,.35),t.wood,t.mat); m.box((-26.05,14.75,20),(.35,1.5,8.1),t.wood,t.mat); m.box((-29,14.75,24.12),(6.1,1.5,.2),t.wood,t.mat,skip='Z')
+    return m
+def up_over(t):
+    """the ceilings up there, with a lamp for the room and one for the hall"""
+    m=Mesh(); rim=[(.0,13.0),(.25,13.1),(.35,13.5),(.9,14.0)]; q=Mesh(); q.dim=1.42; q.x=T(0,LIFT,0); t.top(q,t)
+    for mat,(P,C,U,I) in q.parts.items():
+        g=m.parts.setdefault(mat,[[],[],[],[]])
+        for k in range(0,len(I),3):
+            tri=I[k:k+3]
+            if sum(P[i][2] for i in tri)/3<-2.4: continue      # that was the bedroom's
+            b=len(g[0])
+            for i in tri: g[0].append(P[i]); g[1].append(C[i]); g[2].append(U[i])
+            g[3]+=[b,b+1,b+2]
+    with m.at(T(0,LIFT,0)):
+        for p in(LIVING,HALL): sweep(m,p,rim,t.trim)
+        m.dim=1.15
+        for x,z in((-1.5,12),(-25.5,8)):
+            with m.at(T(x,0,z)): t.head(m,t)
     return m
 # ---- furniture: the back stands at z=0 and it faces +z, the way the old pieces did -----------------------
 def feet(m,w,d,h,col,z=0):

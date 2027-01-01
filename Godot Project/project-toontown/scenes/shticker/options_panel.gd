@@ -368,6 +368,7 @@ func _fill_audio(sheet: Control) -> void:
 	_volume_line(sheet, "Master Volume", "How loud the whole game is.", "master")
 	_volume_line(sheet, "Music", "The tunes in every playground, street and battle.", "music")
 	_volume_line(sheet, "Sound Effects", "Footsteps, gags, buttons and everything else.", "sfx")
+	_volume_line(sheet, "Weather", "Rain and wind outdoors. Sound Effects turns these down too.", "weather")
 	page.head("Speakers")
 	page.pick_line("Audio Device", "Which speakers or headphones the game plays through.", ToonAudio.device_name, func(by: int) -> void:
 		var names := ToonAudio.devices()
@@ -410,7 +411,7 @@ func _volume_line(sheet: Control, words: String, tip: String, kind: String) -> v
 	_audio_fields[kind] = field
 	row.paint = func() -> void:
 		if toggle != null:
-			toggle.turn(ToonAudio.music_on() if kind == "music" else ToonAudio.sfx_on())
+			toggle.turn(_audio_on(kind))
 		tube.set_value_no_signal(_volume_of(kind) * 100.0)
 		tube.queue_redraw()
 		_show_volume(field, int(round(tube.value)))
@@ -429,6 +430,8 @@ func _volume_line(sheet: Control, words: String, tip: String, kind: String) -> v
 func _toggle_audio(kind: String) -> void:
 	if kind == "music":
 		ToonAudio.set_music_on(not ToonAudio.music_on())
+	elif kind == "weather":
+		ToonAudio.set_weather_sound_on(not ToonAudio.weather_sound_on())
 	else:
 		ToonAudio.set_sfx_on(not ToonAudio.sfx_on())
 	_paint()
@@ -440,6 +443,8 @@ func _on_audio_volume(value: float, kind: String) -> void:
 		ToonAudio.set_master_volume(linear)
 	elif kind == "music":
 		ToonAudio.set_music_volume(linear)
+	elif kind == "weather":
+		ToonAudio.set_weather_volume(linear)
 	else:
 		ToonAudio.set_sfx_volume(linear)
 	_show_volume(_audio_fields[kind] as LineEdit, int(round(value)))
@@ -463,7 +468,17 @@ func _volume_of(kind: String) -> float:
 		return ToonAudio.master_volume()
 	if kind == "music":
 		return ToonAudio.music_volume()
+	if kind == "weather":
+		return ToonAudio.weather_volume()
 	return ToonAudio.sfx_volume()
+
+
+func _audio_on(kind: String) -> bool:
+	if kind == "music":
+		return ToonAudio.music_on()
+	if kind == "weather":
+		return ToonAudio.weather_sound_on()
+	return ToonAudio.sfx_on()
 
 
 # ---- Controls ----

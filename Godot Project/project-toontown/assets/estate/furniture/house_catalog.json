@@ -644,6 +644,36 @@
    "model": "tt_m_prp_int_winter_wreath.glb",
    "scale": 1.0,
    "flags": 8
+  },
+  "11000": {
+   "model": "slot_machine.glb",
+   "scale": 1.0,
+   "flags": 0
+  },
+  "11001": {
+   "model": "slot_machine_gold.glb",
+   "scale": 1.0,
+   "flags": 0
+  },
+  "11010": {
+   "model": "casino_neon.glb",
+   "scale": 1.0,
+   "flags": 8
+  },
+  "11011": {
+   "model": "card_table.glb",
+   "scale": 1.0,
+   "flags": 32
+  },
+  "11012": {
+   "model": "dice_seat.glb",
+   "scale": 1.0,
+   "flags": 0
+  },
+  "11013": {
+   "model": "bean_fountain.glb",
+   "scale": 1.0,
+   "flags": 0
   }
  },
  "windows": {

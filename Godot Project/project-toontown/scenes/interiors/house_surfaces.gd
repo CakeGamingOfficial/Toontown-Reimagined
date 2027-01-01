@@ -11,6 +11,9 @@ const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _ROOMS := preload("res://scenes/interiors/house_rooms.gd")
 const _FILE := "res://assets/catalog/surfaces.json"
 
+## What goes in front of a choice made for the second storey.
+const UP := "up_"
+
 static var _loaded := false
 static var _book: Dictionary = {}
 static var _textures: Dictionary = {}
@@ -37,18 +40,26 @@ static func apply(host: Node) -> void:
 		wain = _ROOMS.surface("wainscoting")
 	if paper.is_empty() and mould.is_empty() and the_floor.is_empty() and wain.is_empty():
 		return
+	# Upstairs matches downstairs until the owner picks something else for it.
+	var above := {"wallpaper": paper, "moulding": mould, "flooring": the_floor, "wainscoting": wain}
+	for part: String in above:
+		var chosen := _LAYOUT.surface(UP + part)
+		if chosen != "":
+			above[part] = _ROOMS.surface(part) if chosen.get_slice(":", 1) == "own" else _row(part, int(chosen.get_slice(":", 1)))
+	var loft := host.get_node_or_null("HouseRoom/Upstairs/UpRoom")
 	var shared: Dictionary = {}
 	for node in host.find_children("*", "", true, false):
 		var kind := _kind(String(node.name))
 		if kind == "":
 			continue
-		var row := paper
+		var up := loft != null and loft.is_ancestor_of(node)
+		var row: Dictionary = above["wallpaper"] if up else paper
 		if kind == "moulding":
-			row = mould
+			row = above["moulding"] if up else mould
 		elif kind == "floor":
-			row = the_floor
+			row = above["flooring"] if up else the_floor
 		elif kind == "wainscoting":
-			row = wain
+			row = above["wainscoting"] if up else wain
 		if row.is_empty():
 			continue
 		var meshes: Array[MeshInstance3D] = []
@@ -66,7 +77,7 @@ static func apply(host: Node) -> void:
 				stamp = String(row.get("border", stamp))
 			elif kind == "ceiling":
 				stamp = "ceiling"
-			var key := kind + ":" + stamp
+			var key := kind + ":" + stamp + (":up" if up else "")
 			if not shared.has(key):
 				shared[key] = _material(mesh, row, kind)
 			var mat := shared[key] as Material
@@ -161,7 +172,9 @@ static func _pick(tokens: PackedStringArray, kind: String) -> int:
 
 
 ## The one that is up: what the owner chose, or else the newest they own.
-static func in_use(kind: String) -> String:
+static func in_use(kind: String, up: bool = false) -> String:
+	if up and _LAYOUT.surface(UP + kind) != "":
+		return _LAYOUT.surface(UP + kind)
 	var tokens := _FURNITURE.bought()
 	var found := _pick(tokens, kind)
 	if found >= 0 and not _row(kind, found).is_empty():

@@ -21,7 +21,7 @@ const _DUST := {
 	"flowers": Color(0.72, 0.9, 0.5), "lily": Color(0.6, 0.88, 1.0), "donut": Color(1.0, 0.76, 0.87), "space": Color(0.68, 0.55, 1.0),
 	"candy": Color(1.0, 0.72, 0.84), "lava": Color(0.5, 0.42, 0.48), "sea": Color(0.97, 0.88, 0.66), "record": Color(0.8, 0.6, 1.0),
 	"pumpkin": Color(1.0, 0.7, 0.36), "gears": Color(0.78, 0.8, 0.86), "burrow": Color(0.72, 0.53, 0.36), "mouth": Color(1.0, 0.65, 0.72),
-	"treasure": Color(1.0, 0.86, 0.42), "storm": Color(0.62, 0.64, 0.8), "party": Color(1.0, 0.8, 0.9), "drain": Color(0.7, 0.92, 1.0),
+	"treasure": Color(1.0, 0.86, 0.42), "storm": Color(0.62, 0.64, 0.8), "party": Color(1.0, 0.8, 0.9), "roulette": Color(1.0, 0.85, 0.5), "drain": Color(0.7, 0.92, 1.0),
 }
 ## What flies out of these is white in the picture, and comes in candy colors.
 const _PAINTED: PackedStringArray = ["donut", "paint", "party"]

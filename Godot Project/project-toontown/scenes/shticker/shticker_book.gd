@@ -1261,6 +1261,27 @@ func _process(delta: float) -> void:
 		if child.has_meta("guild"):
 			var slot := int(child.get_meta("guild"))
 			(child as _GUILD_CARD).show_task(shared[slot] if slot < shared.size() else {}, false, "Picked in the Friends list")
+	_tick_clocks()
+
+
+## A task with a time limit counts down on the open page.
+func _tick_clocks() -> void:
+	var timed: Array[_SLOT_CARD] = []
+	for child: Node in _pages[PAGE_TASKS].get_children():
+		if child is _SLOT_CARD and (child as _SLOT_CARD).timed() > 0:
+			timed.append(child)
+	if timed.is_empty() or _tasks == null:
+		return
+	var now: Dictionary = {}
+	for task: Dictionary in _tasks.entries() + _tasks.special_cards():
+		now[int(task["id"])] = task
+	for card: _SLOT_CARD in timed:
+		var task: Dictionary = now.get(card.timed(), {})
+		if not task.has("clock"):
+			# Its time is up, or it is done.
+			call_deferred("_fill_tasks")
+			return
+		card.tick(task)
 
 
 ## The Daily, Weekly and Just for Fun tasks, down the right side of the page, and the Bounties

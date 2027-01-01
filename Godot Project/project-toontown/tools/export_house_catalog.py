@@ -156,6 +156,7 @@ def main() -> int:
         },
         "windows": windows,
     }
+    # Run tools/casino/add_to_game.py after this. It puts the slot machine and the casino furniture back.
     dest = OUT / "house_catalog.json"
     dest.write_text(json.dumps(book, indent=1), encoding="utf-8")
     print("catalog", len(rows), "windows", len(windows), "models", len(done), flush=True)

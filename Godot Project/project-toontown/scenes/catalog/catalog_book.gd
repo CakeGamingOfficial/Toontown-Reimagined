@@ -536,6 +536,7 @@ static func standing() -> Array[Dictionary]:
 		{"kind": "rental", "id": 1, "name": "48 Hours Of Cannons!", "price": 1000, "gender": "", "minutes": 2880},
 		{"kind": "garden", "id": _GARDEN.FERTILIZER, "name": String(bag["name"]), "price": int(bag["price"]), "gender": ""},
 	]
+	found.append((load("res://scenes/slots/slot_odds.gd") as GDScript).call("for_sale"))
 	found.append_array(_WEAR.for_sale())
 	for house: Dictionary in _HOUSE.SHOP:
 		found.append({"kind": "house", "id": house["id"], "name": house["name"], "price": house["price"], "gender": ""})

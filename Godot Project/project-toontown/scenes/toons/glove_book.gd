@@ -54,7 +54,7 @@ static func clean(design: String) -> String:
 ## Pairs that belong to the Toon who earned them.
 static func is_earned(id: int) -> bool:
 	var row := by_id(id)
-	return not row.is_empty() and not String(row["from"]) in ["catalog", "weekly"]
+	return not row.is_empty() and not String(row["from"]) in ["catalog", "weekly", "casino"]
 
 
 ## Pairs that only come in their own colors.
@@ -130,6 +130,8 @@ static func how(id: int, price := -1, always := false) -> String:
 			return "Sold in Clarabelle's Catalog for %d jellybeans on some weeks. Keep looking!" % beans
 		"goal":
 			return String(row["how"])
+		"casino":
+			return "A prize from the slot machine. Spin it to win them!"
 		"badges":
 			return "Sold for %d Bounty Badges at the Badge Shop on any Bounty Board." % int(row["badges"])
 		"sprockets":

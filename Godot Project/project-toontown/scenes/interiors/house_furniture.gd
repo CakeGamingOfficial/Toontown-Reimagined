@@ -15,12 +15,15 @@ const _ROOMS := preload("res://scenes/interiors/house_rooms.gd")
 const _DIR := "res://assets/estate/furniture/"
 const _SLOTS: PackedStringArray = [
 	"windowcut_a", "windowcut_b", "windowcut_c", "windowcut_d", "windowcut_e", "windowcut_f",
+	# The second storey, and the last one is over the stairs.
+	"windowcut_g", "windowcut_h", "windowcut_i", "windowcut_j", "windowcut_k", "windowcut_l", "windowcut_m",
 ]
 ## A new house looks out of one hole in each room.
-const _STARTERS: Array[int] = [0, 2]
+const _STARTERS: Array[int] = [0, 2, 6, 8, 12]
 ## The way into the room from each hole, in the house model's own space.
 const _INWARD: Array[Vector3] = [
 	Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(-1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0),
+	Vector3(0, -1, 0), Vector3(0, -1, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 1, 0),
 ]
 const _RUG := 4
 const _PAINTING := 8
@@ -127,6 +130,8 @@ static func redress(host: Node) -> void:
 
 static func _stock(host: Node, root: Node3D) -> void:
 	var tokens := owned_furniture()
+	var clear := _LAYOUT.made_way()
+	var blocking := PackedStringArray()
 	for token in tokens:
 		var spot: Dictionary = _LAYOUT.spot(token)
 		if spot.is_empty():
@@ -140,8 +145,26 @@ static func _stock(host: Node, root: Node3D) -> void:
 		model.rotation.y = deg_to_rad(float(spot.get("h", 0.0)))
 		model.rotation.z = deg_to_rad(float(spot.get("r", 0.0)))
 		root.add_child(model)
+		if not clear and _on_stairs(model):
+			blocking.append(token)
+			root.remove_child(model)
+			model.free()
+			continue
 		make_solid(model)
+		(load("res://scenes/slots/casino_show.gd") as GDScript).call("dress", model, item_id(token))
+	if not clear:
+		_LAYOUT.make_way(blocking)
 	refresh_billboards(host)
+
+
+## Whether a piece stands or hangs where the archway to the stairs is now.
+static func _on_stairs(model: Node3D) -> bool:
+	var spot := AABB(Vector3(-20.0, 0.0, -0.6), Vector3(4.0, 11.0, 7.2))
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if spot.intersects(mesh.global_transform * mesh.get_aabb()):
+			return true
+	return false
 
 
 ## Takes the bed, the bank, and the rest out of the room's model. Each keeps

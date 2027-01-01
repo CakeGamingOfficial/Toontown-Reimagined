@@ -65,6 +65,8 @@ var _seconds := -1
 var _choosing := false
 var _choose_toon := false
 var _choose_count := 0
+var _pointers: Control
+var _spots: Array[Vector3] = []
 var _invalid: PackedInt32Array = PackedInt32Array()
 var _skip_slot := -1
 var _look := -1
@@ -198,14 +200,15 @@ func hide_all() -> void:
 
 
 ## TownBattleChooseAvatarPanel. Toon-up still uses the arrows. A cog attack
-## is chosen by clicking that cog. Slot 0 is the rightmost body.
+## is chosen by clicking that cog, so those only get a line of words and a
+## pointer under each Cog. Slot 0 is the rightmost body.
 func show_choose(toon_targets: bool, count: int, invalid: PackedInt32Array, skip_slot: int) -> void:
 	_choosing = true
 	_choose_toon = toon_targets
 	_choose_count = clampi(count, 0, 4)
 	_invalid = invalid
 	_skip_slot = skip_slot
-	_tab_text.text = "WHICH TOON?" if toon_targets else "WHICH COG?"
+	_tab_text.text = "WHICH TOON?"
 	_layout()
 
 
@@ -560,11 +563,42 @@ func _draw_bubble(index: int) -> void:
 	plate.draw_circle(hub, hub.x * 0.76, Color(0.93, 0.97, 1.0), true, -1.0, true)
 
 
+## Where the pointers go, on the screen, and how big each one is. street_fight.gd knows
+## which Cogs can be clicked and which one the mouse is on.
+func point_at(spots: Array[Vector3]) -> void:
+	if spots.is_empty() and _spots.is_empty():
+		return
+	_spots = spots
+	if _pointers == null:
+		_pointers = Control.new()
+		_pointers.name = "CogPointers"
+		_pointers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pointers.draw.connect(_draw_pointers)
+		add_child(_pointers)
+		move_child(_pointers, 0)
+	_pointers.queue_redraw()
+
+
+func _draw_pointers() -> void:
+	var u := _TRAY.unit(get_viewport().get_visible_rect().size.y)
+	for spot: Vector3 in _spots:
+		var wide := 17.0 * u * spot.z
+		var bob := absf(sin(_clock_time * 4.0)) * 7.0 * u
+		var tip := Vector2(spot.x, spot.y + 4.0 * u + bob) / scale.y
+		var shape := PackedVector2Array()
+		for corner: Vector2 in [Vector2(0.0, 0.0), Vector2(1.0, 1.0), Vector2(0.45, 1.0), Vector2(0.45, 1.8), Vector2(-0.45, 1.8), Vector2(-0.45, 1.0), Vector2(-1.0, 1.0)]:
+			shape.append(tip + corner * wide / scale.y)
+		_pointers.draw_colored_polygon(shape, Color(1.0, 0.92, 0.35) if spot.z > 1.0 else Color(1.0, 0.72, 0.12))
+		shape.append(shape[0])
+		shape.append(shape[1])
+		_pointers.draw_polyline(shape, _ART.INK, 3.0 * u / scale.y, true)
+
+
 ## Toons are picked by clicking their cards, and Cogs by clicking the Cogs.
 func _choose_new(view: Vector2) -> void:
 	for piece: Control in [_pick, _pick_status, _tab, _tab_text, _back_text]:
 		piece.visible = false
-	_banner_text = "Which Toon? Click a card!" if _choose_toon else "Which Cog? Click one!"
+	_banner_text = "Which Toon? Click a card!" if _choose_toon else "Click a Cog to attack!"
 	for slot: int in 4:
 		var arrow := _arrows[slot]
 		arrow.visible = _choose_toon and slot < _choose_count and not _invalid.has(slot) and slot != _skip_slot
@@ -572,22 +606,13 @@ func _choose_new(view: Vector2) -> void:
 		arrow.size = _cards[slot].size
 		_dress_arrow(arrow, not _choose_toon)
 	var u := _TRAY.unit(view.y * scale.y)
-	if _look == _UI.LOOK_NEW_CLASSIC and not _choose_toon:
-		# The original arrows, under the Cogs. Clicking a Cog works too.
-		_banner_text = "Which Cog?"
-		var spots := _arrow_spots(_choose_count)
-		for slot: int in 4:
-			var arrow := _arrows[slot]
-			arrow.visible = slot < _choose_count and not _invalid.has(slot)
-			arrow.size = Vector2(88.0, 44.0) * u
-			arrow.position = Vector2(view.x * 0.5 + spots[slot] * view.y * 0.5, _banner_top(view, u) - 50.0 * u) - Vector2(arrow.size.x * 0.5, 0.0)
 	_back.size = Vector2(46.0, 46.0) * u
 	_back.position = Vector2(view.x * 0.5 - 208.0 * u, _banner_top(view, u)) + _banner_push(view, u)
 
 
 ## Words above "Which Cog?" have to end over this line.
 func roof() -> float:
-	if not _UI.painted_look() or _banner_text == "" or not is_visible_in_tree() or _state != "input":
+	if not _has_banner() or not is_visible_in_tree():
 		return INF
 	var view := get_viewport().get_visible_rect().size / scale.y
 	return _banner_top(view, _TRAY.unit(view.y * scale.y)) * scale.y
@@ -599,11 +624,17 @@ func _banner_push(view: Vector2, u: float) -> Vector2:
 
 
 func _banner_top(view: Vector2, u: float) -> float:
+	if choosing_cogs() and _look != _UI.LOOK_NEW:
+		return view.y * 0.58
 	return view.y * 0.5 if _look == _UI.LOOK_NEW_CLASSIC else _TRAY.row_top(view, u) - 126.0 * u
 
 
+func _has_banner() -> bool:
+	return _banner_text != "" and _state == "input" and (_UI.painted_look() or choosing_cogs())
+
+
 func _draw_banner() -> void:
-	if not _UI.painted_look() or _banner_text == "" or _state != "input":
+	if not _has_banner():
 		return
 	var view := get_viewport().get_visible_rect().size / scale.y
 	var u := _TRAY.unit(view.y * scale.y)
@@ -768,7 +799,7 @@ func _place_choose(view: Vector2) -> void:
 		for arrow in _arrows:
 			arrow.visible = false
 		return
-	if _UI.painted_look():
+	if _UI.painted_look() or not _choose_toon:
 		_choose_new(view)
 		return
 	ToonGui.place(_pick, view, 0.0, 0.0, 1.75, 0.55)
@@ -781,12 +812,6 @@ func _place_choose(view: Vector2) -> void:
 	_back_text.position = _back.position
 	_back_text.size = _back.size
 	ToonGui.style_label(_back_text, Color(0, 0, 0.8), _px(view.y * 0.5, 0.05 * 1.05), Color(0, 0, 0, 0), 0)
-	if not _choose_toon and _look != _UI.LOOK_CLASSIC:
-		_pick.visible = false
-		_pick_status.visible = false
-		for arrow in _arrows:
-			arrow.visible = false
-		return
 	var spots := _arrow_spots(_choose_count)
 	var height := -0.2
 	for slot in 4:
@@ -797,7 +822,7 @@ func _place_choose(view: Vector2) -> void:
 			continue
 		ToonGui.place(arrow, view, spots[slot], height, 0.2416, 0.1208)
 		arrow.pivot_offset = arrow.size * 0.5
-		arrow.scale = Vector2(1, -1) if _choose_toon else Vector2.ONE
+		arrow.scale = Vector2(1, -1)
 
 
 func _arrow_spots(count: int) -> Array[float]:

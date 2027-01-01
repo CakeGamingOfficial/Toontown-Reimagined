@@ -234,6 +234,7 @@ var _furniture_layer := 1
 var _table_layer := 1
 var _through_door := false
 var _quest_wait := false
+var _clerk_arrow: TextureRect
 var _chat_dropped := false
 var _quest_advance := false
 var _quest_npc: Node3D
@@ -244,6 +245,8 @@ var _quest_cam_age := 0.0
 var _quest_cam_from := Vector3.ZERO
 var _quest_cam_look := Vector3.ZERO
 var _quest_cam_on := false
+## The part of the way out to the camera's spot that is free of walls, or -1 until measured.
+var _quest_room := -1.0
 var _deliver_hold := false
 var _mail_ready := true
 var _mail_box = null
@@ -1018,6 +1021,7 @@ func _physics_process(delta: float) -> void:
 	_try_hq_door()
 	_try_bank()
 	_try_phone()
+	_try_slots()
 	_try_mailbox()
 	_try_dog_house()
 	_try_closet()
@@ -1051,7 +1055,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if _book != null and not _group_hold and _KEYS.event_is(event, "cogs"):
-		_book.toggle_gallery()
+		# With the book open, the key turns to its own page.
+		if _book.is_open():
+			_book.toggle_gallery()
+		elif _tasks != null and _tasks.book_ready() and may_open_screen():
+			_hold_for((load("res://scenes/shticker/gallery_popup.gd") as GDScript).new() as CanvasLayer)
 		get_viewport().set_input_as_handled()
 		return
 	if _KEYS.event_is(event, "photo") and may_open_screen():
@@ -1875,7 +1883,7 @@ func _try_bank() -> void:
 		return
 	var offset := bank.global_position - _body.global_position
 	var gap := Vector2(offset.x, offset.z).length()
-	if gap > _BANK_REACH:
+	if gap > _BANK_REACH or absf(offset.y) > 6.0:
 		_bank_ready = true
 		return
 	if _book != null and _book.is_open():
@@ -2008,7 +2016,7 @@ func _try_closet() -> void:
 		_closet_ready = true
 		return
 	var offset := closet.global_position - _body.global_position
-	if Vector2(offset.x, offset.z).length() > _CLOSET_REACH:
+	if Vector2(offset.x, offset.z).length() > _CLOSET_REACH or absf(offset.y) > 6.0:
 		_closet_ready = true
 		return
 	if not _closet_ready:
@@ -2164,9 +2172,62 @@ func _go_to_leader(av: int, called: String) -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
-	var why := String((load("res://scenes/friends/go_to.gd") as GDScript).call("friend", av, called, self))
+	var go := load("res://scenes/friends/go_to.gd") as GDScript
+	var theirs := int(ToonSocial.lookup(av).get("district", ToonNet.district_id()))
+	var crossed := theirs != ToonNet.district_id()
+	if crossed and not await _cross_to(av, called, go):
+		return
+	var why := String(go.call("friend", av, called, self))
+	if why == "":
+		return
+	show_popup(why)
+	if crossed:
+		# They moved on meanwhile. Come up in the new district the usual way.
+		while is_instance_valid(_ack):
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		teleport_to_hood(_PLACES.hood_for_scene(_scene_path()))
+
+
+## TeleportPanelOtherShard. Asks first, then takes a seat in the other Toon's district.
+func _cross_to(av: int, called: String, go: GDScript) -> bool:
+	var why := String(go.call("closed", av, called))
+	if why == "" and _is_sad():
+		why = "You need more laff to teleport."
 	if why != "":
 		show_popup(why)
+		return false
+	_locked = true
+	_body.velocity = Vector3.ZERO
+	_player.set_locomotion(0.0, false, false, 0.0)
+	var where := ToonSocial.lookup(av)
+	var title := String(where.get("district_name", ""))
+	var yes := await _yes_no(["%s is in the %s District." % [called, title], "Do you want to switch to it?"])
+	if not is_inside_tree():
+		return false
+	if not yes:
+		_locked = false
+		return false
+	var refused: Array[String] = []
+	var hear := func(reason: String) -> void: refused.append(reason)
+	var net := ToonNet.live()
+	net.district_rejected.connect(hear)
+	var answer := ToonNet.join_named(title)
+	var left := 8.0 if answer.begins_with("Asking") else 0.0
+	while left > 0.0 and refused.is_empty() and ToonNet.district_id() != int(where["district"]):
+		await get_tree().process_frame
+		if not is_inside_tree():
+			net.district_rejected.disconnect(hear)
+			return false
+		left -= get_process_delta_time()
+	net.district_rejected.disconnect(hear)
+	_locked = false
+	if ToonNet.district_id() == int(where["district"]):
+		return true
+	why = refused[0] if not refused.is_empty() else (answer if not answer.begins_with("Asking") else "")
+	show_popup(why if why != "" else "The %s District did not answer. Try again later." % title)
+	return false
 
 
 ## The Wardrobe, wherever the Toon is standing.
@@ -2181,6 +2242,39 @@ func open_outfits() -> void:
 	_wear_clothes(false, "outfits")
 
 
+var _slots_ready := true
+
+
+## The slot machine opens for a Toon who walks up to its front. Guests can play too, with their
+## own jellybeans.
+func _try_slots() -> void:
+	var near: Node3D = null
+	var room := get_parent().get_node_or_null("OrderedFurniture") if get_parent() != null else null
+	if room != null and _body != null:
+		for piece in room.get_children():
+			if String(piece.get_meta("token", "")).begins_with("furniture:11000:") or String(piece.get_meta("token", "")).begins_with("furniture:11001:"):
+				var local := (piece as Node3D).to_local(_body.global_position)
+				if absf(local.x) < 1.9 and local.z > 0.0 and local.z < 3.6 and absf(local.y) < 3.0:
+					near = piece as Node3D
+	if near == null:
+		_slots_ready = true
+		return
+	if not _slots_ready or (_book != null and _book.is_open()) or not may_open_screen():
+		return
+	_slots_ready = false
+	var toward := near.global_position - _body.global_position
+	toward.y = 0.0
+	if toward.length_squared() > 0.01:
+		_heading = _heading_toward(toward)
+		_face(_player, _heading)
+	var screen := (load("res://scenes/slots/slot_screen.gd") as GDScript).new() as CanvasLayer
+	screen.set("machine", near)
+	screen.tree_exited.connect(func() -> void:
+		if _book != null:
+			_book.refresh_jar())
+	_hold_for(screen)
+
+
 func _try_phone() -> void:
 	if _body == null or get_parent() == null or not _PLACES.is_house(_scene_path()):
 		_phone_ready = true
@@ -2193,7 +2287,7 @@ func _try_phone() -> void:
 		_phone_ready = true
 		return
 	var offset := phone.global_position - _body.global_position
-	if Vector2(offset.x, offset.z).length() > _PHONE_REACH:
+	if Vector2(offset.x, offset.z).length() > _PHONE_REACH or absf(offset.y) > 6.0:
 		_phone_ready = true
 		return
 	if not _phone_ready:
@@ -3501,12 +3595,16 @@ func _walked_off(actor: Node3D) -> bool:
 
 
 ## Everything a Toon with ToonTasks does: takes one back, hands one out, or asks how it goes.
+## setupCamera. The two of them are filmed for the whole talk, as in a Toon HQ.
 func _quest_talk(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, shop_offers: Array[Dictionary]) -> void:
-	var toward := actor.global_position - _body.global_position
-	toward.y = 0.0
-	if toward.length_squared() > 0.0001:
-		_heading = _heading_toward(toward)
-		_face(_player, _heading)
+	_talk_leave = INF
+	_start_hq_movie(actor, false)
+	await _quest_words(npc_id, actor, card, spoiled, shop_offers)
+	if is_inside_tree():
+		_end_hq_movie()
+
+
+func _quest_words(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, shop_offers: Array[Dictionary]) -> void:
 	if spoiled:
 		await _speak_pages(actor, _tasks.renew_carried(npc_id))
 		if _book != null:
@@ -3542,11 +3640,11 @@ func _quest_talk(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, sh
 		await _speak_pages(actor, _tasks.choice_pages(quest_id))
 		if not is_inside_tree():
 			return
-		_pin_for_panel()
+		_start_hq_movie(actor, true)
 		var track: int = await _pick_track(quest_id)
-		_locked = false
 		if not is_inside_tree():
 			return
+		_start_hq_movie(actor, false)
 		if track < 0:
 			_say_clerk(actor, "Come back when you have decided.", 1.5)
 			return
@@ -3560,22 +3658,26 @@ func _quest_talk(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, sh
 		await _go_to_party(actor)
 		if not is_inside_tree():
 			return
+		_start_hq_movie(actor, false)
 	elif String(_TASKLINE.info(quest_id).get("scene", "")) == "laugh":
 		await _speak_pages(actor, PackedStringArray(["AHEM! Everybody is here! And the Chief Research Director is NOT!", "Stand right there! Somebody has been waiting a very long time to tell you something!"]))
 		if not is_inside_tree():
 			return
+		_end_hq_movie()
 		await _play_laugh()
 		if not is_inside_tree():
 			return
+		_start_hq_movie(actor, false)
 	elif String(_TASKLINE.info(quest_id).get("scene", "")) == "silly":
 		await _speak_pages(actor, PackedStringArray(["You're back! And you're dripping! Is he... Did you...", "Shh! Listen! The meter is moving! Everybody hold on to your hat!"]))
 		if not is_inside_tree():
 			return
+		_end_hq_movie()
 		_pin_for_panel()
 		await _SILLY_DAY.play_silly(get_parent() as Node3D)
 		if not is_inside_tree():
 			return
-		_locked = false
+		_start_hq_movie(actor, false)
 		_tasks.note_silly()
 	var finished := _tasks.after_pages(quest_id)
 	_deliver_hold = String(card.get("headline", "")) == "DELIVER"
@@ -3598,6 +3700,7 @@ func _go_to_party(actor: Node3D) -> void:
 	await _speak_pages(actor, PackedStringArray(["There you are! Nothing is going on. Nothing at all!", "Close your eyes, and come with me."]))
 	if not is_inside_tree():
 		return
+	_end_hq_movie()
 	await _play_party()
 
 
@@ -3677,7 +3780,6 @@ func _short_gags(wanted: Dictionary) -> String:
 func _ask_punchline(actor: Node3D, npc_id: int) -> bool:
 	var joke: Array = _TASK_JOKES.JOKES[randi() % _TASK_JOKES.JOKES.size()]
 	_say_clerk(actor, String(joke[0]), 60.0)
-	_pin_for_panel()
 	var panel := _QUIZ.new() as Control
 	_hud().add_child(panel)
 	panel.call("ask", joke)
@@ -3686,7 +3788,6 @@ func _ask_punchline(actor: Node3D, npc_id: int) -> bool:
 		panel.queue_free()
 	if not is_inside_tree():
 		return false
-	_locked = false
 	if right:
 		_tasks.note_quiz(npc_id)
 		await _speak_pages(actor, PackedStringArray([String(joke[1]), "Ha ha ha! That is it!"]))
@@ -3885,7 +3986,7 @@ func _meet_tailor(clerk: Node3D) -> void:
 
 
 func _offer_from_npc(actor: Node3D, shop_offers: Array[Dictionary], npc_id: int) -> void:
-	_pin_for_panel()
+	_start_hq_movie(actor, true)
 	_say_clerk(actor, "Choose a ToonTask.", 30.0)
 	var panel := _QUEST_CHOICE.new() as QuestChoice
 	panel.name = "QuestChoice"
@@ -3894,10 +3995,10 @@ func _offer_from_npc(actor: Node3D, shop_offers: Array[Dictionary], npc_id: int)
 	var picked: int = await panel.chosen
 	if is_instance_valid(panel):
 		panel.queue_free()
-	_locked = false
 	_say_clerk(null, "", 0.0)
 	if not is_inside_tree():
 		return
+	_start_hq_movie(actor, false)
 	if picked != 0:
 		_tasks.assign(picked, npc_id, _pay_of(shop_offers, picked))
 		if _book != null:
@@ -4387,6 +4488,7 @@ func _say_clerk(actor: Node3D, text: String, seconds: float) -> void:
 		ToonGui.style_label(_clerk_label, Color(0.05, 0.05, 0.08), 22, Color(0, 0, 0, 0), 0)
 		_clerk_line.add_child(_clerk_label)
 		Nametags.under(_hud()).add_child(_clerk_line)
+		_clerk_arrow = ToonGui.attach_next_arrow(_clerk_line)
 	ToonGui.show_speech(_clerk_label, text, 22)
 	_clerk_line.visible = true
 	ToonSpeech.npc(actor, text)
@@ -4402,6 +4504,12 @@ func _place_clerk_line(delta: float) -> void:
 		_clerk_line.visible = false
 		return
 	_hush_clerk(true)
+	# chatArrow. It only blinks while a click is what brings the next words.
+	_clerk_arrow.visible = _quest_wait
+	var card := _clerk_line.get_theme_stylebox("panel")
+	var room := 30.0 if _quest_wait else 16.0
+	if not is_equal_approx(card.content_margin_right, room):
+		card.content_margin_right = room
 	ToonGui.seat_over(_clerk_line, _clerk_mouth, _camera)
 
 
@@ -6258,6 +6366,15 @@ func teleport_to_friend(path: String, point: Vector3, heading: float, the_ready:
 	if not await _play_teleport_out():
 		return
 	if path == "":
+		# Out of a Cog building and onto its own street.
+		var building := get_parent().get_node_or_null("CogBuilding")
+		if building != null and bool(building.call("inside")):
+			_player.visible = false
+			building.call("walk_out")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
 		var beside := _beside(_friend_now(point), heading)
 		_player.visible = false
 		place_at(beside["point"], float(beside["heading"]))
@@ -7234,6 +7351,7 @@ func _begin_quest_shot(actor: Node3D, choice: bool) -> void:
 		return
 	_quest_npc = actor
 	_quest_choice = choice
+	_quest_room = -1.0
 	_quest_cam_age = 0.0
 	_quest_cam_on = false
 	# setupAvatars turns the toon to face the officer before either camera.
@@ -7265,7 +7383,10 @@ func _aim_quest_camera(delta: float) -> void:
 	else:
 		right = right.normalized()
 	var side := 5.0 if _quest_choice else -5.0
-	var dest := _quest_npc.global_position + right * side + forward * 9.0 + Vector3.UP * (height - 0.5)
+	var eyes := _quest_npc.global_position + Vector3.UP * (height - 0.5)
+	if _quest_room < 0.0:
+		_quest_room = _quest_space(eyes, right * side + forward * 9.0)
+	var dest := eyes + (right * side + forward * 9.0) * _quest_room
 	var look_local := Vector3(-0.422361, -0.905756, -0.034899) if _quest_choice else Vector3(0.499695, -0.865498, -0.034899)
 	var focus := dest + right * look_local.x + forward * look_local.y + Vector3.UP * look_local.z
 	var where := _quest_cam_from.lerp(dest, the_ease)
@@ -7273,6 +7394,22 @@ func _aim_quest_camera(delta: float) -> void:
 	_camera.global_position = where
 	if where.distance_squared_to(look_at) > 0.04:
 		_camera.look_at(look_at, Vector3.UP)
+
+
+## How much of the way out to the camera's spot is open. Some shops are smaller than others.
+func _quest_space(eyes: Vector3, out: Vector3) -> float:
+	var query := PhysicsRayQueryParameters3D.create(eyes, eyes + out * 1.08)
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	var skip: Array[RID] = [_body.get_rid()]
+	var talker := _quest_npc.get_parent() as CollisionObject3D
+	if talker != null:
+		skip.append(talker.get_rid())
+	query.exclude = skip
+	var hit := _body.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return 1.0
+	return clampf((eyes.distance_to(hit["position"] as Vector3) - 0.8) / out.length(), 0.55, 1.0)
 
 
 func _npc_height(actor: Node3D) -> float:
@@ -7661,6 +7798,9 @@ func _over_sheet(event: InputEventMouseButton) -> bool:
 		return false
 	if _map != null and _map.is_ancestor_of(under):
 		return true
+	# With the ToonTasks held open, a click on one of them is for tracking it.
+	if event.button_index == MOUSE_BUTTON_LEFT and under.has_signal("track_pressed"):
+		return false
 	return _book != null and bool(_book.call("peeking")) and _book.is_ancestor_of(under)
 
 

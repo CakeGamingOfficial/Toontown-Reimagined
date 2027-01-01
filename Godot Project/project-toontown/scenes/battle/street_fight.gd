@@ -836,7 +836,7 @@ func _only_cog(fight: Dictionary) -> int:
 		if not (item is Dictionary):
 			continue
 		var cog: Dictionary = item
-		if int(cog.get("hp", 0)) <= 0:
+		if int(cog.get("hp", 0)) <= 0 or _LATE.out_of_reach(fight, cog):
 			continue
 		count += 1
 		found = int(cog.get("id", 0))
@@ -849,6 +849,8 @@ func _only_cog(fight: Dictionary) -> int:
 func _blocked_cog(cog: Dictionary, track: int) -> bool:
 	var lured := bool(cog.get("lured", false))
 	var trapped := cog.get("trap", {}) is Dictionary and not (cog.get("trap", {}) as Dictionary).is_empty()
+	if _LATE.out_of_reach(_fight, cog):
+		return true
 	# A second lure extends the timer. A trap cannot be laid on a lured or trapped cog.
 	if track == _LAB.TRACK:
 		return not _LAB.works_on(_pending.y, cog)
@@ -894,6 +896,9 @@ func _aimed_cog() -> int:
 ## clicked and then breathes slowly.
 func _show_ring(delta: float, mine: bool) -> void:
 	var aimed := _aimed_cog() if mine else -1
+	var under_mouse := _show_pointers(mine)
+	if aimed < 0:
+		aimed = under_mouse
 	var cog: Node3D = null
 	if aimed >= 0:
 		cog = _cog_node(aimed) as Node3D
@@ -914,6 +919,31 @@ func _show_ring(delta: float, mine: bool) -> void:
 	_ring.visible = true
 	_ring.global_position = cog.global_position + Vector3(0.0, 0.12, 0.0)
 	_ring.scale = Vector3(pop * breathe, 1.0, pop * breathe)
+
+
+## While a Cog is being picked, every one that can be clicked has a pointer bobbing at its feet.
+## Gives back the one under the mouse, or -1.
+func _show_pointers(mine: bool) -> int:
+	var spots: Array[Vector3] = []
+	var camera := get_viewport().get_camera_3d()
+	var found := -1
+	if mine and camera != null and _hud != null and _hud.is_visible_in_tree() and _hud.choosing_cogs():
+		var rows: Array = _fight.get("cogs", [])
+		var slot := _cog_slot_at(get_viewport().get_mouse_position())
+		for index in rows.size():
+			var body: Dictionary = rows[index]
+			var cog := _cog_node(int(body.get("id", 0))) as Node3D
+			if cog == null or int(body.get("hp", 0)) <= 0 or _blocked_cog(body, _pending.x):
+				continue
+			if camera.is_position_behind(cog.global_position):
+				continue
+			if index == slot:
+				found = int(body.get("id", 0))
+			var at := camera.unproject_position(cog.global_position)
+			spots.append(Vector3(at.x, at.y, 1.4 if index == slot else 1.0))
+	if _hud != null:
+		_hud.point_at(spots)
+	return found
 
 
 func _make_ring() -> MeshInstance3D:
@@ -1746,7 +1776,7 @@ func _apply_one(beat: Dictionary) -> void:
 		_shown["t:%d" % toon_id] = _laff_hold.x
 	_push_laff(toon_id)
 	_show_number(beat)
-	if bool(beat.get("hit", false)) and int(beat.get("toon_hp", 1)) <= 0:
+	if bool(beat.get("hit", false)) and int(beat.get("toon_hp", 1)) <= 0 and int(_shown.get("t:%d" % toon_id, 0)) <= 0:
 		_begin_sad(toon_id, beat)
 
 
@@ -2348,7 +2378,8 @@ func _apply_laff_hold(fight: Dictionary) -> void:
 		if int(toon.get("id", 0)) != peer:
 			continue
 		# The mark is local. A server snapshot that already has this laff does not.
-		if int(toon.get("hp", -1)) == _laff_hold.x and int(toon.get("max_hp", -1)) == _laff_hold.y and not toon.has("_laff_hold"):
+		# The attacks of this round still carry the old numbers, so it is kept until they are over.
+		if String(fight.get("state", "")) != "movie" and int(toon.get("hp", -1)) == _laff_hold.x and int(toon.get("max_hp", -1)) == _laff_hold.y and not toon.has("_laff_hold"):
 			_laff_hold = Vector2i(-1, -1)
 			return
 		toon["hp"] = _laff_hold.x
@@ -2590,10 +2621,12 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					cog.remove_meta(old)
 			# Cogs still standing walk over when the line opens up or closes in.
 			var shuffling := false
-			if (state == "reserves" or state == "input") and planted == stand and cog is Node3D:
+			# One that came too late for these attacks keeps on walking.
+			var late := bool(suit.get("late", false))
+			if (state == "reserves" or state == "input" or late) and planted == stand and cog is Node3D:
 				var now := (cog as Node3D).global_position
 				var gap := Vector2(stand.x - now.x, stand.z - now.z).length()
-				if gap > 0.05 and gap < _LATE.FARTHEST:
+				if gap > 0.05 and (gap < _LATE.FARTHEST or late):
 					planted = now.move_toward(stand, SUIT_SPEED * delta)
 					shuffling = true
 			planted += Vector3.DOWN * _show_groundwork(fight, suit, cog as Node3D, stand, delta)
@@ -2626,6 +2659,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 					cog.call("begin_react", "", 0.0)
 				if cog.has_method("match_life"):
 					cog.call("match_life", suit)
+			elif late and cog.has_method("march"):
+				cog.call("march", shuffling)
 			elif cog.has_method("stop_marching"):
 				# The round can start on the very frame it arrives, and it would walk on the spot.
 				cog.call("stop_marching")
@@ -3707,13 +3742,16 @@ func _show_hud(fight: Dictionary, delta: float) -> void:
 func _which_marks(track: int, level: int, target: int, owner: int) -> String:
 	if track < 0:
 		return ""
-	var rows: Array = fight_rows_for(track, level)
+	# In the order they stand in, seen from behind the Toons.
+	var ahead := _center(_fight.get("cogs", [])) - _center(_fight.get("toons", []))
+	var right := Vector2(-ahead.z, ahead.x)
+	var rows: Array = fight_rows_for(track, level).duplicate()
+	rows.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
+		var a := _vec(one.get("slot", []))
+		var b := _vec(other.get("slot", []))
+		return Vector2(a.x, a.z).dot(right) < Vector2(b.x, b.z).dot(right))
 	var marks := ""
-	for index in range(rows.size() - 1, -1, -1):
-		if not (rows[index] is Dictionary):
-			marks += "-"
-			continue
-		var body: Dictionary = rows[index]
+	for body: Dictionary in rows:
 		if target == -1:
 			marks += "X" if int(body.get("hp", 0)) > 0 else "-"
 		elif target == -2:

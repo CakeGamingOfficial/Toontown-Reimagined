@@ -7,6 +7,7 @@ extends Control
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _POP := "res://assets/audio/sfx/GUI_balloon_popup.ogg"
+const _PARTY := "res://scenes/slots/slot_party.gd"
 const _WIDEST := 470.0
 const _TEXT := 21
 const _BADGE := 41.0
@@ -19,6 +20,8 @@ const _KINDS: Dictionary[String, Array] = {
 	"victory": ["Toons Win!", "trophy", Color(0.27, 0.7, 0.29)],
 	"fireworks": ["Fireworks!", "fireworks", Color(0.44, 0.33, 0.85)],
 	"beans": ["Jellybeans!", "beans", Color(0.93, 0.4, 0.66)],
+	"jackpot": ["Jackpot!", "beans", Color(0.96, 0.6, 0.1)],
+	"mega": ["MEGA JACKPOT!", "beans", Color(0.62, 0.16, 0.72)],
 	"fish": ["Fishing News", "bucket", Color(0.12, 0.62, 0.86)],
 	"race": ["Speedway News", "flag", Color(0.95, 0.5, 0.13)],
 	"party": ["Party Time!", "party", Color(0.93, 0.36, 0.55)],
@@ -28,6 +31,7 @@ const _KINDS: Dictionary[String, Array] = {
 	"news": ["Toon HQ", "shout", Color(0.22, 0.6, 0.96)],
 }
 const _CLUES: Array[Array] = [
+	["mega jackpot", "mega"], ["slot machine jackpot", "jackpot"],
 	["saved the day", "victory"], ["invasion", "invasion"], ["taken over", "invasion"], ["storm sellbot", "invasion"],
 	["firework", "fireworks"], ["the show", "fireworks"], ["jellybean", "beans"], ["bean day", "beans"],
 	["bingo", "fish"], ["fishing", "fish"], ["grand prix", "race"], ["gag exp", "gags"],
@@ -96,7 +100,21 @@ func show_news(text: String) -> void:
 	_move.tween_property(self, "_slide", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_move.tween_property(self, "_tilt", 0.0, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT).set_delay(0.15)
 	ToonGui.play_sfx(self, _POP)
+	if _kind == "mega":
+		_celebrate()
 	queue_redraw()
+
+
+## Confetti and jellybeans over the whole screen. Nobody misses a Mega Jackpot.
+func _celebrate() -> void:
+	ToonGui.play_sfx(self, "res://assets/audio/sfx/MG_win.ogg")
+	var party := (load(_PARTY) as GDScript).new() as Control
+	party.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	party.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	party.z_index = z_index - 1
+	get_parent().add_child(party)
+	party.call("jackpot")
+	get_tree().create_timer(13.0).timeout.connect(party.queue_free)
 
 
 func put_away() -> void:
@@ -127,6 +145,8 @@ func _draw() -> void:
 	_slab(card, tint.darkened(0.42), 24)
 	_slab(card.grow(-3.0), tint, 21)
 	_slab(card.grow(-8.0), Color(1.0, 0.985, 0.92), 16)
+	if _kind == "mega":
+		_draw_bulbs(card.grow(-4.0))
 	# A soft shine along the top of the paper.
 	_slab(Rect2(card.position + Vector2(14.0, 11.0), Vector2(card.size.x - 28.0, 9.0)), Color(1, 1, 1, 0.7), 5)
 	_FORM.ribbon(self, String(look[0]), Vector2(card.get_center().x + _BADGE * 0.6, _HEAD + 2.0), 21, tint)
@@ -138,6 +158,22 @@ func _draw() -> void:
 	draw_set_transform(middle, _tilt)
 	draw_texture_rect(_FORM.icon(String(look[1])), Rect2(-25.0, -25.0, 50.0, 50.0), false)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Lights that run around the card.
+func _draw_bulbs(edge: Rect2) -> void:
+	var step := int(Time.get_ticks_msec() * 0.008)
+	var wide := int(edge.size.x / 22.0)
+	var high := int(edge.size.y / 22.0)
+	var index := 0
+	for side in 4:
+		var many := wide if side % 2 == 0 else high
+		var from: Vector2 = [edge.position, Vector2(edge.end.x, edge.position.y), edge.end, Vector2(edge.position.x, edge.end.y)][side]
+		var to: Vector2 = [Vector2(edge.end.x, edge.position.y), edge.end, Vector2(edge.position.x, edge.end.y), edge.position][side]
+		for bulb in many:
+			if bulb > 0:
+				draw_circle(from.lerp(to, float(bulb) / float(many)), 3.6, Color(1.0, 0.97, 0.7) if (index + step) % 3 == 0 else Color(0.85, 0.45, 0.1), true, -1.0, true)
+			index += 1
 
 
 func _slab(area: Rect2, color: Color, corner: int) -> void:

@@ -234,6 +234,7 @@ const _WORDS: Dictionary = {
 	"slowmo": "timescale",
 	"settime": "settime",
 	"weather": "weather",
+	"slots": "slots",
 	"level": "level",
 	"activitylevel": "level",
 	"win": "win",
@@ -311,6 +312,7 @@ const _USAGE := {
 	"showzones": "~showzones",
 	"timescale": "~timescale 0.2, or ~timescale 1",
 	"settime": "~settime 18, or ~settime off",
+	"slots": "~slots jackpot, pies, free or gift",
 	"weather": "~weather rain, fog, snow or clear, or ~weather off",
 	"level": "~level fishing 5",
 	"win": "~win",
@@ -353,7 +355,7 @@ const _ABOUT := {
 	"district": "Hosts, joins, opens or closes a district for playing with other people.",
 	"effect": "Gives you a cheesy effect, by name or by a number from 1 to 16, for as many minutes as you say. With no number it lasts an hour. The same one again adds to it. With nothing after it, it tells you which one you have.",
 	"accessory": "Puts on a hat, glasses, backpack, shoes, teleport (~hole), name tag (~nametag) or name font (~namefont). Naming the type by itself takes that item off.",
-	"gloves": "Puts on a pair of gloves, by name or by a number from 1 to 70. After it you can add a main color and a trim color, from 0 to 26 or as six letters and numbers such as ff8800, but pairs 51 to 70 only come in their own colors. Off puts Classic gloves on, list names every pair, and give all puts all 70 in this Toon's wardrobe. A pair that has to be earned is only tried on, unless you use give. With nothing after it, it tells you which ones you have on.",
+	"gloves": "Puts on a pair of gloves, by name or by a number from 1 to 71. After it you can add a main color and a trim color, from 0 to 26 or as six letters and numbers such as ff8800, but pairs 51 to 71 only come in their own colors. Off puts Classic gloves on, list names every pair, and give all puts all 70 in this Toon's wardrobe. A pair that has to be earned is only tried on, unless you use give. With nothing after it, it tells you which ones you have on.",
 	"quest": "Finishes a ToonTask you have so you can turn it in, or swaps in a different one by number.",
 	"taskcredit": "Makes everything you do for a ToonTask count that many times. 1 is normal.",
 	"taskline": "Tries out the new taskline before it is ready. on and off switch it for this Toon, go puts a helper on one of their steps, and task gives you one task by number.",
@@ -387,6 +389,7 @@ const _ABOUT := {
 	"showzones": "Outlines the street blocks around you. Yellow is yours, green and orange are drawn, and red is hidden. Say it again to clear it.",
 	"timescale": "Slows the whole game down or speeds it up, from 0.05 to 8. 1 is normal.",
 	"settime": "Sets the time of day, from hour 0 to 23. Off goes back to the clock.",
+	"slots": "Picks what the next spin of a slot machine comes up with.",
 	"weather": "Makes it rain, snow, or turn foggy or clear where you can see it. Off goes back to the real weather.",
 	"level": "Sets your racing, golf or fishing level, from 1 to 20.",
 	"win": "Wins the battle you are in right away.",
@@ -741,6 +744,8 @@ static func invoke(scene: Node, text: String) -> String:
 			return _set_level(args)
 		"settime":
 			return _set_time(scene, args)
+		"slots":
+			return _set_slots(args)
 		"weather":
 			return _set_weather(args)
 		"win":
@@ -1941,6 +1946,15 @@ static func _set_time(scene: Node, args: PackedStringArray) -> String:
 	if cycle == null:
 		return "Clock is forced to %d:00. This place does not run day and night." % int(hour)
 	return "Clock is forced to %d:00. ~settime off goes back to the clock." % int(hour)
+
+
+static func _set_slots(args: PackedStringArray) -> String:
+	var odds := load("res://scenes/slots/slot_odds.gd") as GDScript
+	var picture: int = {"jackpot": 0, "free": 1, "gift": 2, "pies": 7}.get(args[0].to_lower() if args.size() > 0 else "", -1)
+	if picture < 0:
+		return "Try ~slots jackpot, pies, free or gift."
+	odds.set("rigged", PackedInt32Array([picture, picture, picture]))
+	return "The next spin on a slot machine will be that."
 
 
 static func _set_weather(args: PackedStringArray) -> String:

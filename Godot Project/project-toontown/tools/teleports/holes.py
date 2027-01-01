@@ -273,7 +273,23 @@ def drain():
     for t in range(4): f.put(turned(fat([(-25,0),(25,0)],5),0,0,t*45),(190,198,214),o=1,soft=0)
     for b in h.bits: drop(b,(110,206,240))
     return h
-ALL=[drain,flowers,lily,pie,donut,space,candy,snow,lava,sea,rainbow,record,pumpkin,gears,burrow,mouth,bath,treasure,storm,paint,party]
+def roulette():
+    """Only from the slot machine."""
+    h=Hole(21); f=h.f; f.put(ring(158),(150,88,46),drop=1); f.put(ring(150),(178,108,58),o=0,soft=.6); f.put(ring(144),(255,200,70),o=1.6,soft=.4); n=20
+    for i in range(n):
+        a=i*2*math.pi/n; b=a+2*math.pi/n; P=[(139*math.cos(a+(b-a)*t/4),139*math.sin(a+(b-a)*t/4)) for t in range(5)]+[(112*math.cos(b-(b-a)*t/4),112*math.sin(b-(b-a)*t/4)) for t in range(5)]
+        f.put(P,(44,160,88) if i==0 else ((226,48,56),(44,40,56))[i%2],o=1,soft=.25)
+        f.put(oval(125.5*math.cos(a+math.pi/n),125.5*math.sin(a+math.pi/n),5,3,math.degrees(a+math.pi/n)),WHITE,o=0,soft=0)
+    f.put(ring(111),(255,200,70),o=1.6,soft=.4); f.pit((176,104,54),(44,18,20))
+    for i in range(8): a=i*math.pi/4; f.put(fat([(96*math.cos(a),96*math.sin(a)+3),(58*math.cos(a),58*math.sin(a)+7)],(5,3)),(255,200,70),o=0,soft=.3,clip=ring(100))
+    f.shade(); f.put(ring(8.5),WHITE,o=1.6,drop=.8) if 0 else f.put([(x+118,y-44) for x,y in ring(9)],WHITE,o=1.6,drop=.8)
+    for b,c in((h.bits[0],(226,48,56)),(h.bits[1],(52,128,226))):
+        b.put(ring(37),c,o=3)
+        for i in range(6): t=i*math.pi/3; b.put(turned([(27,-6),(36,-7),(36,7),(27,6)],0,0,math.degrees(t)),WHITE,o=0,soft=0)
+        b.put(ring(23),(255,246,224),o=1.8,soft=.4); b.put([(0,-15),(11,0),(0,15),(-11,0)],c,o=0,soft=0)
+    b=h.bits[2]; b.put(turned([(-27,-27),(27,-27),(27,27),(-27,27)],0,4,14),WHITE,o=3); [b.put(oval(*turned([(x,y)],0,4,14)[0],6),INK,o=0,soft=0) for x,y in((-14,-14),(0,0),(14,14),(14,-14),(-14,14))]
+    b=h.bits[3]; b.put(turned([(-22,-33),(22,-33),(22,33),(-22,33)],0,0,-12),(255,253,246),o=3); b.put(turned(smooth([(0,-10),(8,-18),(17,-12),(15,0),(0,18),(-15,0),(-17,-12),(-8,-18)]),0,0,-12),(226,48,56),o=0,soft=.4); return h
+ALL=[roulette,drain,flowers,lily,pie,donut,space,candy,snow,lava,sea,rainbow,record,pumpkin,gears,burrow,mouth,bath,treasure,storm,paint,party]
 if __name__=='__main__':
     out=sys.argv[1] if len(sys.argv)>1 else 'assets/toons/accessories/holes'
     for f in ALL:

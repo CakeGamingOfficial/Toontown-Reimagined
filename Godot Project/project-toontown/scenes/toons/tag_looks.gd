@@ -33,6 +33,7 @@ const LOOKS: Dictionary = {
 	"gears": {"rims": [Color(0.52, 0.56, 0.64)], "paper": [Color(0.95, 0.96, 0.98), Color(0.76, 0.8, 0.86)], "motif": "gear", "tint": Color(0.68, 0.72, 0.8)},
 	"hearts": {"rims": [Color(0.93, 0.25, 0.45)], "paper": [Color.WHITE, Color(1.0, 0.87, 0.9)], "motif": "heart", "tint": Color(0.97, 0.25, 0.42)},
 	"tuneful": {"rims": [Color(0.56, 0.3, 0.85)], "paper": [Color.WHITE, Color(0.93, 0.87, 1.0)], "motif": "note", "tint": Color(0.46, 0.2, 0.78), "inside": "staff"},
+	"highroller": {"rims": [Color(0.98, 0.76, 0.2)], "paper": [Color(0.62, 0.07, 0.16), Color(0.3, 0.03, 0.12)], "motif": "chip", "tint": Color(0.9, 0.2, 0.25), "inside": "suits", "ink": Color(1.0, 0.92, 0.66)},
 }
 
 static var _items: Dictionary = {}
@@ -276,6 +277,12 @@ static func _pattern(canvas: RID, area: Rect2, inner: PackedVector2Array, px: fl
 						cell.append(hub + Vector2.UP.rotated(side * PI / 3.0) * r * 0.86)
 					for piece: PackedVector2Array in Geometry2D.intersect_polygons(inner, cell):
 						_fill(canvas, piece, faint, faint)
+		"suits":
+			# Little diamonds in two rows.
+			for at: int in maxi(int(area.size.x / px * 1.1), 4):
+				var spot := area.position + Vector2(area.size.x * (at + 0.5) / maxi(int(area.size.x / px * 1.1), 4), area.size.y * (0.3 if at % 2 == 0 else 0.7))
+				var gem := PackedVector2Array([spot + Vector2(0.0, -0.16) * px, spot + Vector2(0.11, 0.0) * px, spot + Vector2(0.0, 0.16) * px, spot + Vector2(-0.11, 0.0) * px])
+				_fill(canvas, gem, faint, faint)
 		"waves":
 			for row: int in 2:
 				var line := PackedVector2Array()
@@ -346,6 +353,15 @@ static func _motif(canvas: RID, kind: String, hub: Vector2, r: float, side: floa
 				for step: int in 5:
 					wedge.append(hub + Vector2.UP.rotated((slice + step * 0.125) * TAU / 5.0) * r * 0.86)
 				_fill(canvas, wedge, tint, tint)
+		"chip":
+			_disc(canvas, hub, r * 1.02, tint, line)
+			for slice: int in 6:
+				var edge := PackedVector2Array()
+				for spot: Vector2 in [Vector2(-0.14, 0.66), Vector2(-0.14, 0.98), Vector2(0.14, 0.98), Vector2(0.14, 0.66)] as Array[Vector2]:
+					edge.append(hub + Vector2.UP.rotated((slice + spot.x * 1.3) * TAU / 6.0) * r * spot.y)
+				_fill(canvas, edge, Color.WHITE, Color.WHITE)
+			_disc(canvas, hub, r * 0.56, Color(1.0, 0.96, 0.86), line * 0.7)
+			_fill(canvas, PackedVector2Array([hub + Vector2(0.0, -0.4) * r, hub + Vector2(0.29, 0.0) * r, hub + Vector2(0.0, 0.4) * r, hub + Vector2(-0.29, 0.0) * r]), tint, tint)
 		"nail":
 			_disc(canvas, hub - Vector2(side * r * 0.62, 0.0), r * 0.3, tint, line)
 		"bee":

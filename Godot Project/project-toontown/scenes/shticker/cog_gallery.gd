@@ -1164,7 +1164,7 @@ func _close_summon() -> void:
 func _book() -> Control:
 	var node: Node = self
 	while node != null:
-		if node is ShtickerBook:
+		if node is ShtickerBook or node.has_meta("summons_here"):
 			return node as Control
 		node = node.get_parent()
 	return self

@@ -670,6 +670,10 @@ func set_laff(peer: int, hp: int, max_hp: int) -> void:
 		toon["hp"] = current
 		toon["max_hp"] = maximum
 		toon["was"] = current
+		# The attacks being shown were worked out with the old Laff.
+		for beat: Dictionary in fight.get("beats", []):
+			if beat.has("toon_hp") and int(beat.get("toon_id", 0)) == peer:
+				beat["toon_hp"] = current
 		_persist_one(toon)
 		_mark(fight)
 
@@ -1043,6 +1047,8 @@ func _tick(fight: Dictionary, delta: float) -> void:
 			_mark(fight)
 		if late:
 			fight["left"] = INPUT_TIME
+	elif state == "movie":
+		_LATE.walk(fight, _LATE.SPEED * delta)
 	if state == "faceoff" or state == "input" or state == "reserves":
 		fight["pulse"] = float(fight.get("pulse", 0.0)) + delta
 		if float(fight["pulse"]) >= 0.5:
@@ -1079,11 +1085,8 @@ func _tick(fight: Dictionary, delta: float) -> void:
 			return
 		if float(fight["left"]) <= 0.0 or _all_chosen(fight):
 			# Nobody waits for the Cogs still walking up while there is another one to fight.
-			if float(fight.get("march_left", 0.0)) > 0.0:
-				if not _LATE.someone_there(fight):
-					return
-				fight["march_left"] = 0.0
-				fight["joining"] = []
+			if not _LATE.someone_there(fight) and (fight["cogs"] as Array).any(func(cog: Dictionary) -> bool: return _LATE.on_its_way(fight, cog)):
+				return
 			_resolve(fight)
 		return
 	if state == "movie" and float(fight["left"]) <= 0.0:
@@ -1405,6 +1408,9 @@ func _resolve(fight: Dictionary) -> void:
 	for leaving in runners:
 		roster.erase(leaving)
 	_place(fight)
+	# Whoever has not got here yet does nothing this round, and nothing happens to them.
+	var late := _LATE.set_apart(fight)
+	suits = fight["cogs"]
 	fight["hits"] = []
 	fight["combo"] = []
 	# Toons Hit and Cogs Miss last for this round only. BattleCalculatorAI clears them after the suits swing.
@@ -1486,6 +1492,7 @@ func _resolve(fight: Dictionary) -> void:
 		_suit_attack(fight, fighter, beats)
 	_MINI.end_round(fight, beats, _bags(fight))
 	_age_lures(fight)
+	(fight["cogs"] as Array).append_array(late)
 	fight.erase("hits")
 	fight["beats"] = beats
 	fight["state"] = "movie"
@@ -2810,6 +2817,7 @@ func _finish_movie(fight: Dictionary) -> void:
 		if not (item is Dictionary):
 			continue
 		var cog: Dictionary = item
+		cog.erase("late")
 		total_max += int(cog.get("max_hp", cog.get("hp", 0)))
 		if int(cog.get("hp", 0)) > 0:
 			total_hp += int(cog.get("hp", 0))
@@ -4019,6 +4027,11 @@ func _nearby(district: int, slug: String, origin: Vector3, skip: int) -> Array:
 			continue
 		found.append(info)
 	return found
+
+
+## A Cog standing at the edge of a battle until the attacks are over.
+func cog_waiting(cog_id: int) -> bool:
+	return _fights.any(func(fight: Dictionary) -> bool: return (fight.get("coming", []) as Array).any(func(cog: Dictionary) -> bool: return int(cog.get("id", 0)) == cog_id))
 
 
 func cog_paused(cog_id: int) -> bool:

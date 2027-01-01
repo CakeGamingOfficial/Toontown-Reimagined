@@ -132,14 +132,15 @@ static func max_beans(index: int = -1) -> void:
 	_write()
 
 
-static func add_beans(amount: int) -> void:
+## Beans won in a game of luck are not `earned`, so the achievements leave them out.
+static func add_beans(amount: int, earned := true) -> void:
 	if amount == 0:
 		return
 	_ensure()
 	var slot := _slot()
 	if slot < 0:
 		return
-	if amount > 0:
+	if amount > 0 and earned:
 		# Loaded here, because the achievements read the jar as well.
 		(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "beans", amount)
 	var cap := _limit[slot]
@@ -197,6 +198,7 @@ static func take_beans(amount: int, use_bank: bool = true) -> bool:
 	else:
 		_pouch[slot] -= amount
 	_write()
+	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "spent", amount)
 	return true
 
 

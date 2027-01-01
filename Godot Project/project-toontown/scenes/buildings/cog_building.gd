@@ -301,6 +301,27 @@ var _captive_clothes := PackedStringArray()
 var _captive_block := -1
 
 
+## The visit this Toon teleported out of. The district can take a moment to hear about it, and a
+## Toon who is back on the street by then is not put inside again.
+static var _walked_out := 0
+
+
+## The Toon is leaving through a hole, in the middle of the building. Their friends carry on.
+func walk_out() -> void:
+	var run := _raw_mine()
+	if not _inside or run.is_empty():
+		return
+	_walked_out = int(run.get("id", 0))
+	ToonNet.ask_hop(int(run.get("district", _district())), _slug(), int(run.get("block", 0)))
+
+
+## Any other way off the street, such as going sad.
+func _exit_tree() -> void:
+	var toon := _toon()
+	if _walked_out == 0 and not (toon != null and bool(toon.call("reload_resume"))):
+		walk_out()
+
+
 func _ready() -> void:
 	_suits = Node3D.new()
 	_suits.name = "FloorSuits"
@@ -419,7 +440,8 @@ func _floor_tag_hidden(actor: Node3D, _point: Vector3) -> bool:
 
 func _mine() -> Dictionary:
 	var run := _raw_mine()
-	if _declined != 0 and int(run.get("id", -1)) == _declined:
+	var id := int(run.get("id", -1))
+	if _declined != 0 and id == _declined or _walked_out != 0 and id == _walked_out:
 		return {}
 	return run
 
@@ -555,6 +577,7 @@ func _offer(_delta: float) -> void:
 		_warn(toon, best, "this Field Office" if field else "this Cog building", about)
 		return
 	_return = buildings.call("elevator_spot", best)
+	_walked_out = 0
 	var door := _street_elevator(best)
 	if door != null:
 		_return = _exit_spots(best, door)[0]
@@ -603,6 +626,7 @@ func visit_place(block: int, back: Vector3, heading: float) -> void:
 	_return = back
 	_return_heading = heading
 	var hp: Vector2i = toon.call("battle_hp")
+	_walked_out = 0
 	var place := _PLACES.at(_slug(), block)
 	var tasks := ToonTasks.live()
 	if place != "" and tasks != null:

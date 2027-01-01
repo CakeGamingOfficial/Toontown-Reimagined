@@ -28,6 +28,7 @@ func _init() -> void:
 		["Cog Suits", FORM.icon("outfits"), Color(0.48, 0.5, 0.72), "Achievements"],
 		["Toon Life", FORM.icon("toons"), Color(0.95, 0.45, 0.7), "Achievements"],
 		["Wacky", load("res://assets/gui/achievements/silly.svg"), Color(0.6, 0.42, 0.85), "Achievements"],
+		["Casino", load("res://assets/gui/achievements/chip.svg"), Color(0.86, 0.24, 0.3), "Achievements"],
 		["Cog Nation", load("res://assets/gui/achievements/nation_city.svg"), Color(0.36, 0.42, 0.6), "Achievements"],
 	])
 	for group: int in _LIST.GROUPS.size():

@@ -8,11 +8,12 @@ def write(p,raw,data,**k):
     out=json.dumps(data,ensure_ascii=False,**k); out=out.replace('\n','\r\n') if '\r\n' in raw else out
     io.open(p,'w',encoding='utf8',newline='').write(out+raw[len(raw.rstrip()):])
 LIST='assets/toons/gloves/gloves.json'; raw=io.open(LIST,encoding='utf8',newline='').read(); nl='\r\n' if '\r\n' in raw else '\n'
-pairs=[p for p in json.loads(raw) if p['from']!='weekly']; assert [p['id'] for p in pairs]==list(range(1,51)); rows=[]
+old=json.loads(raw); pairs=[p for p in old if p['id']<51]; later=[p for p in old if p['id']>70]; assert [p['id'] for p in pairs]==list(range(1,51)); rows=[]
 for i,(slug,name) in enumerate(GLOVES):
     name=name.removesuffix(' Gloves')      # the game says "Gloves" by itself
     pairs.append({'id':51+i,'design':slug,'name':name,'set':'toon','main':0,'trim':0,'effect':'none','from':'weekly','price':PRICE,'fixed':True,'picture':D+slug+'.png'})
     rows.append({'kind':'gloves','id':51+i,'name':name,'design':slug,'price':PRICE,'gender':''})
+pairs+=later      # the casino's pair stays at the end
 assert len({p['design'] for p in pairs})==len({p['name'] for p in pairs})==len(pairs)
 io.open(LIST,'w',encoding='utf8',newline='').write('['+nl+(','+nl).join('\t'+json.dumps(p,ensure_ascii=False) for p in pairs)+nl+']'+raw[len(raw.rstrip()):])
 raw,shop=read(J); count=len(rows)

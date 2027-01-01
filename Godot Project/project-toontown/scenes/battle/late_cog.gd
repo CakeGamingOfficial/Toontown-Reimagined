@@ -5,6 +5,9 @@ extends RefCounted
 ##
 ## A Cog row keeps "away", how far it still has to walk, when it came in from the street. Cogs
 ## from an elevator use the fight's own "march_left".
+##
+## With another Cog to fight, the Toons can attack before it is here. It then sits that round
+## out and keeps walking, marked "late". See DistributedBattleBaseAI's joiningSuits.
 
 ## A Cog farther away than this is put in its place at once. See street_fight.gd.
 const FARTHEST := 24.0
@@ -25,20 +28,43 @@ static func waiting(fight: Dictionary) -> bool:
 		only = cog
 	if only.is_empty() or bool(only.get("lured", false)):
 		return false
-	if float(only.get("away", 0.0)) > 0.0:
+	return on_its_way(fight, only)
+
+
+static func on_its_way(fight: Dictionary, cog: Dictionary) -> bool:
+	if float(cog.get("away", 0.0)) > 0.0:
 		return true
-	return float(fight.get("march_left", 0.0)) > 0.0 and int(only.get("id", 0)) in (fight.get("joining", []) as Array)
+	return float(fight.get("march_left", 0.0)) > 0.0 and int(cog.get("id", 0)) in (fight.get("joining", []) as Array)
 
 
-## True when a Cog that is not still walking up from an elevator is left to fight.
+## True when a Cog that is in its place already is left to fight.
 static func someone_there(fight: Dictionary) -> bool:
-	var joining: Array = fight.get("joining", [])
 	return (fight.get("cogs", []) as Array).any(func(cog: Dictionary) -> bool:
-		return int(cog.get("hp", 0)) > 0 and not int(cog.get("id", 0)) in joining)
+		return int(cog.get("hp", 0)) > 0 and not on_its_way(fight, cog))
 
 
-## The Cogs from the street walk while the Toons pick their gags. True when one of them has
-## just arrived.
+## Nothing can be aimed at a Cog that is still walking up, as long as there is another one.
+static func out_of_reach(fight: Dictionary, cog: Dictionary) -> bool:
+	return on_its_way(fight, cog) and someone_there(fight)
+
+
+## Takes the Cogs that are not here yet out of the battle while a round is worked out.
+static func set_apart(fight: Dictionary) -> Array:
+	var late: Array = []
+	var here: Array = []
+	for cog: Dictionary in fight.get("cogs", []):
+		if int(cog.get("hp", 0)) > 0 and on_its_way(fight, cog):
+			cog["late"] = true
+			late.append(cog)
+		else:
+			here.append(cog)
+	if not late.is_empty():
+		fight["cogs"] = here
+	return late
+
+
+## The Cogs from the street walk while the Toons pick their gags, and on through the attacks
+## they came too late for. True when one of them has just arrived.
 static func walk(fight: Dictionary, step: float) -> bool:
 	var arrived := false
 	for cog: Dictionary in fight.get("cogs", []):

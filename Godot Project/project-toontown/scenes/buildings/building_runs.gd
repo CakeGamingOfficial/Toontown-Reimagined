@@ -378,6 +378,12 @@ func hop(district: int, slug: String, block: int, peer: int) -> void:
 	var run := _run_with(district, slug, block, peer)
 	if run.is_empty():
 		return
+	# Between floors a Toon can teleport away. The others go on without them.
+	if _between_floors(run):
+		run["toons"] = (run["toons"] as Array).filter(func(toon: Dictionary) -> bool: return int(toon.get("id", 0)) != peer)
+		(run.get("aboard", []) as Array).erase(peer)
+		_mark(run)
+		return
 	if String(run.get("place", "")) != "":
 		_leave_place(run, peer)
 		return
@@ -408,6 +414,7 @@ func _tick(run: Dictionary, delta: float) -> void:
 	if state == "gone" or state == "":
 		return
 	_drop_missing(run)
+	_drop_moved(run)
 	if (run["toons"] as Array).is_empty() and state != "exit" and state != "liberating":
 		run["state"] = "gone"
 		_mark(run)
@@ -1380,6 +1387,24 @@ func _drop_missing(run: Dictionary) -> void:
 				aboard.append(peer)
 		run["aboard"] = aboard
 		_mark(run)
+
+
+## The Cogs on this floor are beaten and everybody is free to walk. A mini-boss's waiting room is
+## not this yet.
+func _between_floors(run: Dictionary) -> bool:
+	return String(run.get("state", "")) in ["resting", "floorboard"] and (String(run.get("place", "")) == "" or int(run.get("floor", 0)) > 0)
+
+
+## A Toon who switched districts between floors is not in this building any more.
+func _drop_moved(run: Dictionary) -> void:
+	if not _between_floors(run):
+		return
+	for item: Dictionary in (run["toons"] as Array).duplicate():
+		var peer := int(item.get("id", 0))
+		if int(ToonNet.latest("toon:%d" % peer).get("district", run["district"])) != int(run["district"]):
+			(run["toons"] as Array).erase(item)
+			(run.get("aboard", []) as Array).erase(peer)
+			_mark(run)
 
 
 func _building(district: int, slug: String, block: int) -> Dictionary:

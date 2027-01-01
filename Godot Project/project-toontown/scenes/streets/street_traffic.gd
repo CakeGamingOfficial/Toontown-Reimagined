@@ -1070,12 +1070,47 @@ func _advance(record: Dictionary, delta: float) -> void:
 	var kept: Array = []
 	var district := int(record.get("district", 1))
 	var slug := String(record.get("slug", ""))
+	_spread_out(cogs, points, route, district, slug)
 	for index in cogs.size():
 		var cog: Dictionary = cogs[index]
 		if _step_cog(cog, points, route, cogs, index, delta, district, slug):
 			kept.append(cog)
 	record["cogs"] = kept
 	_tick(record, points, route, delta)
+
+
+## How fast the Cogs who are too close behind another one walk. See StreetCog.pace_behind.
+var _pace: Dictionary = {}
+
+
+func _spread_out(cogs: Array, points: Array, route: PackedInt32Array, district: int, slug: String) -> void:
+	_pace.clear()
+	var fights := get_node_or_null("StreetFights")
+	var battles := fights != null and bool(fights.call("slug_active", district, slug))
+	var lanes: Dictionary = {}
+	for cog: Dictionary in cogs:
+		if int(cog.get("phase", 1)) != 1 or bool(cog.get("joining", false)) or String(cog.get("take_stage", "lane")) == "door":
+			continue
+		var id := int(cog.get("do_id", 0))
+		var waits := battles and bool(fights.call("cog_waiting", id))
+		if battles and not waits and bool(fights.call("cog_paused", id)):
+			continue
+		var slot := _slot_on(cog, points, route)
+		var at := _vec_at(cog, "position", _point_at(points, route[slot]))
+		var goal := _point_at(points, route[(slot + 1) % route.size()])
+		if not lanes.has(slot):
+			lanes[slot] = []
+		(lanes[slot] as Array).append([id, at, Vector2(goal.x - at.x, goal.z - at.z).length(), waits])
+	for slot: int in lanes:
+		for mine: Array in lanes[slot]:
+			var pace := 1.0
+			for other: Array in lanes[slot]:
+				if int(other[0]) != int(mine[0]) and StreetCog.leads(float(other[2]), int(other[0]), float(mine[2]), int(mine[0])):
+					pace = minf(pace, StreetCog.pace_behind((mine[1] as Vector3).distance_to(other[1]), bool(other[3])))
+			for other: Array in lanes.get((slot + 1) % route.size(), []):
+				pace = minf(pace, StreetCog.pace_behind((mine[1] as Vector3).distance_to(other[1]), bool(other[3])))
+			if pace < 1.0:
+				_pace[int(mine[0])] = pace
 
 
 func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: Array, _index: int, delta: float, district: int, slug: String) -> bool:
@@ -1129,8 +1164,9 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: A
 	cog["goal"] = goal
 	var pos := _vec_at(cog, "position", origin)
 	pos = _on_segment(origin, goal, pos)
-	# Same as the visible suit: do not wait on the cog ahead. That wait
-	# looped the street and never let a finished cog fly out.
+	var pace := float(_pace.get(int(cog.get("do_id", 0)), 1.0))
+	if pace <= 0.0:
+		return true
 	var flat := Vector2(pos.x, pos.z)
 	var target := Vector2(goal.x, goal.z)
 	var remaining := flat.distance_to(target)
@@ -1164,7 +1200,7 @@ func _step_cog(cog: Dictionary, points: Array, route: PackedInt32Array, _cogs: A
 			var flat_toward := toward.normalized()
 			cog["yaw"] = atan2(-flat_toward.x, -flat_toward.y)
 		return true
-	var step := minf(WALK_SPEED * delta, remaining)
+	var step := minf(WALK_SPEED * pace * delta, remaining)
 	var walk := (target - flat) / remaining
 	pos.x += walk.x * step
 	pos.z += walk.y * step
@@ -1728,6 +1764,24 @@ func _fresh(cog: Dictionary, points: Array, route: PackedInt32Array, others: Arr
 const PATH_COLLISION_BUFFER := 5.0
 
 
+## Where the other Cogs will be by the time a new one has landed. They walk 31 feet meanwhile.
+func _spots_in(points: Array, route: PackedInt32Array, others: Array, seconds: float) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for other: Dictionary in others:
+		var phase := int(other.get("phase", 1))
+		if phase > 1:
+			continue
+		var slot := _slot_on(other, points, route)
+		var from := _point_at(points, route[slot])
+		var walked := seconds
+		if phase == 0:
+			walked = float(other.get("fly", 0.0))
+		else:
+			from = _vec_at(other, "position", from)
+		spots.append(StreetCog.point_ahead(points, route, slot, from, walked * WALK_SPEED))
+	return spots
+
+
 func _open_slot(points: Array, route: PackedInt32Array, others: Array) -> int:
 	var count := route.size()
 	if count < 1:
@@ -1735,13 +1789,7 @@ func _open_slot(points: Array, route: PackedInt32Array, others: Array) -> int:
 	if others.is_empty():
 		return randi() % count
 	var clear := PATH_COLLISION_BUFFER * WALK_SPEED
-	var spots: Array[Vector3] = []
-	for item in others:
-		var other: Dictionary = item
-		var at := _vec_at(other, "ground", Vector3.ZERO)
-		if int(other.get("phase", 1)) == 1 or not other.has("ground"):
-			at = _vec_at(other, "position", at)
-		spots.append(at)
+	var spots := _spots_in(points, route, others, FROM_SKY)
 	var best := randi() % count
 	var best_gap := -1.0
 	var roomy: Array[int] = []

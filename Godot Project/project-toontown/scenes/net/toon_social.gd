@@ -38,6 +38,8 @@ const _POST := preload("res://scenes/gifts/gift_post.gd")
 const _CODES := "res://scenes/codes/code_vault.gd"
 const _CODE_BOOK := "res://scenes/codes/code_book.gd"
 const _GIFT_BOOK := "res://scenes/gifts/gift_book.gd"
+const _POT := "res://scenes/slots/slot_pot.gd"
+const _SIGN := "res://scenes/slots/slot_sign.gd"
 
 ## Whether a game and a server can play together. Raise _VERSION when what they
 ## say to each other changes in a way an older game would get wrong, and raise
@@ -81,6 +83,8 @@ var _guilds := _GUILDS.new(self)
 var _parties := _PARTIES.new(self)
 var _groups := _GROUPS.new(self)
 var _post := _POST.new(self)
+## The Mega Jackpot.
+var _pot: Object = (load(_POT) as GDScript).new(self)
 var _vault_of_codes: Object
 var _bell: AudioStreamPlayer
 ## The small boxes at the side of the screen.
@@ -318,6 +322,7 @@ func _process(delta: float) -> void:
 		_parties.tick(delta)
 		_groups.tick(delta)
 		_post.tick(delta)
+		_pot.call("tick", delta)
 	_PARTY_BOOK.look()
 	if DisplayServer.get_name() != "headless":
 		_GIFTS.run(delta)
@@ -406,6 +411,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_groups.handle(msg, from_peer)
 	elif kind == "present":
 		_post.handle(msg, from_peer)
+	elif kind == "slots":
+		_pot.call("handle", msg, from_peer)
 	elif kind == "code":
 		_vault().call("handle", msg, from_peer)
 
@@ -712,6 +719,8 @@ func _show(msg: Dictionary) -> void:
 		(load(_CODE_BOOK) as GDScript).call("receive", msg)
 	elif kind == "present":
 		_show_present(msg)
+	elif kind == "slots":
+		(load(_SIGN) as GDScript).call("receive", msg)
 
 
 ## Makes, lists and stops codes. Only the server has them.

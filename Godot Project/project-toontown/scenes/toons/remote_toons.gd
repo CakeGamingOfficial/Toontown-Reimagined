@@ -89,6 +89,12 @@ var _pushing := 0.0
 var _slipping := false
 
 
+## Inside a Cog building. It is part of the street, so the place alone does not say so.
+func _upstairs() -> bool:
+	var building := _world.get_node_or_null("CogBuilding") if _world != null else null
+	return building != null and bool(building.call("inside"))
+
+
 func bind(world: Node, body: Node3D, actor: ToonActor, tags: Nametags) -> void:
 	_world = world
 	_body = body
@@ -303,6 +309,7 @@ func _send() -> void:
 		"district": ToonNet.district_id(),
 		"district_name": ToonNet.district_name(),
 		"place": _place,
+		"upstairs": _upstairs(),
 		"spot": _VISIT.plain(_place).get_file().get_basename().replace("_", " "),
 		"av": av,
 		"name": style.display_name(),

@@ -134,6 +134,19 @@ func layout(card: Vector2) -> void:
 	queue_redraw()
 
 
+## The id of a task with its clock running, or 0.
+func timed() -> int:
+	return int(_task.get("id", 0)) if _task.has("clock") else 0
+
+
+func tick(task: Dictionary) -> void:
+	_task["clock"] = task["clock"]
+	_task["brief"] = task["brief"]
+	if _poster != null:
+		_poster.tick(String(task["clock"]))
+	queue_redraw()
+
+
 ## What the words and pictures of a special task go by. The card is wider than it is tall.
 func _unit() -> float:
 	return minf(size.y * 1.12, size.x * 0.72)

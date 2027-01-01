@@ -1,7 +1,7 @@
 extends Control
 
 ## What came up on the line: a fish swimming in its own window with its weight and
-## worth, a boot, some jellybeans, or nothing at all.
+## worth, a boot, some jellybeans, or nothing at all. An item for a ToonTask gets a line of its own.
 
 signal closed
 
@@ -9,6 +9,7 @@ const _ART := preload("res://scenes/shticker/card_art.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _PHOTO := preload("res://scenes/fishing/fish_photo.gd")
+const _ICONS := preload("res://scenes/quests/task_icons.gd")
 const _BOOT := "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='256' height='256'><g stroke='#291f4d' stroke-width='4.500' stroke-linejoin='round' stroke-linecap='round'><path d='M34 14L70 9 66 47Q92 52 93 74V82H20Q17 62 30 48Z' fill='#9a7a3c'/><path d='M18 80H95V90H60L56 85H46L44 90H18Z' fill='#5d4526'/><path d='M33 13Q50 22 70 9L71 20Q52 30 32 25Z' fill='#c9a45a'/><path d='M52 34L68 38M50 45L66 49M50 56L70 58' stroke='#fff6d0' stroke-width='3.500' fill='none'/><path d='M27 62Q30 55 36 52' stroke='#fff' stroke-opacity='0.600' fill='none'/><circle cx='82' cy='66' r='4' fill='#5d4526' stroke-width='2.500'/></g></svg>"
 
 static var _boot: Texture2D
@@ -18,8 +19,10 @@ var _name := ""
 var _weight := ""
 var _beans := 0
 var _experience := 0
+## What came up for a ToonTask.
+var _item := ""
 var _tint := _FORM.BLUE
-## fish, boot, beans or none.
+## fish, boot, beans, item or none.
 var _kind := "none"
 var _star := false
 var _px := 20.0
@@ -79,6 +82,20 @@ func show_words(heading: String, words: String) -> void:
 	_open()
 
 
+## ToonTask items that came up with the fish. Call this right after show_fish.
+func show_item(names: PackedStringArray) -> void:
+	_item = " and ".join(names)
+	arrange(get_viewport_rect().size)
+
+
+func show_item_only(names: PackedStringArray) -> void:
+	_kind = "item"
+	_heading = "You Caught..."
+	_name = " and ".join(names) + "!"
+	_tint = _FORM.GREEN
+	_open()
+
+
 ## Call this right after one of the others.
 func show_experience(points: int) -> void:
 	_experience = points
@@ -94,6 +111,7 @@ func _open() -> void:
 	_photo.clear()
 	_age = 0.0
 	_experience = 0
+	_item = ""
 	visible = true
 	arrange(get_viewport_rect().size)
 
@@ -101,6 +119,8 @@ func _open() -> void:
 ## In the middle, and always above the Cast button, which can throw again from there.
 func arrange(view: Vector2) -> void:
 	var shape := {"fish": Vector2(22.0, 25.6), "none": Vector2(22.0, 9.6)}.get(_kind, Vector2(19.0, 17.6)) as Vector2
+	if _item != "":
+		shape.y += 4.9
 	_px = minf(view.y * 0.0186 * maxf(_UI.size_up(), 1.0), minf(view.x * 0.94 / shape.x, view.y * 0.62 / shape.y))
 	size = shape * _px
 	position = Vector2((view.x - size.x) * 0.5, clampf(view.y * 0.38 - size.y * 0.5, view.y * 0.05, view.y * 0.69 - size.y))
@@ -147,6 +167,17 @@ func _draw() -> void:
 				else:
 					_bean(pill.position + Vector2(_px * 1.8, pill.size.y * 0.5), _px * 0.85)
 					_ART.write(self, str(_beans), pill.get_center() + Vector2(_px * 1.1, 0.0), int(_px * 1.8), each - _px * 3.2, Color.WHITE, _FORM.INK, int(_px * 0.42))
+			if _item != "":
+				var band := Rect2(_px * 1.4, _px * 21.7, size.x - _px * 2.8, _px * 4.1)
+				_ART.shape(self, band, _px * 0.9, Color.WHITE, _FORM.GREEN.lightened(0.65), _FORM.GREEN, _px * 0.2)
+				draw_texture_rect(_ICONS.PACKAGE, Rect2(band.position + Vector2(_px * 0.5, _px * 0.3), Vector2.ONE * _px * 3.5), false)
+				var middle := band.get_center().x + _px * 1.9
+				_ART.write(self, "ToonTask Item!", Vector2(middle, band.position.y + _px * 1.2), int(_px * 1.1), band.size.x - _px * 5.0, _FORM.GREEN.darkened(0.45))
+				_ART.write(self, _item, Vector2(middle, band.position.y + _px * 2.8), int(_px * 1.45), band.size.x - _px * 5.0, _FORM.INK)
+		"item":
+			var wide := _px * 8.0
+			draw_texture_rect(_ICONS.PACKAGE, Rect2(mid - wide * 0.5, _px * 2.4, wide, wide), false)
+			_ART.write(self, _name, Vector2(mid, _px * 11.9), int(_px * 1.7), size.x - _px * 2.0, _FORM.INK)
 		"boot":
 			if _boot == null:
 				var image := Image.new()

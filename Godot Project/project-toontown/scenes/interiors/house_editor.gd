@@ -26,8 +26,11 @@ const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _DOORS := preload("res://scenes/interiors/house_door.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _ISSUE := "res://assets/catalog/issue.json"
+const _SLOT_ODDS := preload("res://scenes/slots/slot_odds.gd")
+const _CASINO := preload("res://scenes/slots/slot_prizes.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _BUTTON := preload("res://scenes/friends/friend_button.gd")
+const _UP_HOUSE := preload("res://scenes/interiors/house_upstairs.gd")
 const _PANEL := preload("res://scenes/interiors/house_panel.gd")
 const _TURN := 22.5
 ## makeDoorBlocker. Panda (-12, -33, 0) lands on the interior door after the
@@ -39,9 +42,11 @@ const _BACK: Array[float] = [20.0, 20.0, 15.0, 10.0]
 const _UP: Array[float] = [20.0, 30.0, 40.0, 50.0]
 ## The middle of the front room and of the bedroom behind the arch, and the
 ## window holes in each, the clearest wall first.
-const _ROOMS: Array[Vector3] = [Vector3(-1.5, 0.4, 12.0), Vector3(-12.5, 0.4, -14.0)]
+const _ROOMS: Array[Vector3] = [Vector3(-1.5, 0.4, 12.0), Vector3(-12.5, 0.4, -14.0), Vector3(-1.5, _UP_HOUSE.LIFT + 0.4, 12.0)]
 const _ROOM_SPLIT := -2.0
-const _HOLES: Array[Array] = [[0, 5, 4], [2, 1, 3]]
+const _HOLES: Array[Array] = [[0, 5, 4], [2, 1, 3], [6, 7, 8, 11, 9, 10, 12]]
+## Furniture stays this far from the ways through to the stairs.
+const _ARCH_RADIUS := 3.6
 const _PAN := 18.0
 const _PAPER: Array[String] = ["wallpaper", "flooring", "moulding", "wainscoting"]
 ## LocalToon.loadFurnitureGui. The attic card sits at (-1.19, 0.33) with scale 0.04.
@@ -133,7 +138,7 @@ func _build() -> void:
 	_BUTTON.make(_view_bar, "", "Farther", _LOOK.TEAL, _zoom.bind(1))
 	_BUTTON.make(_view_bar, "", "Spin Left", _LOOK.TEAL, _orbit.bind(-1.0))
 	_BUTTON.make(_view_bar, "", "Spin Right", _LOOK.TEAL, _orbit.bind(1.0))
-	_BUTTON.make(_view_bar, "", "Other Room", _LOOK.PURPLE, _other_room)
+	_BUTTON.make(_view_bar, "", "Next Room", _LOOK.PURPLE, _other_room, "The bedroom, and then upstairs")
 	_grid_button = _BUTTON.make(_view_bar, "", "Grid On", _LOOK.PURPLE, _toggle_grid, "Line furniture up in steps of one")
 	_view_bar.draw.connect(_draw_view)
 	_ask = _bar()
@@ -187,12 +192,12 @@ func _begin() -> void:
 	_editing = true
 	_layer.visible = true
 	(_hud() as CanvasLayer).visible = false
-	_lift_roof(true)
 	if _host.has_method("furniture_lock"):
 		_host.call("furniture_lock", true)
 	var body := _toon_body()
 	if body != null:
 		_focus = _ROOMS[_room_at(body.global_position)]
+	_lift_roof(true)
 	_refresh()
 	_dock()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -203,7 +208,7 @@ func _begin() -> void:
 func _lift_roof(off: bool) -> void:
 	var room := _host.get_parent().get_node_or_null("HouseRoom")
 	if room != null:
-		room.call("lift_roof", off)
+		room.call("lift_roof", off, _upstairs())
 
 
 func _finish() -> void:
@@ -225,13 +230,35 @@ func _toon_body() -> Node3D:
 	return _host.get("_body") as Node3D if _host != null else null
 
 
+func _upstairs() -> bool:
+	return _UP_HOUSE.is_up(_focus)
+
+
+## The floor being decorated.
+func _floor_y() -> float:
+	return _bounds.position.y + 0.02 + (_UP_HOUSE.LIFT if _upstairs() else 0.0)
+
+
 func _room_at(at: Vector3) -> int:
+	if _UP_HOUSE.is_up(at):
+		return 2
 	return 0 if at.z > _ROOM_SPLIT else 1
 
 
 func _other_room() -> void:
-	_focus = _ROOMS[1 - _room_at(_focus)]
+	_select(null)
+	_focus = _ROOMS[(_room_at(_focus) + 1) % _ROOMS.size()]
+	_lift_roof(true)
+	_refresh()
 	_show_camera()
+
+
+## Something on the other floor was picked from the list, so the view goes there.
+func _change_floor(at: Vector3) -> void:
+	if _UP_HOUSE.is_up(at) == _upstairs():
+		return
+	_focus.y = _ROOMS[2 if _UP_HOUSE.is_up(at) else 0].y
+	_lift_roof(true)
 
 
 ## A piece may have been set down on the toon, who is out of sight while the
@@ -246,8 +273,13 @@ func _step_clear() -> void:
 			continue
 		var box := _world_box(piece).grow(0.9)
 		var at := body.global_position
+		if absf(at.y - piece.global_position.y) > 9.0:
+			continue
 		if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z:
 			continue
+		if _UP_HOUSE.is_up(at):
+			body.global_position = _UP_HOUSE.UP_ARCH + Vector3(-4.0, 0.2, 0.0)
+			return
 		var origin := _DOORS.find_origin(_host.get_parent())
 		if origin != null:
 			var drop: Vector3 = _DOORS.inside_drop(origin)["point"]
@@ -309,6 +341,9 @@ func _refresh() -> void:
 	if _root != null:
 		for node in _root.find_children("*", "CollisionObject3D", true, false):
 			_rids.append((node as CollisionObject3D).get_rid())
+	var built := _host.get_parent().get_node_or_null("HouseRoom/Upstairs") as _UP_HOUSE
+	if built != null:
+		_rids.append_array(built.other_solids(int(_upstairs())))
 	var attic := PackedStringArray()
 	var papers := PackedStringArray()
 	for token in _attic_tokens(owned):
@@ -350,7 +385,7 @@ func _pile(title: String, tokens: PackedStringArray) -> Dictionary:
 		var row := {"token": token, "name": _label(token)}
 		if kind in _PAPER:
 			row["paper"] = _SURFACES.swatch(token)
-			row["on"] = _SURFACES.in_use(kind) == token
+			row["on"] = _SURFACES.in_use(kind, _upstairs()) == token
 			row["note"] = "Up now" if bool(row["on"]) else ""
 		elif token == _current():
 			row["on"] = true
@@ -389,7 +424,7 @@ func _use(token: String) -> void:
 	elif kind == "window":
 		_seat_window(token)
 	elif kind in _PAPER:
-		_LAYOUT.choose_surface(kind, token)
+		_LAYOUT.choose_surface((_SURFACES.UP if _upstairs() else "") + kind, token)
 		_SURFACES.apply(_host.get_parent())
 		_refresh()
 
@@ -420,7 +455,7 @@ func _bring(token: String) -> void:
 
 func _seat_window(token: String) -> void:
 	var slots := _LAYOUT.windows()
-	while slots.size() < 6:
+	while slots.size() < 13:
 		slots.append("")
 	var index := _window_slot()
 	var vacated: Array[int] = []
@@ -451,7 +486,7 @@ func _window_slot() -> int:
 ## Starting in the middle of the view and working outward, the first patch of
 ## floor this piece fits on without touching anything.
 func _open_spot(piece: Node3D) -> Vector3:
-	var floor_y := _bounds.position.y + 0.02
+	var floor_y := _floor_y()
 	var middle := _snap(Vector3(_focus.x, floor_y, _focus.z))
 	for ring in 9:
 		var count := maxi(ring * 8, 1)
@@ -477,7 +512,7 @@ func _is_open(piece: Node3D, at: Vector3) -> bool:
 	if not _FURNITURE.is_rug(id):
 		for child in _root.get_children():
 			var other := child as Node3D
-			if other == null or other == piece:
+			if other == null or other == piece or not other.visible:
 				continue
 			var other_id := _FURNITURE.item_id(String(other.get_meta("token", "")))
 			if _FURNITURE.is_rug(other_id) or _FURNITURE.is_painting(other_id):
@@ -495,9 +530,9 @@ func _hang(piece: Node3D) -> void:
 	var best := {}
 	for slide: float in [4.0, 8.0, 12.0, 0.0, -4.0, -8.0, -12.0]:
 		var from := _focus + yaw * Vector3(slide, 0.0, 0.0)
-		from.y = _bounds.position.y + 6.0
+		from.y = _floor_y() + 6.0
 		var hit := _wall_ray(from, yaw * Vector3(0.0, 0.0, -1.0))
-		if hit.is_empty() or String((hit["collider"] as Node).name).begins_with("windowcut"):
+		if hit.is_empty() or String((hit["collider"] as Node).name).begins_with("windowcut") or _UP_HOUSE.on_window(hit["position"] as Vector3):
 			continue
 		var crowded := false
 		for child in _root.get_children():
@@ -509,7 +544,7 @@ func _hang(piece: Node3D) -> void:
 		if best.is_empty() or _focus.distance_to(hit["position"]) < _focus.distance_to(best["position"]) - 6.0:
 			best = hit
 	if best.is_empty():
-		piece.global_position = Vector3(_focus.x, _bounds.position.y + 6.0, _focus.z)
+		piece.global_position = Vector3(_focus.x, _floor_y() + 6.0, _focus.z)
 		return
 	var normal: Vector3 = best["normal"]
 	piece.global_position = (best["position"] as Vector3) + normal * 0.08
@@ -520,9 +555,14 @@ func _pick_token(token: String) -> void:
 	if token.begins_with("window:"):
 		_select(null)
 		_held = token
-		_look_at_spot(_ROOMS[0 if _window_index(token) in _HOLES[0] else 1])
+		for room in _HOLES.size():
+			if _window_index(token) in _HOLES[room]:
+				_change_floor(_ROOMS[room])
+				_look_at_spot(_ROOMS[room])
 		return
 	var piece := _piece(token)
+	if piece != null:
+		_change_floor(piece.global_position)
 	_select(piece)
 	if piece != null:
 		_look_at_spot(piece.global_position)
@@ -769,7 +809,7 @@ func _drag(screen: Vector2) -> void:
 	var id := _FURNITURE.item_id(token)
 	var next := _selected.global_position
 	var turned := _selected.rotation.y
-	var floor_y := _bounds.position.y + 0.02
+	var floor_y := _floor_y()
 	if _FURNITURE.is_painting(id):
 		var hit := _wall_ray(origin, dir)
 		if hit.is_empty():
@@ -777,7 +817,7 @@ func _drag(screen: Vector2) -> void:
 		var point: Vector3 = hit.position
 		var normal: Vector3 = hit.normal
 		next = point + normal * 0.08
-		next.y = clampf(next.y, _bounds.position.y + 3.0, _bounds.position.y + 9.0)
+		next.y = clampf(next.y, floor_y + 3.0, floor_y + 9.0)
 		turned = _wall_yaw(normal)
 	else:
 		var dropped: Variant = _floor_point(origin, dir)
@@ -933,7 +973,9 @@ func _collect(piece: Node3D, ends: PackedVector3Array, sides: bool, paths: bool)
 		if a.distance_to(b) < 0.001:
 			continue
 		if sides:
-			_hit_sphere(a, b, _door_center(), _DOOR_RADIUS, hits)
+			if not _upstairs():
+				_hit_sphere(a, b, _door_center(), _DOOR_RADIUS, hits)
+			_hit_sphere(a, b, _UP_HOUSE.UP_ARCH if _upstairs() else _UP_HOUSE.ARCH, _ARCH_RADIUS, hits)
 			_hit_sides(piece, a, b, hits)
 		_hit_walls(a, b, hits)
 	return hits
@@ -1168,7 +1210,7 @@ func _table_at(point: Vector3) -> Node3D:
 	var best_top := -1.0e9
 	for child in _root.get_children():
 		var piece := child as Node3D
-		if piece == null or piece == _selected:
+		if piece == null or piece == _selected or not piece.visible:
 			continue
 		if not _FURNITURE.is_table(_FURNITURE.item_id(String(piece.get_meta("token", "")))):
 			continue
@@ -1217,7 +1259,7 @@ func _piece_at(hit: Dictionary) -> Node3D:
 	var best_gap := 4.0
 	for child in _root.get_children():
 		var piece := child as Node3D
-		if piece == null:
+		if piece == null or not piece.visible:
 			continue
 		var gap := Vector2(piece.global_position.x - point.x, piece.global_position.z - point.z).length()
 		if gap < best_gap and gap <= _reach(piece) + 0.4:
@@ -1239,7 +1281,7 @@ func _pick_piece(screen: Vector2) -> Node3D:
 	var best_t := 200.0
 	for child in _root.get_children():
 		var piece := child as Node3D
-		if piece == null:
+		if piece == null or not piece.visible:
 			continue
 		var along: Variant = _ray_aabb(origin, dir, _world_box(piece).grow(0.3))
 		if along == null:
@@ -1294,7 +1336,7 @@ func _ray_aabb(origin: Vector3, dir: Vector3, box: AABB) -> Variant:
 func _floor_point(origin: Vector3, dir: Vector3) -> Variant:
 	if absf(dir.y) < 0.00001:
 		return null
-	var floor_y := _bounds.position.y + 0.02
+	var floor_y := _floor_y()
 	var t := (floor_y - origin.y) / dir.y
 	if t < 0.0 or t > 250.0:
 		return null
@@ -1318,7 +1360,7 @@ func _wall_ray(origin: Vector3, dir: Vector3) -> Dictionary:
 		if hit.is_empty():
 			return {}
 		var normal: Vector3 = hit.normal
-		if absf(normal.y) <= 0.45:
+		if absf(normal.y) <= 0.45 and (hit["collider"] as Node).name != &"FurnitureGate":
 			return hit
 		skip.append(hit.rid as RID)
 	return {}
@@ -1402,6 +1444,8 @@ func _label(token: String) -> String:
 
 
 func _load_names() -> void:
+	for item: Dictionary in [_SLOT_ODDS.for_sale()] + _CASINO.furniture():
+		_names["furniture:%d" % int(item["id"])] = String(item["name"])
 	if not FileAccess.file_exists(_ISSUE):
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_ISSUE))
@@ -1496,5 +1540,3 @@ func _hud() -> Node:
 	if _host != null and _host.has_method("_hud"):
 		return _host.call("_hud")
 	return self
-
-

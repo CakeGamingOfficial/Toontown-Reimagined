@@ -184,6 +184,21 @@ static func choose_surface(kind: String, token: String) -> void:
 	_write()
 
 
+## The stairs were added after many houses were already furnished. What stood in their way
+## goes to the attic, once.
+static func made_way() -> bool:
+	return bool(_record().get("stairs", false))
+
+
+static func make_way(tokens: PackedStringArray) -> void:
+	for token in tokens:
+		forget(token)
+	var record := _record()
+	record["stairs"] = true
+	_shelf()[_key()] = record
+	_write()
+
+
 static func has_windows() -> bool:
 	return _record().has("windows")
 
@@ -271,8 +286,9 @@ static func _release(record: Dictionary, token: String) -> void:
 			slots.append("" if String(item) == token else String(item))
 		record["windows"] = slots
 	var kind := token.split(":")[0]
-	if kind in _SURFACES and String(record.get(kind, "")) == token:
-		record.erase(kind)
+	for choice: String in [kind, "up_" + kind]:
+		if kind in _SURFACES and String(record.get(choice, "")) == token:
+			record.erase(choice)
 
 
 static func _key() -> String:

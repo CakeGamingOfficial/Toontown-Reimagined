@@ -15,12 +15,13 @@ const _CROWN := preload("res://assets/gui/quests/icons/boss.png")
 const _MILE := 5280.0
 const _DEPTS: PackedStringArray = ["Bossbots", "Lawbots", "Cashbots", "Sellbots", "Protobots"]
 const _DEPT_TINTS: Array[Color] = [Color(0.66, 0.47, 0.32), Color(0.36, 0.48, 0.76), Color(0.33, 0.66, 0.45), Color(0.66, 0.36, 0.55), Color(0.38, 0.56, 0.78)]
-const _LABELS := ["Battles", "Adventures", "Best Scores"]
+const _PRIZES := preload("res://scenes/slots/slot_prizes.gd")
+const _LABELS := ["Battles", "Adventures", "Best Scores", "Slot Machine"]
 
 ## What the page was opened with, so a card does not read the files for every line.
 var _did := {}
 var _cogs := {}
-var _cards: Array[Array] = [[], [], []]
+var _cards: Array[Array] = [[], [], [], []]
 
 
 static func tab_icon() -> Texture2D:
@@ -32,10 +33,12 @@ func _init() -> void:
 		[_LABELS[0], FORM.icon("gags"), Color(0.95, 0.42, 0.36), "My Stats"],
 		[_LABELS[1], FORM.icon("toons"), Color(0.25, 0.66, 0.92), "My Stats"],
 		[_LABELS[2], load("res://assets/gui/quests/icons/kart.png"), Color(0.4, 0.74, 0.3), "My Stats"],
+		[_LABELS[3], load("res://assets/gui/achievements/chip.svg"), Color(0.86, 0.24, 0.3), "My Stats"],
 	])
 	_put_cards(0, [_draw_gags, _draw_cogs])
 	_put_cards(1, [_draw_toon, _draw_work, _draw_fun])
 	_put_cards(2, [_draw_races, _draw_golf])
+	_put_cards(3, [_draw_spins, _draw_lucky])
 
 
 func _put_cards(at: int, looks: Array[Callable]) -> void:
@@ -46,7 +49,7 @@ func _put_cards(at: int, looks: Array[Callable]) -> void:
 
 
 func seat() -> void:
-	var shares: Array = [[0.6, 0.4], [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], [0.55, 0.45]][tab]
+	var shares: Array = [[0.6, 0.4], [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], [0.55, 0.45], [0.5, 0.5]][tab]
 	var left := room.position.x
 	for at: int in _cards[tab].size():
 		var wide := room.size.x * float(shares[at])
@@ -178,7 +181,8 @@ func _draw_work(on: Sketch) -> void:
 	var y := _heading(on, "Work and Beans", tint())
 	_rows(on, y, [
 		["ToonTasks finished", commas(_count("tasks"))], ["Achievements", "%d of %d" % [_FEATS.earned_count(), _FEATS.total()]],
-		["Jellybeans earned", commas(_count("beans"))], ["In the jar", commas(_BEANS.pouch())], ["In the bank", commas(_BEANS.bank() + _BEANS.vault())],
+		["Jellybeans earned", commas(_count("beans"))], ["Jellybeans spent", commas(_count("spent"))],
+		["In the jar", commas(_BEANS.pouch())], ["In the bank", commas(_BEANS.bank() + _BEANS.vault())],
 	])
 
 
@@ -189,6 +193,22 @@ func _draw_fun(on: Sketch) -> void:
 	_rows(on, y, [
 		["Trolley rides", commas(_count("trolley"))], ["Fish caught", commas(_count("caught"))], ["Kinds of fish", "%d of %d" % [_TANK.collected(), _TANK.TOTAL]],
 		["Races won", commas(int(races[3]) + int(races[4]) + int(races[5]))], ["Golf rounds", commas(rounds[0])], ["Holes in one", commas(rounds[2])],
+	])
+
+
+func _draw_spins(on: Sketch) -> void:
+	var y := _heading(on, "Spins and Beans", tint())
+	_rows(on, y, [
+		["Spins", commas(_count("slot:spins"))], ["Free games played", commas(_count("slot:free"))], ["Jellybeans spent", commas(_count("slot:spent"))],
+		["Jellybeans won", commas(_count("slot:won"))], ["Biggest win", commas(_count("slot:best"))], ["Bets eaten by Cogs", commas(_count("slot:cogs"))],
+	])
+
+
+func _draw_lucky(on: Sketch) -> void:
+	var y := _heading(on, "Lucky Moments", tint())
+	_rows(on, y, [
+		["Jackpots", commas(_count("slot:jackpots"))], ["Mega Jackpots", commas(_count("slot:mega"))], ["Pie throws", commas(_count("slot:pies"))],
+		["Cogs splatted", commas(_count("slot:pied"))], ["Presents won", commas(_count("slot:gifts"))], ["Casino prizes", "%d of %d" % [_PRIZES.owned(), _PRIZES.LIST.size()]],
 	])
 
 

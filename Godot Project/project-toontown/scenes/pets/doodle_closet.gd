@@ -104,7 +104,7 @@ func _refresh() -> void:
 	elif _KENNEL.owns(_slot, _pick):
 		_act.call("change", "", "Wear It!", _LOOK.GREEN, false)
 	else:
-		_act.call("change", "", "In the Catalog", _LOOK.ORANGE, true)
+		_act.call("change", "", "In the Catalog" if _WEAR.cost(_slot, _pick) > 0 else "Slot Machine Prize", _LOOK.ORANGE, true)
 	for tile: Button in _tiles:
 		tile.queue_redraw()
 	_card.queue_redraw()

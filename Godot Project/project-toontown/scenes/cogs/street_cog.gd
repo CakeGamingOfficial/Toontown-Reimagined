@@ -1737,6 +1737,55 @@ func lane_slot() -> int:
 	return _slot
 
 
+## How much room a walking Cog leaves behind the one ahead of it.
+const LANE_ROOM := 7.0
+## How fast this one walks, next to the normal speed. See keep_apart.
+var _pace := 1.0
+
+
+## Cogs all walk the same way at the same speed, so two who end up together would stay together
+## for good. The one behind drops back until there is room. It never stops for a Cog that is
+## walking, because a whole loop of waiting Cogs would never move again.
+static func pace_behind(gap: float, ahead_waits: bool) -> float:
+	if gap >= LANE_ROOM:
+		return 1.0
+	return 0.0 if ahead_waits else 0.5
+
+
+## Whether the first of two Cogs on the same piece of the lane is in front.
+static func leads(left: float, id: int, other_left: float, other_id: int) -> bool:
+	return left < other_left - 0.01 or absf(left - other_left) <= 0.01 and id < other_id
+
+
+## Where somebody walking this loop is after going that far.
+static func point_ahead(points: Array, route: PackedInt32Array, slot: int, pos: Vector3, far: float) -> Vector3:
+	for _step in route.size():
+		slot = (slot + 1) % route.size()
+		var goal: Vector3 = points[route[slot]]
+		var gap := Vector2(goal.x - pos.x, goal.z - pos.z).length()
+		if gap >= far:
+			return pos.lerp(goal, far / maxf(gap, 0.001))
+		far -= gap
+		pos = goal
+	return pos
+
+
+## For a walking Cog that is not busy with a battle or a door: where it is and who it is.
+func lane_state() -> Dictionary:
+	if _phase != 1 or _joining or not _take_stage in ["", "lane"] or _route.size() < 2 or bool(get_meta("in_fight", false)) or bool(get_meta("factory", false)):
+		return {}
+	var goal := _points[_route[(_slot + 1) % _route.size()]]
+	return {
+		"id": int(get_meta("do_id", 0)), "slot": _slot, "many": _route.size(), "at": global_position,
+		"left": Vector2(goal.x - global_position.x, goal.z - global_position.z).length(),
+		"waits": bool(get_meta("stand_by", false)) or bool(get_meta("edge_stop", false)),
+	}
+
+
+func keep_apart(pace: float) -> void:
+	_pace = pace
+
+
 func on_lane() -> bool:
 	# A suit in a battle has left the sidewalk. Counting it as still walking
 	# makes every cog behind it idle until the fight ends.
@@ -1770,12 +1819,13 @@ func _roam(delta: float) -> void:
 	if _joining:
 		_join_lane(delta)
 		return
+	if _pace <= 0.0:
+		_idle(delta)
+		return
 	_snap_to_lane()
 	var flat := Vector2(global_position.x, global_position.z)
 	var target := Vector2(_goal.x, _goal.z)
 	var remaining := flat.distance_to(target)
-	# Suits walk through each other. Waiting on the suit ahead closed the
-	# lane into a circle, so a finished suit never reached its takeoff.
 	if remaining < 0.08:
 		global_position = _goal
 		_slot = (_slot + 1) % _route.size()
@@ -1797,7 +1847,7 @@ func _roam(delta: float) -> void:
 			return
 		_step_lane()
 		return
-	var step := minf(WALK_SPEED * delta, remaining)
+	var step := minf(WALK_SPEED * _pace * delta, remaining)
 	var toward := (target - flat) / remaining
 	global_position.x += toward.x * step
 	global_position.z += toward.y * step
@@ -1806,7 +1856,7 @@ func _roam(delta: float) -> void:
 	if span > 0.001:
 		global_position.y = lerpf(origin.y, _goal.y, 1.0 - remaining / span)
 	_face(toward)
-	_walk_time = fposmod(_walk_time + delta * _walk_fps, float(maxi(int(_walk.get("frames", 1)), 1)))
+	_walk_time = fposmod(_walk_time + delta * _pace * _walk_fps, float(maxi(int(_walk.get("frames", 1)), 1)))
 	var frames := int(_walk.get("frames", 1))
 	if frames > 1:
 		var frame := int(_walk_time)

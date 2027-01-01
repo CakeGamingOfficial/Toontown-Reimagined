@@ -307,11 +307,13 @@ func _process(delta: float) -> void:
 			return
 		_apply_net()
 		_wait_by_battles(delta)
+		_spread_out()
 		StreetCog.bake_one()
 		return
 	_watch_invasion()
 	_watch_dress(delta)
 	_meet_battles()
+	_spread_out()
 	if not _queue.is_empty():
 		var job: Dictionary = _queue.pop_front()
 		_spawn_state(job)
@@ -327,6 +329,34 @@ func _process(delta: float) -> void:
 		_adjust_left = randf_range(300.0, 310.0)
 		_nudge()
 	_publish_net()
+
+
+## Cogs who are too close together on the sidewalk move apart. See StreetCog.pace_behind.
+func _spread_out() -> void:
+	var lanes: Dictionary = {}
+	var walkers: Array[Array] = []
+	for child in get_children():
+		if not child.has_method("lane_state"):
+			continue
+		var state: Dictionary = child.call("lane_state")
+		if state.is_empty():
+			child.call("keep_apart", 1.0)
+			continue
+		var route_id := int(child.get_meta("route_id", 0))
+		var key := Vector2i(route_id, int(state["slot"]))
+		if not lanes.has(key):
+			lanes[key] = []
+		(lanes[key] as Array).append(state)
+		walkers.append([child, state, route_id])
+	for walker: Array in walkers:
+		var mine: Dictionary = walker[1]
+		var pace := 1.0
+		for ahead in 2:
+			for other: Dictionary in lanes.get(Vector2i(int(walker[2]), (int(mine["slot"]) + ahead) % int(mine["many"])), []):
+				if other == mine or ahead == 0 and not StreetCog.leads(float(other["left"]), int(other["id"]), float(mine["left"]), int(mine["id"])):
+					continue
+				pace = minf(pace, StreetCog.pace_behind((mine["at"] as Vector3).distance_to(other["at"]), bool(other["waits"])))
+		(walker[0] as Node).call("keep_apart", pace)
 
 
 ## Someone else's street: the server decides what a Cog does at a battle, and its word takes a
@@ -1737,31 +1767,43 @@ func _keep(traffic: Node, suit: Node) -> void:
 
 
 ## Spread arrivals around the loop. Two suits should not land on the same corner.
+## DistributedSuitPlannerAI.pointCollision. Where the Cogs here will be by the time a new one has
+## landed. Where they are now says nothing about that, because they walk 31 feet meanwhile.
+func _spots_in(seconds: float) -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	for child in get_children():
+		if not child.has_method("lane_slot") or not int(child.get("_phase")) in [0, 1] or bool(child.get_meta("in_fight", false)):
+			continue
+		var route: PackedInt32Array = child.get("_route")
+		if route.size() < 2:
+			continue
+		var slot := int(child.get("_slot")) % route.size()
+		var from := (child as Node3D).global_position
+		var walked := seconds
+		if int(child.get("_phase")) == 0:
+			from = _points[route[slot]]
+			walked = float(child.get("_fly"))
+		spots.append(StreetCog.point_ahead(_points, route, slot, from, walked * StreetCog.WALK_SPEED))
+	return spots
+
+
 func _open_slot(route: PackedInt32Array, route_id: int) -> int:
 	var count := route.size()
 	if count < 1:
 		return 0
-	var taken := PackedInt32Array()
-	for child in get_children():
-		if int(child.get_meta("route_id", 0)) != route_id:
-			continue
-		if child.has_method("lane_slot"):
-			taken.append(int(child.call("lane_slot")))
+	var taken := _spots_in(StreetCog.FROM_SKY)
 	for job in _queue:
-		if int(job.get("route_id", 0)) != route_id:
-			continue
-		taken.append(int(job.get("slot", 0)))
+		if int(job.get("route_id", 0)) == route_id:
+			taken.append(_points[route[int(job.get("slot", 0)) % count]])
 	if taken.is_empty():
 		return randi() % count
 	var best := 0
-	var best_gap := -1
+	var best_gap := -1.0
 	var slot := randi() % count
 	for _step in count:
-		var gap := count
-		for other in taken:
-			var along := absi(slot - int(other))
-			along = mini(along, count - along)
-			gap = mini(gap, along)
+		var gap := INF
+		for at in taken:
+			gap = minf(gap, at.distance_squared_to(_points[route[slot]]))
 		if gap > best_gap:
 			best_gap = gap
 			best = slot

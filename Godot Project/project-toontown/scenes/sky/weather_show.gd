@@ -48,7 +48,7 @@ func follow(camera: Camera3D, kind: String, much: float) -> void:
 		_land(camera, much, delta)
 	if snowing:
 		(_snow.material_override as ShaderMaterial).set_shader_parameter("much", much)
-	_sing(_RAIN if raining else _WIND if snowing and much > 0.6 else "", much * (0.5 if raining else 0.12), delta)
+	_sing(_RAIN if raining else _WIND if snowing and much > 0.6 else "", much * (0.3 if raining else 0.08), delta)
 
 
 func _curtain(count: int, looks: Dictionary) -> MultiMeshInstance3D:
@@ -120,7 +120,7 @@ func _sing(path: String, loud: float, delta: float) -> void:
 	if path == "" and _sound == null:
 		return
 	if _sound == null:
-		_sound = _AUDIO.effect_player()
+		_sound = _AUDIO.weather_player()
 		_sound.volume_linear = 0.0
 		add_child(_sound)
 	if path != "" and path != _sound_path:

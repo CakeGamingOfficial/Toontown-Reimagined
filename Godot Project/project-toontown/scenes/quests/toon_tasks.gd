@@ -969,7 +969,11 @@ func _gives(info: Dictionary, part: Dictionary, npc_id: int) -> bool:
 	return int(part.get("giver", 0)) == npc_id or (npc_id == 0 and int(info.get("from", 0)) == 0)
 
 
-func _tell(events: Array[Dictionary], wait := false) -> void:
+## Gives back the names of whatever turned up.
+func _tell(events: Array[Dictionary], wait := false) -> PackedStringArray:
+	var turned_up: PackedStringArray = []
+	# What a battle turns up is listed after it. A fish shows its own card.
+	var fishing := String(events[0].get("kind", "")) == "fish"
 	_GUILD.saw(events)
 	_keep_notes()
 	for event in events:
@@ -985,6 +989,9 @@ func _tell(events: Array[Dictionary], wait := false) -> void:
 		for event in events:
 			var told := _PARTS.apply(info, entry["more"], event, how)
 			changed = changed or bool(told["changed"])
+			turned_up.append_array(PackedStringArray(told["found"]))
+			if fishing:
+				continue
 			for item: String in told["found"]:
 				_battle_notes.append("Items Recovered: %s" % item)
 			for item: String in told["missed"]:
@@ -996,6 +1003,7 @@ func _tell(events: Array[Dictionary], wait := false) -> void:
 		_unsaved = true
 	elif changed:
 		save()
+	return turned_up
 
 
 func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int = -1, skeleton: bool = false, revives: int = 0, department_boss: bool = false, helpers: Array = [], how: Dictionary = {}) -> void:
@@ -1513,8 +1521,9 @@ func note_building(the_track: String, floors: int, zone: int, helpers: Array = [
 
 
 ## RecoverItemQuest from a fish. The pond calls this when a fish is reeled in.
-func note_fish(zone: int = 0, genus: int = -1, species: int = -1) -> void:
-	_tell([{"kind": "fish", "place": zone}, {"kind": "catch", "place": zone, "genus": genus, "species": species}])
+## Gives back the names of the ToonTask items that came up with it.
+func note_fish(zone: int = 0, genus: int = -1, species: int = -1) -> PackedStringArray:
+	var found := _tell([{"kind": "fish", "place": zone}, {"kind": "catch", "place": zone, "genus": genus, "species": species}])
 	note_play(_SPECIAL.CATCH)
 	var changed := false
 	for entry in _plain():
@@ -1534,11 +1543,16 @@ func note_fish(zone: int = 0, genus: int = -1, species: int = -1) -> void:
 		if not sure_drops and randf() * 100.0 > float(chance):
 			continue
 		_credit(entry, info, 1)
+		var item := String(info.get("caption", "Item"))
+		if int(info["goal"]) > 1:
+			item = "%s (%d of %d)" % [item.trim_prefix("%d " % int(info["goal"])), int(entry["progress"]), int(info["goal"])]
+		found.append(item)
 		changed = true
 		# findItemInWater returns the first item. One catch recovers one task.
 		break
 	if changed:
 		save()
+	return found
 
 
 ## The first finished task an HQ officer can take.
@@ -3147,6 +3161,10 @@ func _plain_words(card: Dictionary) -> void:
 	card["how"] = _WORDS.how(card, [])
 
 
+static func _clock(seconds: int) -> String:
+	return "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+
+
 func _card(entry: Dictionary) -> Dictionary:
 	var quest_id := int(entry["id"])
 	var info: Dictionary = _info(quest_id)
@@ -3179,6 +3197,13 @@ func _card(entry: Dictionary) -> Dictionary:
 				card["where"] = left if said else (left + "\n" + place_words).strip_edges()
 			card["brief"] = _WORDS.brief(info, more["counts"])
 			card["how"] = _WORDS.how(info, more["counts"])
+			var spare := _PARTS.time_left(info, more, int(Time.get_unix_time_from_system()))
+			if spare >= 0:
+				card["clock"] = _clock(spare)
+				var rest := String(card["brief"])
+				if rest.get_slice(" ", 0) in ["In", "At", "On", "From", "With"]:
+					rest = rest.left(1).to_lower() + rest.substr(1)
+				card["brief"] = ("%s left %s" if rest.left(1) == rest.left(1).to_lower() else "%s left, %s") % [card["clock"], rest]
 	elif not bool(card["ready"]):
 		_plain_words(card)
 	if bool(card["ready"]):
@@ -3224,7 +3249,8 @@ func _card(entry: Dictionary) -> Dictionary:
 				card["urgent"] = true
 			elif part.has("hot"):
 				var left := _PARTS.hot_left(info, card["more"], index, int(Time.get_unix_time_from_system()))
-				card["brief"] = "%s left for %s" % ["%d:%02d" % [floori(left / 60.0), left % 60], npc_name(dest)]
+				card["clock"] = _clock(left)
+				card["brief"] = "%s left for %s" % [card["clock"], npc_name(dest)]
 				card["urgent"] = true
 			break
 		for index: int in (info["parts"] as Array).size():

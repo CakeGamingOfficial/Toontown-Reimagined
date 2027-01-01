@@ -69,7 +69,7 @@ for i,(look,name) in enumerate(TAGS): tags.append(add(801+i,'nametag',name+' Nam
 for n in sorted(OLD): old.append(add(900+n,'font',OLD[n][0]+' Name Font','mof%d'%n,500,font=F+OLD[n][1]+'.ttf'))
 for i,(name,font,k) in enumerate(NEW): ours.append(add(921+i,'font',name+' Name Font','mof%d'%(21+i),500,font=font,own=True,**k))
 says=[{'kind':'phrase','id':8001+i,'name':s,'price':100,'gender':''} for i,s in enumerate(SAY)]
-raw,book=read(B); book['items']={k:v for k,v in book['items'].items() if v['slot'] not in('nametag','font')}
+raw,book=read(B); book['items']={k:v for k,v in book['items'].items() if v['slot'] not in('nametag','font') or int(k)>1000}
 codes={v.get('code') for v in book['items'].values()}; names={v.get('name') for v in book['items'].values()}
 assert not [k for k,v in new.items() if v['code'] in codes or v['name'] in names or k in book['items']]; book['items'].update(new)
 write(B,raw,book,separators=(',',':') if '": ' not in raw[:300] else (', ',': '))

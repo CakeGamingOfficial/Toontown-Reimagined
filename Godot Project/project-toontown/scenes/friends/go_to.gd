@@ -7,21 +7,18 @@ const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
 
 
-## Takes this Toon to theirs. Returns what to say when it can't, or "".
-static func friend(av: int, called: String, host: Node) -> String:
+## Why nobody can drop in on this Toon where they are, or "". The district is not looked at.
+static func closed(av: int, called: String) -> String:
 	var where := ToonSocial.lookup(av)
 	var full := String(where.get("place", ""))
 	if full == "":
 		return "%s went away." % called
-	if int(where.get("district", -1)) != ToonNet.district_id():
-		return "%s is in the %s District." % [called, String(where.get("district_name", "another"))]
-	var tree := Engine.get_main_loop() as SceneTree
-	var here := ""
-	if tree != null and tree.current_scene != null:
-		here = _VISIT.place_key(tree.current_scene.scene_file_path)
+	# SuitInterior.setTeleportAvailable(0). Only the Toons who rode up together are in there.
+	if bool(where.get("upstairs", false)):
+		return "%s is busy right now; try again later." % called
 	var place := _VISIT.plain(full)
 	var owner := _VISIT.owner_in(full)
-	if here != full:
+	if _here() != full:
 		# A group in a Cog HQ building rode in together. Nobody drops in on them.
 		if _TRIPS.inside(place):
 			return "%s is busy right now; try again later." % called
@@ -37,6 +34,29 @@ static func friend(av: int, called: String, host: Node) -> String:
 				return "Sorry, %s is in a toon's estate that you are not friends with." % called
 			if _VISIT.card_of(owner).is_empty():
 				return "%s is busy right now; try again later." % called
+	return ""
+
+
+static func _here() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.current_scene == null:
+		return ""
+	return _VISIT.place_key(tree.current_scene.scene_file_path)
+
+
+## Takes this Toon to theirs. Returns what to say when it can't, or "".
+static func friend(av: int, called: String, host: Node) -> String:
+	var where := ToonSocial.lookup(av)
+	if not where.is_empty() and int(where.get("district", -1)) != ToonNet.district_id():
+		return "You cannot teleport to a friend in a different district."
+	var no := closed(av, called)
+	if no != "":
+		return no
+	var full := String(where["place"])
+	var tree := Engine.get_main_loop() as SceneTree
+	var here := _here()
+	var place := _VISIT.plain(full)
+	var owner := _VISIT.owner_in(full)
 	var point := Vector3(float(where.get("x", 0.0)), float(where.get("y", 0.0)), float(where.get("z", 0.0)))
 	var heading := float(where.get("heading", 0.0))
 	# The rooms of a Cog building float far above its street, and The Wet Blanket's attic far

@@ -68,5 +68,6 @@
 	{"id": 67, "design": "dino", "name": "Dino", "set": "toon", "main": 0, "trim": 0, "effect": "none", "from": "weekly", "price": 600, "fixed": true, "picture": "res://assets/toons/accessories/gloves/dino.png"},
 	{"id": 68, "design": "froggy", "name": "Froggy", "set": "toon", "main": 0, "trim": 0, "effect": "none", "from": "weekly", "price": 600, "fixed": true, "picture": "res://assets/toons/accessories/gloves/froggy.png"},
 	{"id": 69, "design": "splat", "name": "Paint Splat", "set": "toon", "main": 0, "trim": 0, "effect": "none", "from": "weekly", "price": 600, "fixed": true, "picture": "res://assets/toons/accessories/gloves/splat.png"},
-	{"id": 70, "design": "sock", "name": "Sock Puppet", "set": "toon", "main": 0, "trim": 0, "effect": "none", "from": "weekly", "price": 600, "fixed": true, "picture": "res://assets/toons/accessories/gloves/sock.png"}
+	{"id": 70, "design": "sock", "name": "Sock Puppet", "set": "toon", "main": 0, "trim": 0, "effect": "none", "from": "weekly", "price": 600, "fixed": true, "picture": "res://assets/toons/accessories/gloves/sock.png"},
+	{"id": 71, "design": "gold_sparkle", "name": "Gold Sparkle", "set": "toon", "main": 0, "trim": 0, "effect": "none", "from": "casino", "price": 0, "fixed": true, "picture": "res://assets/toons/accessories/gloves/gold_sparkle.png"}
 ]

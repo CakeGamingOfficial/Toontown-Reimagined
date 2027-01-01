@@ -471,6 +471,8 @@ func show_task(task: Dictionary, choosing := false) -> void:
 		_headline.text = String(task.get("headline", ""))
 		_caption.text = String(task.get("caption", ""))
 		_where.text = String(task.get("where", ""))
+		if task.has("clock"):
+			_where.text = ("Time left: %s\n" % task["clock"]) + _where.text
 	_choices = task.has("parts") and (task["parts"][0] as Dictionary).has("zones")
 	_place = _where.text
 	_how = "" if _complete else String(task.get("how", ""))
@@ -486,6 +488,15 @@ func show_task(task: Dictionary, choosing := false) -> void:
 			var known := _show_return(int(task.get("return_npc", 0)))
 			_right_frame.visible = known
 			_right_icon.visible = known
+
+
+## The clock of a timed task moves on while its poster is up.
+func tick(clock: String) -> void:
+	if _complete or not _place.begins_with("Time left: "):
+		return
+	_place = "Time left: %s%s" % [clock, _place.trim_prefix(_place.get_slice("\n", 0))]
+	if size.y > 1.0:
+		layout(size)
 
 
 func _show_activity(task: Dictionary) -> void:

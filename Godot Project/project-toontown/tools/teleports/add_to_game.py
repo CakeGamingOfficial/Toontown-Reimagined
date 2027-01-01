@@ -16,7 +16,7 @@ new={}; holes=[]; acts=[]; rare=[]
 for i,(look,name) in enumerate(HOLES+ACTS+RARE):
     code='mot%d'%(i+1); act=i>=20; new[str(601+i)]=dict({'slot':'teleport','look':look,'index':i+1,'name':name,'code':code,'tex':0,'color':0},**({'act':True} if act else {}))
     (rare if i>=35 else acts if act else holes).append({'kind':'accessory','id':601+i,'name':code,'price':3500 if i>=35 else 1500 if act else 800,'gender':'','slot':'teleport'})
-raw,book=read(B); book['items']={k:v for k,v in book['items'].items() if v['slot']!='teleport'}
+raw,book=read(B); book['items']={k:v for k,v in book['items'].items() if v['slot']!='teleport' or int(k)>1000}
 codes={v.get('code') for v in book['items'].values()}; names={v.get('name') for v in book['items'].values()}
 assert not [k for k,v in new.items() if v['code'] in codes or v['name'] in names or k in book['items']]; book['items'].update(new)
 write(B,raw,book,separators=(',',':') if '": ' not in raw[:300] else (', ',': '))
