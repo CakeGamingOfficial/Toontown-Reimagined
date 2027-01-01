@@ -110,6 +110,11 @@ const _ZONES := {
 	},
 }
 
+## A mini-boss's street, or the hall he is over, is an area of its own. Its group is started at his
+## door, anybody there can join it, and its leader picks Standard or Hard Mode. See _boss_zone.
+const MINI_BOSS := "miniboss"
+const _BOSSES := preload("res://scenes/buildings/boss_places.gd")
+
 const _TOO_SOON := "The Director is not seeing anybody yet. Finish the ToonTasks in Funny Farm first."
 ## A toon that could not board this long after GO is left where it is.
 const _PULL_LASTS := 6.0
@@ -131,6 +136,8 @@ static func live() -> BoardingParty:
 
 
 static func request(action: String, payload: Dictionary) -> void:
+	if action == "invite" or action == "start":
+		payload["hard"] = ToonTasks.for_selected().hard_on()
 	ToonNet.boarding_act(action, payload)
 
 
@@ -144,13 +151,44 @@ static func scene_file() -> String:
 static func zone_info(file: String = "") -> Dictionary:
 	var key := file if file != "" else scene_file()
 	var found: Variant = _ZONES.get(key, {})
-	if found is Dictionary:
+	if found is Dictionary and not (found as Dictionary).is_empty():
 		return found
+	return _boss_zone(key)
+
+
+static func _boss_zone(file: String) -> Dictionary:
+	for id: String in _BOSSES.PLACES:
+		if String(_BOSSES.PLACES[id]["slug"]) == file.get_basename() and file != "":
+			var boss := String((_BOSSES.PLACES[id]["boss"] as Dictionary)["name"])
+			return {
+				"max": 4, "seats": 4, "kind": MINI_BOSS, "promo": -1, "ride": "", "boss": id, "names": [boss], "laff": [0],
+				"lets": ["Let's go fight %s." % boss], "going": ["We're going to fight %s." % boss],
+			}
+	return {}
+
+
+## The area a Toon can start a group in right now. On a street that is only by the mini-boss's door.
+static func zone_here() -> Dictionary:
+	var info := zone_info()
+	if String(info.get("kind", "")) == MINI_BOSS and near_boss == "" and my_group().is_empty():
+		return {}
+	return info
+
+
+## The mini-boss whose door or elevator this Toon is beside. boarding_group.gd looks for it.
+static var near_boss := ""
+
+
+## A group somebody started at this door that still has room.
+static func open_group() -> Dictionary:
+	for item: Variant in snapshot().get("groups", []):
+		if item is Dictionary and bool((item as Dictionary).get("open", false)) and String((item as Dictionary)["zone"]) == scene_file() and _members(item).size() < int(zone_info().get("max", 4)):
+			return item
 	return {}
 
 
 static func phrases() -> Dictionary:
-	var info := zone_info()
+	var info := zone_here()
 	if info.is_empty():
 		return {}
 	return {
@@ -159,6 +197,13 @@ static func phrases() -> Dictionary:
 		"lets": info.get("lets", []),
 		"going": info.get("going", []),
 	}
+
+
+## Low laff or no gags is brought up before a Toon starts a group or joins one.
+static func ready_to_group(joining: bool) -> bool:
+	var scene := (Engine.get_main_loop() as SceneTree).current_scene
+	var toon := scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	return toon == null or bool(await toon.call("confirm_group", joining))
 
 
 static func snapshot() -> Dictionary:
@@ -178,6 +223,11 @@ static func has_active_group() -> bool:
 	if group.is_empty():
 		return false
 	return _members(group).size() > 1 and _members(group).has(ToonNet.peer_id())
+
+
+## The same, or one this Toon just started and nobody else is in yet.
+static func in_group() -> bool:
+	return has_active_group() or (bool(my_group().get("open", false)) and _members(my_group()).has(ToonNet.peer_id()))
 
 
 static func leading() -> bool:
@@ -208,6 +258,9 @@ static func allow_scene(path: String) -> bool:
 	if not has_active_group():
 		return true
 	var info := zone_info(String(my_group().get("zone", "")))
+	# A street is not closed off like a Cog HQ. Whoever walks away leaves the group.
+	if String(info.get("kind", "")) == MINI_BOSS:
+		return true
 	var ride: Variant = info.get("ride", "")
 	return (ride as Array).has(path.get_file()) if ride is Array else path.get_file() == String(ride)
 
@@ -342,7 +395,15 @@ func act_from(sender: int, action: String, payload: Dictionary) -> void:
 	var zone := _file_of(card)
 	match action:
 		"invite":
-			_invite(sender, int(payload.get("who", -1)), zone)
+			_invite(sender, int(payload.get("who", -1)), zone, bool(payload.get("hard", false)))
+		"start":
+			_start(sender, zone, bool(payload.get("hard", false)))
+		"join":
+			_join(sender, int(payload.get("leader", -1)), zone)
+		"mode":
+			var group := _group_of(sender)
+			if int(group.get("leader", -1)) == sender and (group.get("pull", {}) as Dictionary).is_empty():
+				group["hard"] = bool(payload.get("on", false))
 		"cancel":
 			_cancel(sender, int(payload.get("who", -1)))
 		"accept":
@@ -372,7 +433,51 @@ func drop(peer: int) -> void:
 	_publish(int(group.get("district", ToonNet.district_id())))
 
 
-func _invite(sender: int, invitee: int, zone: String) -> void:
+func _start(sender: int, zone: String, hard: bool) -> void:
+	if String(zone_info(zone).get("kind", "")) != MINI_BOSS or not _group_of(sender).is_empty():
+		return
+	var group := _fresh(sender, zone, int(_card(sender).get("district", ToonNet.district_id())))
+	group["open"] = true
+	group["hard"] = hard
+	_groups.append(group)
+
+
+## Straight into a group that was started at a mini-boss's door. Nobody has to be asked.
+func _join(sender: int, leader: int, zone: String) -> void:
+	var group := _find_leader(leader)
+	if not _group_of(sender).is_empty():
+		return
+	if not bool(group.get("open", false)) or String(group.get("zone", "")) != zone or int(group.get("district", 0)) != int(_card(sender).get("district", -1)):
+		_tell(sender, "That Boarding Group is gone.")
+		return
+	if _members(group).size() >= int(zone_info(zone).get("max", 4)):
+		_tell(sender, "That Boarding Group is already full.")
+		return
+	if _ids(group, "kicked").has(sender):
+		_tell(sender, "You have been removed from the Boarding Group.")
+		return
+	for member in _members(group):
+		_tell(int(member), "%s has joined the Boarding Group." % _name(sender))
+	var members := _members(group)
+	members.append(sender)
+	group["members"] = members
+
+
+## The leader of the Boarding Group a Toon is in, or -1.
+func leader_of(peer: int) -> int:
+	var group := _group_of(peer)
+	return int(group.get("leader", -1)) if _members(group).has(peer) else -1
+
+
+## 1 when that group is set to Hard Mode, 0 for standard, and -1 without a mini-boss group.
+func mode_of(peer: int) -> int:
+	var group := _group_of(peer)
+	if not _members(group).has(peer) or String(zone_info(String(group.get("zone", ""))).get("kind", "")) != MINI_BOSS:
+		return -1
+	return int(bool(group.get("hard", false)))
+
+
+func _invite(sender: int, invitee: int, zone: String, hard := false) -> void:
 	var info := zone_info(zone)
 	if info.is_empty() or invitee < 0 or invitee == sender:
 		return
@@ -398,6 +503,7 @@ func _invite(sender: int, invitee: int, zone: String) -> void:
 	var group := _group_of(sender)
 	if group.is_empty():
 		group = _fresh(sender, zone, int(_card(sender).get("district", ToonNet.district_id())))
+		group["hard"] = hard
 		_groups.append(group)
 	elif int(group.get("leader", -1)) != sender and not _members(group).has(sender):
 		_tell(sender, "You need to deal with the pending invitation first.")
@@ -741,7 +847,7 @@ func _remove(group: Dictionary, peer: int, _kicked: bool) -> void:
 	asked.erase(str(peer))
 	group["asked"] = asked
 	group["invites"] = invites
-	var dissolve := was_leader or members.size() < 2
+	var dissolve := was_leader or members.size() < (1 if bool(group.get("open", false)) else 2)
 	if dissolve:
 		if was_leader:
 			for member in members:

@@ -9,6 +9,7 @@ const TALL := 48.0
 
 var record: Dictionary = {}
 var online := false
+var away := false
 var place := ""
 var face: Texture2D
 var k := 1.0
@@ -46,10 +47,11 @@ func fit(wide: float, by: float) -> void:
 	queue_redraw()
 
 
-func update(here: bool, spot: String, picture: Texture2D) -> void:
-	if online == here and place == spot and face == picture:
+func update(here: bool, spot: String, picture: Texture2D, dozing := false) -> void:
+	if away == dozing and online == here and place == spot and face == picture:
 		return
 	online = here
+	away = dozing
 	place = spot
 	face = picture
 	if _whisper != null:
@@ -82,5 +84,5 @@ func _draw() -> void:
 	var left := 49.0 * k
 	var room := size.x - left - (72.0 * k if _whisper != null and _whisper.visible else 10.0 * k)
 	_LOOK.ART.fit(self, FriendsBook.shown_name(record), Vector2(left, 15.5 * k), int(17.0 * k), room, _LOOK.INK if online else Color(_LOOK.INK, 0.72), 0.0)
-	draw_circle(Vector2(left + 5.0 * k, 32.0 * k), 4.0 * k, Color(0.16, 0.75, 0.2) if online else _LOOK.GREY, true, -1.0, true)
+	draw_circle(Vector2(left + 5.0 * k, 32.0 * k), 4.0 * k, _LOOK.dot(online, away), true, -1.0, true)
 	_LOOK.ART.fit(self, place, Vector2(left + 14.0 * k, 32.0 * k), int(13.0 * k), room - 14.0 * k, Color(_LOOK.INK, 0.75), 0.0)

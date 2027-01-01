@@ -16,6 +16,7 @@ const _SNAP_BUFFER := 8
 const _SNAP := 96.0
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
+const _AWAY := preload("res://scenes/toons/away_watch.gd")
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
@@ -317,7 +318,8 @@ func _send() -> void:
 			DisguisePage.promotions(4),
 		],
 		"ghost": MagicWords.ghosting(),
-		"asleep": MagicWords.asleep(),
+		"asleep": _actor.asleep(),
+		"away": _AWAY.away(),
 		"instant_kill": MagicWords.instant_kill(),
 		"hidden": concealed,
 		"style": _public_look(style),
@@ -472,6 +474,7 @@ func _apply(channel: String) -> void:
 	puppet["clip_pose"] = float(state.get("clip_pose", -1.0))
 	puppet["pose_msec"] = Time.get_ticks_msec()
 	puppet["departing"] = false
+	puppet["asleep"] = bool(state.get("asleep", false))
 	puppet["fishing"] = bool(state.get("fishing", false))
 	if String(state.get("name", "")) != "":
 		puppet["called"] = String(state["name"])
@@ -742,6 +745,7 @@ func _move_puppets(delta: float) -> void:
 			continue
 		_play_snapshot(actor, puppet)
 		var anim := String(puppet.get("anim", "neutral"))
+		actor.rest_asleep(bool(puppet.get("asleep", false)) and anim == "neutral")
 		# Toon Slingshot poses its own toons. See game_target.gd.
 		if anim.begins_with("sling-"):
 			_clear_portal(actor, puppet)

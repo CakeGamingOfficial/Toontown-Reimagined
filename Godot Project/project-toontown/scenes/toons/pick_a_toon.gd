@@ -449,6 +449,16 @@ func _slot(index: int) -> Control:
 		rename.pressed.connect(_name_toon.bind(index))
 		panel.add_child(rename)
 
+	if ToonTasks.for_slot(index).hard_on():
+		var flame := TextureRect.new()
+		flame.name = "Hard"
+		flame.texture = preload("res://assets/gui/quests/icons/hard.png")
+		flame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		flame.tooltip_text = "Hard Mode"
+		flame.mouse_filter = Control.MOUSE_FILTER_PASS
+		panel.add_child(flame)
+
 	var trash := TextureButton.new()
 	trash.name = "Trash"
 	trash.texture_normal = preload("res://assets/toons/gui/TrashCan_CLSD.png")
@@ -501,6 +511,11 @@ func _layout_slot(panel: Control, _index: int) -> void:
 		var trash_size := panel.size.y * 0.24
 		trash.position = Vector2(panel.size.x * 0.77, panel.size.y * 0.71)
 		trash.size = Vector2(trash_size, trash_size)
+
+	var flame := panel.get_node_or_null("Hard") as TextureRect
+	if flame != null:
+		flame.position = Vector2(panel.size.x * 0.05, panel.size.y * 0.69)
+		flame.size = Vector2.ONE * panel.size.y * 0.23
 
 
 func _hover_slot(panel: Control, plate: Control, over: bool) -> void:

@@ -564,6 +564,30 @@ def line_silly():
     i.shape("M20 20L25 31L36 34L26 40L24 52L16 43L4 44L10 33L6 22L16 27Z", GOLD, 4.5); i.shape("M106 34L110 44L120 47L111 53L109 63L101 55L91 56L96 46L92 37L101 41Z", "#9ff0ff #2f9df0", 4.5); i.save("line_silly")
 
 
+def flame(i, x, y, k):
+    """The Hard Mode flame, around a middle point."""
+    at = lambda px, py: "%.1f %.1f" % (x + px * k, y + py * k)
+    i.shape("M%s Q%s %s Q%s %s Q%s %s Q%s %s Q%s %s Q%s %s Z" % (at(2, -50), at(8, -28), at(24, -16), at(28, -26), at(25, -36), at(46, -8), at(40, 20), at(32, 46), at(0, 47), at(-36, 46), at(-40, 14), at(-40, -14), at(2, -50)), "#ffb01f #e0190b", 6.5 * max(k, 0.7))
+    i.shape("M%s Q%s %s Q%s %s Q%s %s Q%s %s Z" % (at(2, -8), at(22, 8), at(21, 24), at(18, 41), at(0, 41), at(-20, 40), at(-20, 22), at(-16, 6), at(2, -8)), "#fff7a8 #ffc21c", 0, 0)
+
+
+def hard():
+    i = Icon(0.03, 1.5, 0, 1.0); flame(i, 64, 66, 1.15); i.save("hard")
+
+
+def with_flame(name):
+    """A taskline's own picture, with the flame in the corner."""
+    from PIL import Image
+    over = Image.open(os.path.join(OUT, "hard.png")).convert("RGBA"); base = Image.open(os.path.join(OUT, name + ".png")).convert("RGBA")
+    small = over.resize((int(base.width * 0.6), int(base.height * 0.6)), Image.LANCZOS)
+    base.alpha_composite(small, (base.width - small.width, base.height - small.height)); base.save(os.path.join(OUT, name + "_hard.png"))
+
+
+def line_hard():
+    for name in ("line_story", "line_hq", "line_silly"):
+        with_flame(name)
+
+
 def account_bound():
     i = badge("#7fd4ff #1f5fd0", "#f4fdff #a9defc"); toon(i, 88, 56, 25, "#ffe66a #ff9d1a", "cat", ""); toon(i, 46, 74, 29, "#8fdcff #2b86ea", "dog", "#4f9cf0 #1a4fb8"); i.save("../../wardrobe/account_bound")
 
@@ -580,7 +604,7 @@ DEPTS = {
     "boss": ("#ffc874 #b05f1c", "#fffbea #ffd592", boss),
     "proto": ("#dca6ff #6f2fd0", "#fbf2ff #cfa8fb", proto),
 }
-ICONS = [line_story, line_hq, line_silly, cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
+ICONS = [line_story, line_hq, line_silly, hard, line_hard, cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
 
 if __name__ == "__main__":
     for folder in (OUT, os.path.join(OUT, "..", "..", "wardrobe")):

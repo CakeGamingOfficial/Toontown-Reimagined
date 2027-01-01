@@ -729,6 +729,7 @@ func _fill_ui(sheet: Control) -> void:
 	var page := sheet as _FORM.Sheet
 	page.head("Screen")
 	page.switch_line("Handheld Mode", "Makes gags, buttons and words bigger for a small screen.", _UI.handheld_on, func(_on: bool) -> void: _toggle_handheld())
+	page.pick_line("Text Size", "How big the words are in the chat box, over heads and on the task card. The rest stays the same.", func() -> String: return _UI.WORD_SIZES[_UI.word_size()], func(by: int) -> void: _UI.set_word_size(posmod(_UI.word_size() + by, _UI.WORD_SIZES.size())))
 	# Only the book has the screen behind it. The title screen has nothing to move.
 	if _on_switch.is_valid():
 		page.press_line("Screen Items", "Drag the laff meter, chat box and the rest where you want them.", ["Move Them"], [_move_items])

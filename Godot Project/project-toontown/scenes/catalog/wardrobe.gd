@@ -9,6 +9,7 @@ extends "res://scenes/gui/bright_screen.gd"
 signal shut
 
 const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
+const _TAGS := preload("res://scenes/toons/tag_looks.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 ## MakeAToon.hprDelta is one degree a frame. The Make a Toon screen turns at 1.6 rad/s.
@@ -31,7 +32,8 @@ const _NOTES: Array[String] = [
 ## Each tab's piece, and what to call it.
 const _PAGES := [
 	["shirt", "Shirts"], ["bottom", "Bottoms"], ["hat", "Hats"], ["glasses", "Glasses"],
-	["backpack", "Backpacks"], ["shoes", "Shoes"], ["gloves", "Gloves"], ["teleport", "Teleports"], ["outfits", "Outfits"],
+	["backpack", "Backpacks"], ["shoes", "Shoes"], ["gloves", "Gloves"], ["teleport", "Teleports"], ["nametag", "Name Tags"],
+	["font", "Fonts"], ["outfits", "Outfits"],
 ]
 ## The middle of what the camera looks at and how much it sees, both in Toon heights, then
 ## how far above that the camera is for each step back.
@@ -39,6 +41,7 @@ const _FRAMES := {
 	"hat": Vector3(0.92, 1.15, 0.08), "glasses": Vector3(0.78, 0.75, 0.05),
 	"backpack": Vector3(0.52, 1.25, 0.2), "shoes": Vector3(0.12, 0.62, 0.16),
 	"gloves": Vector3(0.36, 0.85, 0.12), "teleport": Vector3(0.35, 2.3, 0.5),
+	"nametag": Vector3(1.02, 1.1, 0.05), "font": Vector3(1.02, 1.1, 0.05),
 }
 const _WHOLE := Vector3(0.56, 1.75, 0.12)
 ## Backpacks are looked at from behind and a little to the side.
@@ -218,8 +221,8 @@ func _home(view: Vector2) -> Vector2:
 
 func _seat() -> void:
 	for index in _tabs.size():
-		_tabs[index].position = Vector2(16.0, 63.0 + 68.0 * index) * k
-		_tabs[index].size = Vector2(80.0, 65.0) * k
+		_tabs[index].position = Vector2(16.0, 63.0 + 56.0 * index) * k
+		_tabs[index].size = Vector2(80.0, 53.0) * k
 		_tabs[index].queue_redraw()
 	var low := tall - 114.0
 	if not _dots.is_empty():
@@ -286,6 +289,8 @@ func _heading_words() -> String:
 	var item := _on_item(_page)
 	if item.is_empty() and _page == "teleport":
 		return "Portable Hole"
+	if item.is_empty() and page_is_name(_page):
+		return "Classic Name Tag" if _page == "nametag" else "Classic Name Font"
 	if item.is_empty():
 		return "No %s" % String(_PAGES[_page_index(_page)][1])
 	if int(item.get("id", -1)) < 0:
@@ -295,7 +300,11 @@ func _heading_words() -> String:
 
 ## Every Toon has the plain hole, so there is always one.
 static func _bare_word(page: String) -> String:
-	return "Classic" if page == "teleport" else "None"
+	return "Classic" if page == "teleport" or page_is_name(page) else "None"
+
+
+static func page_is_name(page: String) -> bool:
+	return _TAGS.drawn(page)
 
 
 static func _page_index(page: String) -> int:
@@ -303,7 +312,7 @@ static func _page_index(page: String) -> int:
 
 
 static func _tint(page: String) -> Color:
-	var tints: Array[Color] = [LOOK.BLUE, LOOK.ORANGE, LOOK.RED, LOOK.TEAL, LOOK.PURPLE, LOOK.GREEN, LOOK.YELLOW.darkened(0.15), LOOK.BLUE.lerp(LOOK.PURPLE, 0.5), LOOK.PINK]
+	var tints: Array[Color] = [LOOK.BLUE, LOOK.ORANGE, LOOK.RED, LOOK.TEAL, LOOK.PURPLE, LOOK.GREEN, LOOK.YELLOW.darkened(0.15), LOOK.BLUE.lerp(LOOK.PURPLE, 0.5), LOOK.ORANGE.lerp(LOOK.RED, 0.5), LOOK.TEAL.darkened(0.2), LOOK.PINK]
 	return tints[_page_index(page)]
 
 
@@ -452,17 +461,19 @@ func _draw_tab(tab: Button, index: int) -> void:
 	var rim := tint if the_open or tab.is_hovered() else tint.lerp(Color(0.86, 0.84, 0.78), 0.6)
 	LOOK.ART.blob(tab, area, 13.0 * k, rim.darkened(0.3), rim.darkened(0.3))
 	LOOK.ART.blob(tab, area.grow(-2.0 * k), 11.0 * k, rim.lightened(0.15), rim)
-	LOOK.ART.blob(tab, Rect2(Vector2(6.0, 6.0) * k, Vector2(68.0, 36.0) * k), 9.0 * k, Color.WHITE, Color(0.97, 0.91, 0.77))
-	var hub := Vector2(40.0, 24.0) * k
+	LOOK.ART.blob(tab, Rect2(Vector2(6.0, 6.0) * k, Vector2(68.0, 27.0) * k), 9.0 * k, Color.WHITE, Color(0.97, 0.91, 0.77))
+	var hub := Vector2(40.0, 19.5) * k
 	if page == "outfits":
-		LOOK.icon(tab, "heart", hub, 16.0 * k, tint)
+		LOOK.icon(tab, "heart", hub, 13.0 * k, tint)
+	elif _MODEL.is_drawn(_on_item(page)):
+		_TAGS.picture(tab, int(_on_item(page)["id"]), hub, 29.0 * k)
 	else:
 		var shot := _shot_of(_on_item(page))
 		if shot != null:
-			tab.draw_texture_rect(shot, Rect2(hub - Vector2.ONE * 18.0 * k, Vector2.ONE * 36.0 * k), false)
+			tab.draw_texture_rect(shot, Rect2(hub - Vector2.ONE * 15.0 * k, Vector2.ONE * 30.0 * k), false)
 		elif _on_item(page).is_empty():
-			LOOK.ART.write(tab, _bare_word(page), hub, int(15.0 * k), 60.0 * k, LOOK.GREY)
-	LOOK.ART.write(tab, String(_PAGES[index][1]), Vector2(40.0, 52.5) * k, int(14.0 * k), 72.0 * k, Color.WHITE, rim.darkened(0.6), int(4.0 * k))
+			LOOK.ART.write(tab, _bare_word(page), hub, int(14.0 * k), 60.0 * k, LOOK.GREY)
+	LOOK.ART.write(tab, String(_PAGES[index][1]), Vector2(40.0, 42.5) * k, int(13.0 * k), 72.0 * k, Color.WHITE, rim.darkened(0.6), int(4.0 * k))
 
 
 func _draw_cell(cell: Button, index: int) -> void:
@@ -471,6 +482,8 @@ func _draw_cell(cell: Button, index: int) -> void:
 	var shot := _shot_of(item)
 	if shot != null:
 		cell.draw_texture_rect(shot, Rect2(Vector2.ZERO, cell.size).grow(-9.0 * k), false)
+	elif _MODEL.is_drawn(item):
+		_TAGS.picture(cell, int(item["id"]), cell.size * Vector2(0.5, 0.46), cell.size.x * 0.46)
 	elif _bare(item):
 		LOOK.ART.write(cell, _bare_word(_page), cell.size * 0.5, int(22.0 * k), cell.size.x - 16.0 * k, LOOK.INK)
 	if not _extras.has(_page) and _designs[index].size() > 1:
@@ -533,7 +546,9 @@ func _draw_outfit(cell: Button, index: int) -> void:
 			area = Rect2(82.0 + 33.0 * (extra % 2), 46.0 + 40.0 * floorf(extra / 2.0), 32.0, 32.0)
 			extra += 1
 		var shot := _shot_of(pieces[at])
-		if shot != null:
+		if _MODEL.is_drawn(pieces[at]):
+			_TAGS.picture(cell, int(pieces[at]["id"]), area.get_center() * k, 16.0 * k)
+		elif shot != null:
 			var side := maxf(area.size.x, area.size.y)
 			var hub := area.get_center()
 			cell.draw_texture_rect(shot, Rect2((hub - Vector2.ONE * side * 0.5) * k, Vector2.ONE * side * k), false)
@@ -822,7 +837,7 @@ func _take_pictures() -> void:
 
 ## True when the picture has just come in.
 func _take_picture(item: Dictionary) -> bool:
-	if item.is_empty() or _bare(item):
+	if item.is_empty() or _bare(item) or not _MODEL.has_model(item):
 		return false
 	var called := _MODEL.key(item)
 	if _shots.has(called):

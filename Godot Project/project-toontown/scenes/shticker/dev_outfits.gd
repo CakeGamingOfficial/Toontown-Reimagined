@@ -192,6 +192,9 @@ static func everything() -> Dictionary[String, Array]:
 	var extras := _CLOSET.every_accessory()
 	for number: int in extras:
 		var record: Dictionary = extras[number]
+		# Gloves, teleports, name tags and fonts are on the Catalog tab.
+		if not _all.has(String(record["slot"])):
+			continue
 		var item := {"kind": "accessory", "id": number, "slot": String(record["slot"])}
 		_all[String(record["slot"])].append({
 			"id": number, "name": _MODEL.title(item), "sold": sold.has("accessory %d" % number),

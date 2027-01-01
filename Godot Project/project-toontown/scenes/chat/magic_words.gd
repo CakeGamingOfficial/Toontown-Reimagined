@@ -104,6 +104,10 @@ const _WORDS: Dictionary = {
 	"setshoes": "accessory",
 	"gloves": "accessory",
 	"setgloves": "accessory",
+	"nametag": "accessory",
+	"setnametag": "accessory",
+	"namefont": "accessory",
+	"setnamefont": "accessory",
 	"hole": "accessory",
 	"sethole": "accessory",
 	"accessory": "accessory",
@@ -310,7 +314,7 @@ const _ABOUT := {
 	"gm": "Puts a staff icon over your name. Use 1 to 4 to choose one, or 0 to remove it.",
 	"districts": "Lists the districts, and tells you which one you are in.",
 	"district": "Hosts, joins, opens or closes a district for playing with other people.",
-	"accessory": "Puts on a hat, glasses, backpack, shoes, gloves or teleport (~hole). Naming the type by itself takes that item off.",
+	"accessory": "Puts on a hat, glasses, backpack, shoes, gloves, teleport (~hole), name tag (~nametag) or name font (~namefont). Naming the type by itself takes that item off.",
 	"quest": "Finishes a ToonTask you have so you can turn it in, or swaps in a different one by number.",
 	"taskcredit": "Makes everything you do for a ToonTask count that many times. 1 is normal.",
 	"taskline": "Tries out the new taskline before it is ready. on and off switch it for this Toon, go puts a helper on one of their steps, and task gives you one task by number.",
@@ -335,7 +339,7 @@ const _ABOUT := {
 	"factory": "Takes you straight into one of the Sellbot Factories.",
 	"boss": "Starts a boss battle: vp, cfo, cj, ceo or crd. Inside one, it can also skip ahead, jump to the final round or defeat the boss.",
 	"globaltp": "Lets you teleport to every playground and Cog HQ. Funny Farm is not included.",
-	"sleep": "Marks your toon as asleep. This one is not finished, so nothing happens on screen yet.",
+	"sleep": "Puts your Toon to sleep now, as if you had been away for a while. Any key wakes them up.",
 	"pouch": "Sets how many gags your pouch can hold, from 0 to 255.",
 	"instantkill": "Makes any gag that hits defeat the Cog. Say it again to turn it off.",
 	"fireworks": "Starts a fireworks show where you are. A number from 1 to 6 picks one of the older summer or newyear shows. Adding all plays it in every playground.",
@@ -527,7 +531,6 @@ static var _fly_held := 0.0
 static var _trolley_next := 0
 ## SetGM icon id. 0 is off. 1..4 are TOON COUNCIL, TOON TROOPER, RESISTANCE RANGER, GC.
 static var _gm := 0
-static var _asleep := false
 ## ~max all has given its warning, and the next time it goes through.
 static var _asked_max_all := false
 static var _instant_kill := false
@@ -623,10 +626,6 @@ static func ignores_damage() -> bool:
 
 static func instant_kill() -> bool:
 	return _instant_kill
-
-
-static func asleep() -> bool:
-	return _asleep
 
 
 static func firework_show() -> String:
@@ -793,8 +792,8 @@ static func invoke(scene: Node, text: String) -> String:
 		"globaltp":
 			return _global_teleport()
 		"sleep":
-			_asleep = not _asleep
-			return "Sleeping is on. The toon will lie down once sleeping is hooked up." if _asleep else "Sleeping is off."
+			(load("res://scenes/toons/away_watch.gd") as GDScript).call("nap")
+			return "Good night! Press any key to wake up."
 		"pouch":
 			return _set_pouch(scene, args)
 		"instantkill":
@@ -1047,6 +1046,8 @@ static func _set_hp(scene: Node, args: PackedStringArray, maximum: bool) -> Stri
 	if maximum:
 		if value < 15 or value > ToonLoadout.MAX_LAFF:
 			return "Max laff has to be from 15 to %d." % ToonLoadout.MAX_LAFF
+		if loadout.laff_cap > 0 and value > loadout.laff_cap:
+			return "This Uber Toon can have %d laff at most." % loadout.laff_cap
 		loadout.set_hp(value, value)
 		loadout.save()
 		_sync_battle(scene, loadout.hp, loadout.max_hp)
@@ -2613,8 +2614,12 @@ static func _accessory(scene: Node, word: String, args: PackedStringArray) -> St
 			slot = "gloves"
 		"hole", "sethole":
 			slot = "teleport"
+		"nametag", "setnametag":
+			slot = "nametag"
+		"namefont", "setnamefont":
+			slot = "font"
 	var rest := args
-	if slot == "" and not rest.is_empty() and ["hat", "glasses", "backpack", "shoes", "gloves", "teleport"].has(rest[0].to_lower()):
+	if slot == "" and not rest.is_empty() and ["hat", "glasses", "backpack", "shoes", "gloves", "teleport", "nametag", "font"].has(rest[0].to_lower()):
 		slot = rest[0].to_lower()
 		rest = rest.slice(1)
 	if rest.is_empty() or rest[0].to_lower() == "off" or rest[0] == "0":

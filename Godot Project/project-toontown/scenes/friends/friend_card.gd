@@ -16,6 +16,7 @@ const _ROW := 42.0
 var _called := ""
 var _true := false
 var _online := false
+var _away := false
 var _place := ""
 var _guild := ""
 var _laff := Vector2i.ZERO
@@ -81,10 +82,11 @@ func _aim(portrait: ToonActor) -> void:
 
 
 ## `laff` is what they have and the most they can have, or nothing when it is not known.
-func set_facts(online: bool, place: String, laff: Vector2i, guild := "") -> void:
-	if _online == online and _place == place and _laff == laff and _guild == guild:
+func set_facts(online: bool, place: String, laff: Vector2i, guild := "", away := false) -> void:
+	if _away == away and _online == online and _place == place and _laff == laff and _guild == guild:
 		return
 	_online = online
+	_away = away
 	_place = place
 	_laff = laff
 	_guild = guild
@@ -176,8 +178,8 @@ func _draw() -> void:
 		var tint := Color(1.0, 0.8, 0.1).lerp(Color(0.25, 0.85, 0.25), full * 2.0 - 1.0) if full > 0.5 else Color(0.95, 0.15, 0.12).lerp(Color(1.0, 0.8, 0.1), full * 2.0)
 		_LOOK.ART.bar(self, Rect2(left + 2.0 * k, (y + 13.0) * k, room - 4.0 * k, 11.0 * k), full, 0.0, tint)
 		y += 42.0
-	draw_circle(Vector2(left + 6.0 * k, y * k), 5.0 * k, Color(0.16, 0.75, 0.2) if _online else _LOOK.GREY, true, -1.0, true)
-	_LOOK.ART.write(self, "Online" if _online else "Offline", Vector2(left + 17.0 * k, y * k), int(15.0 * k), room, _LOOK.INK, Color.TRANSPARENT, 0, 0.0)
+	draw_circle(Vector2(left + 6.0 * k, y * k), 5.0 * k, _LOOK.dot(_online, _away), true, -1.0, true)
+	_LOOK.ART.write(self, ("Away" if _away else "Online") if _online else "Offline", Vector2(left + 17.0 * k, y * k), int(15.0 * k), room, _LOOK.INK, Color.TRANSPARENT, 0, 0.0)
 	if _true:
 		_LOOK.icon(self, "heart", Vector2(size.x - 24.0 * k, y * k), 9.0 * k, _LOOK.PINK)
 	if _place != "":

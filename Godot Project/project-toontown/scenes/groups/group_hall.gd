@@ -84,6 +84,11 @@ func handle(msg: Dictionary, peer: int) -> void:
 				if int(member["av"]) == av:
 					member["ready"] = bool(msg.get("on", false))
 					_stale = true
+		"mode":
+			if lead and _LIST.has_mode(String(mine["what"])):
+				mine["hard"] = bool(msg.get("on", false))
+				_stale = true
+				_say(mine, "Your group is in %s now." % ("Hard Mode" if bool(mine["hard"]) else "standard mode"), av)
 		"note":
 			var note := int(msg.get("note", 0))
 			if lead and note >= 0 and note < _LIST.NOTES.size():
@@ -101,6 +106,7 @@ func _make(av: int, peer: int, msg: Dictionary) -> void:
 	_groups.append({
 		"id": _next, "what": row["id"], "note": clampi(int(msg.get("note", 0)), 0, _LIST.NOTES.size() - 1),
 		"laff": clampi(int(msg.get("laff", 0)), 0, 200), "at": now, "out": [], "full": false,
+		"hard": bool(msg.get("hard", false)) and _LIST.has_mode(String(row["id"])),
 		"members": [_member(av)],
 	})
 	_next += 1
@@ -205,6 +211,18 @@ func _group_of(av: int) -> Dictionary:
 		if _has(group, av):
 			return group
 	return {}
+
+
+## Who leads the group this Toon is in, or 0 without one.
+func leader_of(av: int) -> int:
+	var group := _group_of(av)
+	return _leader(group) if not group.is_empty() else 0
+
+
+## 1 when this Toon's group is set to Hard Mode, 0 for standard, and -1 when nobody set it.
+func mode_of(av: int) -> int:
+	var group := _group_of(av)
+	return int(bool(group["hard"])) if not group.is_empty() and _LIST.has_mode(String(group["what"])) else -1
 
 
 func _room(group: Dictionary) -> int:

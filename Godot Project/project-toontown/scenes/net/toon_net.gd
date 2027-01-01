@@ -1644,6 +1644,11 @@ func _task_act(sender: int, action: String, payload: Dictionary) -> void:
 		if traffic != null:
 			traffic.call("task_building", int(_peers.get(sender, district_id())), String(payload.get("slug", "")), String(payload.get("depts", "")).left(5), int(payload.get("floors", 1)))
 		return
+	if action == "task_harder":
+		var runs := get_node_or_null("/root/StreetTraffic/BuildingRuns")
+		if runs != null:
+			runs.call("ask_harder", sender)
+		return
 	var fights := get_node_or_null("/root/StreetTraffic/StreetFights")
 	if fights == null:
 		return

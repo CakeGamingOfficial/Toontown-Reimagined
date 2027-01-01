@@ -236,6 +236,9 @@ static func _give_item(prize: Dictionary) -> String:
 	if _CLOSET.owns(item):
 		_BEANS.add_beans(worth)
 		return "You already had the %s, so you got %d jellybeans too." % [String(item["name"]), worth]
+	if _MODEL.is_drawn(item):
+		_CLOSET.keep(item)
+		return "Your %s is in the wardrobe in your house, under Name Tags and Fonts." % String(item["name"])
 	if kind == "clothing" or kind == "accessory":
 		_CLOSET.keep(item)
 		return "Look in the wardrobe in your house to put on your %s." % String(item["name"])

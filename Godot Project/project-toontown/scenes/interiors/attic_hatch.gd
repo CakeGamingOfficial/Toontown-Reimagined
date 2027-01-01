@@ -54,6 +54,7 @@ static func open_for(tasks: ToonTasks) -> bool:
 
 
 func _ready() -> void:
+	add_to_group("boss_door")
 	_hall = get_parent() as Node3D
 	visible = false
 
@@ -131,6 +132,20 @@ func _street() -> void:
 	_hall.add_child(_rider)
 
 
+func near_boss() -> String:
+	if not visible or _toon == null:
+		return ""
+	var here: Vector3 = _hall.to_local(_toon.call("battle_point"))
+	return _PLACES.BLANKET if Vector2(here.x - FOOT.x, here.z - FOOT.z).length() < 20.0 else ""
+
+
+## The leader of the Boarding Group pressed GO.
+func visit_with_group(_id: String) -> void:
+	if visible and not _busy and _toon != null and _rider != null and not bool(_rider.call("inside")):
+		_off = false
+		_climb(true)
+
+
 func _walk_up() -> void:
 	if _toon == null or _rider == null or bool(_rider.call("inside")) or bool(_toon.get("_locked")) or bool(_toon.call("battle_busy")):
 		return
@@ -144,10 +159,10 @@ func _walk_up() -> void:
 		_climb()
 
 
-func _climb() -> void:
+func _climb(sure := false) -> void:
 	_busy = true
 	var place: Dictionary = _PLACES.of(_PLACES.BLANKET)
-	if not bool(await _toon.call("confirm_danger", String(place["title"]))) or not is_inside_tree():
+	if not sure and not bool(await _toon.call("confirm_danger", String(place["title"]))) or not is_inside_tree():
 		_busy = false
 		return
 	_toon.set("_locked", true)

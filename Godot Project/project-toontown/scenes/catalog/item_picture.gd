@@ -5,6 +5,7 @@ extends Control
 
 const _SharpView := preload("res://scenes/gui/sharp_view.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _TAGS := preload("res://scenes/toons/tag_looks.gd")
 const _SURFACES := preload("res://scenes/interiors/house_surfaces.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _SHEET := preload("res://scenes/gui/bright_card.gd")
@@ -123,6 +124,8 @@ func _draw() -> void:
 				draw_circle(hub + Vector2((dot - 1) * 0.45, -0.13) * r, r * 0.13, rim, true, -1.0, true)
 		"emote", "trick":
 			_face(hub, r * 0.82, "Doodle" if String(item["kind"]) == "trick" else String(item.get("name", "")))
+		"accessory":
+			_TAGS.picture(self, int(item.get("id", -1)), hub, r)
 		"nametag":
 			var tag := Rect2(hub + Vector2(-0.95, -0.4) * r, Vector2(1.9, 0.8) * r)
 			_LOOK.ART.blob(self, tag, r * 0.3, _LOOK.PURPLE, _LOOK.PURPLE)

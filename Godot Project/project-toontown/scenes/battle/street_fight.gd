@@ -198,6 +198,7 @@ static func attach(host: Node) -> void:
 ## How many Cogs have gone down in the round that is playing.
 var _strikes := 0
 var _strike_round := -1
+var _gag_round := -1
 
 
 func _ready() -> void:
@@ -664,6 +665,8 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	_ask_seq = seq
 	var building := int(fight.get("building", 0)) != 0
 	var credit := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0))) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
+	if bool(fight.get("tough", false)):
+		credit *= _FIGHTS.HARD_CREDIT
 	_menu.denied = _MINI.denied(fight)
 	_menu.heard = _BEAT.heard(_BEAT.keeper(fight), ToonNet.peer_id())
 	_menu.heard_by = "The Metronome remembers this track."
@@ -1219,6 +1222,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			if _mine(fight):
 				_log_line("The battle is won!", _LOG_HEAD)
 				_tell_tasks(_task_watch.win(_battle_hood()))
+				_FEATS.note("won")
 				_end_round_tasks()
 			_pay_promotion(fight)
 			if _mine(fight) and not bool(fight.get("floor_clear", false)):
@@ -1770,6 +1774,8 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 	if not _mine(fight) or not kind in ["gag", "fire", "wreck"]:
 		return
 	var own := int(beat.get("toon", 0)) == ToonNet.peer_id()
+	if own and kind == "gag":
+		_note_gag(beat)
 	if own and kind == "gag" and not bool(beat.get("hit", false)):
 		_FEATS.note("miss")
 	# A v2.0 gets back up. That knockdown is not a defeat. The Skelecog
@@ -1818,6 +1824,18 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		var how: Dictionary = _task_watch.how(beat)
 		how.merge(sort)
 		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, how)
+
+
+## For the My Stats page. A gag that hits every Cog is still one gag.
+func _note_gag(beat: Dictionary) -> void:
+	var track := int(beat.get("track", -1))
+	if track < 0:
+		return
+	if _gag_round != _show_gen:
+		_gag_round = _show_gen
+		_FEATS.note("used:%d" % track)
+	if bool(beat.get("hit", false)) and int(beat.get("damage", 0)) > 0:
+		_FEATS.note("power:%d" % track, int(beat["damage"]))
 
 
 ## The silly things a defeat can earn an achievement for.

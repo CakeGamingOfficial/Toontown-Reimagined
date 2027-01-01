@@ -673,7 +673,7 @@ static func _note_collection(species: int, variety: int) -> void:
 		_record()["collected"] = owned
 		if owned.size() % PER_TROPHY == 0:
 			var loadout := _pockets()
-			if loadout != null and loadout.max_hp < ToonLoadout.MAX_LAFF:
+			if loadout != null and loadout.max_hp < loadout.most_laff():
 				loadout.set_hp(loadout.hp + 1, loadout.max_hp + 1)
 				loadout.save()
 

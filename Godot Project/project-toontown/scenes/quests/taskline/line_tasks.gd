@@ -39,6 +39,10 @@ const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
 const _WORDS := preload("res://scenes/quests/taskline/task_words.gd")
 const FIRST := 1000000
 const _PICKS := 100
+## Hard Mode has the same tasks, and this much is added to their numbers. What is different about
+## each one is in hard.json, which tools/taskline/make_hard.py writes.
+const HARD := 1000000
+const _HARD_FILE := "res://scenes/quests/taskline/hard.json"
 ## Out of every hundred Cogs. A named street always has at least this many of the right one.
 const _LEAST_ODDS := 4.0
 ## In the order a Toon plays them. A file that is not ready stays off for everyone who has
@@ -76,6 +80,7 @@ static var _files: Array[Dictionary] = []
 static var _lanes: Dictionary = {}
 static var _tasks: Dictionary = {}
 static var _made: Dictionary = {}
+static var _hard: Dictionary = {}
 static var _read := false
 
 
@@ -89,7 +94,27 @@ static func is_line(quest_id: int) -> bool:
 
 
 static func number_of(quest_id: int) -> int:
-	return floori((quest_id - FIRST) / float(_PICKS))
+	return floori(((quest_id - FIRST) % HARD) / float(_PICKS))
+
+
+static func is_hard(quest_id: int) -> bool:
+	return quest_id >= FIRST + HARD
+
+
+## The same task in Hard Mode, or out of it. Anything that is not on the taskline stays as it is.
+static func sized(quest_id: int, hard: bool) -> int:
+	if not is_line(quest_id) or is_hard(quest_id) == hard:
+		return quest_id
+	return quest_id + HARD if hard else quest_id - HARD
+
+
+## How many tasks a file has, and how many of them are behind a Toon who is at these steps.
+static func count(file: Dictionary, at: Dictionary) -> Vector2i:
+	var found := Vector2i.ZERO
+	for home: Dictionary in file.get("lanes", []):
+		var steps: int = (home.get("steps", []) as Array).size()
+		found += Vector2i(clampi(int(at.get(String(home["id"]), 0)), 0, steps), steps)
+	return found
 
 
 static func files() -> Array[Dictionary]:
@@ -192,14 +217,14 @@ static func info(quest_id: int) -> Dictionary:
 	var which := (quest_id - FIRST) % _PICKS
 	if which >= all.size():
 		return {}
-	var made := _make(number, all[which])
+	var made := _make(number, all[which], is_hard(quest_id))
 	_made[quest_id] = made
 	return made
 
 
-static func _make(number: int, choice: Dictionary) -> Dictionary:
+static func _make(number: int, choice: Dictionary, hard: bool) -> Dictionary:
 	var home: Dictionary = _tasks[number]
-	var row: Dictionary = home["row"]
+	var row: Dictionary = _harder(number, home["row"]) if hard else home["row"]
 	var from: Dictionary = home["lane"]
 	var hood := int((from["file"] as Dictionary)["hood"])
 	var made := {
@@ -215,7 +240,7 @@ static func _make(number: int, choice: Dictionary) -> Dictionary:
 	if made.has("within"):
 		made["within"] = int(made["within"])
 	if row.has("then"):
-		made["next"] = picks(int((row["then"] as Dictionary)["n"]))
+		made["next"] = picks(int((row["then"] as Dictionary)["n"])).map(func(next: int) -> int: return sized(next, hard))
 	var kind := String(row.get("kind", ""))
 	if kind == "track" or (kind == "visit" and not row.has("parts")):
 		# These two are finished by talking to somebody, the way they always were.
@@ -233,7 +258,40 @@ static func _make(number: int, choice: Dictionary) -> Dictionary:
 		made["show_count"] = int(made["goal"]) > 1
 		made["worth"] = _WORDS.worth(made)
 	_WORDS.fill(made, row, choice)
+	if hard:
+		made["hard"] = true
 	return made
+
+
+## A task with its Hard Mode numbers in it, and in everything that is said about it.
+static func _harder(number: int, row: Dictionary) -> Dictionary:
+	var more: Dictionary = _hard.get(str(number), {})
+	if more.is_empty():
+		return row
+	var said: Dictionary = {}
+	for pair: Array in more.get("say", []):
+		said[pair[0]] = pair[1]
+	var made: Dictionary = _resay(row, said)
+	for key: String in more:
+		if key == "parts":
+			for index: String in more[key]:
+				((made["parts"] as Array)[int(index)] as Dictionary).merge(more[key][index], true)
+		elif key != "say":
+			made[key] = more[key]
+	return made
+
+
+static func _resay(what: Variant, said: Dictionary) -> Variant:
+	if what is String:
+		return said.get(what, what)
+	if what is Array:
+		return (what as Array).map(func(item: Variant) -> Variant: return _resay(item, said))
+	if what is Dictionary:
+		var made: Dictionary = {}
+		for key: Variant in what:
+			made[key] = _resay(what[key], said)
+		return made
+	return what
 
 
 static func _parts(row: Dictionary, choice: Dictionary, hood: int) -> Array:
@@ -384,6 +442,11 @@ static func _load(own: Array = []) -> void:
 	_lanes.clear()
 	_tasks.clear()
 	_made.clear()
+	_hard.clear()
+	if own.is_empty():
+		var sizes: Variant = JSON.parse_string(FileAccess.get_file_as_string(_HARD_FILE))
+		if sizes is Dictionary:
+			_hard = sizes
 	var found: Array = own.duplicate(true)
 	if found.is_empty():
 		for path in _FILES:

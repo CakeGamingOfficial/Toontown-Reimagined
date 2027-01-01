@@ -138,6 +138,9 @@ static func add_beans(amount: int) -> void:
 	var slot := _slot()
 	if slot < 0:
 		return
+	if amount > 0:
+		# Loaded here, because the achievements read the jar as well.
+		(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "beans", amount)
 	var cap := _limit[slot]
 	var money := _pouch[slot] + amount
 	var pocket := mini(money, cap)

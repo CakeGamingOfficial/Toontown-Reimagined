@@ -107,6 +107,8 @@ func _process(delta: float) -> void:
 		return
 	for item in _runs:
 		_tick(item, delta)
+		if String(item.get("place", "")) != "" and _waiting(item) and _settle_mode(item):
+			_mark(item)
 	var kept: Array = []
 	for item in _runs:
 		var run: Dictionary = item
@@ -203,6 +205,11 @@ func _visit_place(place: String, district: int, peer: int, toon_name: String, hp
 			continue
 		if _has(item, peer) and String(item.get("state", "")) != "gone":
 			return
+		# A Boarding Group has the waiting room to itself.
+		var theirs := (item["toons"] as Array).map(func(toon: Dictionary) -> int: return _boarding_leader(int(toon.get("id", 0))))
+		var ours := _boarding_leader(peer)
+		if (theirs.max() != null and int(theirs.max()) >= 0 or ours >= 0) and not theirs.has(ours):
+			continue
 		if run.is_empty() and _waiting(item) and (item["toons"] as Array).size() < MAX_TOONS:
 			run = item
 	if run.is_empty():
@@ -220,6 +227,65 @@ func _visit_place(place: String, district: int, peer: int, toon_name: String, hp
 
 func _waiting(run: Dictionary) -> bool:
 	return int(run.get("floor", 0)) == 0 and String(run.get("state", "")) in ["resting", "floorboard"] and not bool(run.get("depart", false))
+
+
+## Somebody in the waiting room is at this boss's ToonTask in Hard Mode. See _harder.
+func ask_harder(peer: int) -> void:
+	if not ToonNet.is_authority():
+		return
+	for run: Dictionary in _runs:
+		if String(run.get("place", "")) == "" or not _waiting(run):
+			continue
+		for toon: Dictionary in run["toons"]:
+			if int(toon.get("id", 0)) == peer and not bool(toon.get("harder", false)):
+				toon["harder"] = true
+				_mark(run)
+
+
+## The leader decides. One in Hard Mode brings the tougher boss, and whoever joins is told and can
+## still go back out. A Hard Mode Toon who joins standard Toons fights the standard boss. A leader
+## who set the mode of the group in the Group Finder gets that one.
+func _harder(run: Dictionary) -> bool:
+	var mode := _mode_of(int(run.get("host", 0)))
+	if mode >= 0:
+		return mode == 1
+	return (run["toons"] as Array).any(func(toon: Dictionary) -> bool: return int(toon.get("id", 0)) == int(run.get("host", 0)) and bool(toon.get("harder", false)))
+
+
+## True when the leader or the mode is not what it was.
+func _settle_mode(run: Dictionary) -> bool:
+	var was := [run.get("host"), run.get("hard"), run.get("mode_set")]
+	run["host"] = _host(run)
+	run["hard"] = _harder(run)
+	run["mode_set"] = _mode_of(int(run["host"])) >= 0
+	return was != [run["host"], run["hard"], run["mode_set"]]
+
+
+## The mode somebody set for their Boarding Group, or for their group in the Group Finder.
+func _mode_of(peer: int) -> int:
+	var party := BoardingParty.live()
+	var mode := party.mode_of(peer) if party != null else -1
+	return mode if mode >= 0 else ToonSocial.mode_of(ToonNet.avatar_of(peer))
+
+
+func _boarding_leader(peer: int) -> int:
+	var party := BoardingParty.live()
+	return party.leader_of(peer) if party != null else -1
+
+
+## The leader of the group these Toons are in, or whoever came in first.
+func _host(run: Dictionary) -> int:
+	var toons: Array = run["toons"]
+	for toon: Dictionary in toons:
+		var boarding := _boarding_leader(int(toon.get("id", 0)))
+		if boarding >= 0 and _has(run, boarding):
+			return boarding
+	for toon: Dictionary in toons:
+		var leader := ToonSocial.leader_of(ToonNet.avatar_of(int(toon.get("id", 0))))
+		for other: Dictionary in toons:
+			if leader > 0 and ToonNet.avatar_of(int(other.get("id", 0))) == leader:
+				return int(other["id"])
+	return int((toons[0] as Dictionary).get("id", 0)) if not toons.is_empty() else 0
 
 
 ## Out by the front door again, from the waiting room.
@@ -416,6 +482,8 @@ func _begin_floor(run: Dictionary) -> void:
 	run["cogs"] = cogs
 	run["room"] = String(plan.get("room", "lobby"))
 	var fights := get_node_or_null("../StreetFights")
+	if fights != null:
+		fights.set("tough_next", bool(run.get("tough", false)))
 	var origin := room_at(run)
 	var place := String(run.get("place", ""))
 	var story := int(run.get("floor", 0))
@@ -626,7 +694,14 @@ func floor_hop(district: int, slug: String, block: int, peer: int) -> void:
 
 func _floor_cogs(run: Dictionary) -> Dictionary:
 	if String(run.get("place", "")) != "":
-		return _boss_cogs(run)
+		var plan := _boss_cogs(run)
+		if not run.has("tough"):
+			run["tough"] = bool(run.get("hard", false))
+		if bool(run["tough"]):
+			for row: Dictionary in (plan["active"] as Array) + (plan["reserves"] as Array):
+				if bool(row.get("boss", false)):
+					row["harder"] = true
+		return plan
 	var info: Dictionary = _BLDG[clampi(int(run.get("difficulty", 0)), 0, _BLDG.size() - 1)]
 	var mults: Array = info.get("mult", [1.0])
 	var story := int(run.get("floor", 0))
@@ -1311,6 +1386,8 @@ func _publish_cogdo(run: Dictionary) -> void:
 
 
 func _mark(run: Dictionary) -> void:
+	if String(run.get("place", "")) != "" and _waiting(run):
+		_settle_mode(run)
 	_dirty[_key(run)] = true
 	_wait = 0.0
 

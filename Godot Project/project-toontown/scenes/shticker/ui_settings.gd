@@ -24,6 +24,7 @@ static var _run := false
 static var _diagonal := true
 static var _cog_cards := true
 static var _handheld := false
+static var _words := 1
 ## The two small readouts over the laff meter.
 static var _metrics := true
 static var _position := true
@@ -139,6 +140,7 @@ static func restore_screen() -> void:
 	_tracker = true
 	_discord = true
 	_handheld = false
+	_words = 1
 	_metrics = true
 	_position = true
 	_readout_full = true
@@ -254,6 +256,29 @@ static func set_handheld_on(on: bool) -> void:
 ## What the on-screen pieces multiply their size by.
 static func size_up() -> float:
 	return _HANDHELD_SIZE if handheld_on() else 1.0
+
+
+## How big the words in the chat, over heads and on tasks are. The rest stays as it is.
+const WORD_SIZES: PackedStringArray = ["Small", "Normal", "Large", "Extra Large"]
+const _WORD_STEPS: Array[float] = [0.85, 1.0, 1.25, 1.5]
+
+
+static func word_size() -> int:
+	_ensure()
+	return _words
+
+
+static func set_word_size(size: int) -> void:
+	_ensure()
+	var next := clampi(size, 0, WORD_SIZES.size() - 1)
+	if _words == next:
+		return
+	_words = next
+	_write()
+
+
+static func words_up() -> float:
+	return _WORD_STEPS[word_size()]
 
 
 ## Handheld Mode for a whole screen, such as a shop. The part of it in `area`
@@ -426,6 +451,7 @@ static func _read() -> void:
 	_diagonal = true
 	_cog_cards = true
 	_handheld = false
+	_words = 1
 	_metrics = true
 	_position = true
 	_readout_full = true
@@ -450,6 +476,7 @@ static func _read() -> void:
 	_diagonal = bool(page.get("diagonal", true))
 	_cog_cards = bool(page.get("cog_cards", true))
 	_handheld = bool(page.get("handheld", false))
+	_words = clampi(int(page.get("words", 1)), 0, WORD_SIZES.size() - 1)
 	_metrics = bool(page.get("metrics", true))
 	_position = bool(page.get("position", true))
 	_readout_full = bool(page.get("readout_full", true))
@@ -499,6 +526,7 @@ static func _write() -> void:
 		"diagonal": _diagonal,
 		"cog_cards": _cog_cards,
 		"handheld": _handheld,
+		"words": _words,
 		"metrics": _metrics,
 		"position": _position,
 		"readout_full": _readout_full,

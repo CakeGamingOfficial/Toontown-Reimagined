@@ -13,6 +13,7 @@ extends RefCounted
 ## earned it can wear it, so another Toon can still earn one too.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _TAGS := preload("res://scenes/toons/tag_looks.gd")
 const _PATH := "user://catalog.json"
 const _ISSUE := "res://assets/catalog/issue.json"
 const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
@@ -58,7 +59,7 @@ static func owns(item: Dictionary) -> bool:
 	if kind == "phrase":
 		return _phrase_ids(row).has(item_id)
 	if kind == "nametag":
-		return int(row.get("nametag", -1)) == item_id
+		return shared_ids("accessories").has(_TAGS.font_id(String(item.get("font", ""))))
 	if kind == "pole":
 		return _TANK.rod() >= item_id
 	if kind == "garden":
@@ -177,8 +178,13 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 		lines.append({"id": item_id, "text": String(item.get("name", ""))})
 		row["phrases"] = lines
 	elif kind == "nametag":
-		row["nametag"] = item_id
-		row["font"] = String(item.get("font", ""))
+		# The original's name tags are fonts, which are worn now and can be changed back.
+		var letters := _TAGS.font_id(String(item.get("font", "")))
+		if letters > 0:
+			var has_on := _dict(row, "accessories")
+			has_on["font"] = letters
+			row["accessories"] = has_on
+			_share("accessories", letters)
 	elif kind == "pole":
 		_TANK.set_rod(item_id)
 	elif kind == "garden":
@@ -573,8 +579,24 @@ static func accessory_ids() -> Dictionary:
 	return accessories_of(_slot())
 
 
-static func font_path() -> String:
-	return String(_row().get("font", ""))
+## Name tags bought before fonts were worn go in the wardrobe, with the last one put on.
+static func _move_old_fonts() -> void:
+	var moved := false
+	for owner: Variant in _book:
+		var row: Variant = _book[owner]
+		if not (row is Dictionary) or not (row as Dictionary).has("font"):
+			continue
+		var letters := _TAGS.font_id(String((row as Dictionary)["font"]))
+		(row as Dictionary).erase("font")
+		(row as Dictionary).erase("nametag")
+		moved = true
+		if letters > 0:
+			var worn := _dict(row as Dictionary, "accessories")
+			worn["font"] = letters
+			(row as Dictionary)["accessories"] = worn
+			_share("accessories", letters)
+	if moved:
+		_write()
 
 
 static func _row() -> Dictionary:
@@ -772,6 +794,7 @@ static func _ensure() -> void:
 	_ensure_mail()
 	_rekey_owners()
 	_share_old_closets()
+	_move_old_fonts()
 
 
 ## Older saves stored the closet under the pick-a-toon slot. Bind that record

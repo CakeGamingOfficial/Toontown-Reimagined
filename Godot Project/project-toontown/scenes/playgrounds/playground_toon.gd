@@ -140,7 +140,7 @@ var _ack_was_locked := false
 const FORWARD_SPEED := 20.0
 const REVERSE_SPEED := 10.0
 ## How much faster forward and side steps are with Run on.
-const RUN_BOOST := 1.25
+const RUN_BOOST := 1.6
 const _RUN_NOTE_SECONDS := 1.2
 const TURN_SPEED := 100.0
 ## The slowest a barely tilted stick walks, as a share of the full speed.
@@ -152,6 +152,7 @@ const GRAVITY := 64.348
 const _APRIL_GRAVITY := 32.174 * 0.75
 const JUMP_FORCE := 24.0
 const _FEATS := preload("res://scenes/achievements/achievements.gd")
+const _AWAY := preload("res://scenes/toons/away_watch.gd")
 const JUMP_LOCK := 0.2
 const HARD_LAND := -30.0
 const HARD_LOCK := 0.3
@@ -882,6 +883,7 @@ func _process(delta: float) -> void:
 	if not _active or _player == null:
 		return
 	_rest(delta)
+	_player.rest_asleep(_may_doze())
 	if _map != null and _body != null:
 		_map.call("follow", _body.global_position, _heading)
 	if _player != null:
@@ -963,6 +965,15 @@ func _process(delta: float) -> void:
 	else:
 		_place_camera()
 	_place_line(delta)
+
+
+## A Toon who is only standing around nods off once the player has been gone for a while.
+func _may_doze() -> bool:
+	if not _AWAY.away() or _locked or _filming or _portaling or _bank_open or _is_sad() or _cog_suit != null:
+		return false
+	if not may_open_screen() or has_node("PhotoMode") or (_book != null and _book.is_open()):
+		return false
+	return _player.is_visible_in_tree() and not _player.holding_book() and not _player.under_water() and Vector2(_body.velocity.x, _body.velocity.z).length() < 0.1
 
 
 func _physics_process(delta: float) -> void:
@@ -1454,10 +1465,29 @@ func battle_hp() -> Vector2i:
 ## places in boarding_party.gd, for a place made for more laff than this toon has.
 ## A sad toon is turned away from anything that leads to a Cog fight.
 func confirm_danger(place: String, dest := -1) -> bool:
+	return await _confirm_lines(_danger_lines(place, dest))
+
+
+## Asked when a Toon starts a Boarding Group or joins one, so there is still time to get gags.
+func confirm_group(joining: bool) -> bool:
+	var lines := _unready_lines()
+	if not lines.is_empty():
+		lines.append("Join the Boarding Group anyway?" if joining else "Start a Boarding Group anyway?")
+	return await _confirm_lines(lines)
+
+
+## For the leader's GO. Laff and gags were asked about when the group got together.
+func confirm_place(place: String, dest: int) -> bool:
+	var lines := BoardingParty.warnings(dest, _loadout.max_hp) if _loadout != null else PackedStringArray()
+	if not lines.is_empty():
+		lines.append("Go into %s anyway?" % place)
+	return await _confirm_lines(lines)
+
+
+func _confirm_lines(lines: PackedStringArray) -> bool:
 	if _is_sad():
 		await tell_too_sad()
 		return false
-	var lines := _danger_lines(place, dest)
 	if lines.is_empty():
 		return true
 	var was_locked := _locked
@@ -1487,16 +1517,21 @@ func tell_too_sad() -> void:
 func _danger_lines(place: String, dest: int) -> PackedStringArray:
 	if _loadout == null or _loadout.max_hp <= 0:
 		return PackedStringArray()
-	var low := _loadout.hp > 0 and _loadout.hp * 5 <= _loadout.max_hp
-	var bare := _no_damage_gags()
 	var lines := BoardingParty.warnings(dest, _loadout.max_hp) if dest >= 0 else PackedStringArray()
-	if not low and not bare and lines.is_empty():
-		return PackedStringArray()
-	if low:
+	lines.append_array(_unready_lines())
+	if not lines.is_empty():
+		lines.append("Go into %s anyway?" % place)
+	return lines
+
+
+func _unready_lines() -> PackedStringArray:
+	var lines := PackedStringArray()
+	if _loadout == null or _loadout.max_hp <= 0:
+		return lines
+	if _loadout.hp > 0 and _loadout.hp * 5 <= _loadout.max_hp:
 		lines.append("Your laff is very low.")
-	if bare:
+	if _no_damage_gags():
 		lines.append("You have no gags that can damage a cog.")
-	lines.append("Go into %s anyway?" % place)
 	return lines
 
 
@@ -2697,9 +2732,10 @@ func _fish_trophy(sale: Dictionary) -> String:
 	var trophies := int(sale.get("trophies", 0))
 	if trophies <= 0 or _loadout == null:
 		return ""
+	var full := _loadout.max_hp >= _loadout.most_laff()
 	_loadout.set_hp(_loadout.hp + trophies, _loadout.max_hp + trophies)
 	_loadout.save()
-	return _TROPHY_FISH % [int(sale.get("collected", 0)), int(sale.get("total", 70))]
+	return (_TROPHY_FISH.replace(" and a Laff boost", "") if full else _TROPHY_FISH) % [int(sale.get("collected", 0)), int(sale.get("total", 70))]
 
 
 func _frame_fisherman(actor: Node3D) -> void:
@@ -3356,7 +3392,19 @@ func _meet_banker(clerk: Node3D) -> void:
 		_say_clerk(actor, "You need %s jellybeans for that." % _bean_words(cost), 1.5)
 
 
-func _yes_no(lines: PackedStringArray) -> bool:
+## A question with two answers. The Toon stands still until one is picked. True is the first one.
+func ask_choice(lines: PackedStringArray, first: String, second: String) -> bool:
+	var was := _locked
+	_locked = true
+	if _body != null:
+		_body.velocity = Vector3.ZERO
+	var picked := await _yes_no(lines, first, second)
+	if not was:
+		_locked = false
+	return picked
+
+
+func _yes_no(lines: PackedStringArray, first := "Yes", second := "No") -> bool:
 	# OTPDialog YesNo. A cream card, a dimmed street, and the check and X.
 	var host := Control.new()
 	host.name = "VaultChoice"
@@ -3404,8 +3452,8 @@ func _yes_no(lines: PackedStringArray) -> bool:
 	var tall := 0.48 + row * labels.size()
 	var top := tall * 0.5 - 0.14
 	var low := top - row * labels.size() - 0.11
-	var yes := _vault_button(host, "Yes", Vector2(0.2, low), true)
-	var no := _vault_button(host, "No", Vector2(-0.2, low), false)
+	var yes := _vault_button(host, first, Vector2(0.2, low), true)
+	var no := _vault_button(host, second, Vector2(-0.2, low), false)
 	yes.pressed.connect(func() -> void: host.set_meta("choice", 1))
 	no.pressed.connect(func() -> void: host.set_meta("choice", 2))
 	ToonGui.place(frame, view, 0.0, 0.0, wide, tall)
@@ -3561,7 +3609,10 @@ func _grant_task_reward(card: Dictionary, paid: int) -> void:
 	if laff > 0 and _loadout != null:
 		var maximum := _loadout.max_hp + laff
 		if _loadout.max_hp < ToonLoadout.MAX_LAFF:
-			maximum = mini(maximum, ToonLoadout.MAX_LAFF)
+			maximum = mini(maximum, _loadout.most_laff())
+		# An Uber Toon who is full gets jellybeans for the Laff they cannot have.
+		if _loadout.laff_cap > 0:
+			_BEANS.add_beans((laff - maxi(maximum - _loadout.max_hp, 0)) * ToonTasks.LAFF_BEANS)
 		if maximum > _loadout.max_hp:
 			_loadout.set_hp(maximum, maximum)
 			_loadout.save()
@@ -6309,7 +6360,9 @@ func _ready_hud() -> void:
 	# Apply the district copy before either corner control is built. Doing it
 	# between them left the book showing a journal the claim had already erased.
 	ToonNet.claim_toon()
-	if _loadout != null and _loadout.max_hp < owed:
+	if _loadout != null:
+		_loadout.begin_cap()
+	if _loadout != null and _loadout.max_hp < mini(owed, _loadout.most_laff()):
 		_loadout.set_hp(owed, owed)
 		_loadout.save()
 	_raise_limits()
@@ -6365,6 +6418,7 @@ func _ready_hud() -> void:
 	var friends := FriendsList.new()
 	friends.name = "FriendsList"
 	_hud().add_child(friends)
+	_hud().add_child((load("res://scenes/chat/unite_button.gd") as GDScript).new() as Control)
 	var menu := (load("res://scenes/gui/toon_menu.gd") as GDScript).new() as Control
 	menu.set("toon", self)
 	_hud().add_child(menu)
@@ -6626,12 +6680,6 @@ func _refresh_from_closet() -> void:
 	for node in host.find_children("*", "SpeedChat", true, false):
 		if node.has_method("apply_catalog"):
 			node.call("apply_catalog")
-	var font := _CLOSET.font_path()
-	if font == "":
-		return
-	for node in host.find_children("*", "Nametags", true, false):
-		if node.has_method("apply_font"):
-			node.call("apply_font", font)
 
 
 func _start_hq_movie(actor: Node3D, choice: bool) -> void:

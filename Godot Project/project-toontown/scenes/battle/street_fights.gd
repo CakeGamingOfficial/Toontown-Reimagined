@@ -28,6 +28,11 @@ const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
 ## The most Cogs a ToonTask can bring to one battle, and how high their level goes.
 const _MOST_SENT := 16
 const _TOP_SENT := 12
+## A mini-boss in Hard Mode has this much more health, and hits this much harder.
+const _HARD_HEALTH := 1.5
+const _HARD_HITS := 1.3
+## Gags used in that fight teach this much more.
+const HARD_CREDIT := 1.5
 const INPUT_TIME := 20.0
 const REWARD_TIME := 120.0
 ## BattleBase.FLOOR_REWARD_TIMEOUT. A cleared floor dances, then the elevator.
@@ -311,6 +316,10 @@ func join_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 	return true
 
 
+## The next battle is a mini-boss's in Hard Mode. building_runs.gd says so just before it opens one.
+var tough_next := false
+
+
 ## A cog-building floor. The cogs are not on the street; the run already picked them.
 func open_roster(district: int, slug: String, cogs: Array, reserves: Array, riders: Array, origin: Vector3, yaw: float, building: int, out: Variant = null, final_floor: bool = false, floor_index: int = 0, boss_round: int = 0, spawn: Variant = null, boss_line: String = "") -> int:
 	if not ToonNet.is_authority() or cogs.is_empty() or riders.is_empty():
@@ -339,6 +348,9 @@ func open_roster(district: int, slug: String, cogs: Array, reserves: Array, ride
 		"yaw": yaw,
 		"floor": floor_index,
 	}
+	if tough_next:
+		fight["tough"] = true
+		tough_next = false
 	if boss_line != "":
 		fight["boss_line"] = boss_line
 	if boss_round > 0:
@@ -1080,6 +1092,8 @@ func _credit_mult(fight: Dictionary) -> float:
 		return float(1 + boss_round)
 	var building := int(fight.get("building", 0)) != 0
 	var mult := _HOLIDAYS.gag_credit(int(fight.get("district", 0)), building, int(fight.get("floor", 0)))
+	if bool(fight.get("tough", false)):
+		mult *= HARD_CREDIT
 	# ToontownBattleGlobals.getFactoryCreditMultiplier. Factory gag credit is doubled.
 	if _factory_slug(String(fight.get("slug", ""))):
 		var board := get_node_or_null("../FactoryBoard")
@@ -2310,8 +2324,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	if attack.is_empty():
 		damage = (int(suit.get("level", 1)) + 1) * 2
 		accuracy = 75
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	var overtime := _MINI.on_overtime(fight, suit)
 	if overtime:
 		damage = ceili(float(damage) * _MINI.OVERTIME)
@@ -2371,6 +2384,12 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## What a Cog's hit really does: half when it is shrunk, and more from a Hard Mode mini-boss.
+func _weighed(suit: Dictionary, damage: int) -> int:
+	var most := float(damage) * (_HARD_HITS if bool(suit.get("harder", false)) else 1.0)
+	return ceili(most * (0.5 if bool(suit.get("shrunk", false)) else 1.0))
+
+
 ## Takes the damage off a Toon and writes down how it went.
 func _hurt_toon(fight: Dictionary, victim: Dictionary, damage: int, row: Dictionary) -> void:
 	victim["hp"] = maxi(int(victim.get("hp", 0)) - damage, 0)
@@ -2404,8 +2423,7 @@ func _wreck(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	if victims.is_empty():
 		return
 	var damage := _GROUND.ball_damage(victims.size())
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
 	beat["text"] = "The wrecking ball hit every Toon for %d damage!" % damage if lands else "The wrecking ball missed the Toons."
@@ -2424,8 +2442,7 @@ func _loud_note(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	if victims.is_empty():
 		return
 	var damage := _BEAT.note_damage(victims.size())
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
 	beat["text"] = "The loud note hit every Toon for %d damage!" % damage if lands else "The loud note missed the Toons."
@@ -2443,8 +2460,7 @@ func _final_verdict(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	if victims.is_empty():
 		return
 	var damage := _CROWD.verdict_damage(victims.size())
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
 	beat["text"] = "The Final Verdict hit every Toon for %d damage!" % damage if lands else "The Final Verdict missed the Toons."
@@ -2457,8 +2473,7 @@ func _collect(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var toon := _NIGHT.debtor(fight)
 	var beat := _NIGHT.collect(suit)
 	var damage := _NIGHT.COLLECTS
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	_hit_everyone(fight, [toon], damage, beat)
 	var who := String(toon.get("name", "A Toon"))
 	var lands := bool(beat["hit"])
@@ -2473,8 +2488,7 @@ func _blizzard(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	if victims.is_empty():
 		return
 	var damage := _SNAP.blizzard_damage(fight)
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	var beat := _SNAP.blow(suit)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
@@ -2492,8 +2506,7 @@ func _fell_tree(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		beats.append(_MANAGE.drop(suit))
 		return
 	var damage := _MANAGE.tree_damage(fight)
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	var beat := _MANAGE.fell(suit)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
@@ -2510,8 +2523,7 @@ func _brainstorm(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 			beats.append(_THINK.blow_fuse(fight, suit))
 		return
 	var damage := _THINK.lightning_damage(fight)
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	var beat := _THINK.lightning(suit)
 	_hit_everyone(fight, victims, damage, beat)
 	var names: PackedStringArray = []
@@ -2532,8 +2544,7 @@ func _cold_shower(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		beats.append(_WET.tip(fight, suit))
 		return
 	var damage := _WET.bath_damage(fight)
-	if bool(suit.get("shrunk", false)):
-		damage = ceili(float(damage) * 0.5)
+	damage = _weighed(suit, damage)
 	var beat := _WET.pour(suit)
 	_hit_everyone(fight, victims, damage, beat)
 	var lands := bool(beat["hit"])
@@ -3375,6 +3386,8 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		return
 	var level := int(cog.get("level", 1))
 	var hp := Cog.hp_for_level(level) + int(cog.get("more_hp", 0))
+	if bool(cog.get("harder", false)):
+		hp = roundi(float(hp) * _HARD_HEALTH)
 	var laser := bool(cog.get("laser", false)) and int(cog.get("version", 0)) >= 3
 	if laser:
 		hp = _laser_hp(hp)
@@ -3392,6 +3405,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"skeleton": bool(cog.get("skeleton", false)),
 		"boss": bool(cog.get("boss", false)),
 		"made": bool(cog.get("made", false)),
+		"harder": bool(cog.get("harder", false)),
 		"outfit": String(cog.get("outfit", "")),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),

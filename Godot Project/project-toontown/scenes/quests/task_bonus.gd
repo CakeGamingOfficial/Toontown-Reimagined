@@ -7,6 +7,9 @@ extends RefCounted
 const _LEAST := 5
 const _MOST := 1000
 const _STEP := 5
+## Hard Mode asks for more, and pays this much extra on top of what the added work is worth.
+const _HARD := 1.5
+const _HARD_MOST := 2000
 
 ## The lowest level each cog shows up at.
 const _COG_LEVEL := {
@@ -45,7 +48,11 @@ static func beans(info: Dictionary) -> int:
 	# Helping newer toons means finding one and keeping them on their feet.
 	if int(info.get("newbie", 0)) > 0:
 		worth *= 1.5
-	return clampi(roundi(worth / float(_STEP)) * _STEP, _LEAST, _MOST)
+	var most := _MOST
+	if bool(info.get("hard", false)):
+		worth *= _HARD
+		most = _HARD_MOST
+	return clampi(roundi(worth / float(_STEP)) * _STEP, _LEAST, most)
 
 
 static func _worth(info: Dictionary) -> float:

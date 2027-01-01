@@ -35,7 +35,7 @@ const _TABS: Array[Array] = [
 	["Accessories", LOOK.PURPLE, ["accessory"]],
 	["Furniture", LOOK.ORANGE, ["furniture", "window"]],
 	["Walls & Floors", LOOK.TEAL, ["wallpaper", "flooring", "moulding", "wainscoting"]],
-	["SpeedChat", LOOK.BLUE, ["phrase", "emote", "nametag"]],
+	["Chat & Names", LOOK.BLUE, ["phrase", "emote", "nametag"]],
 	["Fun Stuff", LOOK.GREEN, ["pole", "rental", "garden", "trick"]],
 	["Houses", Color(0.8, 0.5, 0.25), ["house"]],
 ]
@@ -137,15 +137,20 @@ func _process(delta: float) -> void:
 	_clara_frame.region = Rect2(frame % _CLARA_COLS * _CLARA_CELL, frame / _CLARA_COLS * _CLARA_CELL, _CLARA_CELL, _CLARA_CELL)
 
 
+## A name tag or a name font is worn like an accessory, but is sold beside the SpeedChat phrases.
+static func _sort(item: Dictionary) -> String:
+	return "nametag" if _MODEL.is_drawn(item) else String(item.get("kind", ""))
+
+
 ## The items under the open tab.
 func _shown() -> Array[Dictionary]:
 	var kinds := _TABS[_tab][2] as Array
 	if _tab > 0:
-		return _items.filter(func(item: Dictionary) -> bool: return kinds.has(String(item.get("kind", ""))))
+		return _items.filter(func(item: Dictionary) -> bool: return kinds.has(_sort(item)))
 	# One of each kind in turn, so the first page has a bit of everything.
 	var piles: Array[Array] = []
 	for kind: String in kinds:
-		piles.append(_items.filter(func(item: Dictionary) -> bool: return String(item.get("kind", "")) == kind))
+		piles.append(_items.filter(func(item: Dictionary) -> bool: return _sort(item) == kind))
 	var mixed: Array[Dictionary] = []
 	var deep := 0
 	while piles.any(func(pile: Array) -> bool: return pile.size() > deep):

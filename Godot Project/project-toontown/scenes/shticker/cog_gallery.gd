@@ -570,7 +570,7 @@ static func _pay_laff() -> void:
 		_keep(slot, counts)
 		var loadout := ToonLoadout.in_play()
 		var words := "You finished the %s in your Cog Gallery!" % _DEPT_NAMES[dept]
-		if loadout.max_hp < ToonLoadout.MAX_LAFF:
+		if loadout.max_hp < loadout.most_laff():
 			_REWARDS.give_laff(loadout, 1, 1)
 			words += " You earned a Laff point."
 		var tree := Engine.get_main_loop() as SceneTree

@@ -26,11 +26,13 @@ const PAGE_GARDEN := 12
 const PAGE_EVENTS := 13
 const PAGE_ACHIEVEMENTS := 14
 const PAGE_LEVELS := 15
-const PAGE_CODES := 16
-const PAGE_DEVELOPER := 17
-const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Activity Levels", "Codes", "Developer"]
+const PAGE_STATS := 16
+const PAGE_CODES := 17
+const PAGE_DEVELOPER := 18
+const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Activity Levels", "My Stats", "Codes", "Developer"]
 const _ACHIEVEMENTS_PAGE := preload("res://scenes/achievements/achievement_page.gd")
 const _LEVELS_PAGE := preload("res://scenes/activities/activity_page.gd")
+const _STATS_PAGE := preload("res://scenes/stats/stats_page.gd")
 const _CODES_PAGE := preload("res://scenes/codes/codes_page.gd")
 const _ACHIEVEMENT_POP := preload("res://scenes/achievements/achievement_pop.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -63,7 +65,7 @@ const _TAB_TINTS: Array[Color] = [
 	Color(0.55, 0.6, 0.72), Color(0.2, 0.68, 0.85), Color(0.35, 0.75, 0.3), Color(0.98, 0.5, 0.2), Color(0.95, 0.75, 0.15),
 	Color(0.65, 0.42, 0.9), Color(0.62, 0.45, 0.36), Color(0.2, 0.55, 0.95), Color(0.92, 0.28, 0.25), Color(0.25, 0.7, 0.45),
 	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.98, 0.7, 0.15),
-	Color(0.98, 0.6, 0.2), Color(0.98, 0.42, 0.62), Color(0.4, 0.5, 0.6),
+	Color(0.98, 0.6, 0.2), Color(0.3, 0.62, 0.85), Color(0.98, 0.42, 0.62), Color(0.4, 0.5, 0.6),
 ]
 ## The first pages keep their tabs on the right edge, as in the original. Every later page,
 ## and any new one, goes on the left. Each side has room for sixteen.
@@ -93,6 +95,7 @@ const _TAB_ICONS: Array[Texture2D] = [
 	preload("res://assets/gui/shticker/pages/events.png"),
 	preload("res://assets/gui/shticker/pages/achievements.png"),
 	preload("res://assets/gui/shticker/pages/levels.png"),
+	preload("res://assets/gui/shticker/pages/stats.png"),
 	preload("res://assets/gui/shticker/pages/codes.png"),
 	preload("res://assets/gui/shticker/pages/developer.png"),
 ]
@@ -123,6 +126,7 @@ var _sos: Control
 var _events: Control
 var _achievements: _ACHIEVEMENTS_PAGE
 var _levels: _LEVELS_PAGE
+var _stats: _STATS_PAGE
 var _codes: _CODES_PAGE
 var _developer: Control
 var _districts_page: DistrictPage
@@ -149,6 +153,7 @@ var _trash: TextureButton
 var _trash_caption: Label
 var _deleting := false
 const _SLOT_CARD := preload("res://scenes/quests/task_slot_card.gd")
+const _LINE_PROGRESS := preload("res://scenes/quests/line_progress.gd")
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _GUILD_HALL := preload("res://scenes/guilds/guild_hall.gd")
@@ -169,6 +174,7 @@ var _gag_peek_at := -10.0
 var _task_peek_at := -10.0
 ## The ToonTasks page is turned to the guild's tasks.
 var _guild_tasks := false
+var _story_tasks := false
 var _guild_tick := 0.0
 var _guided := false
 var _open_armed := false
@@ -490,6 +496,9 @@ func _build_book() -> void:
 	_levels = _LEVELS_PAGE.new()
 	_cover.add_child(_levels)
 	_pages.append(_levels)
+	_stats = _STATS_PAGE.new()
+	_cover.add_child(_stats)
+	_pages.append(_stats)
 	_codes = _CODES_PAGE.new()
 	_codes.prize_came.connect(_after_code)
 	_cover.add_child(_codes)
@@ -914,6 +923,8 @@ func _show_page(index: int) -> void:
 		_achievements.refresh()
 	elif index == PAGE_LEVELS:
 		_levels.refresh()
+	elif index == PAGE_STATS:
+		_stats.refresh()
 	elif index == PAGE_CODES:
 		_codes.refresh()
 	elif index == PAGE_DEVELOPER and _developer != null:
@@ -1133,6 +1144,13 @@ func _fill_tasks() -> void:
 		return
 	if _peek == "" and not _guided:
 		_task_tabs(sheet)
+		if _story_tasks:
+			var story := _LINE_PROGRESS.new()
+			story.name = "Story"
+			sheet.add_child(story)
+			story.show_rows(_tasks.line_progress(), _tasks.hard_on())
+			_layout_tasks(sheet.size)
+			return
 		if _guild_tasks:
 			_fill_guild(sheet)
 			_layout_tasks(sheet.size)
@@ -1173,13 +1191,14 @@ func _fill_tasks() -> void:
 	_layout_tasks(sheet.size)
 
 
-## This Toon's own tasks, or the ones the whole guild shares.
+## This Toon's own tasks, the ones the whole guild shares, or how far the taskline has come.
 func _task_tabs(sheet: Control) -> void:
-	for index: int in 2:
-		var tab := _FRIEND_BUTTON.make(sheet, "", ["My Tasks", "Guild"][index], [Color(0.16, 0.53, 0.9), Color(0.58, 0.4, 0.9)][index], func() -> void:
+	for index: int in 3:
+		var tab := _FRIEND_BUTTON.make(sheet, "", ["My Tasks", "Guild", "Progress"][index], [Color(0.16, 0.53, 0.9), Color(0.58, 0.4, 0.9), Color(0.95, 0.5, 0.12)][index], func() -> void:
 			_guild_tasks = index == 1
+			_story_tasks = index == 2
 			call_deferred("_fill_tasks"))
-		tab.set("faded", _guild_tasks != (index == 1))
+		tab.set("faded", index != (2 if _story_tasks else (1 if _guild_tasks else 0)))
 		tab.set_meta("task_tab", index)
 
 
@@ -1586,6 +1605,7 @@ func _layout() -> void:
 		_achievements.layout(page_size)
 	if _codes != null:
 		_levels.layout(page_size)
+		_stats.layout(page_size)
 		_codes.layout(page_size)
 	if _developer != null:
 		_developer.call("layout", page_size)
@@ -1716,10 +1736,13 @@ func _layout_tasks(page_size: Vector2) -> void:
 				box.position = Vector2((slot % 2) * page_size.x * 0.51, page_size.y * 0.17 + floori(slot / 2.0) * page_size.y * 0.36)
 				box.size = each
 		elif box.has_meta("task_tab"):
-			var wide := page_size.x * 0.15
+			var wide := page_size.x * 0.114
 			var k := maxf(page_size.y, 1.0) / 560.0
-			box.set("letters", 17.0)
-			box.call("seat", (page_size.x - (2 - int(box.get_meta("task_tab"))) * wide * 1.03) / k, 22.0, wide / k, 37.0, k)
+			box.set("letters", 14.0)
+			box.call("seat", (page_size.x - (3 - int(box.get_meta("task_tab"))) * wide * 1.03) / k, 22.0, wide / k, 37.0, k)
+		elif box.name == "Story":
+			box.position = Vector2(0.0, page_size.y * 0.125)
+			box.size = Vector2(page_size.x, page_size.y * 0.86)
 		elif box.name == "GuildNote":
 			box.position = Vector2(0.0, page_size.y * 0.3)
 			box.size = Vector2(page_size.x, page_size.y * 0.3)

@@ -421,6 +421,8 @@ const _ZONE_NAME: Dictionary = {
 	14000: "Protobot HQ",
 }
 const _BONUS := preload("res://scenes/quests/task_bonus.gd")
+## What an Uber Toon gets for a Laff point that is over their limit.
+const LAFF_BEANS := 100
 const _QUEST_FILE := "res://scenes/quests/ttc_quests.json"
 const _DOCK_FILE := "res://scenes/quests/dd_quests.json"
 const _GARDEN_FILE := "res://scenes/quests/dg_quests.json"
@@ -1097,6 +1099,7 @@ func tasks_for_cog(cog: Dictionary, place: int) -> Array[Dictionary]:
 
 ## FactoryQuest. Defeating the Factory Foreman counts. Walking out does not.
 func note_factory(zone: int, helpers: Array = []) -> void:
+	preload("res://scenes/achievements/achievements.gd").note("facility")
 	_tell([{"kind": FACTORY, "place": zone}])
 	var changed := false
 	for entry in _plain():
@@ -1148,12 +1151,14 @@ func note_ceo(zone: int = 10000, helpers: Array = []) -> void:
 ## zone is the office itself (13300 through 13600). Lawbot HQ, 13000, matches
 ## every office. One office matches only that office.
 func note_office(zone: int, helpers: Array = []) -> void:
+	preload("res://scenes/achievements/achievements.gd").note("facility")
 	_note_kind(OFFICE, zone, helpers)
 
 
 ## zone is the course itself (10500, 10600, or 10700). Bossbot HQ, 10000,
 ## matches every course. One course matches only that course.
 func note_course(zone: int, helpers: Array = []) -> void:
+	preload("res://scenes/achievements/achievements.gd").note("facility")
 	_note_kind(COURSE, zone, helpers)
 
 
@@ -1166,6 +1171,7 @@ func note_field(zone: int, helpers: Array = []) -> void:
 ## zone is the building itself (14200, 14300, 14400 or 14600). Protobot HQ, 14000, matches
 ## all four.
 func note_hall(zone: int, helpers: Array = []) -> void:
+	preload("res://scenes/achievements/achievements.gd").note("facility")
 	_note_kind(HALL, zone, helpers)
 
 
@@ -1259,6 +1265,7 @@ func _note_kind(kind: String, zone: int, helpers: Array = []) -> void:
 
 ## MintQuest. The supervisor battle counts. Walking out of the mint does not.
 func note_mint(zone: int, helpers: Array = []) -> void:
+	preload("res://scenes/achievements/achievements.gd").note("facility")
 	_tell([{"kind": MINT, "place": zone}])
 	var changed := false
 	for entry in _plain():
@@ -1363,6 +1370,7 @@ func note_building(the_track: String, floors: int, zone: int, helpers: Array = [
 	_keep_notes()
 	var dept := the_track.to_lower()
 	_keep_tally(floors)
+	preload("res://scenes/achievements/achievements.gd").note("building")
 	if floors >= 5 and helpers.is_empty():
 		preload("res://scenes/achievements/achievements.gd").note("solo")
 	_tell([{"kind": BUILDING, "dept": dept, "floors": floors, "place": zone}])
@@ -1745,6 +1753,7 @@ func carrying_delivery() -> bool:
 ## Finishing a trolley ride calls this. Nothing else marks quest 110 complete.
 func note_trolley(beans := 0) -> void:
 	_tell([{"kind": TROLLEY}, {"kind": "beans", "amount": beans}])
+	preload("res://scenes/achievements/achievements.gd").note("trolley")
 	note_play(TROLLEY)
 	save()
 
@@ -1957,6 +1966,7 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 	_remove(quest_id)
 	if not _done.has(quest_id):
 		_done.append(quest_id)
+	preload("res://scenes/achievements/achievements.gd").note("tasks")
 	# Every step pays its own jellybeans, by how hard that step was.
 	preload("res://scenes/toons/jellybeans.gd").add_beans(_BONUS.beans(info))
 	# A reward is paid when the task does not point at another one.
@@ -2562,7 +2572,13 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 		return ""
 	var the_track := _track_name()
 	if reward_id >= 100 and reward_id <= 109:
-		return "Reward: %d point Laff boost" % (reward_id - 99)
+		var left := reward_id - 99
+		var loadout := ToonLoadout.in_play() if _slot == ToonRoster.selected_index() else ToonLoadout.for_slot(_slot)
+		if loadout.laff_cap > 0:
+			left = mini(left, loadout.laff_cap - loadout.max_hp)
+		if left <= 0:
+			return "Reward: %d jellybeans" % ((reward_id - 99) * LAFF_BEANS)
+		return "Reward: %d point Laff boost" % left
 	var carry := _carry_limit(reward_id)
 	if carry > 0:
 		return "Reward: %s (%d)" % [_carry_name(carry), carry]
@@ -3906,6 +3922,52 @@ func lane_step(lane_id: String) -> int:
 	return _line_at(lane_id)
 
 
+## Hard Mode: the same taskline, asking for more. It is chosen in Make a Toon, and
+## a Toon that has it keeps it for good.
+func hard_on() -> bool:
+	return bool(line.get("hard", false))
+
+
+## For a brand new Toon, before it has any ToonTasks. There is no way to turn it off again.
+func start_hard() -> void:
+	line["hard"] = true
+	save()
+
+
+## Whether this Toon is at a mini-boss's ToonTask in Hard Mode.
+func hard_boss(id: String) -> bool:
+	for entry in _active:
+		if not _LINE.is_hard(int(entry["id"])):
+			continue
+		for part: Dictionary in _info(int(entry["id"])).get("parts", []):
+			if String(part.get("boss", "")) == id:
+				return true
+	return false
+
+
+## How far this Toon is through every part of the taskline, for the ToonTasks page: the
+## playgrounds in order, then the Cog HQs and the Silly Meter.
+func line_progress() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var here := _line_file()
+	for file in _LINE.files():
+		var tiers: Array = file["tiers"]
+		var found := _LINE.count(file, line.get("at", {}))
+		var open := is_same(file, here)
+		if tiers.is_empty():
+			open = _line_on(file) and _hq_open(file)
+		elif reward_tier > int(tiers.max()):
+			found.x = found.y
+		elif reward_tier < int(tiers.min()):
+			found.x = 0
+		var hard := _LINE.count(file, line.get("hards", {})).x
+		rows.append({
+			"hood": int(file["hood"]), "side": bool(file.get("side", false)), "playground": not tiers.is_empty(),
+			"done": found.x, "all": found.y, "open": open and found.x < found.y, "hard": hard >= found.y and found.y > 0,
+		})
+	return rows
+
+
 ## The new taskline is on for everybody, unless this Toon turned it off with ~taskline off.
 func line_wanted() -> bool:
 	return not bool(line.get("off", false))
@@ -4030,7 +4092,7 @@ func _line_offers(npc_id: int) -> Array[Dictionary]:
 		var ids: Array[int] = []
 		for item: Variant in had:
 			if _known(int(item)):
-				ids.append(int(item))
+				ids.append(_LINE.sized(int(item), hard_on()))
 		if ids.is_empty():
 			ids = _line_draw(lane_id, at)
 			# The same tasks wait here until one is done, so asking again changes nothing.
@@ -4074,7 +4136,7 @@ func _line_draw(lane_id: String, at: int) -> Array[int]:
 			break
 		var number: int = fits[randi() % fits.size()]
 		pool.erase(number)
-		drawn.append(_LINE.pick(number))
+		drawn.append(_LINE.sized(_LINE.pick(number), hard_on()))
 	return drawn
 
 
@@ -4086,7 +4148,14 @@ func _line_pay(reward_id: int) -> int:
 			if track_progress & (1 << frame) == 0:
 				return 801 + frame
 		return 0
-	return 0 if _line_owned(reward_id) else reward_id
+	if _line_owned(reward_id):
+		return 0
+	# A step that pays jellybeans pays about half as many again in Hard Mode.
+	var beans := _money(reward_id) if hard_on() else 0
+	if beans > 0:
+		while reward_id < 623 and _money(reward_id) < ceili(beans * 1.5):
+			reward_id += 1
+	return reward_id
 
 
 ## Whether a prize that can only be had once is already this Toon's.
@@ -4116,6 +4185,8 @@ func _line_finish(info: Dictionary) -> void:
 	if home.is_empty() or not _line_in_step(lane_id, at, int(info["n"])):
 		return
 	_line_put("at", lane_id, at + 1)
+	if bool(info.get("hard", false)):
+		_line_put("hards", lane_id, int((line.get("hards", {}) as Dictionary).get(lane_id, 0)) + 1)
 	_line_put("last", lane_id, String(info["sort"]))
 	(line.get("offered", {}) as Dictionary).erase(lane_id)
 	# A Toon from the old taskline may already have the prizes that come next.

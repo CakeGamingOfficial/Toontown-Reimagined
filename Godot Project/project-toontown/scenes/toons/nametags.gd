@@ -5,7 +5,9 @@ extends Node
 ## drawn by tag_card.gd: steel plates for Cogs, bright bubbles for Toons.
 
 const _TAG_BODY := ["legs", "hands", "torso", "arms", "node", "drop_shadow", "CorpIcon"]
+const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
 const _TagCard := preload("res://scenes/toons/tag_card.gd")
+const _ScreenSettings := preload("res://scenes/shticker/ui_settings.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 ## A toon's own name stays this color. putOnSuit is the only time it changes.
@@ -53,9 +55,6 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	var face := ToonGui.font()
 	if kind == "player":
 		text_color = _TOON_INK
-		var bought := _bought_font()
-		if bought != null:
-			face = bought
 	if kind == "npc":
 		text_color = text_tint if text_tint.a > 0.0 else Color(0.93, 0.45, 0.14)
 	elif kind == "cog":
@@ -188,36 +187,6 @@ func cards() -> Array:
 	return rows
 
 
-func apply_font(path: String) -> void:
-	var face := load(path) as Font
-	if face == null:
-		return
-	for item in _tags:
-		if String(item.get("kind", "")) != "player" or item.has("toon_plain"):
-			continue
-		var panel := item["label"] as Control
-		if panel == null:
-			continue
-		var words := panel.get_node_or_null("Label") as Label
-		if words == null:
-			for child in panel.get_children():
-				words = child as Label
-				if words != null:
-					break
-		if words != null:
-			words.add_theme_font_override("font", face)
-
-
-func _bought_font() -> Font:
-	var closet := load("res://scenes/catalog/catalog_closet.gd") as GDScript
-	if closet == null:
-		return null
-	var path := String(closet.call("font_path"))
-	if path == "":
-		return null
-	return load(path) as Font
-
-
 ## putOnSuit. The toon's card becomes the suit card for the elevator ride.
 func dress_suit(actor: Node3D, text: String, lift: float, head: Node3D = null) -> void:
 	for item in _tags:
@@ -294,8 +263,8 @@ func undress_suit(actor: Node3D) -> void:
 		if written != null:
 			written.text = text
 			written.add_theme_color_override("font_color", restored)
-			var face := _bought_font()
-			written.add_theme_font_override("font", face if face != null else ToonGui.font())
+			written.add_theme_font_override("font", ToonGui.font())
+		item["tag_look"] = []
 		if panel != null:
 			panel.add_theme_stylebox_override("panel", _toon_card(actor, restored))
 		return
@@ -348,6 +317,7 @@ func place() -> void:
 			continue
 		kept.append(item)
 		_sync_gm(item)
+		_sync_look(item, actor)
 		_sync_guild(item, actor)
 		if item.has("suit_head"):
 			_sit_on_head(item, actor)
@@ -539,13 +509,14 @@ func _place_chat(item: Dictionary, label: Control, actor: Node3D) -> void:
 		if name_label != null:
 			px = maxi(name_label.get_theme_font_size("font_size"), 12)
 			var named := name_label.get_theme_font("font")
-			if named != null:
+			# A name can be in fancy letters. What a Toon says is in the plain ones.
+			if named != null and String(item.get("kind", "")) == "cog":
 				face = named
 		words.add_theme_font_override("font", face)
 		words.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
 		ToonGui.show_speech(words, line, px)
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bubble.visible = label.visible
+	bubble.visible = label.visible and Time.get_ticks_msec() >= int(actor.get_meta("edge_chat", 0))
 	var box := bubble.get_theme_stylebox("panel") as _SpeechBox
 	if box != null:
 		var card := label.get_theme_stylebox("panel") as _TagCard
@@ -662,7 +633,7 @@ func _fit(panel: Control, point: Vector3, tag_scale := 1.0) -> void:
 	var tall := 0.055 * sqrt(away) * tag_scale
 	var here := camera.unproject_position(point)
 	var above := camera.unproject_position(point + camera.global_basis.y * tall)
-	var px := clampi(int(absf(here.y - above.y)), 12, 36)
+	var px := int(clampi(int(absf(here.y - above.y)), 12, 36) * _ScreenSettings.words_up())
 	var label := panel.get_child(0) as Label
 	if label:
 		label.add_theme_font_size_override("font_size", px)
@@ -728,6 +699,30 @@ func _place(control: Control, world: Vector3) -> void:
 	control.visible = true
 
 
+## The name tag and the name font this Toon has on. They are worn like a hat is, so a change
+## in the wardrobe or by another player shows right away.
+func _sync_look(item: Dictionary, actor: Node3D) -> void:
+	var kind := String(item.get("kind", ""))
+	if (kind != "player" and kind != "toon") or item.has("toon_plain"):
+		return
+	var worn: Dictionary = actor.get_meta("accessories", {})
+	var wanted := [int(worn.get("nametag", -1)), int(worn.get("font", -1))]
+	if item.get("tag_look", [-1, -1]) == wanted:
+		return
+	item["tag_look"] = wanted
+	item.erase("under")
+	var panel := item["label"] as Control
+	var card := panel.get_theme_stylebox("panel") as _TagCard
+	var words := panel.get_child(0) as Label
+	if card == null or words == null:
+		return
+	card.design = _LOOKS.design_in(worn)
+	card.fit(card.px)
+	var face := _LOOKS.font_in(worn)
+	words.add_theme_font_override("font", face if face != null else ToonGui.font())
+	words.add_theme_color_override("font_color", (_LOOKS.LOOKS.get(card.design, {}) as Dictionary).get("ink", _TOON_INK))
+
+
 ## A Toon's title and guild are written under its name, in smaller letters.
 func _sync_guild(item: Dictionary, actor: Node3D) -> void:
 	var kind := String(item.get("kind", ""))
@@ -762,7 +757,11 @@ func _sync_guild(item: Dictionary, actor: Node3D) -> void:
 		var line := under.get_child(index) as Label
 		line.text = wanted[index]
 		line.visible = wanted[index] != ""
-	(under.get_child(1) as Label).add_theme_color_override("font_color", _LEVELS.ink(int(wanted[2])))
+	# A dark card needs lighter words.
+	var card := panel.get_theme_stylebox("panel") as _TagCard
+	var pale := 0.65 if card != null and (_LOOKS.LOOKS.get(card.design, {}) as Dictionary).has("ink") else 0.0
+	(under.get_child(0) as Label).add_theme_color_override("font_color", _TITLE_INK.lightened(pale))
+	(under.get_child(1) as Label).add_theme_color_override("font_color", _LEVELS.ink(int(wanted[2])).lightened(pale))
 	under.visible = wanted[0] != "" or wanted[1] != ""
 
 

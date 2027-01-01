@@ -6,9 +6,14 @@ extends RefCounted
 
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
 ## Which taskline a task belongs to: a storybook, a Cog gear or the Silly Meter.
-const _STORY := preload("res://assets/gui/quests/icons/line_story.png")
-const _HQ := preload("res://assets/gui/quests/icons/line_hq.png")
+const STORY := preload("res://assets/gui/quests/icons/line_story.png")
+const HQ := preload("res://assets/gui/quests/icons/line_hq.png")
 const _SILLY := preload("res://assets/gui/quests/icons/line_silly.png")
+## The same three with a flame on them are for tasks in Hard Mode.
+const FLAME := preload("res://assets/gui/quests/icons/hard.png")
+const _STORY_HARD := preload("res://assets/gui/quests/icons/line_story_hard.png")
+const _HQ_HARD := preload("res://assets/gui/quests/icons/line_hq_hard.png")
+const _SILLY_HARD := preload("res://assets/gui/quests/icons/line_silly_hard.png")
 ## The old taskline goes on for good from here, so nothing after it is part of the story.
 const _LAST_TIER := 49
 const _HQ_HOODS: Array[int] = [10000, 11000, 12000, 13000, 14000]
@@ -96,12 +101,15 @@ static func line(task: Dictionary) -> Texture2D:
 		var file: Dictionary = _LINE.lane(String(task.get("lane", ""))).get("file", {})
 		if file.is_empty():
 			return null
+		var hard := _LINE.is_hard(quest_id)
 		if bool(file.get("side", false)):
-			return _SILLY
-		return _HQ if int(file.get("hood", 0)) in _HQ_HOODS else _STORY
+			return _SILLY_HARD if hard else _SILLY
+		if int(file.get("hood", 0)) in _HQ_HOODS:
+			return _HQ_HARD if hard else HQ
+		return _STORY_HARD if hard else STORY
 	if int(task.get("tier", 0)) >= _LAST_TIER:
 		return null
-	return _HQ if int(task.get("hood", 0)) in _HQ_HOODS else _STORY
+	return HQ if int(task.get("hood", 0)) in _HQ_HOODS else STORY
 
 
 ## Draws it around a middle point, on any sort of card.

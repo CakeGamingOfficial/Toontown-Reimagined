@@ -4,6 +4,8 @@ extends StyleBox
 ## the department's badge, matching its battle card. A Toon's is a bright glossy bubble
 ## with an edge in the Toon's own color. It stands in for the panel of the original.
 
+const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
+
 enum Look { READY, OVER, DOWN }
 
 const _BADGES: Dictionary = {
@@ -30,6 +32,8 @@ const COG_WORDS_OVER := Color(1.0, 0.9, 0.45)
 
 var cog := false
 var dept := ""
+## One of tag_looks.gd, or "" for the plain card of a Toon.
+var design := ""
 var trim := Color(0.25, 0.45, 0.95)
 var look := Look.READY
 var px := 16
@@ -52,6 +56,11 @@ func fit(size: int) -> void:
 	content_margin_right = side
 	content_margin_top = maxf(px * (0.22 if cog else 0.12), 2.0)
 	content_margin_bottom = maxf(px * (0.24 if cog else 0.2), 2.0)
+	if design != "" and not cog:
+		content_margin_left += px * 0.32
+		content_margin_right += px * 0.32
+		content_margin_top += px * 0.06
+		content_margin_bottom += px * 0.06
 	emit_changed()
 
 
@@ -63,6 +72,8 @@ func set_look(next: Look) -> void:
 func _draw(canvas: RID, rect: Rect2) -> void:
 	if cog:
 		_draw_plate(canvas, rect)
+	elif _LOOKS.LOOKS.has(design):
+		_LOOKS.draw(canvas, rect, px, design, look == Look.OVER)
 	else:
 		_draw_bubble(canvas, rect)
 

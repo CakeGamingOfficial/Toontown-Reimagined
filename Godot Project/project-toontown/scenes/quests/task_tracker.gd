@@ -80,7 +80,7 @@ func screen_rect() -> Rect2:
 
 func _process(delta: float) -> void:
 	var view := get_viewport_rect().size
-	if view != _view:
+	if view != _view or not is_equal_approx(_scale, _ui_scale(view)):
 		_place()
 	_wait -= delta
 	if _wait <= 0.0:
@@ -172,7 +172,7 @@ func _place() -> void:
 
 
 static func _ui_scale(view: Vector2) -> float:
-	return clampf(view.y / _REF_HEIGHT, 0.4, 4.0) * _UI.size_up()
+	return clampf(view.y / _REF_HEIGHT, 0.4, 4.0) * _UI.size_up() * _UI.words_up()
 
 
 func _aim() -> void:

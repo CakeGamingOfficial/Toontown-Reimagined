@@ -178,7 +178,7 @@ static func _pay(which: String) -> int:
 	var loadout := ToonLoadout.in_play()
 	if loadout == null:
 		return 0
-	var maximum := mini(loadout.max_hp + owed - had, ToonLoadout.MAX_LAFF)
+	var maximum := mini(loadout.max_hp + owed - had, loadout.most_laff())
 	if maximum <= loadout.max_hp:
 		return 0
 	var more := maximum - loadout.max_hp

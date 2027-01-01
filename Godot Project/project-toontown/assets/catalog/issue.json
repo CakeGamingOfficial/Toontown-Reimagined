@@ -304,6 +304,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 901,
+    "name": "mof1",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8001,
+    "name": "Who ordered the cream pie?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8002,
+    "name": "I'm all ears. Literally!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8003,
+    "name": "That Cog needs a time-out.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -646,6 +699,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 902,
+    "name": "mof2",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8004,
+    "name": "Last one to the trolley is a rotten egg!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8005,
+    "name": "I slipped on my own banana peel.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8006,
+    "name": "Do I have pie on my face?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -973,6 +1079,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 903,
+    "name": "mof3",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8007,
+    "name": "Seltzer first, questions later.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8008,
+    "name": "I run on jellybeans.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8009,
+    "name": "Anvil a great time!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -1300,6 +1459,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 904,
+    "name": "mof4",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8010,
+    "name": "Let's turn that frown upside down!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8011,
+    "name": "Somebody call a plumber!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8012,
+    "name": "My Doodle ate my homework.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -1621,6 +1833,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 905,
+    "name": "mof5",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8013,
+    "name": "Is it lunchtime yet?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8014,
+    "name": "Oops! Wrong gag.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8015,
+    "name": "Business is closed!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -1955,17 +2220,62 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 906,
+    "name": "mof6",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8016,
+    "name": "You quack me up!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8017,
+    "name": "That was un-bear-able!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8018,
+    "name": "Moo-ve it along!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 1,
-    "name": "Shivering Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Aftershock.ttf"
-   },
    {
     "kind": "furniture",
     "id": 1430,
@@ -2262,6 +2572,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 907,
+    "name": "mof7",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8019,
+    "name": "I'm not lost. I'm exploring!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8020,
+    "name": "Five more minutes...",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8021,
+    "name": "This calls for a dance break!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -2590,6 +2953,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 908,
+    "name": "mof8",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8022,
+    "name": "Stand back. I'm a professional Toon.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8023,
+    "name": "I've got a flower with your name on it.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8024,
+    "name": "Did somebody say cake?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -2882,6 +3298,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 909,
+    "name": "mof9",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8025,
+    "name": "Winner buys the ice cream!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8026,
+    "name": "One for the history books!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8027,
+    "name": "Keep calm and squirt on.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -3209,6 +3678,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 910,
+    "name": "mof10",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8028,
+    "name": "I came, I saw, I slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8029,
+    "name": "Hop to it!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8030,
+    "name": "Happy pie day!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -3523,6 +4045,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 911,
+    "name": "mof11",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8031,
+    "name": "Gears everywhere! What a mess!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8032,
+    "name": "You had me at pie.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8033,
+    "name": "Let's go fishing!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -3822,6 +4397,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 912,
+    "name": "mof12",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8034,
+    "name": "I think I left the oven on.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8035,
+    "name": "Team Toon for the win!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8036,
+    "name": "My ears are burning!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -4121,6 +4749,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 913,
+    "name": "mof13",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8037,
+    "name": "That tickled my funny bone.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8038,
+    "name": "I'm on a roll! A cinnamon roll.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8039,
+    "name": "Laugh first, think later.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -4130,14 +4811,6 @@
     "name": "Confused",
     "price": 550,
     "gender": ""
-   },
-   {
-    "kind": "nametag",
-    "id": 11,
-    "name": "Poetic Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Alie.ttf"
    },
    {
     "kind": "furniture",
@@ -4450,6 +5123,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 914,
+    "name": "mof14",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8040,
+    "name": "Sorry, my piano slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8041,
+    "name": "Who let the Cogs out?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8042,
+    "name": "See you at the next party!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -4742,6 +5468,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 901,
+    "name": "mof1",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8043,
+    "name": "I need a bigger gag pouch.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8044,
+    "name": "Nobody panic! I have a whistle.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8045,
+    "name": "That's the way the cookie crumbles.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -5090,6 +5869,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 902,
+    "name": "mof2",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8046,
+    "name": "Three cheers for us!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8047,
+    "name": "And that is how you throw a pie!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8048,
+    "name": "You're one in a jellybillion!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -5390,6 +6222,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 903,
+    "name": "mof3",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8001,
+    "name": "Who ordered the cream pie?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8002,
+    "name": "I'm all ears. Literally!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8003,
+    "name": "That Cog needs a time-out.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -5703,6 +6588,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 904,
+    "name": "mof4",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8004,
+    "name": "Last one to the trolley is a rotten egg!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8005,
+    "name": "I slipped on my own banana peel.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8006,
+    "name": "Do I have pie on my face?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -6002,6 +6940,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 905,
+    "name": "mof5",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8007,
+    "name": "Seltzer first, questions later.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8008,
+    "name": "I run on jellybeans.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8009,
+    "name": "Anvil a great time!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -6337,17 +7328,62 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 906,
+    "name": "mof6",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8010,
+    "name": "Let's turn that frown upside down!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8011,
+    "name": "Somebody call a plumber!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8012,
+    "name": "My Doodle ate my homework.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 7,
-    "name": "Nautical Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Portago.ttf"
-   },
    {
     "kind": "furniture",
     "id": 1710,
@@ -6637,6 +7673,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 907,
+    "name": "mof7",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8013,
+    "name": "Is it lunchtime yet?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8014,
+    "name": "Oops! Wrong gag.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8015,
+    "name": "Business is closed!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -6929,6 +8018,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 908,
+    "name": "mof8",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8016,
+    "name": "You quack me up!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8017,
+    "name": "That was un-bear-able!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8018,
+    "name": "Moo-ve it along!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -7229,6 +8371,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 909,
+    "name": "mof9",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8019,
+    "name": "I'm not lost. I'm exploring!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8020,
+    "name": "Five more minutes...",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8021,
+    "name": "This calls for a dance break!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -7528,6 +8723,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 910,
+    "name": "mof10",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8022,
+    "name": "Stand back. I'm a professional Toon.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8023,
+    "name": "I've got a flower with your name on it.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8024,
+    "name": "Did somebody say cake?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -7820,6 +9068,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 911,
+    "name": "mof11",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8025,
+    "name": "Winner buys the ice cream!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8026,
+    "name": "One for the history books!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8027,
+    "name": "Keep calm and squirt on.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -8141,6 +9442,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 912,
+    "name": "mof12",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8028,
+    "name": "I came, I saw, I slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8029,
+    "name": "Hop to it!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8030,
+    "name": "Happy pie day!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -8440,17 +9794,62 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 913,
+    "name": "mof13",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8031,
+    "name": "Gears everywhere! What a mess!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8032,
+    "name": "You had me at pie.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8033,
+    "name": "Let's go fishing!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 12,
-    "name": "Boardwalk Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/OysterBar.ttf"
-   },
    {
     "kind": "furniture",
     "id": 1800,
@@ -8747,6 +10146,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 914,
+    "name": "mof14",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8034,
+    "name": "I think I left the oven on.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8035,
+    "name": "Team Toon for the win!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8036,
+    "name": "My ears are burning!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -9082,6 +10534,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 901,
+    "name": "mof1",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8037,
+    "name": "That tickled my funny bone.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8038,
+    "name": "I'm on a roll! A cinnamon roll.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8039,
+    "name": "Laugh first, think later.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -9374,6 +10879,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 902,
+    "name": "mof2",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8040,
+    "name": "Sorry, my piano slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8041,
+    "name": "Who let the Cogs out?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8042,
+    "name": "See you at the next party!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -9666,6 +11224,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 903,
+    "name": "mof3",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8043,
+    "name": "I need a bigger gag pouch.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8044,
+    "name": "Nobody panic! I have a whistle.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8045,
+    "name": "That's the way the cookie crumbles.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -9959,6 +11570,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 904,
+    "name": "mof4",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8046,
+    "name": "Three cheers for us!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8047,
+    "name": "And that is how you throw a pie!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8048,
+    "name": "You're one in a jellybillion!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -10279,6 +11943,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 905,
+    "name": "mof5",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8001,
+    "name": "Who ordered the cream pie?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8002,
+    "name": "I'm all ears. Literally!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8003,
+    "name": "That Cog needs a time-out.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -10578,6 +12295,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 906,
+    "name": "mof6",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8004,
+    "name": "Last one to the trolley is a rotten egg!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8005,
+    "name": "I slipped on my own banana peel.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8006,
+    "name": "Do I have pie on my face?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -10594,14 +12364,6 @@
     "sleeve": "",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "nametag",
-    "id": 2,
-    "name": "Wonky Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/JiggeryPokery.ttf"
    },
    {
     "kind": "furniture",
@@ -10900,6 +12662,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 907,
+    "name": "mof7",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8007,
+    "name": "Seltzer first, questions later.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8008,
+    "name": "I run on jellybeans.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8009,
+    "name": "Anvil a great time!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -11213,6 +13028,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 908,
+    "name": "mof8",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8010,
+    "name": "Let's turn that frown upside down!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8011,
+    "name": "Somebody call a plumber!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8012,
+    "name": "My Doodle ate my homework.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -11512,6 +13380,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 909,
+    "name": "mof9",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8013,
+    "name": "Is it lunchtime yet?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8014,
+    "name": "Oops! Wrong gag.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8015,
+    "name": "Business is closed!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -11812,6 +13733,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 910,
+    "name": "mof10",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8016,
+    "name": "You quack me up!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8017,
+    "name": "That was un-bear-able!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8018,
+    "name": "Moo-ve it along!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -12111,6 +14085,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 911,
+    "name": "mof11",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8019,
+    "name": "I'm not lost. I'm exploring!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8020,
+    "name": "Five more minutes...",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8021,
+    "name": "This calls for a dance break!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -12417,6 +14444,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 912,
+    "name": "mof12",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8022,
+    "name": "Stand back. I'm a professional Toon.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8023,
+    "name": "I've got a flower with your name on it.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8024,
+    "name": "Did somebody say cake?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -12738,17 +14818,62 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 913,
+    "name": "mof13",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8025,
+    "name": "Winner buys the ice cream!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8026,
+    "name": "One for the history books!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8027,
+    "name": "Keep calm and squirt on.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 13,
-    "name": "Western Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/RedDogSaloon.ttf"
-   },
    {
     "kind": "furniture",
     "id": 980,
@@ -13045,6 +15170,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 914,
+    "name": "mof14",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8028,
+    "name": "I came, I saw, I slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8029,
+    "name": "Hop to it!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8030,
+    "name": "Happy pie day!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -13344,6 +15522,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 901,
+    "name": "mof1",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8031,
+    "name": "Gears everywhere! What a mess!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8032,
+    "name": "You had me at pie.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8033,
+    "name": "Let's go fishing!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -13658,6 +15889,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 902,
+    "name": "mof2",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8034,
+    "name": "I think I left the oven on.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8035,
+    "name": "Team Toon for the win!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8036,
+    "name": "My ears are burning!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -13978,6 +16262,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 903,
+    "name": "mof3",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8037,
+    "name": "That tickled my funny bone.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8038,
+    "name": "I'm on a roll! A cinnamon roll.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8039,
+    "name": "Laugh first, think later.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -14277,6 +16614,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 904,
+    "name": "mof4",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8040,
+    "name": "Sorry, my piano slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8041,
+    "name": "Who let the Cogs out?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8042,
+    "name": "See you at the next party!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -14591,6 +16981,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 905,
+    "name": "mof5",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8043,
+    "name": "I need a bigger gag pouch.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8044,
+    "name": "Nobody panic! I have a whistle.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8045,
+    "name": "That's the way the cookie crumbles.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -14883,6 +17326,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 906,
+    "name": "mof6",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8046,
+    "name": "Three cheers for us!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8047,
+    "name": "And that is how you throw a pie!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8048,
+    "name": "You're one in a jellybillion!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -14899,14 +17395,6 @@
     "sleeve": "res://assets/toons/clothes/catalog/CowboySleeve3.png",
     "skirt": false,
     "color_index": 0
-   },
-   {
-    "kind": "nametag",
-    "id": 4,
-    "name": "Silly Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/HastyPudding.ttf"
    },
    {
     "kind": "furniture",
@@ -15190,6 +17678,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 907,
+    "name": "mof7",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8001,
+    "name": "Who ordered the cream pie?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8002,
+    "name": "I'm all ears. Literally!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8003,
+    "name": "That Cog needs a time-out.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -15497,6 +18038,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 908,
+    "name": "mof8",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8004,
+    "name": "Last one to the trolley is a rotten egg!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8005,
+    "name": "I slipped on my own banana peel.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8006,
+    "name": "Do I have pie on my face?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -15803,6 +18397,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 909,
+    "name": "mof9",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8007,
+    "name": "Seltzer first, questions later.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8008,
+    "name": "I run on jellybeans.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8009,
+    "name": "Anvil a great time!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -16102,6 +18749,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 910,
+    "name": "mof10",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8010,
+    "name": "Let's turn that frown upside down!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8011,
+    "name": "Somebody call a plumber!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8012,
+    "name": "My Doodle ate my homework.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -16549,6 +19249,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 911,
+    "name": "mof11",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8013,
+    "name": "Is it lunchtime yet?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8014,
+    "name": "Oops! Wrong gag.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8015,
+    "name": "Business is closed!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -17037,6 +19790,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 912,
+    "name": "mof12",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8016,
+    "name": "You quack me up!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8017,
+    "name": "That was un-bear-able!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8018,
+    "name": "Moo-ve it along!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -17287,6 +20093,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 913,
+    "name": "mof13",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8019,
+    "name": "I'm not lost. I'm exploring!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8020,
+    "name": "Five more minutes...",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8021,
+    "name": "This calls for a dance break!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -17331,14 +20190,6 @@
     "name": "Bored",
     "price": 550,
     "gender": ""
-   },
-   {
-    "kind": "nametag",
-    "id": 10,
-    "name": "Action Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Danger.ttf"
    },
    {
     "kind": "furniture",
@@ -17539,6 +20390,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 914,
+    "name": "mof14",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8022,
+    "name": "Stand back. I'm a professional Toon.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8023,
+    "name": "I've got a flower with your name on it.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8024,
+    "name": "Did somebody say cake?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -18020,6 +20924,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 901,
+    "name": "mof1",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8025,
+    "name": "Winner buys the ice cream!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8026,
+    "name": "One for the history books!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8027,
+    "name": "Keep calm and squirt on.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -18284,6 +21241,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 902,
+    "name": "mof2",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8028,
+    "name": "I came, I saw, I slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8029,
+    "name": "Hop to it!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8030,
+    "name": "Happy pie day!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -18549,6 +21559,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 903,
+    "name": "mof3",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8031,
+    "name": "Gears everywhere! What a mess!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8032,
+    "name": "You had me at pie.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8033,
+    "name": "Let's go fishing!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -18820,6 +21883,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 904,
+    "name": "mof4",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8034,
+    "name": "I think I left the oven on.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8035,
+    "name": "Team Toon for the win!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8036,
+    "name": "My ears are burning!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -19084,6 +22200,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 905,
+    "name": "mof5",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8037,
+    "name": "That tickled my funny bone.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8038,
+    "name": "I'm on a roll! A cinnamon roll.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8039,
+    "name": "Laugh first, think later.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -19356,17 +22525,62 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 906,
+    "name": "mof6",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8040,
+    "name": "Sorry, my piano slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8041,
+    "name": "Who let the Cogs out?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8042,
+    "name": "See you at the next party!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 8,
-    "name": "Whimsical Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Musicals.ttf"
-   },
    {
     "kind": "furniture",
     "id": 2010,
@@ -19621,6 +22835,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 907,
+    "name": "mof7",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8043,
+    "name": "I need a bigger gag pouch.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8044,
+    "name": "Nobody panic! I have a whistle.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8045,
+    "name": "That's the way the cookie crumbles.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -19885,6 +23152,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 908,
+    "name": "mof8",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8046,
+    "name": "Three cheers for us!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8047,
+    "name": "And that is how you throw a pie!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8048,
+    "name": "You're one in a jellybillion!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -20150,6 +23470,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 909,
+    "name": "mof9",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8001,
+    "name": "Who ordered the cream pie?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8002,
+    "name": "I'm all ears. Literally!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8003,
+    "name": "That Cog needs a time-out.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -20435,6 +23808,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 910,
+    "name": "mof10",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8004,
+    "name": "Last one to the trolley is a rotten egg!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8005,
+    "name": "I slipped on my own banana peel.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8006,
+    "name": "Do I have pie on my face?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -20692,6 +24118,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 911,
+    "name": "mof11",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8007,
+    "name": "Seltzer first, questions later.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8008,
+    "name": "I run on jellybeans.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8009,
+    "name": "Anvil a great time!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -20957,6 +24436,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 912,
+    "name": "mof12",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8010,
+    "name": "Let's turn that frown upside down!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8011,
+    "name": "Somebody call a plumber!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8012,
+    "name": "My Doodle ate my homework.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -21214,6 +24746,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 817,
+    "name": "mon17",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 818,
+    "name": "mon18",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 913,
+    "name": "mof13",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 929,
+    "name": "mof29",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8013,
+    "name": "Is it lunchtime yet?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8014,
+    "name": "Oops! Wrong gag.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8015,
+    "name": "Business is closed!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -21223,14 +24808,6 @@
     "name": "Belly Flop",
     "price": 550,
     "gender": ""
-   },
-   {
-    "kind": "nametag",
-    "id": 5,
-    "name": "Zany Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Comedy.ttf"
    },
    {
     "kind": "clothing",
@@ -21486,6 +25063,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 819,
+    "name": "mon19",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 820,
+    "name": "mon20",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 914,
+    "name": "mof14",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 930,
+    "name": "mof30",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8016,
+    "name": "You quack me up!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8017,
+    "name": "That was un-bear-able!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8018,
+    "name": "Moo-ve it along!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -21772,6 +25402,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 801,
+    "name": "mon1",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 802,
+    "name": "mon2",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 901,
+    "name": "mof1",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 921,
+    "name": "mof21",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8019,
+    "name": "I'm not lost. I'm exploring!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8020,
+    "name": "Five more minutes...",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8021,
+    "name": "This calls for a dance break!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -22029,17 +25712,62 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 803,
+    "name": "mon3",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 804,
+    "name": "mon4",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 902,
+    "name": "mof2",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 922,
+    "name": "mof22",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8022,
+    "name": "Stand back. I'm a professional Toon.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8023,
+    "name": "I've got a flower with your name on it.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8024,
+    "name": "Did somebody say cake?",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 6,
-    "name": "Practical Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Humanist.ttf"
-   },
    {
     "kind": "furniture",
     "id": 1015,
@@ -22294,6 +26022,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 805,
+    "name": "mon5",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 806,
+    "name": "mon6",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 903,
+    "name": "mof3",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 923,
+    "name": "mof23",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8025,
+    "name": "Winner buys the ice cream!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8026,
+    "name": "One for the history books!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8027,
+    "name": "Keep calm and squirt on.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -22566,6 +26347,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 807,
+    "name": "mon7",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 808,
+    "name": "mon8",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 904,
+    "name": "mof4",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 924,
+    "name": "mof24",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8028,
+    "name": "I came, I saw, I slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8029,
+    "name": "Hop to it!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8030,
+    "name": "Happy pie day!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -22823,6 +26657,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 809,
+    "name": "mon9",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 810,
+    "name": "mon10",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 905,
+    "name": "mof5",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 925,
+    "name": "mof25",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8031,
+    "name": "Gears everywhere! What a mess!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8032,
+    "name": "You had me at pie.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8033,
+    "name": "Let's go fishing!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -23080,17 +26967,62 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 811,
+    "name": "mon11",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 812,
+    "name": "mon12",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 906,
+    "name": "mof6",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 926,
+    "name": "mof26",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8034,
+    "name": "I think I left the oven on.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8035,
+    "name": "Team Toon for the win!",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8036,
+    "name": "My ears are burning!",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
-   {
-    "kind": "nametag",
-    "id": 3,
-    "name": "Fancy Nametag",
-    "price": 500,
-    "gender": "",
-    "font": "res://assets/gui/catalog/fonts/Ironwork.ttf"
-   },
    {
     "kind": "furniture",
     "id": 705,
@@ -23353,6 +27285,59 @@
     "price": 3500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 813,
+    "name": "mon13",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 814,
+    "name": "mon14",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 907,
+    "name": "mof7",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 927,
+    "name": "mof27",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8037,
+    "name": "That tickled my funny bone.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8038,
+    "name": "I'm on a roll! A cinnamon roll.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8039,
+    "name": "Laugh first, think later.",
+    "price": 100,
+    "gender": ""
    }
   ],
   [
@@ -23610,6 +27595,59 @@
     "price": 1500,
     "gender": "",
     "slot": "teleport"
+   },
+   {
+    "kind": "accessory",
+    "id": 815,
+    "name": "mon15",
+    "price": 600,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 816,
+    "name": "mon16",
+    "price": 1500,
+    "gender": "",
+    "slot": "nametag"
+   },
+   {
+    "kind": "accessory",
+    "id": 908,
+    "name": "mof8",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "accessory",
+    "id": 928,
+    "name": "mof28",
+    "price": 500,
+    "gender": "",
+    "slot": "font"
+   },
+   {
+    "kind": "phrase",
+    "id": 8040,
+    "name": "Sorry, my piano slipped.",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8041,
+    "name": "Who let the Cogs out?",
+    "price": 100,
+    "gender": ""
+   },
+   {
+    "kind": "phrase",
+    "id": 8042,
+    "name": "See you at the next party!",
+    "price": 100,
+    "gender": ""
    }
   ]
  ],

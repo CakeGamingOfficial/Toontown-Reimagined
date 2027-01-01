@@ -252,7 +252,14 @@ static func fit_width(label: Label, px: int, width: float) -> void:
 		label.add_theme_font_size_override("font_size", fitted)
 
 
-static func show_speech(label: Label, text: String, px: int) -> void:
+static func show_speech(label: Label, text: String, px: int, grow := true) -> void:
+	# The Text Size setting. Words that were measured with it already do not grow again.
+	if grow:
+		if not label.has_meta("said_px"):
+			label.set_meta("said_px", label.get_theme_font_size("font_size"))
+		var wanted := roundi(float(label.get_meta("said_px")) * (load("res://scenes/shticker/ui_settings.gd") as GDScript).call("words_up"))
+		if label.get_theme_font_size("font_size") != wanted:
+			label.add_theme_font_size_override("font_size", wanted)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.custom_minimum_size = Vector2.ZERO
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

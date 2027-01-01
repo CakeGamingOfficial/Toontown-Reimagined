@@ -296,7 +296,10 @@ func _fill_names() -> void:
 		var spot := _LOOK.place_of(where) if here else ("Ignored" if bool(row.record.get("ignored", false)) else "Offline")
 		if String(row.record.get("id", "")).begins_with("cog:"):
 			spot = "Cog"
-		row.update(here, spot, _faces.face(av, _look_of(row.record), _worn_by(row.record)))
+		var dozing := here and bool(where.get("away", false))
+		if dozing:
+			spot = "Away - %s" % spot
+		row.update(here, spot, _faces.face(av, _look_of(row.record), _worn_by(row.record)), dozing)
 	_fill_tabs()
 
 
@@ -333,7 +336,7 @@ func _fill_card() -> void:
 	var av := FriendsBook.avatar_of(_picked)
 	var where := ToonSocial.lookup(av)
 	var laff := Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))) if here else _MEMORY.laff(av)
-	_card.set_facts(here, _LOOK.place_of(where) if here else _MEMORY.seen(av), laff, String(where.get("guild", _GUILD.called() if _GUILD.has(av) else "")))
+	_card.set_facts(here, _LOOK.place_of(where) if here else _MEMORY.seen(av), laff, String(where.get("guild", _GUILD.called() if _GUILD.has(av) else "")), here and bool(where.get("away", false)))
 	if bool(_picked.get("guild", false)):
 		_card.set_choices(_guild_choices(av, here))
 		return

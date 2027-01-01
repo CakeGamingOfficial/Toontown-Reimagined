@@ -127,6 +127,9 @@ signal hp_changed(current: int, maximum: int)
 var hp := START_HP
 var max_hp := START_HP
 var max_carry := CARRY
+## An Uber Toon's Laff never goes over this. 0 is no limit. It is picked in Make a Toon and is
+## below zero until the Toontorial is over, since the Flunky's lesson needs 15 Laff.
+var laff_cap := 0
 var _counts: Array = []
 var _unlocked: Array = []
 var _exp: Array[int] = []
@@ -654,7 +657,12 @@ static func affects_label(track: int, level: int = -1) -> String:
 
 
 func apply_dict(record: Dictionary) -> void:
+	var limit := int(record.get("laff_cap", 0))
+	if limit > 0 or laff_cap == 0:
+		laff_cap = limit
 	max_hp = maxi(int(record.get("max_hp", max_hp)), 1)
+	if laff_cap > 0:
+		max_hp = mini(max_hp, laff_cap)
 	hp = clampi(int(record.get("hp", hp)), 0, max_hp)
 	max_carry = clampi(int(record.get("max_carry", max_carry)), 1, MAX_CARRY)
 	var counts: Array = record.get("counts", [])
@@ -692,9 +700,25 @@ func track_experience() -> Array:
 	return row
 
 
+## The most Laff this Toon can ever have.
+func most_laff() -> int:
+	return laff_cap if laff_cap > 0 else MAX_LAFF
+
+
+## The first step outside the Toontorial, where an Uber Toon's limit starts to count.
+func begin_cap() -> void:
+	if laff_cap >= 0:
+		return
+	laff_cap = -laff_cap
+	set_hp(max_hp, max_hp)
+	save()
+
+
 func set_hp(current: int, maximum: int) -> void:
 	var before := hp
 	max_hp = maxi(maximum, 1)
+	if laff_cap > 0:
+		max_hp = mini(max_hp, laff_cap)
 	hp = clampi(current, 0, max_hp)
 	if hp == 0 and before > 0:
 		load("res://scenes/achievements/achievements.gd").note("sad")
@@ -828,6 +852,7 @@ func save() -> void:
 		"hp": hp,
 		"max_hp": max_hp,
 		"max_carry": max_carry,
+		"laff_cap": laff_cap,
 		"counts": _counts,
 		"unlocked": _unlocked,
 		"exp": _exp,
@@ -869,6 +894,7 @@ func _load() -> void:
 	var stored: Dictionary = slots[_slot]
 	hp = int(stored.get("hp", START_HP))
 	max_hp = int(stored.get("max_hp", START_HP))
+	laff_cap = int(stored.get("laff_cap", 0))
 	max_carry = clampi(int(stored.get("max_carry", CARRY)), 1, MAX_CARRY)
 	var counts: Array = stored.get("counts", [])
 	var owned: Array = stored.get("unlocked", [])

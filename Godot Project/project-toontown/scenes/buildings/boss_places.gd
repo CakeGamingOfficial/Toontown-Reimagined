@@ -323,6 +323,11 @@ static func free_blocks(slug: String, blocks: Array) -> Array:
 	return blocks.filter(func(item: Variant) -> bool: return not item is Dictionary or at(slug, int((item as Dictionary).get("block", 0))) == "")
 
 
+## The extra jellybeans for beating a boss in Hard Mode. The later ones give more.
+static func hard_beans(id: String) -> int:
+	return 300 + 75 * maxi(PLACES.keys().find(id), 0)
+
+
 static func lift(run: Dictionary) -> Vector3:
 	if String(run.get("place", "")) == "":
 		return Vector3.ZERO

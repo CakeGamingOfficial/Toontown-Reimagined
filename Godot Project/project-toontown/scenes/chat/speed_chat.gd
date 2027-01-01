@@ -27,7 +27,6 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _BULLETIN := preload("res://scenes/gui/toon_bulletin.gd")
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
-const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _PLACES := preload("res://scenes/chat/speed_chat_places.gd")
 const _CLICK := "res://assets/gui/speedchat/GUI_quicktalker.mp3"
 var _FRAME := Color(220.0 / 255.0, 195.0 / 255.0, 229.0 / 255.0, 0.95)
@@ -377,11 +376,6 @@ func _open_menu() -> void:
 	_close_menu()
 	_blocker.visible = not _pinned
 	var shown := _items.duplicate()
-	var unite := _unite_menu()
-	if shown.is_empty():
-		shown.append(unite)
-	else:
-		shown.insert(1, unite)
 	_panel = _column(shown)
 	_panel.scale = Vector2.ONE * _ui_k()
 	add_child(_panel)
@@ -467,11 +461,8 @@ func _add_holder(rows: VBoxContainer, item: Dictionary) -> void:
 func _add_phrase(rows: VBoxContainer, item: Dictionary) -> void:
 	var emote := int(item.get("emote", -1))
 	var button := _row(String(item.get("text", "")), false, emote)
-	if item.has("unite_menu"):
-		button.pressed.connect(_choose_unite.bind(int(item.get("unite_menu", 0)), int(item.get("unite_item", 0))))
-	else:
-		var spoken := String(item.get("say", item.get("text", "")))
-		button.pressed.connect(_choose.bind(spoken, int(item.get("trick", -1)), emote))
+	var spoken := String(item.get("say", item.get("text", "")))
+	button.pressed.connect(_choose.bind(spoken, int(item.get("trick", -1)), emote))
 	button.mouse_entered.connect(_hover_line.bind(button))
 	rows.add_child(button)
 
@@ -571,50 +562,7 @@ func _keep_menu_chain(menu: Control) -> void:
 	_open_subs = still
 
 
-func _unite_menu() -> Dictionary:
-	var toonup: Array = []
-	var gags: Array = []
-	var beans: Array = []
-	for group in _REWARDS.unite_groups():
-		if not (group is Dictionary):
-			continue
-		var row := {
-			"text": "%s (%d)" % [String(group.get("label", "")), int(group.get("charges", 0))],
-			"unite_menu": int(group.get("menu", 0)),
-			"unite_item": int(group.get("item", 0)),
-		}
-		var menu := int(group.get("menu", 0))
-		if menu == 0:
-			toonup.append(row)
-		elif menu == 1:
-			beans.append(row)
-		else:
-			gags.append(row)
-	return {
-		"title": "UNITE!",
-		"items": [
-			{"title": "Toon-up", "items": toonup},
-			{"title": "Gag-up", "items": gags},
-			{"title": "jellybeans", "items": beans},
-		],
-	}
-
-
-func _choose_unite(menu: int, item: int) -> void:
-	# Resistance phrases are not whisperable.
-	if _whisper_name != "":
-		return
-	var spoken := String(_REWARDS.speak_unite(menu, item))
-	if spoken == "":
-		return
-	if not _pinned:
-		_close_menu()
-	say_aloud(spoken)
-	if _pinned:
-		_open_menu()
-
-
-## The Toon says this line, for everyone near them. The Cog Disguises page uses it for Unites.
+## The Toon says this line, for everyone near them. Unites are said with it.
 func say_aloud(spoken: String) -> void:
 	_remember(spoken)
 	phrase_is_speedchat = true
@@ -1092,6 +1040,7 @@ func _layout_dock() -> void:
 	var frame := _dock.get_theme_stylebox("panel")
 	if frame != null:
 		chrome = frame.get_minimum_size().x
+	_fit_words()
 	# Wide enough for every tab, Pin, the gear, and Close, with no scroller.
 	var width := header_w + chrome + 4.0
 	var k := _ui_k()
@@ -1472,6 +1421,16 @@ func _style_entry(entry: LineEdit) -> void:
 	entry.add_theme_color_override("font_color", _INK)
 	entry.add_theme_color_override("font_placeholder_color", Color(0.55, 0.45, 0.32))
 	entry.add_theme_color_override("caret_color", _INK)
+
+
+## Follows the Text Size option.
+func _fit_words() -> void:
+	var px := roundi(16.0 * _UI_SETTINGS.words_up())
+	if _log == null or _log.get_theme_font_size("normal_font_size") == px:
+		return
+	_log.add_theme_font_size_override("normal_font_size", px)
+	_entry.add_theme_font_size_override("font_size", px)
+	_entry.custom_minimum_size.y = 14.0 + px
 
 
 func _style_send(button: Button) -> void:

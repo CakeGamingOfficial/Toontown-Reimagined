@@ -47,6 +47,13 @@ var _level := 0
 var _go: Button
 var _leave: Button
 var _hide: Button
+## Standard or Hard, for a mini-boss. Only the leader can press it.
+var _mode: Button
+var _moded := false
+## Starts a group at a mini-boss's door, or joins the one somebody started there.
+var _start: Button
+var _start_in := 0.0
+var _pulled := 0
 var _show: Button
 var _prev: Button
 var _next: Button
@@ -101,12 +108,18 @@ func _ready() -> void:
 	_leave = _toon_button("Leave", _ask_leave)
 	_hide = _toon_button("", _fold, "left")
 	_hide.tooltip_text = "Hide"
-	for button: Button in [_prev, _next, _go, _leave, _hide]:
+	_mode = _toon_button("", _press_mode)
+	_mode.tooltip_text = "Hard Mode is tougher and gives better rewards"
+	for button: Button in [_prev, _next, _go, _leave, _hide, _mode]:
 		_panel.add_child(button)
 	_show = _toon_button("Boarding Group", _unfold)
 	_show.tooltip_text = "Show Boarding Group"
 	add_child(_show)
 	_show.visible = false
+	_start = _toon_button("", _press_start)
+	_start.clip_text = true
+	_start.visible = false
+	add_child(_start)
 	_dialog = Control.new()
 	_dialog.visible = false
 	_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -131,7 +144,8 @@ func _process(delta: float) -> void:
 	_read_notes()
 	var group := BoardingParty.my_group()
 	var me := ToonNet.peer_id()
-	var member := BoardingParty.has_active_group()
+	_look_for_boss(delta, group)
+	var member := BoardingParty.in_group()
 	var shown := member and not _busy_elsewhere(group)
 	_panel.visible = shown and not _hidden
 	_show.visible = shown and _hidden
@@ -162,6 +176,51 @@ func _busy_elsewhere(group: Dictionary) -> bool:
 	if book is Object and is_instance_valid(book) and (book as Object).has_method("is_open") and bool((book as Object).call("is_open")):
 		return true
 	return _held() and _pull(group).is_empty()
+
+
+## The door or the elevator of a mini-boss beside this Toon, and the group that forms there.
+func _look_for_boss(delta: float, group: Dictionary) -> void:
+	_start_in = maxf(_start_in - delta, 0.0)
+	var near := ""
+	var scene := get_tree().current_scene
+	var info := BoardingParty.zone_info() if scene != null else {}
+	if String(info.get("kind", "")) == BoardingParty.MINI_BOSS:
+		var rider := scene.find_child("CogBuilding", true, false)
+		var door := get_tree().get_first_node_in_group("boss_door")
+		if rider != null and bool(rider.call("inside")):
+			near = String(rider.call("waiting_for"))
+		elif door != null:
+			near = String(door.call("near_boss"))
+		var due := BoardingParty.take_pull(_pulled)
+		if not due.is_empty():
+			_pulled = int(due["token"])
+			if rider != null and bool(rider.call("inside")):
+				rider.call("ride_with_group", _members(group))
+			elif door != null:
+				door.call("visit_with_group", String(info["boss"]))
+	BoardingParty.near_boss = near
+	_start.visible = near != "" and group.is_empty() and ToonNet.networked() and not _busy_elsewhere(group)
+	if _start.visible:
+		var open := BoardingParty.open_group()
+		_start.text = "Start Boarding Group" if open.is_empty() else "Join %s's Group" % _toon_name(int(open["leader"]))
+		_start.disabled = _start_in > 0.0
+
+
+func _press_start() -> void:
+	_start_in = 60.0
+	var open := BoardingParty.open_group()
+	var sure := await BoardingParty.ready_to_group(not open.is_empty())
+	_start_in = 1.5
+	if not sure:
+		return
+	if open.is_empty():
+		BoardingParty.request("start", {})
+	else:
+		BoardingParty.request("join", {"leader": int(open["leader"])})
+
+
+func _press_mode() -> void:
+	BoardingParty.request("mode", {"on": not bool(BoardingParty.my_group().get("hard", false))})
 
 
 func _held() -> bool:
@@ -226,6 +285,17 @@ func _fill(group: Dictionary, me: int) -> void:
 		_go.text = words
 		_paint(_go, _RED if _confirm >= 0.0 else _GREEN, _laid.y / 720.0)
 	_dest.text = BoardingParty.dest_name(group)
+	var moded := String(BoardingParty.zone_info(String(group.get("zone", ""))).get("kind", "")) == BoardingParty.MINI_BOSS
+	if moded != _moded:
+		_moded = moded
+		_laid = Vector2.ZERO
+	_mode.visible = _moded
+	# Everyone else can read it, but only the leader can press it.
+	_mode.mouse_filter = Control.MOUSE_FILTER_STOP if mine and _confirm < 0.0 and pull.is_empty() else Control.MOUSE_FILTER_IGNORE
+	var called := "Mode: Hard" if bool(group.get("hard", false)) else "Mode: Standard"
+	if _mode.text != called:
+		_mode.text = called
+		_laid = Vector2.ZERO
 	_level = _RANK.rank(String(group.get("zone", "")), int(group.get("dest", 0)))
 	_gears.visible = _level > 0
 	_hard.visible = _level > 0
@@ -334,7 +404,7 @@ func _tick_go(delta: float, group: Dictionary) -> void:
 ## The leader is asked first when the place is made for more laff than somebody has.
 func _send_go(group: Dictionary) -> void:
 	var toon := get_tree().current_scene.get_node_or_null("PlaygroundToon") if get_tree().current_scene != null else null
-	if toon != null and not bool(await toon.call("confirm_danger", "the %s" % BoardingParty.dest_name(group).trim_prefix("the "), int(group.get("dest", 0)))):
+	if toon != null and not bool(await toon.call("confirm_place", "the %s" % BoardingParty.dest_name(group).trim_prefix("the ").trim_prefix("The "), int(group.get("dest", 0)))):
 		return
 	BoardingParty.request("go", {})
 
@@ -404,7 +474,12 @@ func _keep_group() -> void:
 func _accept_invite() -> void:
 	var leader := _invite_leader
 	_close_dialog()
-	BoardingParty.request("accept", {"leader": leader})
+	if not await BoardingParty.ready_to_group(true):
+		BoardingParty.request("reject", {"leader": leader})
+		return
+	# The invite can be taken back while the question is up.
+	if (BoardingParty.my_group().get("invites", []) as Array).has(ToonNet.peer_id()):
+		BoardingParty.request("accept", {"leader": leader})
 
 
 func _reject_invite() -> void:
@@ -467,7 +542,7 @@ func _close_dialog() -> void:
 func _layout(view: Vector2) -> void:
 	var spots := _rows.size() + _spots.size()
 	var tall := 32.0 if spots <= 4 else 26.0
-	var more := 27.0 if _level > 0 else 0.0
+	var more := 27.0 if _level > 0 else (36.0 if _moded else 0.0)
 	var high := _HEAD + float(spots) * tall + _FOOT + more
 	# Handheld Mode grows the list as far as the chat box and laff meter allow.
 	var s := view.y / 720.0
@@ -499,6 +574,8 @@ func _layout(view: Vector2) -> void:
 	if _level > 0:
 		ToonGui.style_label(_hard, _RANK.COLORS[_level - 1], int(15.0 * k), Color.TRANSPARENT, 0)
 	_place_in(_hard, _WIDE * 0.5 + 23.0, foot + 53.0, 72.0, 22.0, k)
+	_place_in(_mode, 42.0, foot + 55.0, _WIDE - 84.0, 32.0, k)
+	_paint(_mode, _RED if _mode.text == "Mode: Hard" else _BLUE, k)
 	_place_in(_go, _WIDE * 0.5 + 3.0, foot + 60.0 + more, _WIDE * 0.5 - 15.0, 40.0, k)
 	var alone := not _go.visible
 	_place_in(_leave, 50.0 if alone else 12.0, foot + 60.0 + more, _WIDE - 100.0 if alone else _WIDE * 0.5 - 15.0, 40.0, k)
@@ -513,6 +590,9 @@ func _layout(view: Vector2) -> void:
 	_show.size = Vector2(178.0, 38.0) * k
 	_paint(_show, _RED, k)
 	_show.add_theme_color_override("font_color", _YELLOW)
+	_start.position = _show.position
+	_start.size = Vector2(226.0, 40.0) * k
+	_paint(_start, _GREEN, k)
 	ToonGui.place(_dialog, view, 0.15, 0.35, 1.15 * _laid_size, 0.7 * _laid_size)
 	var box := _dialog.size
 	ToonGui.style_label(_dialog_text, Color.BLACK, int(box.y * 0.082), Color.TRANSPARENT, 0)

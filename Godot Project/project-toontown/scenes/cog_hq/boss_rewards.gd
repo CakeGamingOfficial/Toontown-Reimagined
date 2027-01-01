@@ -4,8 +4,8 @@ extends RefCounted
 ## (attemptAddNPCFriend, two calls, 48 cards). The C.F.O. leaves a Resistance
 ## unite. The C.J. leaves a cog summon. The C.E.O. leaves pink slips. The C.R.D.
 ## leaves a Prototype, which is used from the SOS page in battle. SOS and
-## Fire are the battle inventory buttons. A unite is said from SpeedChat
-## UNITE! and also from the disguise page. A summons is spent from that cog's
+## Fire are the battle inventory buttons. A unite is said with the
+## Unites button on the screen and also from the disguise page. A summons is spent from that cog's
 ## button on the Cog Gallery, or picked from the disguise page.
 
 const _LAB := preload("res://scenes/battle/prototypes.gd")
@@ -548,7 +548,7 @@ static func take_unite(menu: int, item: int) -> bool:
 	return _take("unites", {"menu": menu, "item": item})
 
 
-## Charges for the SpeedChat UNITE! list. Order is Toon-up, Gag-up, jellybeans.
+## The Unites this Toon holds. Order is Toon-up, Gag-up, jellybeans.
 static func unite_groups() -> Array:
 	var counts := {}
 	for card in _read().get("unites", []):

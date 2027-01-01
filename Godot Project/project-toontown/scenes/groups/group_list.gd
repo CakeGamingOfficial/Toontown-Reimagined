@@ -16,7 +16,10 @@ const _BOSSES := {
 	"protobot_lobby.tscn": ["C.R.D.", "proto"],
 }
 const _FACILITY := {"factory": "factory", "mint": "mint", "office": "office", "course": "course", "blueprint": "proto"}
+## Mini-bosses come in Standard and Hard Mode, and the leader picks which for these.
+const MODES: PackedStringArray = ["miniboss", "tasks"]
 const _OTHERS: Array[Array] = [
+	["miniboss", 0, "Mini-Boss", 4, "hard"],
 	["building", 2, "Cog Building", 4, "building"], ["field", 2, "Field Office", 4, "field"],
 	["tasks", 2, "ToonTask Help", 4, "scroll"], ["training", 2, "Gag Training", 4, "pie"],
 	["trolley", 3, "Trolley Games", 4, "trolley"], ["golf", 3, "MiniGolf", 4, "golf"],
@@ -52,6 +55,15 @@ static func find(id: String) -> Dictionary:
 		if String(row["id"]) == id:
 			return row
 	return {}
+
+
+static func has_mode(id: String) -> bool:
+	return MODES.has(id)
+
+
+## The name of what a group does, with the mode it is in.
+static func called(group: Dictionary) -> String:
+	return String(find(String(group["what"])).get("name", "")) + (" (Hard Mode)" if bool(group.get("hard", false)) else "")
 
 
 static func picture(row: Dictionary) -> Texture2D:

@@ -86,6 +86,17 @@ static func live() -> ToonSocial:
 	return tree.root.get_node_or_null("ToonSocialBus") as ToonSocial
 
 
+## The leader of the group a Toon is in, by avatar number. Only the server knows.
+static func leader_of(av: int) -> int:
+	var social := live()
+	return social._groups.leader_of(av) if social != null else 0
+
+
+static func mode_of(av: int) -> int:
+	var social := live()
+	return social._groups.mode_of(av) if social != null else -1
+
+
 static func online(av: int) -> bool:
 	return not lookup(av).is_empty()
 
@@ -282,6 +293,11 @@ func _turn_away(peer: int, code: int) -> void:
 
 
 const _GIFTS := preload("res://scenes/gifts/daily_gift.gd")
+
+
+func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		add_child((load("res://scenes/toons/away_watch.gd") as GDScript).new() as Node)
 
 
 func _process(delta: float) -> void:

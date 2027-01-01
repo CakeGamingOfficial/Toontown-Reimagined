@@ -9,6 +9,7 @@ const _PIECES: Dictionary = {
 	"laff": ["LaffMeter", "Laff Meter", "_dock"],
 	"chat": ["SpeedChat", "Chat Box", "_layout_buttons"],
 	"friends": ["FriendsList", "Friends", "_layout"],
+	"unites": ["UniteButton", "Unites", "_layout"],
 	"book": ["ShtickerBook", "Shticker Book", "_place_button"],
 	"tasks": ["TaskTracker", "Task Tracker", "_place"],
 	"promotion": ["PromotionHud", "Promotion Card", ""],

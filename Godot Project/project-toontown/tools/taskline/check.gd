@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --headless --path . -s res://tools/taskline/check.gd -- list
 ## list      every task makes sense, and the Cogs it wants walk where it says
 ## play N    N new Toons do the whole taskline, picking at random, and nobody gets stuck
+## play N SEED hard   the same in Hard Mode, and hq and silly take it, too
 ## old N     N Toons from every point of the old taskline join the new one
 ## dock N    the same, for Toons who were already at Donald's Dock
 ## garden N  the same, for Toons who were already in Daisy Gardens
@@ -23,6 +24,7 @@ const _SLOTS: Dictionary = {5000: 5, 4000: 6, 9000: 7, 3000: 8, 19000: 9, 7000: 
 var _bad := 0
 ## Tasks looked at, or Toons who got to the end. None at all means the check itself broke.
 var _went := 0
+var _hard := false
 var _line: GDScript
 var _parts: GDScript
 var _odds: GDScript
@@ -38,6 +40,7 @@ func _initialize() -> void:
 	var what := args[0] if not args.is_empty() else "list"
 	var many := int(args[1]) if args.size() > 1 else 10
 	seed(int(args[2]) if args.size() > 2 else 1)
+	_hard = args.size() > 3 and args[3] == "hard"
 	match what:
 		"play":
 			for index in many:
@@ -107,6 +110,11 @@ func _list() -> void:
 		for quest_id: int in picks:
 			ways += 1
 			_look(number, _line.info(quest_id))
+			var hard: Dictionary = _line.info(_line.sized(quest_id, true))
+			if hard.is_empty() or int(hard["n"]) != number or int(hard["goal"]) < int(_line.info(quest_id)["goal"]):
+				_fail("task %d is not right in Hard Mode" % number)
+			else:
+				_look(number, hard)
 	for file: Dictionary in _line.files():
 		for lane: Dictionary in file["lanes"]:
 			_look_lane(lane)
@@ -170,6 +178,8 @@ func _new_toon() -> ToonTasks:
 	var tasks := ToonTasks.for_slot(0)
 	# The taskline is on for everybody. The checks start on the old tasks and join from there.
 	tasks.line["off"] = true
+	if _hard:
+		tasks.line["hard"] = true
 	tasks.save()
 	return tasks
 
@@ -663,7 +673,7 @@ func _play_hq(index: int) -> void:
 				return
 			var card: Dictionary = cards[0]
 			var pay := int(card.get("pay", 0))
-			if pay != int(home["steps"][step]["pay"]):
+			if pay != tasks._line_pay(int(home["steps"][step]["pay"])) and pay != int(home["steps"][step]["pay"]):
 				_fail("%s step %d pays %d" % [short, step + 1, pay])
 			if index < 2:
 				print("%s %d: %s | %s | %s" % [short, step + 1, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
@@ -682,7 +692,7 @@ func _play_hq(index: int) -> void:
 		if not tasks.lane_done(short + ".field"):
 			_fail("the place kept for the %s Field Office is in the way" % short)
 	var closet: GDScript = load("res://scenes/catalog/catalog_closet.gd")
-	if (closet.call("prize_clothes", 5101) as Array).size() != 2:
+	if (closet.call("prize_clothes", 5101) as Array).size() != 3:
 		_fail("the Factory Outfit has %d pieces" % (closet.call("prize_clothes", 5101) as Array).size())
 	for reward_id: int in ToonTasks.OUTFITS:
 		# The lab coats come from Flippy, not from the leaders.

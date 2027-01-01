@@ -115,6 +115,13 @@ static func _cross(on: CanvasItem, hub: Vector2, r: float, ink: Color, plus: boo
 
 
 ## Where a Toon is, in the words the game uses for that place. Empty when they are away.
+## Green for playing, yellow for away, and grey for not here.
+static func dot(online: bool, away: bool) -> Color:
+	if not online:
+		return GREY
+	return Color(1.0, 0.72, 0.1) if away else Color(0.16, 0.75, 0.2)
+
+
 static func place_of(where: Dictionary) -> String:
 	if where.is_empty():
 		return ""

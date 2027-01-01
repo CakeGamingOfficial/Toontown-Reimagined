@@ -205,7 +205,8 @@ static func facts(tasks: ToonTasks, loadout: ToonLoadout) -> Dictionary:
 	known["bank"] = int(_BEANS.bank() >= _BEANS.BANK_MAX)
 	known["sevens"] = int(_BEANS.pouch() == 777)
 	var dressed := ((load("res://scenes/catalog/catalog_closet.gd") as GDScript).call("accessory_ids") as Dictionary).duplicate()
-	dressed.erase("teleport")
+	for other: String in ["teleport", "nametag", "font"]:
+		dressed.erase(other)
 	known["dressy"] = dressed.size()
 	_add_days(known, Time.get_datetime_dict_from_system())
 	known["wacky"] = rows().filter(func(row: Dictionary) -> bool: return int(row["group"]) == WACKY and String(row["id"]) != "wacky_all" and earned(String(row["id"])) > 0).size()
@@ -276,6 +277,11 @@ static func note(what: String, many := 1) -> void:
 	did[what] = int(did.get(what, 0)) + many
 	mine["did"] = did
 	_keep(mine)
+
+
+## Everything note() has counted for this Toon.
+static func counted() -> Dictionary:
+	return (_mine().get("did", {}) as Dictionary).duplicate()
 
 
 ## A little more running. It is written down every 200 feet.

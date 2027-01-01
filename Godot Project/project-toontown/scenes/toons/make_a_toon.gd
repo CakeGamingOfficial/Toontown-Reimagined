@@ -28,6 +28,9 @@ const _TITLE_COLORS: Array[Color] = [
 const _TITLE_SCALES: Array[float] = [0.18, 0.18, 0.18, 0.16, 0.15]
 ## NameShop MAX_NAME_WIDTH. Both preview boxes wrap after this many font sizes.
 const _NAME_WRAP := 8.0
+const _UBER_LIMITS: Array[int] = [1, 5, 15, 25, 50]
+const _UBER := "An Uber Toon never has more Laff than the limit you pick here. Laff boosts from ToonTasks turn into jellybeans.\n\nOnce your Toon is made, the limit is there for good!"
+const _HARD := "It is the same story, but ToonTasks ask for more, the Cogs you track down are a level higher, and mini-bosses are tougher when you lead the group. ToonTasks pay about twice the jellybeans, too.\n\nOnce you agree, this Toon stays in Hard Mode for good. It cannot be turned off!"
 const _SFX_BACK := "res://assets/toons/audio/GUI_create_toon_back.mp3"
 const _SFX_ENTER: Array[String] = [
 	"",
@@ -149,6 +152,10 @@ var _color_was := {}
 var _history: Array[Dictionary] = []
 var _ask: Control
 var _finishing := false
+## Hard Mode was agreed to for this Toon. There is no going back.
+var _hard := false
+## The most Laff an Uber Toon can have. 0 is no limit.
+var _uber := 0
 ## How far the toon is turned from facing the camera.
 var _turn := 0.0
 var _grabbed := false
@@ -533,9 +540,25 @@ func _build_gender() -> void:
 	surprise.pressed.connect(_surprise)
 	_shop_box.add_child(surprise)
 	_track(surprise, 0.78, -0.5, 0.52, 0.13)
+	var hard := _FORM.Push.new("", _FORM.GREY)
+	hard.name = "HardMode"
+	hard.pressed.connect(_ask_hard)
+	_shop_box.add_child(hard)
+	_track(hard, -0.78, -0.5, 0.52, 0.13)
+	var uber := _FORM.Push.new("", _FORM.GREY)
+	uber.name = "Uber"
+	uber.pressed.connect(_ask_uber)
+	_shop_box.add_child(uber)
+	_track(uber, -0.78, -0.65, 0.52, 0.13)
 	_paint_page = func() -> void:
 		cards[0].choose(_style != null and _style.gender == "m")
 		cards[1].choose(_style != null and _style.gender == "f")
+		hard.say("Hard Mode: On" if _hard else "Hard Mode: Off")
+		hard.recolor(Color(1.0, 0.5, 0.2) if _hard else _FORM.GREY)
+		hard.mark(_hard)
+		uber.say("Uber: %d Laff" % _uber if _uber > 0 else "Uber: Off")
+		uber.recolor(Color(0.72, 0.55, 1.0) if _uber > 0 else _FORM.GREY)
+		uber.mark(_uber > 0)
 		_ready_steps()
 
 
@@ -553,6 +576,43 @@ func _start_gender(gender: String) -> void:
 	_refresh()
 	_layout()
 	_act_out("wave")
+
+
+## Hard Mode is for the whole life of a Toon, so nobody gets it by one stray click.
+func _ask_hard() -> void:
+	if _finishing:
+		return
+	if _hard:
+		_question("Hard Mode", _FORM.RED, "This Toon is in Hard Mode for good.", ["OK"], [_FORM.GREEN], [_stay])
+		return
+	_question("Hard Mode?", _FORM.RED, _HARD, ["No Thanks", "I Agree"], [_FORM.YELLOW, _FORM.RED], [_stay, _agree_hard])
+
+
+func _agree_hard() -> void:
+	_stay()
+	_hard = true
+	if _paint_page.is_valid():
+		_paint_page.call()
+
+
+func _ask_uber() -> void:
+	if _finishing:
+		return
+	var words := PackedStringArray()
+	var tints: Array[Color] = []
+	var calls: Array[Callable] = []
+	for limit in _UBER_LIMITS + ([0] as Array[int]):
+		words.append("%d Laff" % limit if limit > 0 else "No Limit")
+		tints.append(Color(0.72, 0.55, 1.0) if limit > 0 else _FORM.GREEN)
+		calls.append(_pick_uber.bind(limit))
+	_question("Uber Toon", _FORM.BLUE, _UBER, words, tints, calls)
+
+
+func _pick_uber(limit: int) -> void:
+	_stay()
+	_uber = limit
+	if _paint_page.is_valid():
+		_paint_page.call()
 
 
 func _surprise() -> void:
@@ -1936,6 +1996,12 @@ func _celebrate() -> void:
 		ToonRoster.update_slot(ToonRoster.pending_slot, _style)
 	else:
 		ToonRoster.set_slot(ToonRoster.pending_slot, _style)
+		if _hard:
+			ToonTasks.for_slot(ToonRoster.pending_slot).start_hard()
+		if _uber > 0:
+			var loadout := ToonLoadout.for_slot(ToonRoster.pending_slot)
+			loadout.laff_cap = -_uber
+			loadout.save()
 	ToonRoster.select_slot(ToonRoster.pending_slot)
 	for control: Control in [_shop_box, _trail, _back, _back_caption, _next, _next_caption, _cancel_caption, get_node("Cancel"), get_node("Options")]:
 		control.visible = false
@@ -2001,9 +2067,13 @@ func _question(heading: String, tint: Color, words: String, captions: PackedStri
 	var lines := 0
 	for line in words.split("\n"):
 		lines += ceili(maxf(float(line.length()), 1.0) / 38.0)
-	var tall := 0.42 + 0.1 * float(lines)
+	# More than three answers go in rows of three.
+	var columns := captions.size() if captions.size() < 4 else 3
+	var foot := 0.145 + 0.17 * float(ceili(float(captions.size()) / float(columns)) - 1)
+	var plain := 0.175 + foot
+	var tall := 0.1 + plain + 0.1 * float(lines)
 	_track(board, 0.0, 0.05, 1.2, tall)
-	_panel_text(board, words, 0.5, (0.09 + (tall - 0.32) * 0.5) / tall, 0.9, (tall - 0.32) / tall, _FORM.INK, 0.0713 / tall)
+	_panel_text(board, words, 0.5, (0.09 + (tall - plain) * 0.5) / tall, 0.9, (tall - plain) / tall, _FORM.INK, 0.0713 / tall)
 	var buttons: Array[_FORM.Push] = []
 	for index in captions.size():
 		var button := _press(board, captions[index], tints[index], calls[index])
@@ -2011,7 +2081,7 @@ func _question(heading: String, tint: Color, words: String, captions: PackedStri
 		buttons.append(button)
 	board.seat = func(box: Vector2, unit: float) -> void:
 		var wide := box.x - unit * 0.16 if buttons.size() > 1 else unit * 0.5
-		_grid(buttons, Rect2((box.x - wide) * 0.5, box.y - unit * 0.21, wide, unit * 0.145), buttons.size(), unit * 0.05, int(unit * 0.075))
+		_grid(buttons, Rect2((box.x - wide) * 0.5, box.y - unit * (0.065 + foot), wide, unit * foot), columns, unit * 0.025 if columns < captions.size() else unit * 0.05, int(unit * 0.075))
 	_layout()
 
 

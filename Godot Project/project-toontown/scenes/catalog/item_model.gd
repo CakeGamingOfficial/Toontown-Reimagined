@@ -3,6 +3,7 @@ extends RefCounted
 ## What a catalog item is called, and the model to show for it.
 
 const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
+const _TAGS := preload("res://scenes/toons/tag_looks.gd")
 const _BODY := preload("res://scenes/toons/toon_body.gdshader")
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
@@ -27,6 +28,8 @@ static var _pair: ArrayMesh
 static func kind_name(kind: String, item: Dictionary = {}) -> String:
 	if kind == "accessory" and String(record(item).get("slot", "")) == "teleport":
 		return "Teleport"
+	if kind == "accessory" and is_drawn(item):
+		return "Name Tag" if String(record(item).get("slot", "")) == "nametag" else "Name Font"
 	return String(_KINDS.get(kind, ""))
 
 
@@ -51,7 +54,14 @@ static func record(item: Dictionary) -> Dictionary:
 	return found if found is Dictionary else {}
 
 
+## Name tags and name fonts have no model. tag_looks.gd draws them.
+static func is_drawn(item: Dictionary) -> bool:
+	return String(item.get("kind", "")) == "accessory" and _TAGS.drawn(String(record(item).get("slot", "")))
+
+
 static func has_model(item: Dictionary) -> bool:
+	if is_drawn(item):
+		return false
 	if String(item.get("kind", "")) == "garden":
 		return _STATUE.known(int(item.get("id", -1)))
 	return String(item.get("kind", "")) in ["clothing", "accessory", "furniture", "window", "house"]

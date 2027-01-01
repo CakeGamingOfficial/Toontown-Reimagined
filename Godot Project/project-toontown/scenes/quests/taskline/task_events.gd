@@ -95,6 +95,7 @@ static func keep_walking() -> void:
 
 
 func _ready() -> void:
+	add_to_group("boss_door")
 	_place = _TITLES.zone_of(get_parent().scene_file_path)
 	if not through:
 		walking = {}
@@ -125,6 +126,9 @@ func _find_street() -> void:
 
 # Mini-bosses
 
+## How close to the door a Toon can start a Boarding Group.
+const _BY_DOOR := 30.0
+
 ## Whether this boss has moved in yet, as far as this Toon can see.
 func _moved_in(id: String) -> bool:
 	# The Branch Manager's treehouse was never a shop, so there is nothing else behind that door.
@@ -143,7 +147,32 @@ func _may_visit(id: String) -> bool:
 	return _tasks.lane_done(String(_BOSSES.of(id)["lane"])) or _tasks.has_boss(id)
 
 
-func _visit_boss(id: String) -> void:
+## The boss on this street, when this Toon may go in and is by his door.
+func near_boss() -> String:
+	if _suits == null or not is_instance_valid(_toon):
+		return ""
+	for id: String in _BOSSES.PLACES:
+		if String(_BOSSES.of(id)["slug"]) == _suits.street_slug and _moved_in(id) and _may_visit(id):
+			var door := _boss_door(id)
+			return id if door != null and door.global_position.distance_to(_toon.call("battle_point")) < _BY_DOOR else ""
+	return ""
+
+
+func _boss_door(id: String) -> Node3D:
+	var home := _BLDG.find_for_zone(int(_BOSSES.of(id)["shop"]))
+	return _BLDG.find_exterior_door(home) as Node3D if home != null else null
+
+
+## The leader of the Boarding Group pressed GO.
+func visit_with_group(id: String) -> void:
+	var door := _boss_door(id)
+	if door != null and _may_visit(id):
+		BoardingParty.approach(_toon, door.global_position)
+	_asked = 0.0
+	_visit_boss(id, true)
+
+
+func _visit_boss(id: String, sure := false) -> void:
 	if _asked > 0.0:
 		return
 	_asked = 3.0
@@ -151,7 +180,7 @@ func _visit_boss(id: String) -> void:
 		_tell(String(_BOSSES.of(id)["locked"]))
 		return
 	var rider := get_parent().get_node_or_null("CogBuilding")
-	if rider == null or not bool(await _toon.call("confirm_danger", String(_BOSSES.of(id)["title"]))) or not is_inside_tree():
+	if rider == null or not sure and not bool(await _toon.call("confirm_danger", String(_BOSSES.of(id)["title"]))) or not is_inside_tree():
 		return
 	var home := _BLDG.find_for_zone(int(_BOSSES.of(id)["shop"]))
 	if home == null:

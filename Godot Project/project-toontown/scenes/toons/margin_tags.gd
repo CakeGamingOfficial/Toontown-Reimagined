@@ -12,6 +12,7 @@ const _ARROW_TEX := preload("res://assets/gui/nametag/arrow.png")
 const _MOVER := preload("res://scenes/shticker/screen_mover.gd")
 const _SIDE_NOTE := preload("res://scenes/friends/side_note.gd")
 const _TagCard := preload("res://scenes/toons/tag_card.gd")
+const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 ## Hood id from the playground scene file. Kept here so this board does not
@@ -88,6 +89,9 @@ const _PLAYGROUND_TITLES: Dictionary = {
 signal picked(actor: Node3D)
 
 var _layer: CanvasLayer
+## Over the Shticker Book. The words of whoever is talking show beside it while it is open.
+var _over: CanvasLayer
+var _reading := false
 var _widgets: Array[Dictionary] = []
 var _playground: Array[Dictionary] = []
 var _playground_host: Node
@@ -110,13 +114,15 @@ func place(camera: Camera3D, host: Node, people: Array) -> void:
 	if view.size.x < 2.0 or view.size.y < 2.0:
 		_hide_all()
 		return
-	_scale = clampf(view.size.y / _REF_HEIGHT, 0.4, 4.0)
+	_scale = clampf(view.size.y / _REF_HEIGHT, 0.4, 4.0) * preload("res://scenes/shticker/ui_settings.gd").words_up()
+	_rise(host)
 	var wish: Array[Dictionary] = []
 	_cache_playground(host)
 	for item in people:
 		if item is Dictionary:
 			_offer_card(item, camera, view, wish)
-	_gather_buildings(host, camera, view, wish)
+	if not _reading:
+		_gather_buildings(host, camera, view, wish)
 	wish.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["score"]) > float(b["score"])
 	)
@@ -142,6 +148,23 @@ func place(camera: Camera3D, host: Node, people: Array) -> void:
 		(widget["root"] as Control).visible = false
 
 
+## ShtickerBook.enter left the margins on, and made everybody's words show there.
+func _rise(_host: Node) -> void:
+	var book := _layer.get_parent().get_node_or_null("ShtickerBook")
+	var reading := book != null and bool(book.call("is_open"))
+	if reading == _reading:
+		return
+	_reading = reading
+	if _over == null:
+		_over = CanvasLayer.new()
+		_over.name = "BesideBook"
+		var hud := _layer.get_parent() as CanvasLayer
+		_over.layer = (hud.layer if hud != null else 1) + 1
+		add_child(_over)
+	for widget: Dictionary in _widgets:
+		(widget["root"] as Control).reparent(_over if reading else _layer, false)
+
+
 func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Dictionary]) -> void:
 	var kind := String(item.get("kind", ""))
 	if kind == "player" or kind == "":
@@ -159,7 +182,14 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	# there is not in the room with you.
 	if absf(camera.global_position.y - point.y) > 150.0:
 		return
-	if not _needs_margin(camera, point, view):
+	var chat := ""
+	var spoken := String(actor.get_meta("chat_line", ""))
+	if spoken != "" and Time.get_ticks_msec() < int(actor.get_meta("chat_until", 0)):
+		chat = spoken
+	if _reading:
+		if chat == "":
+			return
+	elif not _needs_margin(camera, point, view):
 		return
 	# SuitBaseNameWithLevel is the name, the department, then the level.
 	# A toon or an NPC only shows the first line.
@@ -172,7 +202,14 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	var arrow := _TOON_ARROW
 	var face := ToonGui.font()
 	var the_wrap := _TOON_WRAP
-	if kind == "npc":
+	var design := ""
+	if kind == "toon":
+		var worn: Dictionary = actor.get_meta("accessories", {})
+		design = _LOOKS.design_in(worn)
+		ink = (_LOOKS.LOOKS.get(design, {}) as Dictionary).get("ink", ink)
+		var letters := _LOOKS.font_in(worn)
+		face = letters if letters != null else face
+	elif kind == "npc":
 		ink = _NPC_INK
 		arrow = _NPC_ARROW
 	elif kind == "cog":
@@ -181,10 +218,6 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		face = ToonGui.suit_font()
 		the_wrap = _COG_WRAP
 	var dist2 := camera.global_position.distance_squared_to(point)
-	var chat := ""
-	var spoken := String(actor.get_meta("chat_line", ""))
-	if spoken != "" and Time.get_ticks_msec() < int(actor.get_meta("chat_until", 0)):
-		chat = spoken
 	# A boss is so tall that the spot over his head is nearly always off the
 	# screen, and a Cog in a battle is only a camera cut away. Their names do not
 	# wait at the edge. They only come there with something to say.
@@ -199,6 +232,9 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	# Only a Cog who is close by, with no wall between, has a name at the edge.
 	if kind == "cog" and chat == "" and (dist2 > _COG_REACH or _walled(actor, point)):
 		return
+	if chat != "":
+		# nametags.gd leaves these words to the edge, so nobody says them twice.
+		actor.set_meta("edge_chat", Time.get_ticks_msec() + 200)
 	wish.append({
 		"key": "who:%d" % actor.get_instance_id(),
 		"who": actor if kind == "toon" else null,
@@ -209,6 +245,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		"ink": ink,
 		"arrow": arrow,
 		"cog": kind == "cog",
+		"design": design,
 		"font": face,
 		"wrap": the_wrap,
 		"screen": _aim_point(camera, point, view),
@@ -442,6 +479,9 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 		card.cog = bool(item["cog"])
 		widget["px"] = 0
 	card.trim = item["arrow"]
+	if card.design != String(item.get("design", "")):
+		card.design = String(item.get("design", ""))
+		widget["px"] = 0
 	if String(widget.get("text", "")) != text or widget.get("font") != font or int(widget.get("px", 0)) != px:
 		var wrapped := _wrap(font, text, px, px * the_wrap)
 		ToonGui.style_label(label, ink, px, Color(0, 0, 0, 0), 0)
@@ -518,9 +558,10 @@ func _place_margin_chat(widget: Dictionary, item: Dictionary, panel_size: Vector
 		var raw_font: Variant = item.get("font")
 		# A label's own colour is white, and so is the balloon.
 		ToonGui.style_label(written, Color(0.05, 0.05, 0.05), _px(), Color(0, 0, 0, 0), 0)
-		if raw_font is Font:
+		# What a Toon says is in plain letters, whatever their name is in.
+		if raw_font is Font and bool(item["cog"]):
 			written.add_theme_font_override("font", raw_font)
-		ToonGui.show_speech(written, chat, _px())
+		ToonGui.show_speech(written, chat, _px(), false)
 	bubble.visible = true
 	var box := bubble.get_theme_stylebox("panel") as _SpeechBox
 	if box != null:

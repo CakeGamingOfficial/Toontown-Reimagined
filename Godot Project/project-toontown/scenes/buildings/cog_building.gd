@@ -220,6 +220,11 @@ var _music: AudioStreamPlayer
 var _tune := ""
 var _cue := ""
 var _ask := 0.0
+var _harder_ask := 0
+var _harder_told := 0
+## The runs this Toon was asked about, and the one they said yes to.
+var _harder_asked := 0
+var _harder_picked := 0
 var _inside := false
 var _return := Vector3.ZERO
 var _hidden: Dictionary = {}
@@ -531,6 +536,27 @@ func visit_place(block: int, back: Vector3, heading: float) -> void:
 	ToonNet.ask_board(_district(), _slug(), block, str(toon.call("battle_name")), hp.x, hp.y)
 
 
+## The mini-boss whose waiting room this Toon is in, while the elevator is still here.
+func waiting_for() -> String:
+	var run := _mine() if _inside else {}
+	return String(run.get("place", "")) if int(run.get("floor", 0)) == 0 and String(run.get("state", "")) in ["resting", "floorboard"] else ""
+
+
+## The leader pressed GO. Everyone gets in the elevator once the whole group is in this room.
+## Until then GO only brings in the ones who are still outside.
+func ride_with_group(members: Array) -> void:
+	var run := _mine()
+	var here := (run.get("toons", []) as Array).map(func(toon: Dictionary) -> int: return int(toon.get("id", 0)))
+	if members.any(func(peer: Variant) -> bool: return not here.has(int(peer))):
+		return
+	if waiting_for() == "" or _in_far_car(run, ToonNet.peer_id()):
+		return
+	_ask = 1.2
+	_riders.erase(ToonNet.peer_id())
+	_cam_blend = -1.0
+	ToonNet.ask_next(_district(), _slug(), int(run.get("block", 0)))
+
+
 func inside() -> bool:
 	return _inside
 
@@ -546,6 +572,43 @@ func _enter(run: Dictionary) -> void:
 	if toon != null and String(run.get("place", "")) != "" and _room != null:
 		var side := -1.6 + float(_seat_index(run)) * 1.1
 		toon.call("visit_friend", _room.global_position + Vector3(side, 0.2, _PLACES.LOBBY_HALF - 8.0), _heading_of(Vector3.FORWARD))
+
+
+## A Toon in Hard Mode says so, and a leader in Hard Mode makes the mini-boss tougher for everybody.
+## The others hear about it while they can still turn around.
+func _check_harder(run: Dictionary) -> void:
+	var toon := _toon()
+	var tasks := ToonTasks.live()
+	if toon == null or tasks == null or int(run.get("floor", 0)) != 0:
+		return
+	var id := int(run.get("id", 0))
+	var place := String(run["place"])
+	# A Toon with no ToonTask for this boss is back for another go.
+	var again := not tasks.has_boss(place)
+	var mine := tasks.hard_boss(place) or (again and (tasks.hard_on() or _harder_picked == id))
+	if again and not tasks.hard_on() and not bool(run.get("mode_set", false)) and _harder_asked != id and int(run.get("host", 0)) == ToonNet.peer_id():
+		_harder_asked = id
+		_pick_harder(place, id)
+	var someone := ""
+	for rider: Dictionary in run.get("toons", []):
+		if int(rider.get("id", 0)) == ToonNet.peer_id():
+			mine = mine and not bool(rider.get("harder", false))
+		elif int(rider.get("id", 0)) == int(run.get("host", 0)) and bool(run.get("hard", false)):
+			someone = String(rider.get("name", "Another Toon"))
+	if mine and Time.get_ticks_msec() > _harder_ask:
+		_harder_ask = Time.get_ticks_msec() + 1500
+		ToonNet.facility_act("task_harder", {})
+	if someone != "" and _harder_told != id and _harder_picked != id and not tasks.hard_on():
+		_harder_told = id
+		var boss := String((_PLACES.of(place)["boss"] as Dictionary)["name"])
+		toon.call("show_popup", "Careful! %s is leading this fight in Hard Mode.\n\n%s will have more health and hit harder, and give better rewards. To sit this one out, leave by the front door." % [someone, boss])
+
+
+func _pick_harder(place: String, id: int) -> void:
+	var boss := String((_PLACES.of(place)["boss"] as Dictionary)["name"])
+	var lines := PackedStringArray(["You have beaten %s before!" % boss, "How do you want to fight this time?", "Hard Mode has more health and hits harder,", "and pays %d jellybeans and more gag experience." % _PLACES.hard_beans(place)])
+	if bool(await _toon().call("ask_choice", lines, "Hard Mode", "Standard")):
+		_harder_picked = id
 
 
 ## The waiting room's front door is behind a Toon who has just come in.
@@ -746,6 +809,7 @@ func _show(run: Dictionary, delta: float) -> void:
 		_offer_next(run)
 		if not place.is_empty():
 			_offer_way_out(run)
+			_check_harder(run)
 		_step_far_car(run, delta)
 		return
 	if state == "floorboard":
@@ -758,6 +822,7 @@ func _show(run: Dictionary, delta: float) -> void:
 			_offer_next(run)
 			if not place.is_empty():
 				_offer_way_out(run)
+				_check_harder(run)
 			_paint_clock(_out, not bool(run.get("depart", false)), float(run.get("left", 0.0)))
 			_step_far_car(run, delta)
 		return
@@ -945,6 +1010,9 @@ func _credit_place(run: Dictionary) -> void:
 			var id := String(run["place"])
 			if id == _PLACES.CRITIC:
 				_BEANS.add_beans(_CROWD.BEANS_PER_STAR * int(run.get("stars", 1)))
+			if bool(run.get("tough", false)):
+				_BEANS.add_beans(_PLACES.hard_beans(id))
+				_toon().call("show_notice", "You beat %s in Hard Mode! Here are %d extra jellybeans." % [String((_PLACES.of(id)["boss"] as Dictionary)["name"]), _PLACES.hard_beans(id)])
 			tasks.note_mini_boss(id, int(_PLACES.of(id)["zone"]))
 			# The victory screen is over by now, and the next battle did not earn this.
 			tasks.take_quest_gains()

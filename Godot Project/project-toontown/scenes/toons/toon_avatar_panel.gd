@@ -125,7 +125,7 @@ func _fill_card() -> void:
 	if _GUILD.my_rank() >= 1 and String(ToonSocial.lookup(_av).get("guild", "")) == "":
 		choices.append({"id": "guild", "kind": "guild", "words": "Invite to Guild", "tint": _LOOK.PURPLE, "off": blocked, "wide": true})
 	var peer := int(_actor.get_meta("peer", -1))
-	if peer >= 0 and not BoardingParty.zone_info().is_empty():
+	if peer >= 0 and not BoardingParty.zone_here().is_empty():
 		var group := _in_my_group(peer)
 		choices.append({"id": "group", "kind": "pair", "words": "Remove from Group" if group else "Invite to Boarding Group", "tint": _LOOK.PURPLE, "wide": true})
 	_card.set_choices(choices)
@@ -230,8 +230,9 @@ func _group_act() -> void:
 	if invites is Array and (invites as Array).has(ToonNet.peer_id()):
 		_notice("You need to deal with the pending invitation first.", ["OK"], [_hide_notice])
 		return
-	BoardingParty.request("invite", {"who": peer})
 	close()
+	if not BoardingParty.my_group().is_empty() or await BoardingParty.ready_to_group(false):
+		BoardingParty.request("invite", {"who": peer})
 
 
 func _kick_group() -> void:

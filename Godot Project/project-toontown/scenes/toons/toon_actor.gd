@@ -149,6 +149,8 @@ var _emote_phase := 0
 var _emote_sound := ""
 var _emote_sound_wait := 0.0
 var _idle_rate := 1.0
+var _dozing := false
+const _ZZZ := ". . . ZZZ . . ."
 var _blink_hold := false
 var _head_emote := ""
 var _head_clock := 0.0
@@ -908,6 +910,36 @@ func clear_gesture() -> void:
 ## A body emotion, sleep, or laugh holds the toon the way the open book does.
 func holding_emote() -> bool:
 	return _emote_hold
+
+
+## Toon.enterSleep: the eyes shut, the head drops, and the idle slows down until somebody
+## comes back. Called every frame. The Zzz takes turns with the name, so both can be read.
+func rest_asleep(asleep: bool) -> void:
+	if not asleep:
+		if not _dozing:
+			return
+		_dozing = false
+		if _head_emote == "sleep":
+			_clear_emote()
+		if String(get_meta("chat_kind", "")) == "sleep":
+			set_meta("chat_until", 0)
+			set_meta("chat_kind", "")
+		return
+	if _emote < 0 and _gesture == "":
+		play_emote(4)
+	if _head_emote != "sleep":
+		return
+	_dozing = true
+	_emote_left = 0.0
+	var now := Time.get_ticks_msec()
+	if now >= int(get_meta("chat_until", 0)) and now % 9000 < 4500:
+		set_meta("chat_line", _ZZZ)
+		set_meta("chat_kind", "sleep")
+		set_meta("chat_until", now - now % 9000 + 4500)
+
+
+func asleep() -> bool:
+	return _dozing
 
 
 ## TTEmote.doEmote. The index is the one SpeedChat stores on a phrase.

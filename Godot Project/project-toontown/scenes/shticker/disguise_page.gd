@@ -1003,8 +1003,8 @@ static func promote(dept: int) -> String:
 		return "You can't upgrade your Cog suit anymore, but you can keep fighting this boss."
 	if laff:
 		var loadout := ToonLoadout.in_play()
-		if loadout != null and loadout.max_hp < ToonLoadout.MAX_LAFF:
-			var maximum := mini(loadout.max_hp + 1, ToonLoadout.MAX_LAFF)
+		if loadout != null and loadout.max_hp < loadout.most_laff():
+			var maximum := mini(loadout.max_hp + 1, loadout.most_laff())
 			loadout.set_hp(maximum, maximum)
 			loadout.save()
 	var cog := dept * 8 + clampi(int(types[dept]), 0, 7)

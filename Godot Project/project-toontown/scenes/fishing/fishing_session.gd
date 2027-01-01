@@ -365,6 +365,7 @@ func _catch() -> void:
 		var tasks := ToonTasks.live()
 		if tasks != null:
 			tasks.note_fish(_zone, genus, species)
+		(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "caught")
 		var weight := int(caught["weight"])
 		var kind := _TANK.catch_code(genus, species, weight)
 		if _TANK.add_fish(genus, species, weight):

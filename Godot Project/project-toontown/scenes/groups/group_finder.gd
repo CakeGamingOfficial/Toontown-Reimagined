@@ -36,10 +36,12 @@ var _goto: Button
 var _ready_up: Button
 var _board: Button
 var _leave: Button
+var _mode: Button
 var _faces := _FACES.new()
 var _what := ""
 var _note := 0
 var _laff := 0
+var _hard := ToonTasks.for_selected().hard_on()
 var _listed := ""
 var _tick := 0.0
 var _waiting := 0.0
@@ -82,6 +84,7 @@ func _build() -> void:
 	_ready_up = BUTTON.make(card, "yes", "I'm Ready", LOOK.GREEN, _on_ready_up)
 	_board = BUTTON.make(card, "pair", "Boarding Group", LOOK.BLUE, _on_board)
 	_leave = BUTTON.make(card, "no", "Leave Group", LOOK.RED, _on_leave)
+	_mode = BUTTON.make(card, "", "Standard Mode", LOOK.BLUE, _on_mode, "Mini-bosses in Hard Mode are tougher and give better rewards")
 	_BOOK.look(true)
 	refresh()
 
@@ -169,6 +172,10 @@ func refresh() -> void:
 		_ready_up.call("change", "no" if ready else "yes", "Not Ready" if ready else "I'm Ready", LOOK.GREY.darkened(0.1) if ready else LOOK.GREEN, false)
 		var word := "Close Group" if lead else "Leave Group"
 		_leave.call("change", "no", "Really?" if _sure else word, LOOK.RED, false)
+	_mode.visible = (lead and _LIST.has_mode(String(mine["what"]))) or (starting and _LIST.has_mode(_what))
+	if _mode.visible:
+		var hard := _hard if starting else bool(mine.get("hard", false))
+		_mode.call("change", "", "Mode: Hard" if hard else "Mode: Standard", LOOK.RED if hard else LOOK.BLUE, false)
 	if _board.visible:
 		_board.call("change", "pair", "Boarding Group", LOOK.BLUE, _to_board(mine).is_empty())
 	for child: Node in _rows.get_children() + _picks.get_children():
@@ -265,9 +272,10 @@ func _seat() -> void:
 	_laff_left.call("seat", 490.0, 446.0, 34.0, 34.0, k)
 	_laff_right.call("seat", 706.0, 446.0, 34.0, 34.0, k)
 	_make.call("seat", 270.0, 510.0, 220.0, 46.0, k)
+	_mode.call("seat", 20.0, 511.0, 198.0, 44.0, k)
 	var row: Array[Button] = []
-	for button: Button in [_goto, _board, _ready_up, _leave]:
-		if button.visible:
+	for button: Button in [_goto, _board, _mode, _ready_up, _leave]:
+		if button.visible and not starting:
 			row.append(button)
 	for index: int in row.size():
 		row[index].call("seat", 380.0 - row.size() * 103.0 + index * 206.0, 514.0, 198.0, 44.0, k)
@@ -296,7 +304,7 @@ func _paint() -> void:
 		LOOK.ART.shape(card, box(20.0, 112.0, 720.0, 78.0), 14.0 * k, Color.WHITE, tint.lerp(Color.WHITE, 0.72), tint, 2.6 * k)
 		LOOK.ART.medal(card, Vector2(64.0, 151.0) * k, 31.0 * k, tint, null, 0.0)
 		_picture(card, _LIST.picture(row), Vector2(64.0, 151.0), 42.0)
-		put(String(row["name"]), 108.0, 138.0, 25.0, 380.0, LOOK.INK, 0.0)
+		put(_LIST.called(mine), 108.0, 138.0, 25.0, 380.0, LOOK.INK, 0.0)
 		put(_LIST.NOTES[int(mine["note"])], 108.0, 168.0, 16.0, 400.0, LOOK.INK.lightened(0.2), 0.0)
 		put("%d of %d Toons" % [(mine["members"] as Array).size(), int(row["most"])], 724.0, 138.0, 21.0, 200.0, tint.darkened(0.35), 1.0)
 		put("Any laff" if int(mine["laff"]) == 0 else "%d laff or more" % int(mine["laff"]), 724.0, 168.0, 16.0, 200.0, LOOK.INK.lightened(0.2), 1.0)
@@ -335,7 +343,7 @@ func _draw_group(on: Button, group: Dictionary) -> void:
 	LOOK.ART.shape(on, Rect2(2.0 * k, 2.0 * k, room * k, (_ROW - 6.0) * k), 13.0 * k, Color.WHITE, tint.lerp(Color.WHITE, 0.8), tint, 2.2 * k)
 	LOOK.ART.medal(on, Vector2(40.0, 36.0) * k, 26.0 * k, tint, null, 0.0)
 	_picture(on, _LIST.picture(row), Vector2(40.0, 36.0), 35.0)
-	LOOK.ART.fit(on, String(row["name"]), Vector2(76.0, 21.0) * k, int(20.0 * k), 200.0 * k, LOOK.INK, 0.0)
+	LOOK.ART.fit(on, _LIST.called(group), Vector2(76.0, 21.0) * k, int(20.0 * k), 200.0 * k, LOOK.INK, 0.0)
 	LOOK.ART.fit(on, "%s's group" % String((members[0] as Dictionary)["name"]), Vector2(76.0, 40.0) * k, int(14.0 * k), 200.0 * k, tint.darkened(0.45), 0.0)
 	LOOK.ART.fit(on, _LIST.NOTES[int(group["note"])] + ("" if int(group["laff"]) == 0 else "  %d+ laff" % int(group["laff"])), Vector2(76.0, 56.0) * k, int(13.0 * k), 210.0 * k, LOOK.INK.lightened(0.25), 0.0)
 	var step := minf(33.0, 264.0 / most)
@@ -395,7 +403,7 @@ func _step_laff(by: int) -> void:
 
 func _on_make() -> void:
 	_waiting = 2.0
-	_BOOK.send("make", {"what": _what, "note": _note, "laff": _laff})
+	_BOOK.send("make", {"what": _what, "note": _note, "laff": _laff, "hard": _hard})
 	refresh()
 
 
@@ -403,6 +411,14 @@ func _on_join(id: int) -> void:
 	_waiting = 2.0
 	_mine_page = true
 	_BOOK.send("join", {"id": id})
+	refresh()
+
+
+func _on_mode() -> void:
+	if _make.visible:
+		_hard = not _hard
+	else:
+		_BOOK.send("mode", {"on": not bool(_BOOK.mine().get("hard", false))})
 	refresh()
 
 
@@ -445,7 +461,12 @@ func _to_board(mine: Dictionary) -> Array[int]:
 func _on_board() -> void:
 	var mine := _BOOK.mine()
 	var dest := int(_LIST.find(String(mine["what"])).get("dest", 0))
-	for peer: int in _to_board(mine):
+	var asking := _to_board(mine)
+	visible = false
+	if BoardingParty.my_group().is_empty() and not await BoardingParty.ready_to_group(false):
+		_escape()
+		return
+	for peer: int in asking:
 		BoardingParty.request("invite", {"who": peer})
 	BoardingParty.request("dest", {"index": dest})
 	_escape()
