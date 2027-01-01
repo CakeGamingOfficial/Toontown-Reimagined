@@ -311,6 +311,10 @@ func show_peek(which: String) -> void:
 	_layout()
 
 
+func peeking() -> bool:
+	return _peek != ""
+
+
 func hide_peek(which: String) -> void:
 	if _peek != which:
 		return

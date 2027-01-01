@@ -48,6 +48,8 @@ func _ready() -> void:
 	_add("call", "Call", _LOOK.BLUE, "Tells it to come over.")
 	if not _guest:
 		_add("tricks", "Tricks", _LOOK.GREEN, "Train a trick, or ask for one.")
+		if bool(pet.get("roaming")):
+			_add("home", "Send Home", _LOOK.PURPLE, "It goes back to your estate. Say \"%s\" to call it back." % pet.call("come_word"))
 		_traits = _LIFE.lines_of(pet.call("trait_rows")).slice(0, 3)
 		for need: int in _NEEDS.size():
 			_shown[need] = _need(need)
@@ -119,7 +121,10 @@ func _layout() -> void:
 		_buttons[what].call("seat", 12.0 + at * (third + 6.0), y, third, _ROW - 5.0, _k)
 		at += 1
 	if not _guest:
-		_buttons["tricks"].call("seat", 12.0, y + _ROW, _WIDE - 24.0, _ROW - 5.0, _k)
+		var pair := ["tricks", "home"] if _buttons.has("home") else ["tricks"]
+		var half := (_WIDE - 24.0 - 6.0 * (pair.size() - 1)) / pair.size()
+		for place: int in pair.size():
+			_buttons[pair[place]].call("seat", 12.0 + place * (half + 6.0), y + _ROW, half, _ROW - 5.0, _k)
 
 
 func _draw() -> void:

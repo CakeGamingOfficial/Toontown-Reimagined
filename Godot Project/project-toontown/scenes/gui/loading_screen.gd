@@ -189,6 +189,8 @@ const _COGHQ: PackedStringArray = [
 ]
 const _ESTATE: PackedStringArray = [
 	"Doodles can understand some SpeedChat phrases. Try them!",
+	"Your Doodle follows you around the playgrounds and streets. Click on it to send it home.",
+	"Every Doodle trick but the jump helps your group for the rest of the round.",
 	"Use the \"Pets\" SpeedChat menu to ask your Doodle to do tricks.",
 	"Training lessons from Clarabelle's Cattlelog give your Doodle a head start on a trick.",
 	"Reward your Doodle for doing tricks.",

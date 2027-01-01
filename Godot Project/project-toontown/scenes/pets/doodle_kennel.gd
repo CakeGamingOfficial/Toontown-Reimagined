@@ -70,15 +70,38 @@ static func put_slot(index: int, record: Dictionary) -> void:
 
 ## Whether the trick works, and how much it heals. The district rolls this from
 ## what the owner's game sent, because the doodle itself is saved on their computer.
-static func roll_trick(trick_id: int, skill: Array, happy: bool) -> int:
+static func roll_trick(trick_id: int, skill: Array, happy: bool, tired: int = 0) -> int:
 	if trick_id < 0 or trick_id > 6:
 		return 0
-	var odds := trick_odds(trick_id, skill, happy)
+	var odds := trick_odds(trick_id, skill, happy, tired)
 	return 0 if randf() >= odds.x else int(odds.y)
 
 
-## The chance that a trick works, and the Laff it gives.
-static func trick_odds(trick_id: int, skill: Array, happy: bool) -> Vector2:
+## What each trick does besides the Laff. It lasts for the round, and a second doodle doing
+## the same thing adds nothing. Against a boss it is worth about half.
+const EFFECTS: PackedStringArray = [
+	"Never gets tired of this one.",
+	"Toon-Ups heal 10% more this round.",
+	"A Cog picks on you instead of a friend.",
+	"The most hurt Toon heals half again as much.",
+	"Everyone gets back a small gag they used.",
+	"Gags hit 10% more often this round.",
+	"Cogs hit 15% less often this round.",
+]
+const JUMP := 0
+const BEG := 1
+const PLAY_DEAD := 2
+const ROLLOVER := 3
+const BACKFLIP := 4
+const DANCE := 5
+const SPEAK := 6
+## The same trick again in one battle works this much less often each time.
+const TIRING := 0.75
+
+
+## The chance that a trick works, and the Laff it gives. tired is how often it has already
+## done that trick in this battle.
+static func trick_odds(trick_id: int, skill: Array, happy: bool, tired: int = 0) -> Vector2:
 	var aptitude := 0.0
 	if trick_id < skill.size():
 		aptitude = clampf(float(skill[trick_id]), 0.0, 1.0)
@@ -88,6 +111,8 @@ static func trick_odds(trick_id: int, skill: Array, happy: bool) -> Vector2:
 	var accuracy := float([1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4][trick_id])
 	var heals := [[5, 10], [6, 12], [7, 14], [8, 16], [9, 18], [10, 20], [11, 22]]
 	var pair: Array = heals[trick_id]
+	if trick_id != JUMP:
+		accuracy *= pow(TIRING, tired)
 	return Vector2(lerpf(low, high, aptitude) * accuracy, roundf(lerpf(float(pair[0]), float(pair[1]), aptitude)))
 
 

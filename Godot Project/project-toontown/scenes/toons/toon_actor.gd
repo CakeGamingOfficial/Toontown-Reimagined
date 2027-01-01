@@ -757,7 +757,7 @@ func set_locomotion(forward_speed: float, turning: bool, jumping: bool, delta: f
 
 
 func _run_pace(speed: float) -> float:
-	return clampf(speed / _RUN_SPEED, 0.6 if paced else 1.0, 1.4)
+	return clampf(speed / _RUN_SPEED, 0.6 if paced else 1.0, 1.6)
 
 
 ## Coming down from a jump at a run. The knees and the back take the landing

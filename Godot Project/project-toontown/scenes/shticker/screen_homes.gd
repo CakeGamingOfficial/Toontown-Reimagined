@@ -9,6 +9,7 @@ const _BINGO := preload("res://scenes/fishing/fish_bingo.gd")
 const _TRAY := preload("res://scenes/battle/gag_tray.gd")
 
 const PAGES: PackedStringArray = ["Everyday", "Messages and Cards", "Battles", "Fishing", "Racing", "MiniGolf", "Other Games"]
+const _RUN_NOTE := preload("res://scenes/gui/run_note.gd")
 const TITLES: Dictionary = {
 	"map": "Map Button", "achievements": "Achievements", "notice": "Game Messages", "news": "Toontown News", "friend_notes": "Friend Messages",
 	"zone_title": "Area Name", "run_note": "Run On / Off", "group": "Boarding Group", "toon_card": "Toon Details",
@@ -72,7 +73,7 @@ static func _messages(view: Vector2) -> Dictionary:
 		"news": Rect2((view.x - 470.0 * s) * 0.5, 12.0 * s, 470.0 * s, 88.0 * s),
 		"friend_notes": Rect2(view.x - note.x - gap, view.y * 2.5 / 6.0 - note.y * 0.5, note.x, note.y),
 		"zone_title": Rect2(view.x * 0.5 - view.y * 0.36, view.y * 0.75 - view.y * 0.104, view.y * 0.72, view.y * 0.208),
-		"run_note": Rect2(view.x * 0.5 - view.y * 0.11, view.y * 0.8, view.y * 0.22, view.y * 0.06),
+		"run_note": _RUN_NOTE.home(view),
 		"group": Rect2(12.0 * s, 266.0 * s, 246.0 * big, 190.0 * big),
 		"toon_card": Rect2(view.x - card.x - 14.0 * k, 26.0 * k, card.x, card.y),
 	}

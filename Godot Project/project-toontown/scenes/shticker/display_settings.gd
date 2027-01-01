@@ -45,6 +45,8 @@ static var _sharpness := 1.0
 static var _smooth := 0
 static var _shadows := true
 static var _weather := true
+static var _doodle_along := true
+static var _other_doodles := true
 
 
 static func mode() -> String:
@@ -201,6 +203,35 @@ static func set_shadows(on: bool) -> void:
 	_save()
 
 
+## Your doodle follows you around the playgrounds and streets.
+static func doodle_along() -> bool:
+	_ensure()
+	return _doodle_along
+
+
+static func set_doodle_along(on: bool) -> void:
+	_ensure()
+	_doodle_along = on
+	_save()
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.current_scene != null:
+		var toon := tree.current_scene.get_node_or_null("PlaygroundToon")
+		if toon != null:
+			toon.call("doodle_choice")
+
+
+## Whether the doodles that follow other players are shown.
+static func other_doodles() -> bool:
+	_ensure()
+	return _other_doodles
+
+
+static func set_other_doodles(on: bool) -> void:
+	_ensure()
+	_other_doodles = on
+	_save()
+
+
 ## Rain, fog and snow in the playgrounds and streets.
 static func weather_on() -> bool:
 	_ensure()
@@ -235,6 +266,8 @@ static func restore_picture() -> void:
 	_frame_limit = 0
 	_sky_clock = "toontown"
 	_weather = true
+	_doodle_along = true
+	_other_doodles = true
 	set_quality(1)
 	set_vsync(true)
 
@@ -277,6 +310,8 @@ static func _ensure() -> void:
 	_smooth = clampi(int(config.get_value("display", "smooth", 0)), 0, SMOOTH_NAMES.size() - 1)
 	_shadows = bool(config.get_value("display", "shadows", true))
 	_weather = bool(config.get_value("display", "weather", true))
+	_doodle_along = bool(config.get_value("display", "doodle_along", true))
+	_other_doodles = bool(config.get_value("display", "other_doodles", true))
 
 
 static func _apply_picture() -> void:
@@ -295,17 +330,21 @@ static func _apply_picture() -> void:
 
 
 static func _apply() -> void:
-	var borderless := _mode == "borderless"
 	var size := resolution()
+	# A frameless window that covers the screen exactly is taken for real fullscreen by some
+	# graphics drivers, and an HDR monitor goes black each time the player leaves it. Godot's
+	# own shared fullscreen keeps a one pixel edge, so the desktop stays in charge.
+	var shared := _mode == "borderless" and size == _screen_size()
+	var borderless := _mode == "borderless" and not shared
 	match _mode:
 		"fullscreen":
 			DisplayServer.window_set_size(size)
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		_:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if shared else DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
 	# Leave an untouched windowed frame where the player put it.
-	if _mode == "borderless" or (_mode == "windowed" and _width >= 640 and _height >= 480):
+	if borderless or (_mode == "windowed" and _width >= 640 and _height >= 480):
 		DisplayServer.window_set_size(size)
 		_center(size)
 	var vsync := DisplayServer.VSYNC_ENABLED if _vsync else DisplayServer.VSYNC_DISABLED
@@ -341,4 +380,6 @@ static func _save() -> void:
 	config.set_value("display", "smooth", _smooth)
 	config.set_value("display", "shadows", _shadows)
 	config.set_value("display", "weather", _weather)
+	config.set_value("display", "doodle_along", _doodle_along)
+	config.set_value("display", "other_doodles", _other_doodles)
 	config.save(_PATH)

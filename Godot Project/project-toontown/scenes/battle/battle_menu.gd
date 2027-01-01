@@ -161,6 +161,8 @@ var _draft := Vector2i(-99, -1)
 var _lock: TextureButton
 var _lock_ready := false
 var _preview_cogs: Array = []
+## How often the Toon's doodle has done each trick in this battle.
+var tricks_done: Array = []
 ## False in the tutorial, where there is nobody to call yet.
 var _can_shout := false
 var _preview_choices: Array = []
@@ -1405,6 +1407,7 @@ func _open_sos() -> void:
 		return
 	_sos_page.move_to_front()
 	_sos_page.cogs = _preview_cogs
+	_sos_page.tricks_done = tricks_done
 	_sos_page.open(_view())
 
 

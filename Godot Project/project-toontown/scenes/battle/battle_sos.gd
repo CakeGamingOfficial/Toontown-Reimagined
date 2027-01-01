@@ -64,6 +64,9 @@ var _pressed_at := 0
 var _wait := 0.0
 
 
+var tricks_done: Array = []
+
+
 func _init() -> void:
 	_back = Panel.new()
 	_back.mouse_filter = MOUSE_FILTER_STOP
@@ -436,7 +439,11 @@ func _tell_friend(on: Sketch) -> void:
 
 func _odds(trick: int) -> Vector2:
 	var facts := _KENNEL.battle_facts()
-	return _KENNEL.trick_odds(trick, facts["skill"], bool(facts["happy"]))
+	return _KENNEL.trick_odds(trick, facts["skill"], bool(facts["happy"]), _times(trick))
+
+
+func _times(trick: int) -> int:
+	return int(tricks_done[trick]) if trick < tricks_done.size() else 0
 
 
 func _draw_trick(tile: Tile) -> void:
@@ -466,9 +473,13 @@ func _tell_doodle(on: Sketch) -> void:
 	y = pair(on, "Chance to work", "%d%%" % roundi(odds.x * 100.0), y, px)
 	ART.bar(on, Rect2(16.0, y - px * 0.4, on.size.x - 35.0, px * 0.6), odds.x, 0.0, _LEAF)
 	y += px * 1.0
+	prose(on, _KENNEL.EFFECTS[trick], Rect2(14.0, y, on.size.x - 31.0, px * 2.8), px, _LEAF.darkened(0.55))
+	y += px * 3.0
 	var tip := "A trick that works makes your Doodle better at it."
+	if _times(trick) > 0 and trick != _KENNEL.JUMP:
+		tip = "Your Doodle is getting tired of this trick. Try another one."
 	if not bool(_KENNEL.battle_facts()["happy"]):
-		tip = "An unhappy Doodle often won't listen. Play with it at your Estate."
+		tip = "An unhappy Doodle often won't listen. Feed it and play with it."
 	prose(on, tip, Rect2(14.0, y, on.size.x - 31.0, on.size.y - y - 12.0), px, Color(FORM.INK, 0.75))
 
 

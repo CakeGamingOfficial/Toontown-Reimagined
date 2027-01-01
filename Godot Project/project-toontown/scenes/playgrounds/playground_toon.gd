@@ -61,6 +61,7 @@ const _SHOP_GUI := preload("res://scenes/interiors/gag_shop_gui.gd")
 const _QUEST_CHOICE := preload("res://scenes/quests/quest_choice.gd")
 const _SPEECH_BOX := preload("res://scenes/chat/speech_box.gd")
 const _QUEST_DIALOG := preload("res://scenes/quests/quest_dialog.gd")
+const _RUN_NOTE := preload("res://scenes/gui/run_note.gd")
 const _TASK_TRACKER := preload("res://scenes/quests/task_tracker.gd")
 const _TRACK_CHOICE := preload("res://scenes/quests/track_choice.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
@@ -141,7 +142,6 @@ const FORWARD_SPEED := 20.0
 const REVERSE_SPEED := 10.0
 ## How much faster forward and side steps are with Run on.
 const RUN_BOOST := 1.6
-const _RUN_NOTE_SECONDS := 1.2
 const TURN_SPEED := 100.0
 ## The slowest a barely tilted stick walks, as a share of the full speed.
 const STICK_CREEP := 0.35
@@ -378,8 +378,7 @@ var entered_district := -1
 var _loadout: ToonLoadout
 var _book: ShtickerBook
 var _map: Control
-var _run_note: Label
-var _run_fade: Tween
+var _run_note: _RUN_NOTE
 var _meter: LaffMeter
 var _line: PanelContainer
 var _line_label: Label
@@ -399,6 +398,7 @@ var _scan_cache := {}
 var _cam_pitch := 0.0
 ## Page Up and Page Down. 1 looks up, at the fireworks when there are any, and -1 looks down.
 var _cam_tip := 0
+var _cam_dragging := false
 ## Half as wide as a firework show with room to spare, and the closest that fits on screen.
 const _SHOW_WIDE := 128.0
 const _SHOW_NEAR := 165.0
@@ -1088,7 +1088,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for tip: int in [1, -1]:
 		if _KEYS.event_is(event, "look_up" if tip == 1 else "look_down") and Engine.get_process_frames() - _cam_follow_frame <= 2:
-			_cam_tip = 0 if _cam_tip == tip else tip
+			# Either key brings the view back first. Going straight from the sky to the ground
+			# swung the camera all the way over the toon.
+			_cam_tip = tip if _cam_tip == 0 and _tip_up <= 0.0 and _tip_down <= 0.0 else 0
 			get_viewport().set_input_as_handled()
 			return
 	if _map != null and _map_hotkey(event):
@@ -1096,28 +1098,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## A short line near the bottom of the screen, so the key never leaves anyone guessing.
+## A card near the bottom of the screen, so the key never leaves anyone guessing.
 func _note_run() -> void:
 	if _run_note == null or not is_instance_valid(_run_note):
-		_run_note = Label.new()
-		_run_note.name = "RunNote"
-		_run_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_run_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_run_note = _RUN_NOTE.new()
 		_hud().add_child(_run_note)
-	if _run_fade != null and _run_fade.is_valid():
-		_run_fade.kill()
 	var view := get_viewport().get_visible_rect().size
-	ToonGui.style_label(_run_note, Color(1, 1, 1), maxi(int(view.y * 0.034), 14), Color(0, 0, 0, 0.9), 6)
-	_run_note.text = "Run On" if _UI_SETTINGS.run_on() else "Run Off"
-	_run_note.size = Vector2(view.x * 0.3, view.y * 0.06)
-	var run_area := Rect2(view.x * 0.5 - view.y * 0.11, view.y * 0.8, view.y * 0.22, view.y * 0.06)
-	_run_note.position = Vector2(view.x * 0.35, view.y * 0.8) + _UI_SETTINGS.shift("run_note", run_area, view)
-	_run_note.modulate.a = 1.0
-	_run_note.visible = true
-	_run_fade = _run_note.create_tween()
-	_run_fade.tween_interval(_RUN_NOTE_SECONDS)
-	_run_fade.tween_property(_run_note, "modulate:a", 0.0, 0.3)
-	_run_fade.tween_callback(_run_note.hide)
+	var area := _RUN_NOTE.home(view)
+	area.position += _UI_SETTINGS.shift("run_note", area, view)
+	var on := _UI_SETTINGS.run_on()
+	var key := _KEYS.label("run")
+	if key == "" and _KEYS.pad_label("run") != "None":
+		key = _KEYS.pad_label("run")
+	var hint := ""
+	if on and _is_sad():
+		hint = "Once you feel better"
+	elif key != "":
+		hint = "Press %s to %s" % [key, "walk" if on else "run"]
+	_run_note.pop(on, hint, area)
 
 
 func _peek_hotkey(event: InputEvent) -> bool:
@@ -1730,6 +1728,14 @@ func _arrival_spot() -> Dictionary:
 	if street != null and street.has_meta("street_drop"):
 		var stand: Vector4 = street.get_meta("street_drop")
 		return {"point": _snap_drop(Vector3(stand.x, stand.y, stand.z)), "heading": stand.w}
+	# Coming back to a street after a lost connection has no spot either. The tunnel from
+	# its playground is always there to stand by.
+	var zone := _LINKS.zone_for_scene(scene_path)
+	if posmod(zone, 1000) != 0:
+		var hood_zone := _PLACES.hood_of(zone)
+		var tunnel := _match_arrival(_LINKS.code_for_zone(hood_zone), hood_zone)
+		if tunnel != null:
+			return {"point": _snap_drop(_LINKS.world_on(tunnel, Vector3(0.0, 12.0, 0.5))), "heading": _LINKS.heading_of(tunnel.global_basis.y)}
 	if _PLACES.has_random_drops(_hood):
 		# Playground.enterTeleportIn uses HoodMgr.getPlaygroundCenterFromId,
 		# which picks one of that hood's drop points at random. Sellbot HQ
@@ -2799,15 +2805,65 @@ func _try_clerk() -> void:
 func _bring_doodle() -> void:
 	if _body == null or not _KENNEL.has_pet():
 		return
-	# The pet lives on the estate. A battle calls it in for one trick.
-	if not _PLACES.is_estate(_scene_path()):
+	# It lives on the estate, and comes along to the playgrounds and streets. Anywhere else a
+	# battle calls it in for one trick.
+	var home := _PLACES.is_estate(_scene_path())
+	if not home and not (_doodle_may_come() and DisplaySettings.doodle_along()):
 		return
 	var record := _KENNEL.current()
 	var pet = _DOODLE.new()
 	pet.name = "Doodle"
 	get_parent().add_child(pet)
 	pet.show_pet(record["dna"], String(record.get("name", "")))
+	pet.roaming = not home
+	pet.heals = home or not _scene_path().contains("/streets/")
+	pet.away = not home
+	pet.visible = home
 	pet.follow(_body)
+
+
+const _KENNEL_HOME := preload("res://scenes/pets/doodle_kennel.gd")
+
+
+func _doodle_may_come() -> bool:
+	var path := _scene_path()
+	if path.contains("/streets/"):
+		return true
+	var hood := _PLACES.hood_for_scene(path)
+	return hood != 18000 and _PLACES.is_playground(hood)
+
+
+## The choice in the options changed while the Toon is out.
+func doodle_choice() -> void:
+	if _PLACES.is_estate(_scene_path()):
+		return
+	var pet := get_parent().get_node_or_null("Doodle") as Node3D
+	if pet != null and pet.visible and not DisplaySettings.doodle_along() and not _battle_hold:
+		pet.call("teleport_home")
+		return
+	refresh_doodle()
+
+
+func doodle_can_come() -> bool:
+	return _KENNEL_HOME.has_pet() and _doodle_may_come() and not _is_sad()
+
+
+## Places its Toon goes that a doodle can't follow: trolleys, holes, karts and Cog buildings.
+## A sad Toon's doodle goes home.
+func doodle_waits() -> bool:
+	if _player == null or _portaling or _is_sad() or _through_door or MagicWords.ghosting():
+		return true
+	if not _player.visible and not _battle_hold:
+		return true
+	if _trolley != null and _trolley.holds_camera():
+		return true
+	var building := get_parent().get_node_or_null("CogBuilding")
+	return building != null and bool(building.call("inside"))
+
+
+## Behind the Toon, as far as the camera is concerned.
+func doodle_side() -> Vector3:
+	return Vector3.BACK.rotated(Vector3.UP, deg_to_rad(_heading))
 
 
 ## After the Developer page changes the doodle, gives one or takes it away.
@@ -3095,7 +3151,7 @@ func _shop_pets(clerk: Node3D) -> void:
 	var goodbye := "Remember, if you see a Doodle you like, make sure to adopt him before someone else does!"
 	var hold := 3.2
 	if reason == "adopted":
-		goodbye = "Congratulations on purchasing a Doodle! You can play with your new friend at your estate."
+		goodbye = "Congratulations on purchasing a Doodle! Your new friend will follow you around Toontown, and lives at your estate."
 		hold = 4.0
 	elif reason == "returned":
 		goodbye = "Don't worry.  We'll find a good home for your Doodle."
@@ -6946,8 +7002,12 @@ func _place_camera() -> void:
 	# view grows with a tall toon and stays put for a short one.
 	var feet := _player.global_position
 	var now := Time.get_ticks_usec()
+	var was_placed := _cam_tick
 	var step := clampf(float(now - _cam_tick) / 1000000.0, 0.0, 0.1)
 	_cam_tick = now
+	if step >= 0.1 and _cam_tip != 0 and now - was_placed > 500000:
+		# A battle or a screen had the camera. It comes back to the normal view.
+		_end_tip()
 	# The toon glides between physics steps, so the camera can ease on every
 	# drawn frame and the toon, the camera and the name card move together.
 	if is_nan(_cam_feet_y) or absf(feet.y - _cam_feet_y) > 4.0:
@@ -6983,11 +7043,16 @@ func _place_camera() -> void:
 	_tip_camera(target, step)
 
 
-## LocalAvatar.pageUp and pageDown. The same key again, or walking off, ends the look up.
-## Looking down keeps going while the toon walks. Both see a little wider, as they did.
-func _tip_camera(target: Vector3, step: float) -> void:
-	if _cam_tip == 1 and (_KEYS.held("forward") or _KEYS.held("back") or _KEYS.held("left") or _KEYS.held("right")):
+## LocalAvatar.clearPageUpDown, which the original ran as soon as the avatar moved.
+func _tip_ends_by_walking() -> void:
+	if _cam_tip != 0 and (_KEYS.held("forward") or _KEYS.held("back") or _KEYS.held("left") or _KEYS.held("right")):
 		_cam_tip = 0
+
+
+## LocalAvatar.pageUp and pageDown. Either key again, or walking off, ends the look.
+## Both see a little wider, as they did.
+func _tip_camera(target: Vector3, step: float) -> void:
+	_tip_ends_by_walking()
 	# Up to a firework show is a long way, so it takes its time and nobody gets dizzy.
 	_tip_up = move_toward(_tip_up, 1.0 if _cam_tip == 1 else 0.0, step / (1.2 if is_instance_valid(_show_seen) else 0.6))
 	_tip_down = move_toward(_tip_down, 1.0 if _cam_tip == -1 else 0.0, step / 0.6)
@@ -7192,6 +7257,7 @@ func _look_through_eyes(eyes: Vector3, forward: Vector3) -> void:
 
 ## From behind the toon's own eyes there is nowhere to move, so only the view tips.
 func _tip_through_eyes(step: float) -> void:
+	_tip_ends_by_walking()
 	_tip_up = move_toward(_tip_up, 1.0 if _cam_tip == 1 else 0.0, step / 0.6)
 	_tip_down = move_toward(_tip_down, 1.0 if _cam_tip == -1 else 0.0, step / 0.6)
 	var ahead := -_camera.global_basis.z
@@ -7232,8 +7298,20 @@ func _move_self(node: Node, hidden: bool) -> void:
 		_move_self(child, hidden)
 
 
+## Straight back to the normal view, without the glide.
+func _end_tip() -> void:
+	_cam_tip = 0
+	_tip_up = 0.0
+	_tip_down = 0.0
+	_show_seen = null
+	if _tip_wide and _camera != null:
+		_camera.fov = 52.0
+	_tip_wide = false
+
+
 func _set_cam_view(index: int) -> void:
 	_cam_view = posmod(index, _CAM_VIEWS.size())
+	_end_tip()
 	_feel.snap_camera()
 	_cam_yaw = 0.0
 	_right_yaw = 0.0
@@ -7242,6 +7320,9 @@ func _set_cam_view(index: int) -> void:
 
 
 func _tilt_camera(amount: float) -> void:
+	if _cam_tip != 0:
+		# It can't be seen up there, and would be a surprise once the view comes back.
+		return
 	if _cam_view == _CAM_EYES:
 		_cam_pitch = clampf(_cam_pitch + amount, -_CAM_EYES_PITCH, _CAM_EYES_PITCH)
 	else:
@@ -7270,6 +7351,32 @@ func _stick_look(delta: float) -> void:
 			_right_yaw += yaw
 
 
+## The street map and the gags and tasks that are held up lie over the middle of the screen.
+## A drag that starts on one, or passes under it, still turns the camera.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouse) or not _active or _casting or _through_door:
+		return
+	if _cam_dragging:
+		if event is InputEventMouseMotion:
+			_steer_camera(event)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and not event.is_pressed():
+			_steer_camera(event)
+		return
+	if event is InputEventMouseButton and event.is_pressed() and _over_sheet(event as InputEventMouseButton):
+		_steer_camera(event)
+		get_viewport().set_input_as_handled()
+
+
+func _over_sheet(event: InputEventMouseButton) -> bool:
+	var under := get_viewport().gui_get_hovered_control()
+	if under == null or under is BaseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		return false
+	if _map != null and _map.is_ancestor_of(under):
+		return true
+	return _book != null and bool(_book.call("peeking")) and _book.is_ancestor_of(under)
+
+
 func _steer_camera(event: InputEvent) -> void:
 	if _locked or _filming or _portaling or _bank_open or _battle_hold or (_book != null and _book.is_open()):
 		_release_camera_mouse(true)
@@ -7277,6 +7384,7 @@ func _steer_camera(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		var pad := event as InputEventJoypadButton
 		if pad.pressed and pad.button_index == JOY_BUTTON_RIGHT_STICK:
+			_cam_tip = 0
 			_feel.recenter(_cam_yaw, _cam_pitch - _CAM_PITCH_HOME)
 			_cam_yaw = 0.0
 			_right_yaw = 0.0
@@ -7288,6 +7396,7 @@ func _steer_camera(event: InputEvent) -> void:
 		var drag := button.button_index == MOUSE_BUTTON_LEFT or button.button_index == MOUSE_BUTTON_RIGHT
 		if drag and button.pressed:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_cam_dragging = true
 		elif drag:
 			_release_camera_mouse()
 		if not button.pressed:
@@ -7297,6 +7406,7 @@ func _steer_camera(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cam_distance = minf(_CAM_DIST_MAX, _cam_distance + 0.14)
 		elif button.button_index == MOUSE_BUTTON_MIDDLE:
+			_cam_tip = 0
 			_feel.recenter(_cam_yaw, _cam_pitch - _CAM_PITCH_HOME)
 			_cam_yaw = 0.0
 			_right_yaw = 0.0
@@ -7344,6 +7454,7 @@ func _release_camera_mouse(force := false) -> void:
 		return
 	if not force and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		return
+	_cam_dragging = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 

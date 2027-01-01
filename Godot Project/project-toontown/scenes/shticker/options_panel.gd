@@ -635,6 +635,8 @@ func _fill_video(sheet: Control) -> void:
 		plain.call()
 		shade.dim(not DisplaySettings.day_cycle_on())
 	page.switch_line("Weather", "Rain, fog and snow come and go in the playgrounds and streets, the same for everyone.", DisplaySettings.weather_on, DisplaySettings.set_weather)
+	page.switch_line("My Doodle Comes Along", "Your Doodle follows you around the playgrounds and streets, and watches you battle.", DisplaySettings.doodle_along, DisplaySettings.set_doodle_along)
+	page.switch_line("Other Doodles", "Shows the Doodles that follow other players. Turn it off if it gets too crowded.", DisplaySettings.other_doodles, DisplaySettings.set_other_doodles)
 
 
 func _nearest(steps: Array[float], to: float) -> int:
@@ -704,7 +706,16 @@ func _paint_color(picker: Control, which: String) -> void:
 func _fill_play(sheet: Control) -> void:
 	var page := sheet as _FORM.Sheet
 	page.head("Battles")
-	page.switch_line("Gag Lock In", "Lets you change your mind until you press Lock In.", _UI.gag_lock_on, _UI.set_gag_lock_on)
+	var lock := page.pick_line("Gag Choice Lock", "", func() -> String: return "Manual" if _UI.gag_lock_on() else "Automatic", func(_by: int) -> void: _UI.set_gag_lock_on(not _UI.gag_lock_on()))
+	var named := lock.paint
+	lock.paint = func() -> void:
+		named.call()
+		# The words below follow the choice, also while the mouse is still on it.
+		var before := lock.hint
+		lock.hint = "Your gag is not final until you press Lock In, so you can change your mind." if _UI.gag_lock_on() else "Your gag locks in as soon as you pick it. You can't change it after that."
+		if before != "" and _tip_text == before:
+			_tip_text = lock.hint
+			_tip.queue_redraw()
 	page.switch_line("Cog Health Numbers", "Shows a Cog's health as numbers over its head.", _UI.cog_cards_on, _UI.set_cog_cards_on)
 	page.switch_line("Gag Order Tips", "Lines up this round's gags in the order they happen.", _UI.gag_tips_on, _UI.set_gag_tips_on)
 	page.pick_line("Battle Screen", "Which look the gag menu has in battle.", func() -> String: return _UI.LOOK_NAMES[_UI.battle_look()], func(by: int) -> void: _UI.set_battle_look(_UI.battle_look() - by))

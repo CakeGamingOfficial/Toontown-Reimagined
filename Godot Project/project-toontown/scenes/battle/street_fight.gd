@@ -289,6 +289,8 @@ func _process(delta: float) -> void:
 			_place_bodies(item, delta)
 			if String((item as Dictionary).get("state", "")) == "reward":
 				_apply_my_reward(item)
+	if mine:
+		_seat_doodle(fight)
 	_settle_entrances()
 	_place_cog_cards(rows)
 	_show_ring(delta, mine)
@@ -1174,13 +1176,17 @@ func _take_gifts(fight: Dictionary) -> void:
 		var track := int(gift[0])
 		var level := int(gift[1])
 		loadout.set_gag(track, level, loadout.count_of(track, level) + int(gift[2]), loadout.unlocked(track, level))
-		if crowd:
+		if String(gifts.get("why", "")) == "doodle":
+			_log_line("A Doodle brought back your %s!" % loadout.gag_name(track, level), _LOG_TOON)
+		elif crowd:
 			_log_line("The crowd threw you a %s!" % loadout.gag_name(track, level), _LOG_TOON)
-	if not crowd:
+	if String(gifts.get("why", "")) == "refill":
 		_log_line("Your gags are filled up again!", _LOG_TOON)
 	_save_soon(loadout)
 	if _menu.is_built():
 		pouch_changed()
+	if String(gifts.get("why", "")) == "doodle":
+		return
 	get_tree().call_group("theater_show", "throw_gags", gifts, _actor_for)
 
 
@@ -1219,6 +1225,8 @@ func _play(fight: Dictionary, _delta: float) -> void:
 		if _reward_key != reward_key:
 			_reward_key = reward_key
 			_dance = 0.0
+			# What came back in the last round still counts.
+			_take_gifts(fight)
 			if _mine(fight):
 				_log_line("The battle is won!", _LOG_HEAD)
 				_tell_tasks(_task_watch.win(_battle_hood()))
@@ -1297,6 +1305,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 	_banner.text = ""
 	var beats: Array = fight.get("beats", [])
 	_gags.call("ask_props", beats, Callable(self, "_cog_node"))
+	_gags.set("pet_stage", _battle_basis(fight)["origin"])
 	_log_rest()
 	if _mine(fight):
 		_tell_tasks(_task_watch.begin_round(fight, ToonNet.peer_id()))
@@ -1337,7 +1346,9 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var applied := {}
 		var banner := String(lead.get("banner", ""))
 		# What a Cog calls its attack is for the Toons who are in this battle.
-		if banner != "" and _mine(fight):
+		# A doodle's trick has to be over first.
+		var after := String(lead.get("kind", "")) == "pet"
+		if banner != "" and not after and _mine(fight):
 			_banner.tell(banner, _MINI.beat_look(lead), true)
 		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS or String(lead.get("kind", "")) in _WET.KINDS) and String(lead.get("attack", "")) != "" and _mine(fight):
 			Nametags.kept_clear = 0.19
@@ -1345,6 +1356,9 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
 			return token == _show_gen and is_inside_tree()
 		, func() -> void:
+			if banner != "" and after and _mine(fight) and not applied.has("told"):
+				applied["told"] = true
+				_banner.tell(banner, _MINI.beat_look(lead), true)
 			for shown in _gags.party():
 				var row: Dictionary = shown
 				var key := _beat_key(row)
@@ -1442,7 +1456,94 @@ func _shout(beat: Dictionary) -> void:
 		social.call_for_help(int(beat.get("friend", 0)))
 
 
+## Its Toon's doodle sits behind everyone, off to the side, and watches. In a Cog building it
+## waits outside, and then it isn't there to be found.
+const _SEAT_BACK := 15.0
+const _SEAT_SIDE := 7.5
+var _pet_seat := Vector3.INF
+var _pet_seat_for := ""
+
+
+func _my_doodle() -> Node3D:
+	var pet := get_parent().get_node_or_null("Doodle") as Node3D
+	return pet if pet != null and bool(pet.get("roaming")) and not bool(pet.get("away")) else null
+
+
+func _seat_doodle(fight: Dictionary) -> void:
+	var pet := _my_doodle()
+	if pet == null or not _mine(fight):
+		return
+	var cogs := _center(fight.get("cogs", []))
+	if (fight.get("cogs", []) as Array).is_empty():
+		cogs = _pet_look
+	_pet_look = cogs
+	var token := str(fight.get("id", 0))
+	if _pet_seat_for != token:
+		_pet_seat_for = token
+		_pet_seat = _find_seat(fight)
+	var worried := false
+	for row: Dictionary in fight.get("toons", []):
+		if int(row.get("id", 0)) == ToonNet.peer_id():
+			worried = int(row.get("hp", 1)) * 4 < int(row.get("max_hp", 1))
+	pet.call("watch_battle", _pet_seat, cogs, worried)
+	if String(fight.get("state", "")) == "reward":
+		pet.call("feel_battle", "win")
+
+
+var _pet_look := Vector3.ZERO
+
+
+## The roomiest spot to one side of the Toons.
+func _find_seat(fight: Dictionary) -> Vector3:
+	var basis := _battle_basis(fight)
+	var origin: Vector3 = basis["origin"]
+	var forward: Vector3 = basis["forward"]
+	var right: Vector3 = basis["right"]
+	var toons := _center(fight.get("toons", []))
+	if (toons - origin).dot(forward) > 0.0:
+		forward = -forward
+	var space := get_viewport().find_world_3d().direct_space_state
+	var best := toons - forward * 3.0
+	var most := 0.0
+	for side: float in [1.0, -1.0]:
+		var wanted := origin - forward * _SEAT_BACK * 0.6 + right * side * _SEAT_SIDE
+		wanted.y = toons.y
+		var chest := toons + Vector3.UP * 1.5
+		var ray := PhysicsRayQueryParameters3D.create(chest, wanted + Vector3.UP * 1.5, 1)
+		var body := _toon().get("_body") as CollisionObject3D
+		if body != null:
+			ray.exclude = [body.get_rid()]
+		var hit := space.intersect_ray(ray)
+		var far := chest.distance_to(wanted + Vector3.UP * 1.5)
+		if not hit.is_empty():
+			far = maxf(chest.distance_to(hit["position"] as Vector3) - 1.6, 0.0)
+		if far > most + 0.5:
+			most = far
+			best = toons + (wanted - toons).normalized() * far
+	return best
+
+
+func _doodle_feels(beat: Dictionary) -> void:
+	var pet := _my_doodle()
+	if pet == null or not _mine(_fight):
+		return
+	var kind := String(beat.get("kind", ""))
+	if kind == "gag" and bool(beat.get("hit", false)):
+		pet.call("feel_battle", "cheer")
+	for victim: Dictionary in beat.get("victims", []):
+		if int(victim.get("id", 0)) == ToonNet.peer_id():
+			pet.call("feel_battle", "ouch" if bool(victim.get("hit", false)) else "phew")
+
+
+func _doodle_free() -> void:
+	_pet_seat_for = ""
+	var pet := get_parent().get_node_or_null("Doodle") as Node3D
+	if pet != null:
+		pet.call("stop_watching")
+
+
 func _apply_beat(beat: Dictionary) -> void:
+	_doodle_feels(beat)
 	if String(beat.get("kind", "")) == "savings":
 		_apply_savings(beat)
 		return
@@ -3927,6 +4028,9 @@ func _push_preview(fight: Dictionary) -> void:
 	var here := get_tree().current_scene
 	var indoors: bool = int(fight.get("building", 0)) != 0 or (here != null and _TRIPS.inside(here.scene_file_path))
 	_menu.set_preview(cogs, choices, partners, indoors)
+	for row: Dictionary in fight.get("toons", []):
+		if int(row.get("id", 0)) == ToonNet.peer_id():
+			_menu.tricks_done = row.get("tricks_done", [])
 
 
 func _choice_for(peer: int) -> Dictionary:
@@ -3958,6 +4062,7 @@ func _hold(active: bool) -> void:
 		if toon.has_method("show_street_buttons"):
 			toon.call("show_street_buttons", not active)
 	if not active:
+		_doodle_free()
 		_end_victory()
 		_cool = 2.0
 		_sent_seq = -1

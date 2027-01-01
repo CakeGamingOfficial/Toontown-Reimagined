@@ -1321,6 +1321,7 @@ func _resolve(fight: Dictionary) -> void:
 	fight.erase("sos_hit")
 	fight.erase("sos_miss")
 	fight.erase("overclock")
+	fight.erase("pet_help")
 	var order: Array[int] = [0, 1, 2, 3, 4, 5, 6]
 	for attack_index in picks.size():
 		var special: Dictionary = picks[attack_index]
@@ -1467,7 +1468,7 @@ func _apply_pet(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 	var facts := _pet_facts(int(choice.get("id", 0)))
 	var heal := 0
 	if not facts.is_empty():
-		heal = _KENNEL.roll_trick(trick, facts["skill"], bool(facts["happy"]))
+		heal = _KENNEL.roll_trick(trick, facts["skill"], bool(facts["happy"]), _tricks_done(toon)[clampi(trick, 0, 6)])
 	if heal <= 0:
 		var balked := _beat("%s's Doodle balked." % who, -6, trick, toon, {}, false, 0)
 		balked["kind"] = "pet"
@@ -1475,19 +1476,103 @@ func _apply_pet(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 		return
 	# A doodle's trick heals every toon in the battle, not only its owner.
 	var word := names[clampi(trick, 0, names.size() - 1)]
+	var done := _tricks_done(toon)
+	done[clampi(trick, 0, 6)] += 1
+	toon["tricks_done"] = done
+	var neediest := _neediest(fight) if trick == _KENNEL.ROLLOVER else -1
+	var banner := _trick_helps(fight, toon, trick)
 	for item in fight.get("toons", []):
 		var patient: Dictionary = item
 		var before := int(patient.get("hp", 0))
 		if before <= 0 or bool(patient.get("running", false)):
 			continue
-		patient["hp"] = mini(before + heal, int(patient.get("max_hp", before)))
+		var worth := heal
+		if int(patient.get("id", 0)) == neediest:
+			worth += ceili(float(heal) * (0.25 if _against_boss(fight) else 0.5))
+		patient["hp"] = mini(before + worth, int(patient.get("max_hp", before)))
 		var gained := int(patient.get("hp", 0)) - before
 		var line := _beat("%s's Doodle did %s and healed %d laff." % [who, word, gained], -6, trick, toon, {}, true, gained)
 		line["kind"] = "pet"
+		line["banner"] = banner
 		line["toon_hp"] = int(patient.get("hp", 0))
 		line["toon_id"] = int(patient.get("id", 0))
 		line["cheered"] = _CROWD.cheer(fight, int(patient.get("id", 0)))
 		beats.append(line)
+
+
+func _tricks_done(toon: Dictionary) -> Array:
+	var done: Array = toon.get("tricks_done", [])
+	return done.duplicate() if done.size() == 7 else [0, 0, 0, 0, 0, 0, 0]
+
+
+func _against_boss(fight: Dictionary) -> bool:
+	if String(fight.get("slug", "")).begins_with("boss_"):
+		return true
+	return (fight.get("cogs", []) as Array).any(func(cog: Dictionary) -> bool: return bool(cog.get("boss", false)))
+
+
+## The standing Toon with the smallest share of their Laff left, or -1 when nobody is hurt.
+func _neediest(fight: Dictionary) -> int:
+	var found := -1
+	var least := 1.0
+	for toon: Dictionary in fight.get("toons", []):
+		var hp := int(toon.get("hp", 0))
+		var share := float(hp) / float(maxi(int(toon.get("max_hp", 1)), 1))
+		if hp > 0 and not bool(toon.get("running", false)) and share < least:
+			least = share
+			found = int(toon.get("id", 0))
+	return found
+
+
+## What a trick does besides the Laff. See doodle_kennel.EFFECTS. Gives back what to say.
+func _trick_helps(fight: Dictionary, toon: Dictionary, trick: int) -> String:
+	var help: Dictionary = fight.get("pet_help", {})
+	var boss := _against_boss(fight)
+	match trick:
+		_KENNEL.BEG:
+			help["toon_up"] = 1.05 if boss else 1.1
+			fight["pet_help"] = help
+			return "Toon-Ups heal a little more!"
+		_KENNEL.DANCE:
+			help["hit"] = 5 if boss else 10
+			fight["pet_help"] = help
+			return "Gags hit more often!"
+		_KENNEL.SPEAK:
+			help["dodge"] = 8 if boss else 15
+			fight["pet_help"] = help
+			return "Cogs hit less often!"
+		_KENNEL.PLAY_DEAD:
+			if others(fight, int(toon.get("id", 0))) == 0 or help.has("decoy"):
+				return ""
+			if not boss or randf() < 0.5:
+				help["decoy"] = int(toon.get("id", 0))
+			fight["pet_help"] = help
+			return "Over here, Cogs!"
+		_KENNEL.ROLLOVER:
+			return "Extra Laff for whoever needs it most!" if _neediest(fight) >= 0 else ""
+		_KENNEL.BACKFLIP:
+			# The Critic's crowd throws gags back already.
+			if help.has("fetched") or _CROWD.on(fight):
+				return ""
+			help["fetched"] = true
+			fight["pet_help"] = help
+			return "Small gags are back in your bag!" if _fetch_gags(fight, int(toon.get("id", 0)) if boss else -1) else ""
+	return ""
+
+
+## One of the small gags that each Toon has used in this battle. Against a boss only the
+## doodle's own Toon gets one.
+func _fetch_gags(fight: Dictionary, only: int) -> bool:
+	var rows := {}
+	for toon: Dictionary in fight["toons"]:
+		var used: Array = toon.get("small_used", [])
+		if int(toon.get("hp", 0)) <= 0 or used.is_empty() or (only >= 0 and int(toon.get("id", 0)) != only):
+			continue
+		var gag: Array = used.pop_at(randi() % used.size())
+		rows[str(int(toon.get("id", 0)))] = [[gag[0], gag[1], 1]]
+	if not rows.is_empty():
+		_give_back(fight, rows, "doodle")
+	return not rows.is_empty()
 
 
 ## The doodle is saved on its owner's computer. Their game sends how well it
@@ -1975,6 +2060,7 @@ func _heal(fight: Dictionary, toon: Dictionary, choice: Dictionary, gag: String,
 	var hit: bool = bool(rolled["hit"])
 	_note_hit(fight, track, level, int(choice.get("target", -1)), group, hit)
 	# __calcToonAtkHp. A miss still does a fifth of its work, and the Toons share it evenly.
+	worth *= float((fight.get("pet_help", {}) as Dictionary).get("toon_up", 1.0))
 	var amount := int(worth * (1.0 if hit else 0.2) / patients.size())
 	var healed_sum := 0
 	var landed := false
@@ -2062,6 +2148,8 @@ func _toon_hit(fight: Dictionary, choice: Dictionary, living: Array, npc := fals
 	var acc := attack_acc + _prev_bonus(noted, track, target, group)
 	if track != 2 and track != ToonLoadout.TOON_UP and track != 6 and count > 0 and not all_lured:
 		acc += int(100.0 * float(num_lured) / float(count))
+	if acc > 0:
+		acc += int((fight.get("pet_help", {}) as Dictionary).get("hit", 0))
 	if acc > _MAX_TOON_ACC:
 		acc = _MAX_TOON_ACC
 	# An SOS Toon rolls 0, so the gag hits whenever accuracy is above zero.
@@ -2324,6 +2412,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	if attack.is_empty():
 		damage = (int(suit.get("level", 1)) + 1) * 2
 		accuracy = 75
+	accuracy -= int((fight.get("pet_help", {}) as Dictionary).get("dodge", 0))
 	damage = _weighed(suit, damage)
 	var overtime := _MINI.on_overtime(fight, suit)
 	if overtime:
@@ -2334,6 +2423,13 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var targets: Array = living
 	if not bool(attack.get("group", false)):
 		targets = [living[randi() % living.size()]]
+		var help: Dictionary = fight.get("pet_help", {})
+		if help.has("decoy"):
+			# One Cog falls for the doodle that played dead.
+			for candidate: Dictionary in living:
+				if int(candidate.get("id", 0)) == int(help["decoy"]):
+					targets = [candidate]
+			help.erase("decoy")
 	var victims: Array = []
 	var any_hit := false
 	var any_died := false
@@ -3352,6 +3448,11 @@ func _persist_gags(fight: Dictionary) -> void:
 		if who.is_empty():
 			continue
 		ToonNet.persist_gag(_avatar(who), track, int(choice.get("level", 0)))
+		if track <= 6 and int(choice.get("level", 0)) in [0, 1, 2]:
+			# A doodle's backflip can bring one of these back.
+			var small: Array = who.get("small_used", [])
+			small.append([track, int(choice["level"])])
+			who["small_used"] = small.slice(-8)
 
 
 func _persist_laff(fight: Dictionary) -> void:

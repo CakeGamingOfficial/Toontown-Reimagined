@@ -246,7 +246,7 @@ func _send() -> void:
 		for number in record.get("dna", []):
 			pet_dna.append(int(number))
 		pet_name = String(record.get("name", ""))
-		if mine is Node3D and is_instance_valid(mine):
+		if mine is Node3D and is_instance_valid(mine) and not bool(mine.get("away")):
 			var body := mine as Node3D
 			pet_present = true
 			pet_x = body.global_position.x
@@ -1197,7 +1197,8 @@ func _sweep() -> void:
 func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 	var raw: Variant = state.get("pet_dna", [])
 	var pet = puppet.get("pet")
-	if not bool(state.get("pet_present", false)) or not (raw is Array) or (raw as Array).size() < 9:
+	var crowded := not _at_estate() and not DisplaySettings.other_doodles()
+	if crowded or not bool(state.get("pet_present", false)) or not (raw is Array) or (raw as Array).size() < 9:
 		_free_pet(puppet)
 		return
 	var dna: Array = raw
@@ -1221,7 +1222,8 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 	var node := pet as Node3D
 	if node == null:
 		return
-	node.visible = true
+	# In a battle there is only room for your own. The others run in for their tricks.
+	node.visible = not node.has_meta("on_stage") and (_at_estate() or not _in_battle())
 	var point := Vector3(float(state.get("pet_x", 0.0)), float(state.get("pet_y", 0.0)), float(state.get("pet_z", 0.0)))
 	var anim := String(state.get("pet_anim", "neutral"))
 	puppet["pet_pos"] = point
@@ -1232,6 +1234,15 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 	if node.global_position.distance_squared_to(point) > 144.0:
 		node.global_position = point
 		node.rotation.y = float(puppet["pet_yaw"])
+
+
+func _at_estate() -> bool:
+	return _world != null and String(_world.scene_file_path).contains("toon_estate")
+
+
+func _in_battle() -> bool:
+	var host := get_parent()
+	return host != null and host.has_method("held_for_battle") and bool(host.call("held_for_battle"))
 
 
 ## A trick by somebody else's doodle. The start of it has a sound, and the end heals.
@@ -1250,6 +1261,8 @@ func _hear_trick(puppet: Dictionary, node: Node3D, told: Variant) -> void:
 		return
 	if _body == null or not is_instance_valid(_body) or node.global_position.distance_to(_body.global_position) > 15.0:
 		return
+	if _world != null and String(_world.scene_file_path).contains("/streets/"):
+		return
 	var host := get_parent()
 	if host != null and host.has_method("heal"):
 		host.heal(amount)
@@ -1260,7 +1273,8 @@ func _move_pet(puppet: Dictionary, delta: float) -> void:
 	if not (pet is Node3D) or not is_instance_valid(pet):
 		return
 	var node := pet as Node3D
-	if not node.visible:
+	# One that is only out of sight for a battle still has to know where it is.
+	if not node.visible and not _in_battle():
 		return
 	var target: Vector3 = puppet.get("pet_pos", node.global_position)
 	var blend := clampf(delta / _PERIOD, 0.0, 1.0)

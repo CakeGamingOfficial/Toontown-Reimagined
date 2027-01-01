@@ -14,6 +14,8 @@ const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const NAMES: PackedStringArray = ["Jump", "Beg", "Play Dead", "Rollover", "Backflip", "Dance", "Speak"]
 const TINTS: Array[Color] = [_LOOK.GREEN, _LOOK.ORANGE, _LOOK.PURPLE, _LOOK.BLUE, _LOOK.RED, _LOOK.PINK, _LOOK.TEAL]
 const _HEALS: Array[Vector2i] = [Vector2i(5, 10), Vector2i(6, 12), Vector2i(7, 14), Vector2i(8, 16), Vector2i(9, 18), Vector2i(10, 20), Vector2i(11, 22)]
+## doodle_kennel.EFFECTS in a few words.
+const _SHORT: PackedStringArray = ["Never tires", "Better Toon-Ups", "Draws one Cog", "Helps most hurt", "Returns gags", "Gags hit more", "Cogs hit less"]
 const _TREATS := 3
 const _WIDE := 640.0
 const _TALL := 440.0
@@ -267,9 +269,10 @@ func _paint_pick(called: String) -> void:
 		var y := 74.0 + trick * _ROW
 		var tint := TINTS[trick]
 		_LOOK.ART.shape(_card, Rect2(Vector2(204.0, y) * _k, Vector2(422.0, _ROW - 6.0) * _k), 11.0 * _k, tint.lightened(0.8), tint.lightened(0.55), tint.darkened(0.2), 1.5 * _k)
-		_write(NAMES[trick], Vector2(216.0, y + 14.0), 18.0, 100.0, _LOOK.INK, 0.0)
+		_write(NAMES[trick], Vector2(216.0, y + 11.0), 18.0, 100.0, _LOOK.INK, 0.0)
 		var heal := _HEALS[trick]
-		_write("Heals %d" % roundi(lerpf(heal.x, heal.y, known)), Vector2(216.0, y + 32.0), 13.0, 100.0, Color(_LOOK.INK, 0.75), 0.0)
+		_write("Heals %d" % roundi(lerpf(heal.x, heal.y, known)), Vector2(216.0, y + 25.0), 12.0, 100.0, Color(_LOOK.INK, 0.75), 0.0)
+		_write(_SHORT[trick], Vector2(216.0, y + 37.0), 11.0, 104.0, tint.darkened(0.5), 0.0)
 		stars(_card, Vector2(330.0, y + 14.0) * _k, 9.0 * _k, known)
 		_LOOK.ART.bar(_card, Rect2(Vector2(322.0, y + 28.0) * _k, Vector2(112.0, 9.0) * _k), known, 0.0, tint)
 

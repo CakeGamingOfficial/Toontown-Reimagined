@@ -3353,11 +3353,20 @@ func _play_pet(lead: Dictionary, actor: ToonActor, still: Callable, contact: Cal
 	if follower != null:
 		shown = follower.visible
 		follower.visible = false
+		follower.set_meta("on_stage", true)
 	var spot := pet.global_position
+	# One that came along runs in from where it sits, and back again.
+	var seat := Vector3.INF
+	if follower != null and not bool(follower.get("away")) and follower.global_position.distance_to(spot) < 35.0:
+		seat = follower.global_position
+	var facing := pet.rotation.y
 	var portal := _pet_hole(pet)
 	var gate := {"sound": false, "said": false}
 	await _run(_PET_IN, still, func(elapsed: float) -> void:
-		_pet_arrive(pet, portal, elapsed, gate)
+		if seat != Vector3.INF:
+			_pet_run(pet, seat, spot, elapsed, facing)
+		else:
+			_pet_arrive(pet, portal, elapsed, gate)
 	)
 	if portal != null and is_instance_valid(portal):
 		portal.visible = false
@@ -3384,11 +3393,32 @@ func _play_pet(lead: Dictionary, actor: ToonActor, still: Callable, contact: Cal
 				pet.call("hold_trick", "neutral", 0.0)
 		)
 	if still.call() and is_instance_valid(pet):
-		await _pet_leave(pet, still)
+		if seat != Vector3.INF:
+			await _run(_PET_OUT, still, func(elapsed: float) -> void:
+				_pet_run(pet, spot, seat, elapsed, facing)
+			)
+		else:
+			await _pet_leave(pet, still)
 	if not bool(gate["said"]) and still.call():
 		gate["said"] = true
 		contact.call()
 	_pet_drop(pet, portal, follower, shown, actor)
+
+
+func _pet_run(pet: Node3D, from: Vector3, to: Vector3, elapsed: float, facing: float) -> void:
+	if not is_instance_valid(pet):
+		return
+	pet.visible = true
+	var way := to - from
+	var need := clampf(Vector2(way.x, way.z).length() / 11.0, 0.4, 2.6)
+	var along := minf(elapsed / need, 1.0)
+	pet.global_position = from.lerp(to, along)
+	if along < 1.0:
+		pet.rotation.y = atan2(-way.x, -way.z)
+		pet.call("hold_trick", "run", fposmod(elapsed, 10.0 / 24.0))
+	else:
+		pet.rotation.y = lerp_angle(pet.rotation.y, facing, 0.2)
+		pet.call("hold_trick", "neutral", 0.0)
 
 
 func _pet_step(pet: Node3D, spot: Vector3, row: Dictionary, still: Callable) -> void:
@@ -3422,6 +3452,10 @@ func _pet_look(peer: int) -> Dictionary:
 	return fallback
 
 
+## The middle of the battle, which street_fight.gd knows.
+var pet_stage := Vector3.INF
+
+
 func _pet_spawn(caller: ToonActor, look: Dictionary) -> Node3D:
 	var host := caller.get_parent()
 	if host == null:
@@ -3431,15 +3465,20 @@ func _pet_spawn(caller: ToonActor, look: Dictionary) -> Node3D:
 	host.add_child(pet)
 	var dna: Array = look.get("dna", [])
 	pet.call("show_pet", dna, String(look.get("name", "")))
-	var ahead := -caller.global_transform.basis.z
+	# MoviePetSOS stands it in the middle of the battle, facing the Toons.
+	var ahead := caller.global_transform.basis.z
 	ahead.y = 0.0
 	if ahead.length_squared() < 0.0001:
-		ahead = Vector3(0.0, 0.0, -1.0)
+		ahead = Vector3(0.0, 0.0, 1.0)
 	else:
 		ahead = ahead.normalized()
-	pet.global_position = caller.global_position + ahead * 4.0
+	var middle := pet_stage
+	middle.y = caller.global_position.y
+	if pet_stage == Vector3.INF or middle.distance_to(caller.global_position) > 14.0:
+		middle = caller.global_position + ahead * 5.0
+	pet.global_position = middle
 	# It stands up straight, even if its Toon is leaning.
-	pet.global_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)).scaled(Vector3.ONE * caller.global_basis.get_scale().y)
+	pet.global_basis = Basis(Vector3.UP, atan2(ahead.x, ahead.z)).scaled(Vector3.ONE * caller.global_basis.get_scale().y)
 	pet.visible = false
 	pet.call("hold_trick", "neutral", 0.0)
 	return pet
@@ -3451,6 +3490,10 @@ func _pet_follower(peer: int) -> Node3D:
 		return null
 	var label := "Doodle" if peer == ToonNet.peer_id() else "RemoteDoodle%d" % peer
 	return tree.root.find_child(label, true, false) as Node3D
+
+
+static func pet_in_seconds() -> float:
+	return _PET_IN
 
 
 func _pet_hole(pet: Node3D) -> Node:
@@ -3574,6 +3617,7 @@ func _pet_drop(pet: Node3D, portal: Node, follower: Node3D, shown: bool, actor: 
 		pet.call("release_trick")
 		pet.queue_free()
 	if follower != null and is_instance_valid(follower):
+		follower.remove_meta("on_stage")
 		follower.visible = shown
 	if actor != null and is_instance_valid(actor):
 		actor.set_meta("chat_line", "")

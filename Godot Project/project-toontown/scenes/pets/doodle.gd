@@ -74,6 +74,21 @@ const _FACING := 0.35
 const _PACE := 12.0
 const _SAD_PACE := 3.6
 const _EARSHOT := 30.0
+## Out on the town it keeps close to its Toon. It sets off once they are this far apart,
+## stops this close, and pops up beside them when it is left behind.
+const _SET_OFF := 6.0
+const _CLOSE_BY := 3.6
+const _LEFT_BEHIND := 38.0
+const _LOST_FOR := 1.6
+const _CATCH_UP := 24.0
+const _ROUND: Array[float] = [0.0, 0.6, -0.6, 1.2, -1.2]
+## Past these distances it moves in fewer, coarser steps, and then not at all.
+const _FAR := 30.0
+const _TOO_FAR := 110.0
+## What it does about something that happens in the battle, and for how long.
+const _FEELS := {
+	"cheer": ["happy", 2.0], "ouch": ["sad", 2.2], "phew": ["laugh", 1.3], "win": ["dance", 600.0],
+}
 ## SpeedChat's pet phrases, from PetObserve.
 const _HEARD := {
 	"here boy!": "come", "here girl!": "come", "follow me!": "come", "follow me.": "come",
@@ -118,6 +133,23 @@ var _mode := ""
 var _focus: Node3D
 var _think_left := 0.0
 var _liked: Dictionary = {}
+## Following its Toon around Toontown, and not living in the yard.
+var roaming := false
+## Tricks do nothing for anybody's Laff on a street, or nobody would need a playground.
+var heals := true
+## It is waiting somewhere out of sight, such as outside a Cog building.
+var away := false
+## On its way home through a hole.
+var leaving := false
+var _moving := false
+var _lost := 0.0
+## Where it sits during a battle, and what it looks at.
+var _seat := Vector3.INF
+var _watching := Vector3.ZERO
+var _worried := false
+var _feeling := ""
+var _feel_left := 0.0
+var _skip := 0.0
 var _spot := Vector3.ZERO
 var _spot_left := 0.0
 var _bumped := false
@@ -306,6 +338,8 @@ func _process(delta: float) -> void:
 		_blink += delta
 		_pose()
 		return
+	if roaming and not remote and _gone():
+		return
 	if gui:
 		_clip = "happy"
 	elif remote:
@@ -318,11 +352,247 @@ func _process(delta: float) -> void:
 			global_position.y = _act_floor + hop_height(_clock + delta)
 	else:
 		_live(delta)
-		_follow(delta)
+		if roaming:
+			_go_along(delta)
+		else:
+			_follow(delta)
 	_clock += delta
 	_blink += delta
 	_show_mood()
-	_pose()
+	if _worth_posing(delta):
+		_pose()
+
+
+## A crowd of doodles far away, or one that can't be seen, need not be drawn so finely.
+func _worth_posing(delta: float) -> bool:
+	if gui:
+		return true
+	if not is_visible_in_tree():
+		return false
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return true
+	var far := camera.global_position.distance_to(global_position)
+	if far > _TOO_FAR or far > 8.0 and camera.is_position_behind(global_position + Vector3.UP):
+		return false
+	_skip -= delta
+	if far > _FAR and _skip > 0.0:
+		return false
+	_skip = 0.12
+	return true
+
+
+## It stays behind when its Toon goes somewhere it can't, and is there again afterwards.
+func _gone() -> bool:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	var waits := not is_instance_valid(_owner_body) or toon == null or bool(toon.call("doodle_waits"))
+	if waits:
+		if not away:
+			away = true
+			_leave_off()
+			_seat = Vector3.INF
+			_hide_panel()
+		visible = false
+		return true
+	if away:
+		away = false
+		_pop_beside()
+	visible = not has_meta("on_stage")
+	return false
+
+
+func _leave_off() -> void:
+	_acts.clear()
+	_act_left = 0.0
+	_act_heal = 0
+	_act_trick = -1
+	_act_hop = false
+	_reverse = false
+	_start_frame = 0
+	_called = 0.0
+	_want = ""
+	_shown.clear()
+
+
+func _go_along(delta: float) -> void:
+	if _seat != Vector3.INF:
+		_sit_out(delta)
+		return
+	if _called > 0.0 and is_instance_valid(_caller):
+		_answer(delta)
+	else:
+		_called = 0.0
+		_notice_guests()
+		_trail(delta)
+	_stand(delta)
+	if _act_left <= 0.0 and _wet():
+		_clip = "swim"
+
+
+## Trots after its Toon, round the corners in between.
+func _trail(delta: float) -> void:
+	var offset := _owner_body.global_position - global_position
+	var drop := absf(offset.y)
+	offset.y = 0.0
+	var far := offset.length()
+	if _mode == "stay":
+		if far < _LEFT_BEHIND:
+			_idle()
+			return
+		_set_mode("chase", _owner_body)
+	if far > _LEFT_BEHIND:
+		_pop_beside()
+		return
+	if far > _SET_OFF:
+		_moving = true
+	# It ends up at the Toon's side, where it doesn't stand in front of the camera.
+	var beside := _flank() - global_position
+	beside.y = 0.0
+	if _moving and beside.length() < 0.5:
+		_moving = false
+	if not _moving:
+		_lost = _lost + delta if drop > 5.0 else 0.0
+		if _lost > _LOST_FOR:
+			_pop_beside()
+		_idle()
+		return
+	var pace := clampf(far * 1.9, 8.0, _CATCH_UP)
+	var step := beside.normalized() * minf(pace * delta, beside.length())
+	for turn: float in _ROUND:
+		var way := step.rotated(Vector3.UP, turn)
+		if _blocked(way):
+			continue
+		_lost = maxf(_lost - delta, 0.0) if turn == 0.0 else _lost + delta * 0.4
+		rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.z), 1.0 - exp(-12.0 * delta))
+		global_position += way
+		_clip = "run" if pace > 13.0 else _walk_clip()
+		if _lost > _LOST_FOR:
+			_pop_beside()
+		return
+	_idle()
+	if far < _CLOSE_BY + 1.0:
+		# Near enough, when there is no room right beside them.
+		_moving = false
+		return
+	_lost += delta
+	if _lost > _LOST_FOR:
+		_pop_beside()
+
+
+func _behind() -> Vector3:
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	return toon.call("doodle_side") as Vector3 if toon != null else Vector3.BACK
+
+
+## Beside its Toon and a step ahead, on whichever side it is already.
+func _flank() -> Vector3:
+	var from := _owner_body.global_position
+	var back := _behind()
+	var right := back.rotated(Vector3.UP, PI * 0.5)
+	var side := 1.0 if (global_position - from).dot(right) >= 0.0 else -1.0
+	return from + right * side * 3.4 - back * 1.5
+
+
+## It hops up out of the ground next to its Toon, on the side where there is room.
+func _pop_beside() -> void:
+	_lost = 0.0
+	_moving = false
+	var from := _owner_body.global_position
+	var back := _behind()
+	var space := get_world_3d().direct_space_state
+	var spot := from
+	for turn: float in [1.9, -1.9, 1.4, -1.4, 2.6, -2.6, 0.8, -0.8]:
+		var way := back.rotated(Vector3.UP, turn)
+		var chest := from + Vector3.UP * 1.2
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + way * 4.0, _walls(), _own_shape())).is_empty():
+			spot = from + way * 3.0
+			break
+	global_position = spot
+	_look_along(Vector3(from.x - spot.x, 0.0, from.z - spot.z))
+	_out_of_hole()
+
+
+func _out_of_hole() -> void:
+	var movie := (load("res://scenes/battle/gag_movie.gd") as GDScript).new() as Node
+	get_parent().add_child(movie)
+	var portal := movie.call("_pet_hole", self) as Node
+	var gate := {"sound": false}
+	# _pet_arrive waits for a second before the hole opens.
+	hold_trick("reappear", 0.0)
+	await movie.call("_run", movie.call("pet_in_seconds") - 1.0, func() -> bool:
+		return not leaving and not has_meta("on_stage") and not _toon_waits()
+	, func(elapsed: float) -> void:
+		movie.call("_pet_arrive", self, portal, elapsed + 1.0, gate)
+	)
+	if is_instance_valid(portal):
+		portal.queue_free()
+	movie.queue_free()
+	if not leaving:
+		release_trick()
+
+
+func _toon_waits() -> bool:
+	var toon := get_parent().get_node_or_null("PlaygroundToon") if is_inside_tree() else null
+	return toon == null or bool(toon.call("doodle_waits"))
+
+
+## It digs a hole and goes home through it. The choice to stay there is saved already.
+func teleport_home() -> void:
+	if leaving:
+		return
+	leaving = true
+	_leave_off()
+	_hide_panel()
+	var movie := (load("res://scenes/battle/gag_movie.gd") as GDScript).new() as Node
+	get_parent().add_child(movie)
+	await movie.call("_pet_leave", self, func() -> bool: return is_inside_tree() and not is_queued_for_deletion())
+	movie.queue_free()
+	queue_free()
+
+
+## street_fight.gd gives it a place behind the Toons, from where it watches the battle.
+func watch_battle(seat: Vector3, looking_at: Vector3, worried: bool) -> void:
+	if remote or gui:
+		return
+	if _seat == Vector3.INF:
+		_leave_off()
+		_hide_panel()
+		_feeling = ""
+	_seat = seat
+	_watching = looking_at
+	_worried = worried
+
+
+func stop_watching() -> void:
+	_seat = Vector3.INF
+	_feeling = ""
+
+
+## Something happened in the battle. Being happy about the win goes on until it is over.
+func feel_battle(what: String) -> void:
+	if _seat == Vector3.INF or not _FEELS.has(what) or _feeling == "win" or (_feeling == "ouch" and what == "cheer"):
+		return
+	if _feeling != what:
+		_clock = 0.0
+	_feeling = what
+	_feel_left = float(_FEELS[what][1])
+
+
+func _sit_out(delta: float) -> void:
+	var offset := _seat - global_position
+	offset.y = 0.0
+	if offset.length() > 0.3:
+		global_position += offset.normalized() * minf(15.0 * delta, offset.length())
+		_look_along(offset)
+		_clip = "run"
+	else:
+		var ahead := _watching - global_position
+		rotation.y = lerp_angle(rotation.y, atan2(-ahead.x, -ahead.z), 1.0 - exp(-8.0 * delta))
+		_feel_left -= delta
+		if _feel_left <= 0.0:
+			_feeling = ""
+		_clip = String(_FEELS[_feeling][0]) if _feeling != "" else ("sad" if _worried else "neutral")
+	_stand(delta)
 
 
 func _follow(delta: float) -> void:
@@ -1174,6 +1444,11 @@ static func hear(host: Node, body: Node3D, text: String, trick: int) -> void:
 	var what := "trick" if trick >= 0 else String(_HEARD.get(text.strip_edges().to_lower(), ""))
 	if what == "" or host == null:
 		return
+	var toon := host.get_node_or_null("PlaygroundToon")
+	if what == "come" and toon != null and host.get_node_or_null("Doodle") == null and bool(toon.call("doodle_can_come")):
+		# It was sent home, and comes back when it is called.
+		DisplaySettings.set_doodle_along(true)
+		return
 	var near: Array[Node3D] = []
 	for node in host.get_tree().get_nodes_in_group("doodles"):
 		var pet := node as Node3D
@@ -1202,7 +1477,7 @@ func _on_note(from: int, kind: String, state: Dictionary) -> void:
 
 
 func listen(what: String, who: Node3D, trick: int = -1) -> void:
-	if _act_left > 0.0:
+	if _act_left > 0.0 or away or _seat != Vector3.INF:
 		return
 	if what in ["feed", "scratch", "call"]:
 		_come_to(who)
@@ -1240,7 +1515,7 @@ func _advance_act() -> void:
 	_reverse = false
 	_start_frame = 0
 	if _acts.is_empty():
-		if _act_heal > 0:
+		if _act_heal > 0 and heals:
 			_heal_near(_act_heal)
 			_tell_trick(_act_trick, _act_heal)
 		_act_heal = 0
@@ -1305,7 +1580,7 @@ func _tell_trick(trick_id: int, heal: int) -> void:
 ## Heals its own Toon. Other players' games heal theirs when they are told of the trick.
 func _heal_near(amount: int) -> void:
 	var host := get_parent()
-	if host == null or amount <= 0 or not is_instance_valid(_owner_body):
+	if host == null or amount <= 0 or not heals or not is_instance_valid(_owner_body):
 		return
 	if global_position.distance_to(_owner_body.global_position) > 15.0:
 		return
@@ -1315,7 +1590,7 @@ func _heal_near(amount: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if gui or (remote and peer <= 0) or not visible or not (event is InputEventMouseButton):
+	if gui or (remote and peer <= 0) or not visible or _seat != Vector3.INF or not (event is InputEventMouseButton):
 		return
 	var click := event as InputEventMouseButton
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
@@ -1368,12 +1643,21 @@ func _own_ask(what: String) -> void:
 			call_over()
 		"tricks":
 			_open_tricks()
+		"home":
+			DisplaySettings.set_doodle_along(false)
+			get_parent().get_node("PlaygroundToon").call("show_notice", "%s is going home. Say \"%s\" in SpeedChat to call it back." % [pet_title(), come_word()])
 		_:
 			_hide_panel()
 
 
 func busy() -> bool:
 	return _act_left > 0.0 or _called > 0.0 or (remote and _BUSY_CLIPS.has(_clip))
+
+
+## What to say to call it back.
+func come_word() -> String:
+	var dna: Array = _KENNEL.current().get("dna", [])
+	return "Here boy!" if dna.size() > 8 and int(dna[8]) == 1 else "Here girl!"
 
 
 func pet_title() -> String:
