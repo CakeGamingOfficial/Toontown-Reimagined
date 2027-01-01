@@ -9,6 +9,7 @@ const _CLOSET := preload("res://scenes/catalog/catalog_closet.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _PICTURE := preload("res://scenes/catalog/item_picture.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
+const _BOW := preload("res://scenes/gifts/gift_bow.gd")
 const _ROW := 82.0
 ## What happens to each kind of thing when it is taken out.
 const _USE := {
@@ -109,6 +110,9 @@ func _draw_row(row: Control, item: Dictionary) -> void:
 	var about := String(_USE.get(kind, "")) if here else _MODEL.kind_name(kind)
 	if here and kind == "garden" and _MODEL.has_model(item):
 		about = "Goes on your garden's statue spot."
+	if String(item.get("gift_from", "")) != "":
+		about = "A gift from %s!" % String(item["gift_from"])
+		_BOW.draw(row, Vector2(70.0, 66.0) * k, 13.0 * k)
 	LOOK.ART.write(row, about, Vector2(90.0, 54.0) * k, int(14.0 * k), room, SHEET.RIM, Color.TRANSPARENT, 0, 0.0)
 	var at := Vector2(row.size.x - 68.0 * k, row.size.y * 0.5)
 	var words := "Here!" if here else _wait(int(item.get("due", 0)) - int(Time.get_unix_time_from_system()))

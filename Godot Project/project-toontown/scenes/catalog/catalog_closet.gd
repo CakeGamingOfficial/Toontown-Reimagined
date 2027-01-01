@@ -88,6 +88,25 @@ static func order(item: Dictionary, now := false) -> void:
 	_write_mail()
 
 
+## A gift from a friend takes as long as an order does, counted from when it was sent.
+static func order_gift(item: Dictionary, from: String, gift: String, sent: int) -> void:
+	item["gift_from"] = from
+	item["gift"] = gift
+	order(item)
+	var now := int(Time.get_unix_time_from_system())
+	item["due"] = mini(sent, now) + _delivery_seconds(String(item.get("kind", "")))
+	(_slot_rows().back() as Dictionary)["due"] = item["due"]
+	_write_mail()
+
+
+static func has_gift(gift: String) -> bool:
+	return _slot_rows().any(func(row: Variant) -> bool: return row is Dictionary and String((row as Dictionary).get("gift", "")) == gift)
+
+
+static func arrived(item: Dictionary) -> bool:
+	return _arrived(item)
+
+
 static func mail_count() -> int:
 	return mail_rows().size()
 
@@ -141,6 +160,9 @@ static func take_mail(style: ToonStyle, include_rentals: bool = true) -> int:
 	_write_mail()
 	for item in taken:
 		if item is Dictionary:
+			# Who it came from was only for the mailbox.
+			(item as Dictionary).erase("gift_from")
+			(item as Dictionary).erase("gift")
 			buy(style, item)
 	return taken.size()
 

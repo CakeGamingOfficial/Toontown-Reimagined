@@ -193,6 +193,7 @@ const _ESTATE: PackedStringArray = [
 	"A happy Doodle likes to dig at your estate. It finds jellybeans, treasures, and sometimes a surprise for your mailbox!",
 	"Press the \"X\" key to keep running without holding anything down. Press it again, or walk, to stop.",
 	"Water your whole garden at once with the \"Water All\" button on any plant.",
+	"Call Clarabelle and press \"Send a Gift\" to mail something from the Cattlelog to a friend.",
 	"Every Doodle trick but the jump helps your group for the rest of the round.",
 	"Use the \"Pets\" SpeedChat menu to ask your Doodle to do tricks.",
 	"Training lessons from Clarabelle's Cattlelog give your Doodle a head start on a trick.",

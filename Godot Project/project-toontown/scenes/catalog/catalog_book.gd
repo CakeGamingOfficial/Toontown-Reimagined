@@ -24,6 +24,8 @@ const _BADGES := preload("res://scenes/catalog/bound_badge.gd")
 const _PICTURE := preload("res://scenes/catalog/item_picture.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _GIFTS := preload("res://scenes/gifts/gift_book.gd")
+const _FRIENDS := preload("res://scenes/gifts/gift_friends.gd")
 const _EDITS := preload("res://scenes/catalog/catalog_edits.gd")
 const RODS: PackedStringArray = ["Twig Rod", "Bamboo Rod", "Hardwood Rod", "Steel Rod", "Gold Rod"]
 const _ROD_PRICES: Array[int] = [0, 400, 800, 1200, 2000]
@@ -64,6 +66,17 @@ var _hang: Button
 var _clara: TextureRect
 var _clara_frame: AtlasTexture
 var _clara_time := 0.0
+var _gift: Button
+## The friend that gifts are for. Nothing is in it when shopping for yourself.
+var _friend: Dictionary = {}
+## How long the district has to answer about a friend. Zero when it is not being asked.
+var _asking := 0.0
+## The gift whose button was pressed once. Pressing it again sends it.
+var _armed := ""
+## What became of each gift in this call: "sending", "sent" or "has".
+var _given: Dictionary[String, String] = {}
+## The gift each number sent is for.
+var _numbers: Dictionary[String, Dictionary] = {}
 
 
 func open(style: ToonStyle, _actor: ToonActor) -> void:
@@ -102,6 +115,7 @@ func _build() -> void:
 	_prev = BUTTON.make(card, "", "<  Back", LOOK.ORANGE, _turn.bind(-1))
 	_next = BUTTON.make(card, "", "Next  >", LOOK.ORANGE, _turn.bind(1))
 	_hang = BUTTON.make(card, "no", "Hang Up", LOOK.RED, _hang_up)
+	_gift = BUTTON.make(card, "", "Send a Gift", LOOK.PINK, _pressed_gift)
 	_clara_frame = AtlasTexture.new()
 	_clara_frame.atlas = _CLARA
 	_clara_frame.region = Rect2(0, 0, _CLARA_CELL, _CLARA_CELL)
@@ -110,6 +124,9 @@ func _build() -> void:
 	_clara.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_clara.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(_clara)
+	var social := ToonSocial.live()
+	if social != null:
+		social.gift_told.connect(_gift_told)
 	_show_page()
 
 
@@ -129,12 +146,18 @@ func _seat() -> void:
 		cell.queue_redraw()
 	_prev.call("seat", 316.0, 643.0, 116.0, 36.0, k)
 	_next.call("seat", 652.0, 643.0, 116.0, 36.0, k)
+	_gift.call("seat", 22.0, 638.0, 158.0, 42.0, k)
+	_gift.set("letters", 19.0)
 	_hang.call("seat", 936.0, 628.0, 188.0, 46.0, k)
 	_clara.position = Vector2(920.0, 266.0) * k
 	_clara.size = Vector2(220.0, 220.0) * k
 
 
 func _process(delta: float) -> void:
+	if _asking > 0.0:
+		_asking -= delta
+		if _asking <= 0.0:
+			_stop_gifts("I can't reach the post office in this district. Try sending a gift later!")
 	_clara_time += delta
 	var frame := int(_clara_time * 24.0) % _CLARA_FRAMES
 	_clara_frame.region = Rect2(frame % _CLARA_COLS * _CLARA_CELL, frame / _CLARA_COLS * _CLARA_CELL, _CLARA_CELL, _CLARA_CELL)
@@ -169,7 +192,7 @@ func _pages() -> int:
 
 
 func _paint() -> void:
-	SHEET.frame(card, Rect2(Vector2.ZERO, card.size), "Clarabelle's Cattlelog", LOOK.RED, k)
+	SHEET.frame(card, Rect2(Vector2.ZERO, card.size), "Clarabelle's Cattlelog" if _friend.is_empty() else "Gifts for %s" % _called(), LOOK.RED if _friend.is_empty() else LOOK.PINK, k)
 	# Cow spots along the top.
 	for spot: Vector3 in [Vector3(60, 27, 19), Vector3(86, 36, 13), Vector3(170, 22, 13), Vector3(262, 34, 17), Vector3(284, 25, 11), Vector3(336, 40, 10), Vector3(836, 24, 14), Vector3(860, 34, 18), Vector3(956, 38, 11), Vector3(1010, 24, 15), Vector3(1092, 35, 19), Vector3(1118, 25, 12)]:
 		card.draw_circle(Vector2(spot.x, spot.y) * k, spot.z * k, Color(0.24, 0.15, 0.12), true, -1.0, true)
@@ -188,7 +211,7 @@ func _paint() -> void:
 	var coming := _CLOSET.mail_count() + _CLOSET.mail_waiting()
 	var tickets := _tickets()
 	var words := "%d order%s in the mail" % [coming, "" if coming == 1 else "s"] if coming > 0 else ""
-	if tickets > 0:
+	if tickets > 0 and _friend.is_empty():
 		words = "%d clothing ticket%s to use" % [tickets, "" if tickets == 1 else "s"]
 	put(words, 1030.0, 594.0, 17.0, 230.0)
 
@@ -208,7 +231,7 @@ func _draw_cell(cell: Control) -> void:
 	if price == 0:
 		LOOK.ART.write(cell, "Free", Vector2(84.0, 211.0) * k, int(23.0 * k), 120.0 * k, LOOK.GREEN.darkened(0.35))
 		return
-	var short := price > _have() and not _CLOSET.owns(item)
+	var short := price > _have() and (not _friend.is_empty() or not _CLOSET.owns(item))
 	SHEET.bean(cell, Vector2(48.0, 211.0) * k, 30.0 * k)
 	LOOK.ART.write(cell, _commas(price), Vector2(68.0, 211.0) * k, int(24.0 * k), 90.0 * k, LOOK.RED.darkened(0.15) if short else LOOK.INK, Color.TRANSPARENT, 0, 0.0)
 
@@ -218,7 +241,9 @@ func _show_page() -> void:
 	_page = clampi(_page, 0, _pages() - 1)
 	for index in _tabs.size():
 		_tabs[index].set("faded", index != _tab)
+		_tabs[index].call("change", "", String(_TABS[index][0]), _TABS[index][1] as Color, not _friend.is_empty() and String(_TABS[index][0]) == "Houses")
 		_tabs[index].queue_redraw()
+	_gift.call("change", "", "Send a Gift" if _friend.is_empty() else "Stop Gifting", LOOK.PINK if _friend.is_empty() else LOOK.ORANGE, _asking > 0.0)
 	_prev.call("change", "", "<  Back", LOOK.ORANGE, _page <= 0)
 	_next.call("change", "", "Next  >", LOOK.ORANGE, _page >= _pages() - 1)
 	for index in _cells.size():
@@ -239,7 +264,9 @@ func _show_page() -> void:
 func _label_buy(buy: Button, item: Dictionary) -> void:
 	var kind := String(item["kind"])
 	var id := int(item.get("id", 0))
-	if _CLOSET._pending(item):
+	if not _friend.is_empty():
+		_label_gift(buy, item)
+	elif _CLOSET._pending(item):
 		buy.call("change", "", "In the Mail", LOOK.GREY, true)
 	elif kind == "house" and _CLOSET.has_house(id):
 		var here := _CLOSET.house() == id
@@ -253,11 +280,137 @@ func _label_buy(buy: Button, item: Dictionary) -> void:
 
 
 func _open_tab(index: int) -> void:
+	_armed = ""
 	_tab = index
 	_page = 0
 	_spoken = String({"Houses": _HOUSES, "Doodles": _DOODLES}.get(String(_TABS[index][0]), _GREETING))
-	if _shown().is_empty():
+	if not _friend.is_empty():
+		_spoken = "Pick something nice for %s!" % _called()
+	if _shown().is_empty() and not _friend.is_empty():
+		_spoken = "I don't have any of those to send as a gift this week."
+	elif _shown().is_empty():
 		_spoken = "I don't have any of those this week. Call me again soon!"
+	_show_page()
+
+
+# ---- Gifts for friends ----
+
+func _pressed_gift() -> void:
+	if not _friend.is_empty():
+		_stop_gifts("All done with gifts! Anything for yourself?")
+	elif not ToonNet.networked():
+		_say("I can only send gifts while you are playing online.")
+	else:
+		var list := _FRIENDS.new()
+		list.picked.connect(_start_gifts)
+		add_child(list)
+
+
+func _start_gifts(friend: Dictionary) -> void:
+	_friend = friend
+	_asking = 5.0
+	_armed = ""
+	_given.clear()
+	_say("Let me see if there's room in %s's mailbox..." % _called())
+	_restock()
+	_GIFTS.ask(FriendsBook.avatar_of(friend))
+
+
+func _stop_gifts(line: String) -> void:
+	_friend = {}
+	_asking = 0.0
+	_armed = ""
+	_say(line)
+	_restock()
+
+
+## Clothes are cut for the friend, and only what can be a gift is shown.
+func _restock() -> void:
+	if _friend.is_empty():
+		_items = _issue(_style)
+	else:
+		var look: Variant = ToonSocial.lookup(FriendsBook.avatar_of(_friend)).get("style", _friend.get("style", {}))
+		var theirs := ToonStyle.from_dict(look) if look is Dictionary and not (look as Dictionary).is_empty() else null
+		_items = _issue(theirs).filter(_GIFTS.can_gift)
+		if String(_TABS[_tab][0]) == "Houses":
+			_tab = 0
+	_page = 0
+	_show_page()
+
+
+func _called() -> String:
+	return FriendsBook.shown_name(_friend)
+
+
+static func _gift_key(item: Dictionary) -> String:
+	return "%s:%d:%d" % [String(item.get("kind", "")), int(item.get("id", -1)), int(item.get("color_index", 0))]
+
+
+func _label_gift(buy: Button, item: Dictionary) -> void:
+	var key := _gift_key(item)
+	match String(_given.get(key, "")):
+		"sending":
+			buy.call("change", "", "Sending...", LOOK.GREY, true)
+		"sent":
+			buy.call("change", "", "Sent!", LOOK.GREY, true)
+		"has":
+			buy.call("change", "", "Has It", LOOK.GREY, true)
+		_:
+			buy.call("change", "", "Yes, Send It!" if _armed == key else "Send", LOOK.GREEN if _armed == key else LOOK.PINK, _asking > 0.0)
+
+
+func _give(item: Dictionary) -> void:
+	var key := _gift_key(item)
+	var price := int(item.get("price", 0))
+	if price > _have():
+		_armed = ""
+		_say(_BROKE)
+	elif _armed != key:
+		_armed = key
+		_say("Send the %s to %s for %s jellybeans? Press again and it's on its way!" % [_MODEL.title(item), _called(), _commas(price)])
+	else:
+		_armed = ""
+		var id := _GIFTS.send(FriendsBook.avatar_of(_friend), _called(), item)
+		if id == "":
+			_say(_BROKE)
+		else:
+			_given[key] = "sending"
+			_numbers[id] = item
+			_say("Wrapping it up...")
+	_show_page()
+
+
+func _gift_told(msg: Dictionary) -> void:
+	var what := String(msg.get("do", ""))
+	if what == "can" and _asking > 0.0 and int(msg.get("to_av", 0)) == FriendsBook.avatar_of(_friend):
+		_asking = 0.0
+		if bool(msg.get("ok", false)):
+			_say("Pick something nice for %s!" % _called())
+			_show_page()
+		else:
+			_stop_gifts("%s's mailbox is full of gifts already!" % _called())
+		return
+	var id := String(msg.get("id", ""))
+	if not _numbers.has(id):
+		return
+	var item := _numbers[id]
+	var theirs := not _friend.is_empty() and int(msg.get("to_av", FriendsBook.avatar_of(_friend))) == FriendsBook.avatar_of(_friend)
+	if what == "sent":
+		if String(_given.get(_gift_key(item), "")) == "sending":
+			_given[_gift_key(item)] = "sent"
+			if bool(msg.get("home", false)):
+				_say("Excellent! Your gift is going to %s's mailbox." % _called())
+			else:
+				_say("Excellent! I'll keep it safe until %s is playing again." % _called())
+	elif what == "back":
+		_numbers.erase(id)
+		if theirs:
+			var has := String(msg.get("why", "")) == "has"
+			if has:
+				_given[_gift_key(item)] = "has"
+			else:
+				_given.erase(_gift_key(item))
+			_say("Oh! %s already has that one. Here are your jellybeans back!" % _called() if has else "Oh dear, that one came back. Here are your jellybeans!")
 	_show_page()
 
 
@@ -318,8 +471,12 @@ static func _when(kind: String) -> String:
 
 func _pressed_buy(cell: Control) -> void:
 	var item := cell.get_meta("item", {}) as Dictionary
-	if not item.is_empty():
+	if item.is_empty():
+		return
+	if _friend.is_empty():
 		_purchase(item)
+	else:
+		_give(item)
 
 
 func _say(line: String) -> void:
@@ -328,6 +485,7 @@ func _say(line: String) -> void:
 
 
 func _turn(step: int) -> void:
+	_armed = ""
 	_page += step
 	_show_page()
 
@@ -397,7 +555,7 @@ func _holiday_phrases(months: Array) -> Array:
 	var dice := RandomNumberGenerator.new()
 	for entry in _lists_now(months):
 		for draw: Dictionary in entry.get("draws", []):
-			var pool := (draw["items"] as Array).filter(func(item: Dictionary) -> bool: return not _CLOSET.owns(item) and not found.has(item))
+			var pool := (draw["items"] as Array).filter(func(item: Dictionary) -> bool: return (not _friend.is_empty() or not _CLOSET.owns(item)) and not found.has(item))
 			dice.seed = hash([int(Time.get_unix_time_from_system() / _WEEK), entry.get("start", []), draw["count"]])
 			for _pick in mini(int(draw["count"]), pool.size()):
 				found.append(pool.pop_at(dice.randi() % pool.size()))

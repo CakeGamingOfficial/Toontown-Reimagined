@@ -18,6 +18,8 @@ signal card_ready(card: Dictionary)
 ## A guild message that asks or says something. "do" is invited or note.
 signal guild_asked(msg: Dictionary)
 signal guild_heard(from_name: String, text: String)
+## News about a gift, after gift_book.gd has taken it in.
+signal gift_told(msg: Dictionary)
 ## News about a party, after party_book.gd has taken it in.
 signal party_told(msg: Dictionary)
 
@@ -27,9 +29,11 @@ const _GROUPS := preload("res://scenes/groups/group_hall.gd")
 const _GROUP_BOOK := preload("res://scenes/groups/group_book.gd")
 const _PARTY_BOOK := preload("res://scenes/parties/party_book.gd")
 const _GUILD_BOOK := preload("res://scenes/guilds/guild_book.gd")
+const _POST := preload("res://scenes/gifts/gift_post.gd")
 ## Loaded when they are needed, because they lead back to this script.
 const _CODES := "res://scenes/codes/code_vault.gd"
 const _CODE_BOOK := "res://scenes/codes/code_book.gd"
+const _GIFT_BOOK := "res://scenes/gifts/gift_book.gd"
 
 ## Whether a game and a server can play together. Raise _VERSION when what they
 ## say to each other changes in a way an older game would get wrong, and raise
@@ -72,6 +76,7 @@ var _greeted: Dictionary = {}
 var _guilds := _GUILDS.new(self)
 var _parties := _PARTIES.new(self)
 var _groups := _GROUPS.new(self)
+var _post := _POST.new(self)
 var _vault_of_codes: Object
 var _bell: AudioStreamPlayer
 ## The small boxes at the side of the screen.
@@ -307,9 +312,11 @@ func _process(delta: float) -> void:
 		_guilds.tick(delta)
 		_parties.tick(delta)
 		_groups.tick(delta)
+		_post.tick(delta)
 	_PARTY_BOOK.look()
 	if DisplayServer.get_name() != "headless":
 		_GIFTS.run(delta)
+		(load(_GIFT_BOOK) as GDScript).call("look", delta)
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
 	var pending: Array = _later.keys()
@@ -392,6 +399,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_parties.handle(msg, from_peer)
 	elif kind == "group":
 		_groups.handle(msg, from_peer)
+	elif kind == "present":
+		_post.handle(msg, from_peer)
 	elif kind == "code":
 		_vault().call("handle", msg, from_peer)
 
@@ -696,6 +705,8 @@ func _show(msg: Dictionary) -> void:
 			_side_note(news, int(msg.get("av", 0)))
 	elif kind == "code":
 		(load(_CODE_BOOK) as GDScript).call("receive", msg)
+	elif kind == "present":
+		_show_present(msg)
 
 
 ## Makes, lists and stops codes. Only the server has them.
@@ -707,6 +718,14 @@ func _vault() -> Object:
 	if _vault_of_codes == null:
 		_vault_of_codes = (load(_CODES) as GDScript).new(self)
 	return _vault_of_codes
+
+
+func _show_present(msg: Dictionary) -> void:
+	var line := String((load(_GIFT_BOOK) as GDScript).call("receive", msg))
+	gift_told.emit(msg)
+	if line != "":
+		var gift := String(msg.get("do", "")) == "gift"
+		_side_note(line, int(msg.get("from_av" if gift else "to_av", 0)))
 
 
 func _show_guild(msg: Dictionary) -> void:
