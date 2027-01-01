@@ -164,6 +164,7 @@ var _fight_key := ""
 ## A lured Cog sways in this pose until something wakes it.
 var _lured := false
 var _lured_time := 0.0
+const _COLORS := preload("res://scenes/gui/color_help.gd")
 ## Suit.healthColors and healthGlowColors. The chest light replaces the badge in a battle.
 const _HEALTH_COLORS: Array[Color] = [
 	Color(0, 1, 0, 1),
@@ -835,6 +836,7 @@ func _paint_health() -> void:
 		_health.scale = _health_scale
 		_health_mat.albedo_color = Color(0.2, 0.22, 0.3)
 		_glow_mat.albedo_color = Color(0.2, 0.22, 0.3, 0.0)
+		_mark_health()
 		return
 	var ratio := clampf(float(_hp) / float(maxi(_max_hp, 1)), 0.0, 1.0)
 	var condition := 5
@@ -851,6 +853,7 @@ func _paint_health() -> void:
 	if condition == _health_condition:
 		return
 	_health_condition = condition
+	_mark_health()
 	_blink = 0.0
 	_blink_red = true
 	_health.scale = _health_scale
@@ -859,6 +862,14 @@ func _paint_health() -> void:
 		return
 	_health_mat.albedo_color = _HEALTH_COLORS[condition]
 	_glow_mat.albedo_color = _HEALTH_GLOW[condition]
+
+
+## With Color Symbols on, the light also says it with a sign.
+func _mark_health() -> void:
+	if _health == null or not is_instance_valid(_health):
+		return
+	var words := "" if _unseen or _health_condition < 0 else _COLORS.health_mark(_health_condition)
+	_COLORS.hang_mark(_health, words, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -0.08, 0.0)), 0.95)
 
 
 func _tick_health(delta: float) -> void:

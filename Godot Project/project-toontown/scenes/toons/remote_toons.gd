@@ -261,7 +261,7 @@ func _send() -> void:
 	if _arrival:
 		clip_pose = _clip_pose
 	else:
-		var posed := _actor.remote_anim()
+		var posed := "" if _anim.begins_with("sling-") else _actor.remote_anim()
 		if posed != "":
 			anim = posed
 			clip_pose = _actor.remote_pose_time()
@@ -742,6 +742,12 @@ func _move_puppets(delta: float) -> void:
 			continue
 		_play_snapshot(actor, puppet)
 		var anim := String(puppet.get("anim", "neutral"))
+		# Toon Slingshot poses its own toons. See game_target.gd.
+		if anim.begins_with("sling-"):
+			_clear_portal(actor, puppet)
+			actor.hide_remote_book()
+			actor.set_meta("sling", anim)
+			continue
 		actor.set_sad(anim == "sad-walk" or anim == "sad-neutral")
 		if bool(puppet.get("fishing", false)):
 			_clear_portal(actor, puppet)

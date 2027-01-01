@@ -6,6 +6,7 @@ extends Node3D
 ## Checkers and Find Four. Alone on one computer, one toon still plays both
 ## colors of the two-player game. There is no computer opponent.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _TABLES := preload("res://assets/neighborhoods/acorn_acres/picnic_tables.glb")
 const _CHECKERS := preload("res://assets/neighborhoods/acorn_acres/regular_checker_game.glb")
 const _CHINESE := preload("res://assets/neighborhoods/acorn_acres/checker_game.glb")
@@ -1100,6 +1101,7 @@ func _show_chinese() -> void:
 		marble.visible = state != 0
 		if state >= 1 and state <= 6:
 			_tint(marble, _marble_color(state))
+			_HELP.crown_mark(marble, "GYPBKR"[state - 1])
 	if _chain >= 0:
 		_ghost_landing(_piece_node(_chain))
 
@@ -1111,7 +1113,9 @@ func _show_four() -> void:
 			var state := int(_grid[row][column])
 			if cell < _four_red.size():
 				_four_red[cell].visible = state == 1
+				_HELP.crown_mark(_four_red[cell], "R" if state == 1 else "")
 				_four_yellow[cell].visible = state == 2
+				_HELP.crown_mark(_four_yellow[cell], "Y" if state == 2 else "")
 
 
 func _legal_step(source: int, dest: int) -> bool:
@@ -2338,6 +2342,7 @@ func _place_tags(state: Dictionary) -> void:
 			the_scale = 1.45
 		marble.scale = Vector3.ONE * the_scale
 		_tint(marble, _marble_color(color))
+		_HELP.crown_mark(marble, "GYPBKR"[color - 1])
 		_tag_marbles.append(marble)
 
 

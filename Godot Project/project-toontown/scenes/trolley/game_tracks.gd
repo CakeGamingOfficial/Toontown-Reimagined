@@ -479,6 +479,9 @@ func _track_book() -> Dictionary:
 	return {}
 
 
+var _stick_pushed := false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _phase != "choose" or _sent:
 		return
@@ -489,6 +492,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mouse.pressed and mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_nudge(1)
 		return
+	if event is InputEventJoypadButton:
+		if Keybinds.event_is(event, "forward"):
+			_nudge(-1)
+		elif Keybinds.event_is(event, "back"):
+			_nudge(1)
+		elif Keybinds.event_is(event, "jump"):
+			_cast(_choice_votes(), _choice_dir())
+	elif event is InputEventJoypadMotion and (event as InputEventJoypadMotion).axis == JOY_AXIS_LEFT_Y:
+		# One push of the stick is one step.
+		var push := (event as InputEventJoypadMotion).axis_value
+		if absf(push) > 0.6 and not _stick_pushed:
+			_nudge(1 if push > 0.0 else -1)
+		_stick_pushed = absf(push) > (0.3 if _stick_pushed else 0.6)
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey

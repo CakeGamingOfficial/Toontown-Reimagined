@@ -4,6 +4,7 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 ## hold down for the umbrella and steer onto a colored target. The best landing
 ## is kept across the three rounds. A round ends when every toon has landed.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _RED := Color(1.0, 0.0, 0.0, 0.5)
 const _GREEN := Color(0.0, 1.0, 0.0, 0.5)
 const _BLUE := Color(0.0, 0.0, 1.0, 0.5)
@@ -27,6 +28,23 @@ const _BUMP := 3.0
 const _SCORE_TIME := 5.0
 const _ROUNDS := 3
 const _PANEL := preload("res://scenes/trolley/sling_panel.gd")
+const _SHADOW := preload("res://assets/neighborhoods/toontown_central/props/drop_shadow.png")
+## One umbrella color for each seat.
+const _CLOTHS: Array[Texture2D] = [
+	null,
+	preload("res://assets/minigames/umbrella_blue.png"),
+	preload("res://assets/minigames/umbrella_red.png"),
+	preload("res://assets/minigames/umbrella_yellow.png"),
+]
+## The haze is everywhere, and gets thick in the two layers of clouds.
+const _HAZE := Color(0.75, 0.8, 1.0)
+const _HAZE_FAR := 600.0
+const _CLOUD_FAR := 200.0
+const _LOW_CLOUD := 100.0
+const _HIGH_CLOUD := 126.0
+const _CLOUD_DEEP := 20.0
+## The hardest anyone can pull the band.
+const _MOST := 120.0
 
 ## The targets are already worth more in the harder playgrounds, so the ride multiplies nothing.
 var flat_score := true
@@ -66,6 +84,7 @@ var _force := false
 var _on_tramp := false
 var _bounces := 0
 var _butt := false
+var _landed := 0
 var _round := 1
 var _score_left := 0.0
 var _rubber: AudioStreamPlayer
@@ -73,8 +92,25 @@ var _flutter: AudioStreamPlayer
 ## An umbrella for each toon, by peer: node, open and closed.
 var _umbrellas: Dictionary = {}
 var _chute_basis := Basis.IDENTITY
-var _sling: Node3D
-var _band: MeshInstance3D
+## The rubber band of each seat, and the soft shadow on the sand under each toon.
+var _bands: Array[MeshInstance3D] = []
+var _shadows: Array[MeshInstance3D] = []
+## What each of the others was last seen doing, by peer.
+var _shown: Dictionary[int, String] = {}
+var _low_clouds: StandardMaterial3D
+var _high_clouds: StandardMaterial3D
+var _mist: ColorRect
+var _world: Environment
+var _wind: AudioStreamPlayer
+var _in_clouds := false
+var _marker: MeshInstance3D
+var _dance := ""
+## The camera glides between places: how far back, how high, its pitch, and its way around the toon.
+var _view := Vector4(25.0, 7.0, -15.0, 0.0)
+var _view_from := Vector4(25.0, 7.0, -15.0, 0.0)
+var _view_to := Vector4(25.0, 7.0, -15.0, 0.0)
+var _view_age := 0.0
+var _view_time := 0.0
 var _panel: _PANEL
 ## The blue of the sky, a lid over the desert.
 var _sky_cards: Array[Node3D] = []
@@ -110,39 +146,47 @@ func _build() -> void:
 	_x = _home_x
 	_make_toon(_panda(_x, 0.0, 1.0))
 	_toon.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	_sling = _spawn("res://assets/minigames/slingshot_sling.glb", _home_x, 10.0, 0.0)
-	_band = MeshInstance3D.new()
-	_band.name = "RubberBand"
-	var band_mat := StandardMaterial3D.new()
-	band_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	band_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	band_mat.vertex_color_use_as_albedo = true
-	_band.material_override = band_mat
-	add_child(_band)
+	for index in party_size():
+		_spawn("res://assets/minigames/slingshot_sling.glb", _seat_x(index), 10.0, 0.0)
+		_add_band()
+		_shadows.append(_make_shadow())
 	# The others are placed first, so this game can lay them flat in the air afterward.
 	_remotes.process_priority = -1
-	_show_chute(_me, _toon, false)
-	_camera.fov = 80.0
+	_hold_chute(_me, _toon, "closed")
+	# The old camera was 80 degrees across on a square screen, which is this tall.
+	_camera.fov = 64.0
+	_camera.near = 0.5
 	_camera.far = 700.0
 	_sky()
-	_rubber = _loop_sfx("target_stretching_aim_loop", 0.05)
-	_loop_sfx("target_wind_fly_loop", 0.12)
+	_rubber = _loop_sfx("target_stretching_aim_loop", 0.001)
+	_wind = _loop_sfx("target_wind_fly_loop", 0.001)
 	_panel = _PANEL.new()
 	_hud.visible = false
+	_mist = ColorRect.new()
+	_mist.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mist.color = Color(1.0, 1.0, 1.0, 0.0)
+	_hud.get_parent().add_child(_mist)
 	_hud.get_parent().add_child(_panel)
 	for index in party_size():
 		_panel.rows.append({"name": party_name(index), "points": 0, "mine": party_peer(index) == _me})
 	if party_size() == 1 and ToonRoster.selected_style() != null:
 		_panel.rows[0]["name"] = ToonRoster.selected_style().display_name()
 	_enter_pound()
+	_put_toon()
+	# The rules are read in front of the slingshots.
+	_view_from = Vector4(38.0, 13.0, -13.0, 0.0)
+	_view = _view_from
+	_watch(0.0)
 
 
 func _play(delta: float) -> void:
-	_show_others()
 	var phase := _phase
 	if phase == "score":
 		_score_left -= delta
-		_watch()
+		_celebrate()
+		_put_toon()
+		_watch(delta)
 		if _score_left <= 0.0:
 			_finish_round()
 		return
@@ -151,7 +195,7 @@ func _play(delta: float) -> void:
 	else:
 		_fly(delta, phase)
 	_put_toon()
-	_watch()
+	_watch(delta)
 
 
 ## The next round starts for everyone together, once the last toon is down and has seen its score.
@@ -159,6 +203,8 @@ func _finish_round() -> void:
 	if not _reported:
 		_reported = true
 		tell(["done", _round])
+		if riders_left().size() > 1:
+			_panel.help = "Waiting for the other toons"
 	for peer in riders_left():
 		if int(_done.get(peer, 0)) < _round:
 			return
@@ -195,17 +241,131 @@ func _count_hit(peer: int, round_number: int) -> void:
 	_helped = riders_left()
 
 
-## Flying and holding an umbrella are not walk speeds, so the other toons are posed here.
-func _show_others() -> void:
+## Tells the others what this toon is doing. None of it is walking, so a speed would say nothing.
+func _note_rider(_delta: float) -> void:
+	if _remotes == null or _toon == null or not is_instance_valid(_toon):
+		return
+	var doing := _phase
+	if doing == "bounce" and _butt:
+		doing = "butt"
+	elif doing == "score":
+		doing = "butt" if _dance != "" else ("win" if _landed > 1 else "lose")
+	_remotes.note_anim(RemoteToons.facing(_toon), "sling-" + doing)
+
+
+## Runs while the rules are up too, so nobody stands around next to a slingshot.
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _over:
+		return
+	if not playing:
+		_note_rider(delta)
+		_settle(delta)
+		_put_toon()
+		_watch(delta)
 	for index in party_size():
 		var peer := party_peer(index)
-		var actor := _remotes.actor_for(peer) if peer != _me else null
-		if actor == null or not actor.visible:
-			continue
-		var clip := actor.remote_anim()
-		_show_chute(peer, actor, clip == "jump")
-		if clip == "" and actor.position.y > 1.5:
+		var actor := _toon if peer == _me else _remotes.actor_for(peer)
+		if actor != null and (not is_instance_valid(actor) or not actor.visible):
+			actor = null
+		var doing := "sling-pound" if peer == _me and _phase == "pound" else ""
+		if peer != _me and actor != null:
+			doing = String(actor.get_meta("sling", ""))
+			_pose_other(peer, actor, doing, delta)
+		if actor != null:
+			_raise_chute(peer, actor)
+		_draw_band(index, actor if doing == "sling-pound" else null)
+		_drop_shade(index, actor)
+
+
+## Everyone else goes through the same poses as the toon that is played here.
+func _pose_other(peer: int, actor: ToonActor, doing: String, delta: float) -> void:
+	if doing == "":
+		return
+	var fresh := String(_shown.get(peer, "")) != doing
+	_shown[peer] = doing
+	match doing:
+		"sling-pound":
+			if fresh:
+				_hold_chute(peer, actor, "closed")
+				actor.set_swimming(false)
+				actor.release_pose()
+				actor.play_gesture("sit-start", 1.0, false)
+			elif actor.gesture_finished() and not bool(actor.get_meta("seated", false)):
+				actor.set_meta("seated", true)
+				actor.play_gesture("sit", 1.0, true)
+		"sling-fly":
+			if fresh:
+				_hold_chute(peer, actor, "closed")
+				_sfx("target_launch", 0.4)
 			actor.set_swimming(true)
+			_lie_flat(actor)
+		"sling-fall":
+			if fresh:
+				_hold_chute(peer, actor, "open")
+				actor.set_swimming(false)
+				actor.play_gesture("jump", 1.0, true)
+				_sfx("target_chute", 0.35)
+		"sling-bounce":
+			if fresh:
+				_hold_chute(peer, actor, "none")
+				actor.set_swimming(false)
+				actor.play_gesture("land", 1.0, false)
+			_rest(actor, delta)
+		"sling-butt":
+			if fresh:
+				_hold_chute(peer, actor, "none")
+				actor.set_swimming(false)
+				actor.play_gesture("slip-forward", 1.0, false)
+				_sfx("target_impact_grunt1", 0.35)
+		"sling-win", "sling-lose":
+			if fresh:
+				_hold_chute(peer, actor, "none")
+				actor.set_swimming(false)
+				actor.play_gesture("victory" if doing == "sling-win" else "sad-neutral", 1.0, true)
+	if fresh:
+		actor.set_meta("seated", false)
+		actor.show_shadow(false)
+
+
+## Nothing left to play, so the toon just stands.
+func _rest(actor: ToonActor, delta: float) -> void:
+	if actor.gesture_finished():
+		actor.clear_gesture()
+		actor.set_locomotion(0.0, false, false, delta)
+
+
+## Swimming bobs up and down, which a toon flying through the air does not.
+func _lie_flat(actor: ToonActor) -> void:
+	actor.show_shadow(false)
+
+
+func _make_shadow() -> MeshInstance3D:
+	var body := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(4.2, 4.2)
+	body.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
+	mat.albedo_texture = _SHADOW
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.render_priority = 3
+	body.material_override = mat
+	body.visible = false
+	add_child(body)
+	return body
+
+
+## Straight down, so everyone can see what they are over. It grows with height to stay in sight.
+func _drop_shade(index: int, actor: ToonActor) -> void:
+	var shade := _shadows[index]
+	shade.visible = actor != null
+	if actor == null:
+		return
+	var at := _from_panda(actor.position)
+	shade.position = _panda(at.x, at.y, (_TRAMP_Z if _over_tramp(at.x, at.y) else 0.0) + 0.3)
+	shade.scale = Vector3.ONE * (1.0 + maxf(at.z, 0.0) * 0.02)
 
 
 func _pattern() -> void:
@@ -277,9 +437,13 @@ func _place_tile(path: String, x: float, y: float, row: int, column: int) -> voi
 		cloud.position = Vector3(0.0, 0.0, 63.0)
 		cloud.basis = _sling_hpr(0.0, 0.0, 180.0)
 		# Clouds go over the targets, for a toon looking down through them.
-		_both_sides(cloud, 1)
+		if _high_clouds == null:
+			_high_clouds = _cloud_paint(cloud)
+			_low_clouds = _cloud_paint(cloud)
 		var low := cloud.duplicate() as Node3D
 		cloud.get_parent().add_child(low)
+		(cloud as GeometryInstance3D).material_override = _high_clouds
+		(low as GeometryInstance3D).material_override = _low_clouds
 		low.position = Vector3(0.0, 0.0, 50.0)
 		low.basis = _sling_hpr(0.0, 0.0, 180.0)
 	var slot := absi(column)
@@ -322,6 +486,16 @@ func _hide_named(root: Node, node_name: String) -> void:
 	var node := _named(root, node_name)
 	if node != null:
 		node.visible = false
+
+
+func _cloud_paint(cloud: Node3D) -> StandardMaterial3D:
+	var source := (cloud as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+	var paint := source.duplicate() as StandardMaterial3D if source != null else StandardMaterial3D.new()
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	paint.render_priority = 5
+	return paint
 
 
 func _both_sides(node: Node3D, order: int) -> void:
@@ -367,7 +541,15 @@ func _lay_targets() -> void:
 				sub -= 1
 			drawn.sort()
 			for combined in drawn:
-				_disc(spot.x, spot.y, _sizes[combined], _colors[combined], 0.04 + float(combined) * 0.02)
+				var hole := _sizes[combined + 1] if drawn.has(combined + 1) else 0.0
+				_ring(spot.x, spot.y, hole, _sizes[combined], _colors[combined], 0.08)
+				_ring(spot.x, spot.y, _sizes[combined] - clampf(_sizes[combined] * 0.03, 0.12, 0.5), _sizes[combined], Color(1.0, 1.0, 1.0, 0.75), 0.1)
+				if _HELP.marks():
+					var inner := _sizes[combined + 1] if drawn.has(combined + 1) else 0.0
+					var post := Node3D.new()
+					add_child(post)
+					post.position = _panda(spot.x, spot.y - (_sizes[combined] + inner) * 0.5 if inner > 0.0 else spot.y, 0.4)
+					_HELP.crown_mark(post, str(_values[combined]), clampf((_sizes[combined] - inner) * 0.6, 2.4, 6.0), Vector3.ZERO)
 				_rings.append({
 					"x": spot.x,
 					"y": spot.y,
@@ -386,7 +568,7 @@ func _lay_targets() -> void:
 			var shadow := pad.find_child("tramp_shadow", true, false) as Node3D
 			if shadow != null:
 				shadow.visible = false
-		_disc(spot.x, spot.y, _jump_size + 0.5, Color(0.0, 0.0, 0.0, 0.25), 0.03)
+		_ring(spot.x, spot.y, 0.0, _jump_size + 0.5, Color(0.0, 0.0, 0.0, 0.25), 0.06)
 		_tramps.append({"x": spot.x, "y": spot.y, "radius": _jump_size})
 	var plants: PackedStringArray = ["res://assets/minigames/cactus.glb"]
 	if ResourceLoader.exists("res://assets/minigames/cactus_b.glb"):
@@ -419,11 +601,15 @@ func _clear(x: float, y: float, fill: float, placed: Array[Dictionary]) -> bool:
 	return true
 
 
-func _disc(x: float, y: float, radius: float, color: Color, height: float) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = 0.06
+## A flat ring on the sand, or a full circle if it has no hole.
+func _ring(x: float, y: float, hole: float, radius: float, color: Color, height: float) -> MeshInstance3D:
+	var mesh := ImmediateMesh.new()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for step in 73:
+		var way := Vector2.from_angle(TAU * step / 72.0)
+		mesh.surface_add_vertex(Vector3(way.x * hole, 0.0, way.y * hole))
+		mesh.surface_add_vertex(Vector3(way.x * radius, 0.0, way.y * radius))
+	mesh.surface_end()
 	var ring := MeshInstance3D.new()
 	ring.mesh = mesh
 	var mat := StandardMaterial3D.new()
@@ -434,6 +620,7 @@ func _disc(x: float, y: float, radius: float, color: Color, height: float) -> vo
 	ring.material_override = mat
 	add_child(ring)
 	ring.position = _panda(x, y, height)
+	return ring
 
 
 func _pound(delta: float) -> void:
@@ -478,7 +665,14 @@ func _pound(delta: float) -> void:
 	_panel.power = _bar_power
 	_panel.seconds = maxi(_clock, 0)
 	if _rubber != null:
-		_rubber.volume_db = linear_to_db(maxf(clampf(_power / 140.0, 0.02, 0.7), 0.001))
+		# It creaks while it is being pulled, and higher the further it goes.
+		_rubber.volume_db = linear_to_db(maxf(clampf(absf(_stretch - _power) / 25.0, 0.0, 0.8), 0.001))
+		_rubber.pitch_scale = 1.0 + _stretch / 120.0
+	_settle(delta)
+
+
+## Sits down, and stays down.
+func _settle(_delta: float) -> void:
 	if not _seated and _toon != null and _toon.gesture_finished():
 		_toon.play_gesture("sit", 1.0, true)
 		_seated = true
@@ -491,14 +685,13 @@ func _boost() -> void:
 		_ticker = 0.0
 		return
 	var gap := maxf(absf(now - _pressed_at), 0.01)
-	_power += 0.6 / gap + 5.0
+	_power = minf(_power + 0.6 / gap + 5.0, _MOST)
 	_bar_power = _power
 	_pressed_at = now
-	_sfx("target_stretching_aim_loop", 0.35)
 
 
 func _launch() -> void:
-	_power = clampf(_bar_power, 40.0, 120.0)
+	_power = clampf(_bar_power, 40.0, _MOST)
 	_phase = "fly"
 	_speed = _power
 	_side = -_aim_x * 7.0
@@ -510,11 +703,12 @@ func _launch() -> void:
 	_drift_y = 0.0
 	_bounces = 0
 	_butt = false
-	_show_chute(_me, _toon, false)
+	_hold_chute(_me, _toon, "closed")
 	_panel.pounding = false
 	if _rubber != null:
 		_rubber.stop()
 	_toon.set_swimming(true)
+	_look(Vector4(13.0, 5.0, -15.0, 0.0), 0.35)
 	_sfx("target_launch")
 	_panel.help = "Press down to open umbrella"
 
@@ -550,6 +744,8 @@ func _fly(delta: float, phase: String) -> void:
 	elif phase == "bounce":
 		_x += _drift_x * delta
 		_y += _drift_y * delta
+	if phase == "bounce":
+		_rest(_toon, delta)
 	_bump_toons()
 	if absf(_x) >= _MAX_X:
 		_x = clampf(_x, -_MAX_X, _MAX_X)
@@ -560,6 +756,9 @@ func _fly(delta: float, phase: String) -> void:
 	var gravity := _FALL_GRAVITY if phase == "fall" else _GRAVITY
 	_vz += (lift - gravity) * delta
 	_z += _vz * delta
+	if _wind != null:
+		_wind.volume_db = linear_to_db(clampf((_speed + absf(_vz)) / 120.0 * 0.5, 0.001, 0.6))
+		_wind.pitch_scale = 1.0 + absf(_vz) * 0.005
 	if _z < _TRAMP_Z and _on_tramp:
 		_bounce_tramp()
 	elif _z < 0.1:
@@ -585,8 +784,7 @@ func _from_panda(point: Vector3) -> Vector3:
 
 
 func _bounce_tramp() -> void:
-	if _bounces == 0:
-		_sfx("target_trampoline_2")
+	_sfx("target_trampoline_2", clampf(absf(_vz) / 25.0, 0.15, 1.0))
 	var rebound := 0.75
 	if _bounces >= 1:
 		rebound = 0.5
@@ -609,12 +807,13 @@ func _bounce_ground(phase: String) -> void:
 		_butt = true
 		_toon.set_swimming(false)
 		_toon.play_gesture("slip-forward", 1.0, false)
-		_sfx("target_impact_grunt1")
-		_sfx("target_impact_only")
+		_sfx("target_impact_grunt1", clampf(sqrt(absf(_vz) / 40.0), 0.2, 1.0))
+		_sfx("target_impact_only", clampf(sqrt(absf(_vz) / 40.0), 0.2, 1.0))
 	elif phase == "fall" or phase == "bounce":
-		if absf(_vz) > 6.0:
-			_toon.play_gesture("land", 1.0, false)
-			_sfx("target_impact_only")
+		if absf(_vz) > 6.4:
+			if not _butt:
+				_toon.play_gesture("land", 1.0, false)
+			_sfx("target_impact_only", clampf(sqrt(absf(_vz) / 40.0), 0.2, 1.0))
 	_z = 0.1
 	var sign_z := 1.0 if _vz >= 0.0 else -1.0
 	_vz = -(_vz * 0.5 - sign_z)
@@ -627,9 +826,13 @@ func _bounce_ground(phase: String) -> void:
 
 
 func _tramp_here() -> bool:
+	return _over_tramp(_x, _y)
+
+
+func _over_tramp(x: float, y: float) -> bool:
 	for pad in _tramps:
-		var dx := float(pad["x"]) - _x
-		var dy := float(pad["y"]) - _y
+		var dx := float(pad["x"]) - x
+		var dy := float(pad["y"]) - y
 		var radius := float(pad["radius"])
 		if dx * dx + dy * dy < radius * radius:
 			return true
@@ -662,7 +865,16 @@ func _enter_pound() -> void:
 	_bounces = 0
 	_butt = false
 	_seated = false
-	_show_chute(_me, _toon, false)
+	_dance = ""
+	if _marker != null:
+		_marker.queue_free()
+		_marker = null
+	if _wind != null:
+		_wind.volume_db = linear_to_db(0.001)
+	# The camera is beside the last landing. The next round starts behind the slingshot.
+	_view = Vector4(18.0, 10.0, -15.0, 0.0)
+	_look(Vector4(25.0, 7.0, -15.0, 0.0), 2.5)
+	_hold_chute(_me, _toon, "closed")
 	if _toon != null:
 		_toon.set_swimming(false)
 		_toon.play_gesture("sit-start", 1.0, false)
@@ -681,7 +893,8 @@ func _enter_fall() -> void:
 		return
 	_phase = "fall"
 	_speed *= 0.5
-	_show_chute(_me, _toon, true)
+	_hold_chute(_me, _toon, "open")
+	_look(Vector4(10.0, 15.0, -68.0, 0.0), 2.0)
 	_toon.set_swimming(false)
 	_toon.play_gesture("jump", 1.0, true)
 	_flutter = _loop_sfx("target_wind_float_clothloop", 0.45)
@@ -691,7 +904,9 @@ func _enter_fall() -> void:
 
 func _enter_bounce() -> void:
 	_phase = "bounce"
-	_show_chute(_me, _toon, false)
+	_hold_chute(_me, _toon, "none")
+	_toon.set_swimming(false)
+	_toon.clear_gesture()
 	if _flutter != null:
 		_flutter.stop()
 	_panel.help = "Bouncing can knock you off target"
@@ -702,24 +917,32 @@ func _enter_score() -> void:
 		return
 	_phase = "score"
 	_vz = 0.0
-	_show_chute(_me, _toon, false)
+	_hold_chute(_me, _toon, "none")
+	_look(Vector4(13.0, 1.5, 7.0, 180.0), 2.2)
 	if _flutter != null:
 		_flutter.stop()
+	if _wind != null:
+		_wind.volume_db = linear_to_db(0.001)
 	_toon.set_swimming(false)
 	var landed := _best_landing()
+	_landed = landed
 	if landed > score:
 		score = landed
 	tell(["score", score, landed > 1, _round])
 	_panel.scoring = true
-	if landed <= 1:
-		_toon.play_gesture("sad-neutral", 1.0, true)
-		_sfx("target_Lose", 0.8)
-	else:
-		_toon.play_gesture("victory", 1.0, true)
-		_sfx("target_happydance", 0.8)
+	_dance = "sad-neutral" if landed <= 1 else "victory"
 	_mark(landed)
 	_score_left = _SCORE_TIME
 	_panel.help = ""
+
+
+## A toon that landed on its behind gets up first.
+func _celebrate() -> void:
+	if _dance == "" or (_butt and not _toon.gesture_finished() and _score_left > _SCORE_TIME - 2.5):
+		return
+	_toon.play_gesture(_dance, 1.0, true)
+	_sfx("target_happydance" if _dance == "victory" else "target_Lose", 0.8)
+	_dance = ""
 
 
 func _best_landing() -> int:
@@ -742,33 +965,77 @@ func _mark(landed: int) -> void:
 		var dx := float(ring["x"]) - _x
 		var dy := float(ring["y"]) - _y
 		if dx * dx + dy * dy < float(ring["radius"]) * float(ring["radius"]):
-			_disc(float(ring["x"]), float(ring["y"]), float(ring["radius"]) + 0.6, Color(1, 1, 1, 0.85), 0.2)
+			_marker = _ring(float(ring["x"]), float(ring["y"]), float(ring["radius"]) - 0.5, float(ring["radius"]) + 0.5, Color.WHITE, 0.2)
 			return
 
 
-func _show_chute(peer: int, actor: ToonActor, open: bool) -> void:
-	if not _umbrellas.has(peer):
-		_umbrellas[peer] = _make_umbrella()
+## How the umbrella is held: closed, open or none.
+func _hold_chute(peer: int, actor: ToonActor, how: String) -> void:
+	# A rider who changed clothes has a new body, and new hands.
+	if not _umbrellas.has(peer) or not is_instance_valid(_umbrellas[peer]["node"]):
+		_umbrellas[peer] = _make_umbrella(_seat_of(peer))
+	var open := how == "open"
 	var umbrella: Dictionary = _umbrellas[peer]
-	# It goes with the toon when a rider leaves.
-	if not is_instance_valid(umbrella["node"]):
+	if umbrella["node"] == null:
 		return
 	var node := umbrella["node"] as Node3D
 	(umbrella["open"] as Node3D).visible = open
-	(umbrella["closed"] as Node3D).visible = not open
-	var hand := actor.find_child("def_joint_right_hold", true, false) as Node3D
+	(umbrella["closed"] as Node3D).visible = how == "closed"
+	var hand := _hand_of(actor)
 	if hand != null and node.get_parent() != hand:
-		node.reparent(hand)
+		node.reparent(hand, false)
 	node.position = Vector3.ZERO
 	node.basis = _chute_basis * _sling_hpr(0.0, 180.0, -25.0) if open else _chute_basis
 	node.scale = Vector3.ONE * (1.5 if open else 1.0)
 
 
-func _make_umbrella() -> Dictionary:
+## A toon has a simpler body for when it is far away, with hands of its own.
+func _hand_of(actor: ToonActor) -> Node3D:
+	var found: Node3D = null
+	for node: Node in actor.find_children("def_joint_right_hold*", "", true, false):
+		var hand := node as Node3D
+		if hand != null and (found == null or hand.is_visible_in_tree()):
+			found = hand
+			if hand.is_visible_in_tree():
+				break
+	return found
+
+
+## It moves to the hand that shows. An open one stays over the toon, whatever the hand does.
+func _raise_chute(peer: int, actor: ToonActor) -> void:
+	if not _umbrellas.has(peer) or not is_instance_valid(_umbrellas[peer]["node"]):
+		return
+	var open := _umbrellas[peer]["open"] as Node3D
+	var node := _umbrellas[peer]["node"] as Node3D
+	if (open.visible or (_umbrellas[peer]["closed"] as Node3D).visible) and not node.is_visible_in_tree():
+		var hand := _hand_of(actor)
+		if hand != null and hand != node.get_parent():
+			node.reparent(hand, false)
+	if open.is_visible_in_tree():
+		var sway := sin(_age() * 1.7) * 4.0
+		open.global_basis = (Basis(Vector3.FORWARD, deg_to_rad(14.0 + sway)) * Basis(Vector3.RIGHT, -PI * 0.5)).scaled(open.global_basis.get_scale())
+
+
+func _seat_of(peer: int) -> int:
+	for index in party_size():
+		if party_peer(index) == peer:
+			return index
+	return 0
+
+
+func _make_umbrella(seat: int) -> Dictionary:
 	var node := _spawn("res://assets/minigames/umbrella.glb", 0.0, 0.0, 1.0)
 	if node == null:
 		return {"node": null}
 	_chute_basis = node.basis
+	var cloth := _CLOTHS[seat % _CLOTHS.size()]
+	if cloth != null:
+		for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+			var source := (part as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+			if source != null:
+				var paint := source.duplicate() as StandardMaterial3D
+				paint.albedo_texture = cloth
+				(part as MeshInstance3D).material_override = paint
 	var open := node.find_child("open_umbrella", true, false) as Node3D
 	var closed := node.find_child("closed_umbrella", true, false) as Node3D
 	open.position = Vector3(0.1, 0.2, -0.1)
@@ -780,72 +1047,96 @@ func _make_umbrella() -> Dictionary:
 func _put_toon() -> void:
 	_toon.position = _panda(_x, _y, _z)
 	_toon.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	_draw_band()
+	_toon.show_shadow(false)
 
 
-func _watch() -> void:
+## Sends the camera to a new place around the toon.
+func _look(to: Vector4, seconds: float) -> void:
+	_view_from = _view
+	_view_to = to
+	_view_age = 0.0
+	_view_time = seconds
+
+
+func _watch(delta: float) -> void:
+	_view_age += delta
+	var along := 1.0 if _view_time <= 0.0 else smoothstep(0.0, 1.0, clampf(_view_age / _view_time, 0.0, 1.0))
+	_view = _view_from.lerp(_view_to, along)
+	if _phase == "pound":
+		# A hard pull would take the toon out from under the camera.
+		var pulled := maxf(-_y - 6.0, 0.0)
+		_aim_cam(Vector3(_home_x, -pulled, 1.0), _view)
+	else:
+		_aim_cam(Vector3(_x, _y, _z), _view)
+	_weather()
+
+
+func _aim_cam(anchor: Vector3, view: Vector4) -> void:
+	var turn := deg_to_rad(view.w)
+	var pitch := deg_to_rad(view.z)
+	var ahead := Vector2(-sin(turn), cos(turn))
+	var at := Vector3(anchor.x - ahead.x * view.x, anchor.y - ahead.y * view.x, maxf(anchor.z + view.y, 1.0))
+	_camera.position = _panda(at.x, at.y, at.z)
+	_camera.look_at(_panda(at.x + ahead.x * cos(pitch), at.y + ahead.y * cos(pitch), at.z + sin(pitch)), Vector3.UP)
+
+
+## The clouds thin out as the camera goes through them, and the haze closes in.
+func _weather() -> void:
+	var high := _camera.position.y
 	# A strong launch goes over the top. From up there the sky would hide every target.
 	for card in _sky_cards:
-		card.visible = _camera.position.y < card.global_position.y
-	if _phase == "pound":
-		_aim_cam(_home_x, 0.0, 1.0, 25.0, 7.0, -15.0, 0.0)
-	elif _phase == "fly":
-		_aim_cam(_x, _y, _z, 13.0, 5.0, -15.0, 0.0)
-	elif _phase == "score":
-		_aim_cam(_x, _y, _z, -13.0, 1.0, 10.0, 180.0)
-	else:
-		_aim_cam(_x, _y, _z, 10.0, 15.0, -68.0, 0.0)
+		card.visible = high < card.global_position.y
+	var low := minf(absf(high - _LOW_CLOUD) / _CLOUD_DEEP, 1.0)
+	var mid := minf(absf(high - _HIGH_CLOUD) / _CLOUD_DEEP, 1.0)
+	# From above, the targets have to show through.
+	if _low_clouds != null:
+		_low_clouds.albedo_color.a = low * (0.6 if high < _LOW_CLOUD else 0.28)
+	if _high_clouds != null:
+		_high_clouds.albedo_color.a = mid * (1.0 if high < _HIGH_CLOUD else 0.28)
+	var thick := 1.0 - minf(low, mid)
+	if _mist != null:
+		_mist.color.a = thick * 0.3
+	if _world != null:
+		_world.fog_light_color = _HAZE.lerp(Color.WHITE, thick)
+		_world.background_color = _world.fog_light_color
+		_world.fog_depth_end = lerpf(_HAZE_FAR, _CLOUD_FAR, thick)
+	if high > _LOW_CLOUD and not _in_clouds:
+		_sfx("target_cloud", 0.7)
+	_in_clouds = high > _LOW_CLOUD
 
 
-func _aim_cam(anchor_x: float, anchor_y: float, anchor_z: float, back: float, up: float, pitch: float, heading: float) -> void:
-	var cam_y := anchor_y - back
-	var cam_z := anchor_z + up
-	_camera.position = _panda(anchor_x, cam_y, cam_z)
-	var heading_rad := deg_to_rad(heading)
-	var pitch_rad := deg_to_rad(pitch)
-	var level := cos(pitch_rad)
-	var look := _panda(
-		anchor_x + -sin(heading_rad) * level * 40.0,
-		cam_y + cos(heading_rad) * level * 40.0,
-		cam_z + sin(pitch_rad) * 40.0
-	)
-	if _camera.global_position.distance_squared_to(look) > 0.01:
-		_camera.look_at(look, Vector3.UP)
+func _add_band() -> void:
+	var band := MeshInstance3D.new()
+	band.name = "RubberBand%d" % _bands.size()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	band.material_override = mat
+	band.mesh = ImmediateMesh.new()
+	add_child(band)
+	_bands.append(band)
 
 
-func _draw_band() -> void:
-	if _band == null:
-		return
-	_band.visible = _phase == "pound"
-	if _phase != "pound":
-		return
-	var local_y := _y - 10.0 - 1.75
-	var held := Vector3(_x, _y - 1.75, _z + 1.5)
-	if local_y > 0.0:
-		held = Vector3(_home_x, 10.0, 14.0)
-		local_y = 0.0
-	var thick := clampf(1.0 + local_y / 25.0, 0.2, 1.2)
-	var tint := Color(1.0, 0.3, 0.2).lerp(Color(1.0, 0.6, 0.35), clampf(thick, 0.0, 1.0))
-	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	_ribbon(mesh, Vector3(_home_x - 5.5, 10.0, 14.0), held, thick, tint)
-	_ribbon(mesh, Vector3(_home_x + 5.5, 10.0, 14.0), held, thick, tint)
+## The band goes around the back of the toon. With nobody in it, it hangs between the posts.
+func _draw_band(index: int, actor: ToonActor) -> void:
+	var middle := _seat_x(index)
+	var held := Vector3(middle, 10.0, 14.0)
+	if actor != null:
+		var at := _from_panda(actor.position)
+		held = Vector3(at.x, minf(at.y - 1.75, 10.0), at.z + 1.5)
+	var thick := clampf(1.0 + (held.y - 10.0) / 25.0, 0.2, 1.0)
+	var tint := Color(1.0, 0.6, 0.4).lerp(Color(1.0, 0.3, 0.2), thick)
+	var front := minf(held.y + 0.25, 10.0)
+	var mesh := _bands[index].mesh as ImmediateMesh
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for point: Vector3 in [Vector3(middle - 5.5, 10.0, 14.45), Vector3(held.x - 0.7, front, held.z), held, Vector3(held.x + 0.7, front, held.z), Vector3(middle + 5.5, 10.0, 14.45)]:
+		mesh.surface_set_color(tint.darkened(0.5))
+		mesh.surface_add_vertex(_panda(point.x, point.y, point.z - thick * 0.5))
+		mesh.surface_set_color(tint)
+		mesh.surface_add_vertex(_panda(point.x, point.y, point.z + thick * 0.5))
 	mesh.surface_end()
-	_band.mesh = mesh
-
-
-func _ribbon(mesh: ImmediateMesh, post: Vector3, held: Vector3, thick: float, tint: Color) -> void:
-	var post_top := _panda(post.x, post.y, post.z + thick * 0.5)
-	var post_bottom := _panda(post.x, post.y, post.z - thick * 0.5)
-	var held_top := _panda(held.x, held.y, held.z + thick * 0.5)
-	var held_bottom := _panda(held.x, held.y, held.z - thick * 0.5)
-	mesh.surface_set_color(tint)
-	mesh.surface_add_vertex(post_bottom)
-	mesh.surface_add_vertex(post_top)
-	mesh.surface_add_vertex(held_bottom)
-	mesh.surface_add_vertex(post_top)
-	mesh.surface_add_vertex(held_top)
-	mesh.surface_add_vertex(held_bottom)
 
 
 func _sky() -> void:
@@ -853,12 +1144,24 @@ func _sky() -> void:
 		var world := child as WorldEnvironment
 		if world == null or world.environment == null:
 			continue
-		world.environment.background_color = Color(0.75, 0.8, 1.0)
+		_world = world.environment
+		_world.background_color = _HAZE
+		_world.fog_enabled = true
+		_world.fog_mode = Environment.FOG_MODE_DEPTH
+		_world.fog_light_color = _HAZE
+		_world.fog_density = 1.0
+		_world.fog_sky_affect = 0.0
+		_world.fog_depth_begin = 0.1
+		_world.fog_depth_end = _HAZE_FAR
+		_world.fog_depth_curve = 1.0
 
 
 func _line() -> float:
-	var count := float(party_size())
-	return float(party_index()) * 14.0 - 14.0 * (count - 1.0) / 2.0 + 10.0
+	return _seat_x(party_index())
+
+
+func _seat_x(index: int) -> float:
+	return float(index) * 14.0 - 14.0 * (float(party_size()) - 1.0) / 2.0 + 10.0
 
 
 func _age() -> float:

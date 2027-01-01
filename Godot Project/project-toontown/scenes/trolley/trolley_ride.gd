@@ -200,6 +200,10 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _rules != null and (Keybinds.event_is(event, "jump") or Keybinds.event_is(event, "book")) and event is InputEventJoypadButton:
+		get_viewport().set_input_as_handled()
+		_ask_ready()
+		return
 	if _rules == null or not (event is InputEventKey):
 		return
 	var key := event as InputEventKey

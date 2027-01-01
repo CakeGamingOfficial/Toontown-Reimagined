@@ -540,6 +540,30 @@ def badge(rim, face):
     i = Icon(0, 0, 0, 1.0); i.shape(ring(64, 64, 59, 59), rim, 6); i.shape(ring(64, 64, 47, 47), face, 0, 0.6); return i
 
 
+def line_story():
+    i = Icon(0.03, 1.5, -5, 1.0)
+    i.shape("M6 34Q34 22 64 36Q94 22 122 34V108Q94 98 64 114Q34 98 6 108Z", "#b06bff #5a22b8", 6)
+    i.shape("M14 26Q42 14 64 32V102Q42 86 14 96Z", "#fffdf2 #ffe3ae", 5.5); i.shape("M114 26Q86 14 64 32V102Q86 86 114 96Z", "#fffef6 #ffd995", 5.5)
+    for y in (42, 55, 68):
+        i.line("M24 %dQ42 %d 55 %d" % (y, y - 7, y + 3), 5, "#c79a5c")
+    i.shape("M90 34L95 47L109 48L98 57L102 71L90 63L78 71L82 57L71 48L85 47Z", GOLD, 5); i.shape("M58 98H70V124L64 117L58 124Z", RED, 4.5); i.save("line_story")
+
+
+def line_hq():
+    i = Icon(0, 0, 0, 1.0)
+    i.shape(gear(64, 64, 61, 45, 8, 0.4), "#eef1ff #7f8ad0", 6.5); i.oval(64, 64, 33, 33, "#8b95d8 #cfd7ff", 5); i.oval(64, 64, 17, 17, "#4a3f8c #26163a", 5.5)
+    i.shine(42, 30, 8, 5); i.save("line_hq")
+
+
+def line_silly():
+    i = Icon(0.03, 2, 5, 1.0)
+    i.box(45, 2, 38, 84, 19, GLASS, 6); i.box(54, 34, 20, 60, 8, "#ff9ad0 #ff2f6e", 0, 0)
+    for y in (22, 36, 50):
+        i.line("M%d %dH83" % (70, y), 4.5)
+    i.oval(64, 92, 35, 32, "#ff8fc4 #e31f5c", 6); i.eyes(64, 84, 11, (0, 0.2), 1.35); i.shape("M44 98Q64 108 84 98Q80 117 64 117Q48 117 44 98Z", "#ffffff #ffd9e6", 4.5, 0.3)
+    i.shape("M20 20L25 31L36 34L26 40L24 52L16 43L4 44L10 33L6 22L16 27Z", GOLD, 4.5); i.shape("M106 34L110 44L120 47L111 53L109 63L101 55L91 56L96 46L92 37L101 41Z", "#9ff0ff #2f9df0", 4.5); i.save("line_silly")
+
+
 def account_bound():
     i = badge("#7fd4ff #1f5fd0", "#f4fdff #a9defc"); toon(i, 88, 56, 25, "#ffe66a #ff9d1a", "cat", ""); toon(i, 46, 74, 29, "#8fdcff #2b86ea", "dog", "#4f9cf0 #1a4fb8"); i.save("../../wardrobe/account_bound")
 
@@ -556,7 +580,7 @@ DEPTS = {
     "boss": ("#ffc874 #b05f1c", "#fffbea #ffd592", boss),
     "proto": ("#dca6ff #6f2fd0", "#fbf2ff #cfa8fb", proto),
 }
-ICONS = [cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
+ICONS = [line_story, line_hq, line_silly, cog, trolley, package, friend, phone, building, factory, skelecog, foreman, supervisor, revive, mint, part, vp, cfo, cj, ceo, office, course, field, fish, kart, golf, bean, jar, laff, bag, hole, scroll, film, pie, shirt, flower, sprout, can, doodle, treat, boat, mazeflower, geyser, account_bound, toon_bound]
 
 if __name__ == "__main__":
     for folder in (OUT, os.path.join(OUT, "..", "..", "wardrobe")):

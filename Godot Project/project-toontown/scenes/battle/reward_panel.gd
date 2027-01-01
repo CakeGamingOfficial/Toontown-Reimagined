@@ -113,8 +113,9 @@ var _age := 0.0
 ## How full each bar is, gags first and then the suits, and whether it is filling now.
 var _full: Array[float] = []
 var _hot: Array[bool] = []
-## The ToonTask page: [title, count, goal, done, note, picture, gained]. A goal of nought has no bar.
+## The ToonTask page: [title, count, goal, done, note, picture, gained, taskline]. A goal of nought has no bar.
 var _tasks: Array[Array] = []
+const _LINE_ICONS := preload("res://scenes/quests/task_icons.gd")
 var _name: Label
 var _quest_title: Label
 var _frames: Array[ColorRect] = []
@@ -543,7 +544,7 @@ func _paint_quests(quests: Array, shown: Array) -> void:
 		var goal := int(gain.get("goal", 1))
 		var ready := bool(gain.get("ready", false)) and progress >= int(gain.get("after", 0))
 		var plus := int(gain.get("after", 0)) - int(gain.get("before", 0))
-		_tasks.append([String(gain.get("title", "")), progress, goal, ready, String(gain.get("note", "")), gain.get("picture"), plus])
+		_tasks.append([String(gain.get("title", "")), progress, goal, ready, String(gain.get("note", "")), gain.get("picture"), plus, gain.get("line")])
 
 
 func _read_suit(suit: Dictionary) -> void:
@@ -1020,6 +1021,11 @@ func _draw_task(row: Array, box: Rect2, number: int) -> void:
 	elif picture == null:
 		_ART.write(_board, str(number), hub, 18, 24.0, Color.WHITE, tint.darkened(0.6), 5)
 	var left := box.position.x + 48.0
+	# A storybook, a Cog gear or the Silly Meter, for the taskline it belongs to.
+	var line: Texture2D = row[7] if row.size() > 7 else null
+	if line != null:
+		_LINE_ICONS.draw_line_mark(_board, line, Vector2(left + 11.0, y), minf(box.size.y * 0.72, 27.0))
+		left += 31.0
 	var room := box.end.x - left - 12.0
 	var ink := _GREEN.darkened(0.6) if done else _ART.INK
 	var bar := goal > 0 and not (done and note != "")

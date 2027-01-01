@@ -510,7 +510,7 @@ func _show_recipe(plot: int, line: String) -> void:
 		var bean: Variant = null
 		if not letter.is_empty():
 			bean = _BEAN_COLORS[_BEAN_LETTERS.find(letter)]
-		_panel.box(bean)
+		_panel.box(bean, "" if letter.is_empty() else _bean_word(_BEAN_LETTERS.find(letter)))
 	for index in _BEAN_LETTERS.length():
 		_panel.bean(_BEAN_COLORS[index], _bean_word(index), _append_bean.bind(plot, _BEAN_LETTERS.substr(index, 1)))
 	_panel.say("Plant a Flower", "%s\n%s, skill %d/%d" % [line, _GARDEN.shovel_name(), _GARDEN.shovel_skill(), _GARDEN.shovel_goal()])

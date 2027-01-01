@@ -550,7 +550,7 @@ func _advice() -> String:
 		return "You broke all 3 machines!" if broken() >= 3 else "Time's up!\n" + count
 	if _chased and (not _swept or _hot or _winding_up()):
 		_alarm = true
-		return "The C.R.D. is after you!\nPress %s to jump over the swinging arm!" % _KEYS.label("jump")
+		return "The C.R.D. is after you!\nPress %s to jump over the swinging arm!" % _KEYS.hint("jump")
 	if _near >= 0:
 		if _oops > 0.0:
 			_alarm = true

@@ -250,6 +250,7 @@ func _draw_card() -> void:
 		for line: int in mini(place.size(), 2):
 			_ART.write(_panel, place[line], Vector2(middle, 58.0 + line * 19.0), 18 if line == 0 else 15, room, _ART.INK)
 	var hub := _HUB
+	_ICONS.draw_line_mark(_panel, _facts["line"] as Texture2D, Vector2(ribbon.end.x + 4.0, ribbon.get_center().y + 2.0), 42.0)
 	if not _pointing:
 		var picture := _facts["picture"] as Texture2D
 		_ART.medal(_panel, hub, 44.0, tint.lightened(0.4), null if _reel.ready_to_show() else picture, 0.0 if picture != null else 0.3)
@@ -573,6 +574,7 @@ func _task_facts() -> Dictionary:
 		"place": parts,
 		"coming": int(_fight_shown.call("task_due", card)) if _fight_shown != null else 0,
 		"picture": _ICONS.of(card),
+		"line": _ICONS.line(card),
 		"done": int(card.get("progress", 0)),
 		"goal": goal if counts else 0,
 		"ready": the_ready,

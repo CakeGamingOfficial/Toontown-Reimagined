@@ -16,6 +16,8 @@ static func step(on: Control) -> float:
 
 ## The key for an action, or the controller's button once a controller is plugged in.
 static func key(action: String) -> String:
+	if _KEYS.on_pad:
+		return _KEYS.pad_label(action)
 	if Input.get_connected_joypads().is_empty():
 		return _KEYS.label(action)
 	return "%s / %s" % [_KEYS.label(action), _KEYS.pad_label(action)]

@@ -23,6 +23,8 @@ signal party_told(msg: Dictionary)
 
 const _GUILDS := preload("res://scenes/guilds/guild_hall.gd")
 const _PARTIES := preload("res://scenes/parties/party_hall.gd")
+const _GROUPS := preload("res://scenes/groups/group_hall.gd")
+const _GROUP_BOOK := preload("res://scenes/groups/group_book.gd")
 const _PARTY_BOOK := preload("res://scenes/parties/party_book.gd")
 const _GUILD_BOOK := preload("res://scenes/guilds/guild_book.gd")
 ## Loaded when they are needed, because they lead back to this script.
@@ -69,6 +71,7 @@ var _context := 1
 var _greeted: Dictionary = {}
 var _guilds := _GUILDS.new(self)
 var _parties := _PARTIES.new(self)
+var _groups := _GROUPS.new(self)
 var _vault_of_codes: Object
 var _bell: AudioStreamPlayer
 ## The small boxes at the side of the screen.
@@ -278,13 +281,19 @@ func _turn_away(peer: int, code: int) -> void:
 		net.turn_away(peer)
 
 
+const _GIFTS := preload("res://scenes/gifts/daily_gift.gd")
+
+
 func _process(delta: float) -> void:
 	for news in _friend_watch.look(delta):
 		_side_note(String(news["text"]), int(news["av"]))
 	if ToonNet.is_authority():
 		_guilds.tick(delta)
 		_parties.tick(delta)
+		_groups.tick(delta)
 	_PARTY_BOOK.look()
+	if DisplayServer.get_name() != "headless":
+		_GIFTS.run(delta)
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
 	var pending: Array = _later.keys()
@@ -365,6 +374,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_guilds.handle(msg, from_peer)
 	elif kind == "party":
 		_parties.handle(msg, from_peer)
+	elif kind == "group":
+		_groups.handle(msg, from_peer)
 	elif kind == "code":
 		_vault().call("handle", msg, from_peer)
 
@@ -663,6 +674,10 @@ func _show(msg: Dictionary) -> void:
 		_show_guild(msg)
 	elif kind == "party":
 		_show_party(msg)
+	elif kind == "group":
+		var news := _GROUP_BOOK.receive(msg)
+		if news != "":
+			_side_note(news, int(msg.get("av", 0)))
 	elif kind == "code":
 		(load(_CODE_BOOK) as GDScript).call("receive", msg)
 

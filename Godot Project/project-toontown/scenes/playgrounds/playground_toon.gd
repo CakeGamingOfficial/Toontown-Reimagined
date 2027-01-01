@@ -930,6 +930,8 @@ func _process(delta: float) -> void:
 	elif _fish_open or _casting:
 		if _casting and _remotes != null and _player != null and _player.has_meta("fish_anim"):
 			_remotes.note_fishing(_heading, String(_player.get_meta("fish_anim")), float(_player.get_meta("fish_pose", -1.0)), int(_player.get_meta("fish_rod", 0)))
+	elif has_node("PhotoMode"):
+		pass
 	elif MagicWords.detached_camera() and not book_open and not _bank_open and not _locked:
 		MagicWords.fly_camera(_camera, delta)
 	elif _trolley != null and _trolley.holds_camera():
@@ -1046,6 +1048,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _book != null and not _group_hold and _KEYS.event_is(event, "cogs"):
 		_book.toggle_gallery()
+		get_viewport().set_input_as_handled()
+		return
+	if _KEYS.event_is(event, "photo") and may_open_screen():
+		open_photo()
 		get_viewport().set_input_as_handled()
 		return
 	if _KEYS.event_is(event, "run"):
@@ -1942,19 +1948,23 @@ func _use_closet(closet: Node3D) -> void:
 	_heading = aim
 	_face(_player, _heading)
 	_player.set_locomotion(0.0, false, false, 0.0)
+	_wear_clothes(not _VISIT.own_room(), "shirt")
+
+
+func _wear_clothes(guest: bool, page: String) -> void:
 	if _camera != null:
 		_closet_cam = _camera.global_transform
 	var book := _WARDROBE.new()
 	book.name = "Wardrobe"
 	_hud().add_child(book)
-	if not _VISIT.own_room():
+	if guest:
 		book.set("trying", true)
 		_GUEST.notice(self, "This isn't your closet, but you may try on the clothes.")
 	_closet_open = true
 	_hud().visible = false
 	var style := ToonRoster.selected_style()
 	var camera_yaw := _cam_yaw
-	var kept: bool = await book.open(_player, style)
+	var kept: bool = await book.open(_player, style, page)
 	_cam_yaw = camera_yaw
 	_adopt_facing()
 	if _camera != null:
@@ -1964,6 +1974,113 @@ func _use_closet(closet: Node3D) -> void:
 	if kept and style != null:
 		_CLOSET.dress(style)
 	_locked = false
+
+
+## Whether something from the Toon Menu can open right now.
+## With a controller, the stick moves the pointer while the Toon stands still for something. It
+## stays with whatever game or ride is using it.
+func wants_pointer() -> bool:
+	if not (_locked or _fish_open or _battle_hold or _bank_open or _catalog_open or _closet_open):
+		return false
+	if _portaling or _filming or _casting and not _fish_open or _through_door or _party_playing() or _on_geyser() or has_node("PhotoMode"):
+		return false
+	if _trolley != null and _trolley.holds_camera():
+		return false
+	var place := get_parent()
+	for row: String in ["SpeedwayRacing", "CoursePuzzles"]:
+		var game := place.get_node_or_null(row)
+		if game != null and game.has_method("holds_camera") and bool(game.call("holds_camera")):
+			return false
+	if _battle_hold:
+		# The Field Office maze walks a held toon.
+		return false
+	if String(place.name) in ["SellbotVp", "CashbotCfo", "LawbotCj", "BossbotCeo"]:
+		return false
+	return true
+
+
+func next_camera_view() -> void:
+	_set_cam_view(_cam_view + 1)
+
+
+func may_open_screen() -> bool:
+	return not battle_busy() and not _casting and not _group_hold and not _fish_open and not _catalog_open and not _closet_open and _body != null and _body.is_on_floor()
+
+
+## Holds the Toon still until this screen is gone.
+func _hold_for(screen: CanvasLayer) -> void:
+	_locked = true
+	_body.velocity = Vector3.ZERO
+	_player.set_locomotion(0.0, false, false, 0.0)
+	if _remotes != null:
+		_remotes.note(_heading, 0.0, false, false, false)
+	screen.tree_exited.connect(func() -> void: _locked = false)
+	add_child(screen)
+
+
+func open_groups() -> void:
+	if not may_open_screen():
+		return
+	var finder := (load("res://scenes/groups/group_finder.gd") as GDScript).new() as CanvasLayer
+	finder.connect("go", _go_to_leader)
+	_hold_for(finder)
+
+
+func open_gift() -> void:
+	if may_open_screen():
+		_hold_for((load("res://scenes/gifts/gift_screen.gd") as GDScript).new() as CanvasLayer)
+
+
+## The gift of the day comes up by itself, once the Toon has stood in a playground for a moment.
+func _offer_gift() -> void:
+	var gifts := load("res://scenes/gifts/daily_gift.gd") as GDScript
+	if gifts == null or not _PLACES.is_playground(_PLACES.hood_for_scene(_scene_path())) or not bool(gifts.call("waiting")):
+		return
+	if _tasks == null or not _tasks.in_playground:
+		return
+	var calm := 0.0
+	while is_inside_tree() and calm < 2.5:
+		await get_tree().create_timer(0.25, false).timeout
+		if not is_inside_tree():
+			return
+		var busy := _locked or _filming or _portaling or _is_sad() or not may_open_screen() or (_book != null and _book.is_open()) or get_viewport().gui_get_focus_owner() is LineEdit
+		calm = 0.0 if busy else calm + 0.25
+	if is_inside_tree() and bool(gifts.call("should_show")):
+		open_gift()
+
+
+func open_photo() -> void:
+	if not may_open_screen() or _camera == null:
+		return
+	var studio := (load("res://scenes/photo/photo_mode.gd") as GDScript).new() as CanvasLayer
+	studio.set("toon", self)
+	studio.set("player", _player)
+	studio.set("camera", _camera)
+	if _cam_view == _CAM_EYES:
+		_set_cam_view(0)
+	_hold_for(studio)
+
+
+func _go_to_leader(av: int, called: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var why := String((load("res://scenes/friends/go_to.gd") as GDScript).call("friend", av, called, self))
+	if why != "":
+		show_popup(why)
+
+
+## The Wardrobe, wherever the Toon is standing.
+func open_outfits() -> void:
+	if not may_open_screen():
+		return
+	_locked = true
+	_body.velocity = Vector3.ZERO
+	_player.set_locomotion(0.0, false, false, 0.0)
+	if _remotes != null:
+		_remotes.note(_heading, 0.0, false, false, false)
+	_wear_clothes(false, "outfits")
 
 
 func _try_phone() -> void:
@@ -6184,6 +6301,7 @@ func _aim_iris(cover: ColorRect, point: Vector3) -> void:
 
 
 func _ready_hud() -> void:
+	_offer_gift.call_deferred()
 	_loadout = ToonLoadout.for_selected()
 	# Read this before the claim. A stored row can arrive without the journal's
 	# reward list, and the laff those tasks already paid still has to land.
@@ -6247,6 +6365,9 @@ func _ready_hud() -> void:
 	var friends := FriendsList.new()
 	friends.name = "FriendsList"
 	_hud().add_child(friends)
+	var menu := (load("res://scenes/gui/toon_menu.gd") as GDScript).new() as Control
+	menu.set("toon", self)
+	_hud().add_child(menu)
 	var avatar_panel := (load("res://scenes/toons/toon_avatar_panel.gd") as GDScript).new() as Control
 	avatar_panel.name = "ToonAvatarPanel"
 	_hud().add_child(avatar_panel)

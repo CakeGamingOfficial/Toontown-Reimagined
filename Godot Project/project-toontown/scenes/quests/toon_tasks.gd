@@ -1649,6 +1649,7 @@ func victory_rows() -> Array:
 			"ready": bool(card["ready"]),
 			"note": _held_note(card),
 			"picture": _TASK_ICONS.of(card),
+			"line": _TASK_ICONS.line(card),
 			"moved": gains.has(int(card["id"])),
 		}
 		if row["moved"]:

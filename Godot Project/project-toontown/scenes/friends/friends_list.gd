@@ -88,7 +88,8 @@ func _ready() -> void:
 	social.dropped_friend.connect(_on_dropped)
 	social.called_for_help.connect(_on_help)
 	social.guild_asked.connect(_on_guild)
-	social.card_ready.connect(_MEMORY.keep)
+	if not social.card_ready.is_connected(_MEMORY.keep):
+		social.card_ready.connect(_MEMORY.keep)
 
 
 func _process(delta: float) -> void:

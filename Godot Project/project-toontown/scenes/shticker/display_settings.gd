@@ -44,6 +44,7 @@ static var _frame_limit := 0
 static var _sharpness := 1.0
 static var _smooth := 0
 static var _shadows := true
+static var _weather := true
 
 
 static func mode() -> String:
@@ -200,6 +201,18 @@ static func set_shadows(on: bool) -> void:
 	_save()
 
 
+## Rain, fog and snow in the playgrounds and streets.
+static func weather_on() -> bool:
+	_ensure()
+	return _weather
+
+
+static func set_weather(on: bool) -> void:
+	_ensure()
+	_weather = on
+	_save()
+
+
 ## Which of QUALITY_NAMES the picture settings add up to, or -1 for a mix.
 static func quality() -> int:
 	_ensure()
@@ -221,6 +234,7 @@ static func restore_picture() -> void:
 	_ensure()
 	_frame_limit = 0
 	_sky_clock = "toontown"
+	_weather = true
 	set_quality(1)
 	set_vsync(true)
 
@@ -262,6 +276,7 @@ static func _ensure() -> void:
 	_sharpness = clampf(float(config.get_value("display", "sharpness", 1.0)), 0.5, 1.0)
 	_smooth = clampi(int(config.get_value("display", "smooth", 0)), 0, SMOOTH_NAMES.size() - 1)
 	_shadows = bool(config.get_value("display", "shadows", true))
+	_weather = bool(config.get_value("display", "weather", true))
 
 
 static func _apply_picture() -> void:
@@ -325,4 +340,5 @@ static func _save() -> void:
 	config.set_value("display", "sharpness", _sharpness)
 	config.set_value("display", "smooth", _smooth)
 	config.set_value("display", "shadows", _shadows)
+	config.set_value("display", "weather", _weather)
 	config.save(_PATH)

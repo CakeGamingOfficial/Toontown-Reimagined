@@ -103,7 +103,7 @@ func _init() -> void:
 	dim = 0.0
 
 
-func open(actor: ToonActor, style: ToonStyle) -> bool:
+func open(actor: ToonActor, style: ToonStyle, page := "shirt") -> bool:
 	_actor = actor
 	_style = style
 	_snap = _snapshot(style)
@@ -127,7 +127,7 @@ func open(actor: ToonActor, style: ToonStyle) -> bool:
 		if host != null:
 			_apply_heading(float(host.call("_heading_toward", _frozen_xform.origin - _actor.global_position)))
 	_front = _heading
-	_turn_page("shirt")
+	_turn_page(page)
 	await shut
 	return _kept
 

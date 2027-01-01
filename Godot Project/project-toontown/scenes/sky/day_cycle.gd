@@ -12,6 +12,8 @@ const _LIGHTS := preload("res://scenes/sky/night_lights.gd")
 const _TINT := preload("res://scenes/sky/town_night.gdshader")
 const _FIREWORK_SHOW := preload("res://scenes/effects/firework_show.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _WEATHER := preload("res://scenes/sky/weather.gd")
+const _WEATHER_SHOW := preload("res://scenes/sky/weather_show.gd")
 
 ## Seconds in a Toontown day.
 const DAY_LONG := 3600.0
@@ -53,6 +55,15 @@ var _cleared := true
 var _fog_known := false
 var _fog_sky := 1.0
 var _fog_color := Color.WHITE
+## The fog the place was made with: whether there is any, how thick, and where it begins and ends.
+var _fog_made: Array = [false, 1.0, 10.0, 100.0]
+var _fog_mode := Environment.FOG_MODE_EXPONENTIAL
+var _show: Node3D
+var _weather := ""
+## How gray it is, and what was last painted.
+var _wet := 0.0
+var _painted_wet := 0.0
+var _painted_weather := ""
 var _ambient_known := false
 var _ambient_energy := 1.0
 var _wait := 0.0
@@ -102,7 +113,13 @@ func follow(host: Node3D) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_kind = str(host.get("sky_kind"))
-	if not _outdoor(host) or (forced_hour < 0.0 and not _DISPLAY.day_cycle_on()):
+	var timed := forced_hour >= 0.0 or _DISPLAY.day_cycle_on()
+	var outdoor := _outdoor(host)
+	var sort := _WEATHER.over(host) if outdoor else {"kind": "", "much": 0.0}
+	_weather = String(sort["kind"])
+	_wet = float(sort["much"])
+	if not outdoor or (not timed and _wet <= 0.0):
+		_rain_on("", 0.0)
 		if not _cleared:
 			_clear(host)
 		return
@@ -110,11 +127,46 @@ func follow(host: Node3D) -> void:
 	_wait -= get_process_delta_time()
 	if _wait <= 0.0 or _painted_hour < 0.0:
 		_wait = _STEP
-		var hour := hour_now()
-		if absf(hour - _painted_hour) > 0.002:
+		# With Always Day it is noon behind the clouds.
+		var hour := hour_now() if timed else 12.0
+		if absf(hour - _painted_hour) > 0.002 or absf(_wet - _painted_wet) > 0.004 or (_wet <= 0.0 and _painted_wet > 0.0) or _weather != _painted_weather:
 			_painted_hour = hour
+			_painted_wet = _wet
+			_painted_weather = _weather
 			_turn(host, 0.0 if _kind == "dl" else hour)
 	_shade(host)
+	_rain_on(_weather, _wet)
+
+
+## Nothing falls inside the rooms of the Cog buildings, which hang over their streets.
+func _rain_on(kind: String, much: float) -> void:
+	if _show == null:
+		if much <= 0.0:
+			return
+		_show = _WEATHER_SHOW.new()
+		_show.name = "Weather"
+		add_child(_show)
+	var camera := get_viewport().get_camera_3d()
+	var inside := camera != null and camera.global_position.y > _ROOMS_ABOVE
+	_show.call("follow", camera, "" if inside else kind, much)
+
+
+## The sky of an hour under clouds: gray, but never brighter than that hour is.
+func _cloud_over(look: Dictionary) -> Dictionary:
+	var town: Color = look["town"]
+	var light := town.get_luminance()
+	var gray := Color(0.52, 0.58, 0.66) if _weather == "rain" else Color(0.8, 0.84, 0.9)
+	var under := gray * town * light
+	var thick := _wet * (0.9 if _weather == "rain" else 0.8)
+	var changed := look.duplicate()
+	changed["mix"] = maxf(float(look["mix"]), thick)
+	changed["top"] = (look["top"] as Color).lerp(under * 0.86, thick)
+	changed["low"] = (look["low"] as Color).lerp(under * 1.16, thick)
+	changed["cloud"] = (look["cloud"] as Color).lerp(under * 1.3, thick)
+	changed["stars"] = float(look["stars"]) * (1.0 - _wet)
+	var dull := Color(0.8, 0.86, 0.93) if _weather == "rain" else Color(0.93, 0.95, 0.98)
+	changed["town"] = town.lerp(town * dull, _wet)
+	return changed
 
 
 func wake() -> void:
@@ -145,6 +197,8 @@ static func look_at_hour(hour: float) -> Dictionary:
 
 func _turn(host: Node3D, hour: float) -> void:
 	var look := look_at_hour(hour)
+	if _wet > 0.0:
+		look = _cloud_over(look)
 	lamps = smoothstep(17.7, 19.0, hour) if hour > 12.0 else 1.0 - smoothstep(5.2, 6.3, hour)
 	_painted_day = (1.0 - lamps) * 0.46
 	_town = look["town"]
@@ -175,6 +229,7 @@ func _turn_sky(host: Node3D, hour: float, look: Dictionary) -> void:
 			# The sunset there is the painted one. Only the night is new.
 			blend = 1.0 - smoothstep(4.6, 6.2, hour) if hour < 12.0 else smoothstep(18.4, 20.0, hour)
 			clear = blend
+			blend = maxf(blend, _wet * 0.8)
 			sun = 0.0
 		"br":
 			clear = 0.75
@@ -183,6 +238,8 @@ func _turn_sky(host: Node3D, hour: float, look: Dictionary) -> void:
 			blend = 0.0
 			clear = 0.6
 			sun = 0.0
+	clear *= 1.0 - _wet
+	sun *= 1.0 - _wet
 	var moon_part := fposmod(hour - 18.6, 24.0) / 10.6
 	var moon := 0.0
 	if moon_part < 1.0:
@@ -203,7 +260,7 @@ func _turn_sky(host: Node3D, hour: float, look: Dictionary) -> void:
 		"sun_glow": sun,
 		"sun_shine": Color(1.0, 0.93, 0.7).lerp(Color(1.0, 0.7, 0.34), 1.0 - smoothstep(0.0, 0.5, sun_up)),
 		"moon_way": moon_way,
-		"moon_glow": moon,
+		"moon_glow": moon * (1.0 - _wet),
 	})
 
 
@@ -231,7 +288,7 @@ func _turn_sun(host: Node3D, hour: float) -> void:
 		_sun.light_specular = 0.0
 		host.add_child(_sun)
 	var high := sin((hour - 6.0) / 12.0 * PI)
-	var strong := smoothstep(0.02, 0.3, high) * (0.0 if _kind == "dl" else 0.6 if _kind == "br" else 1.0)
+	var strong := smoothstep(0.02, 0.3, high) * (0.0 if _kind == "dl" else 0.6 if _kind == "br" else 1.0) * (1.0 - _wet)
 	# The race tracks have a sun of their own.
 	_sun.visible = strong > 0.01 and _DISPLAY.shadows_on() and not host.has_meta("night_town")
 	_sun.light_energy = 0.14 * strong
@@ -251,14 +308,42 @@ func _turn_air(host: Node3D, look: Dictionary) -> void:
 	if not _fog_known:
 		_fog_sky = env.fog_sky_affect
 		_fog_color = env.fog_light_color
+		_fog_made = [env.fog_enabled, env.fog_density, env.fog_depth_begin, env.fog_depth_end]
+		_fog_mode = env.fog_mode
 		_fog_known = true
 	if not _ambient_known:
 		_ambient_energy = env.ambient_light_energy
 		_ambient_known = true
 	# White haze would hide the colors of the evening.
 	env.fog_sky_affect = _fog_sky * (1.0 - 0.93 * float(look["mix"]))
+	_mist(env)
 	env.fog_light_color = _fog_color.lerp(look["low"], 0.55 * float(look["mix"]))
+	if _wet > 0.0:
+		env.fog_light_color = env.fog_light_color.lerp(Color(0.68, 0.74, 0.82) if _weather == "rain" else Color(0.86, 0.9, 0.95), _wet)
 	env.ambient_light_energy = _ambient_energy * (1.0 - (_sun.light_energy * 0.85 if _sun != null and _sun.visible else 0.0))
+
+
+## Fog hides what is far away. Rain and snow do it a little.
+func _mist(env: Environment) -> void:
+	if _wet <= 0.0:
+		if env.fog_enabled != bool(_fog_made[0]) or env.fog_mode != _fog_mode or env.fog_depth_end != float(_fog_made[3]):
+			_unmist(env)
+		return
+	var had := bool(_fog_made[0])
+	var end := 130.0 if _weather == "fog" else 340.0
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = lerpf(float(_fog_made[1]) if had else 0.0, 0.94 if _weather == "fog" else 0.62, _wet)
+	env.fog_depth_begin = 4.0
+	env.fog_depth_end = lerpf(float(_fog_made[3]) if had else 400.0, end, _wet)
+
+
+func _unmist(env: Environment) -> void:
+	env.fog_enabled = bool(_fog_made[0])
+	env.fog_mode = _fog_mode
+	env.fog_density = float(_fog_made[1])
+	env.fog_depth_begin = float(_fog_made[2])
+	env.fog_depth_end = float(_fog_made[3])
 
 
 ## The sheet over the town. A firework show and the Halloween night bring darkness of their own,
@@ -322,5 +407,6 @@ func _clear(host: Node) -> void:
 		if _fog_known:
 			world.environment.fog_sky_affect = _fog_sky
 			world.environment.fog_light_color = _fog_color
+			_unmist(world.environment)
 		if _ambient_known:
 			world.environment.ambient_light_energy = _ambient_energy

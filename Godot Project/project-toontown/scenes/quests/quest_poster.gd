@@ -69,6 +69,7 @@ var _hovered := false
 var _trackable := false
 var _tracked := false
 var _task_id := 0
+var _line_mark: Texture2D
 var _tracking: Label
 var _hover_tween: Tween
 ## Where the caption ends, so the place never runs into it.
@@ -282,6 +283,7 @@ func _draw_card() -> void:
 	# Room is left at the right end for the Choose button or the Tracking tag.
 	var room := size.x * (0.4 if _choosing or _tracked else 0.8)
 	_ART.write(_card, _headline.text, Vector2(size.x * 0.5, band.get_center().y), int(tall * 0.092), room, Color.WHITE, _INK, maxi(int(tall * 0.028), 3), 0.5, ToonGui.sign_font())
+	_ICONS.draw_line_mark(_card, _line_mark, Vector2(size.x * 0.685 if _choosing or _tracked else band.end.x - band.size.y * 0.75, band.get_center().y + band.size.y * 0.08), band.size.y * 1.3)
 	if _tracked:
 		var tag := Rect2(size.x * 0.73, band.position.y + band.size.y * 0.1, size.x * 0.23, band.size.y * 0.8)
 		_ART.blob(_card, tag, tag.size.y * 0.5, _ART.GOLD.lightened(0.45), _ART.GOLD)
@@ -363,6 +365,7 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_choosing = choosing
 	var quest_id := int(task.get("id", 0))
 	_task_id = quest_id
+	_line_mark = _ICONS.line(task)
 	_quest_id.text = str(quest_id) if quest_id > 0 else ""
 	_quest_id.visible = quest_id > 0
 	_reward_text = String(task.get("reward_line", ""))

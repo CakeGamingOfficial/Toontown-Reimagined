@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal finished(won: bool)
 
+const _HUES := preload("res://scenes/gui/color_help.gd")
 const _PANEL := preload("res://scenes/estate/garden_panel.gd")
 const _RULES := "Steer each bean with the mouse. Three of a color that touch are cleared. Clear the three ringed beans to water your plant!"
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
@@ -271,6 +272,7 @@ func _bean(at: Vector2, the_round: float, color: int, ringed: bool) -> void:
 	if ringed:
 		_board.draw_circle(at, the_round * 1.18, Color(1.0, 0.85, 0.15), true, -1.0, true)
 	_PANEL.jelly(_board, at, the_round * 0.98, ink)
+	_HUES.draw_mark(_board, "RBG"[color], at, int(the_round * 1.1))
 
 
 ## The board shows half a bean past the outer cells, so none is cut off.

@@ -34,10 +34,11 @@ func _input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo or key.keycode != KEY_F9 or not Keybinds.spare(KEY_F9):
 		return
 	get_viewport().set_input_as_handled()
-	_take()
+	take()
 
 
-func _take() -> void:
+## Photo Mode uses this too. It is done once the picture is taken, before it is saved.
+func take() -> void:
 	if _busy:
 		return
 	_busy = true

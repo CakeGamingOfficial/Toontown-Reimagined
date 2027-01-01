@@ -5,6 +5,7 @@ extends Control
 
 signal left_course
 
+const _HUES := preload("res://scenes/gui/color_help.gd")
 const _G := preload("res://scenes/gui/game_art.gd")
 const _CLOCK := preload("res://scenes/gui/game_clock.gd")
 const _FORM := preload("res://scenes/shticker/toon_form.gd")
@@ -108,6 +109,10 @@ func _process(delta: float) -> void:
 	_gone_seen = gone.size()
 	_lay_out(phase)
 	queue_redraw()
+
+
+func wants_pointer() -> bool:
+	return is_visible_in_tree() and (_exit.visible or _open)
 
 
 func _lay_out(phase: String) -> void:
@@ -217,16 +222,17 @@ func _draw_toons(k: float) -> void:
 		var box := Rect2((14.0 + (8.0 if now else 0.0)) * k, (98.0 + 40.0 * index) * k, 230.0 * k, 36.0 * k)
 		var rim := _ART.GOLD if now else tint.darkened(0.25)
 		_ART.shape(self, box, 18.0 * k, Color.WHITE if now else Color(1.0, 1.0, 1.0, 0.85), tint.lightened(0.7), rim, (3.0 if now else 2.0) * k)
-		_ball(box.position + Vector2(19.0, 18.0) * k, 11.0 * k, tint)
+		_ball(box.position + Vector2(19.0, 18.0) * k, 11.0 * k, tint, index + 1)
 		_ART.fit(self, String(names[index]), box.position + Vector2(38.0, 18.0) * k, int(17.0 * k), 142.0 * k, _ART.INK, 0.0)
 		var done := index < ins.size() and bool(ins[index])
 		_ART.write(self, str(_strokes(index)), box.position + Vector2(200.0, 18.0) * k, int(20.0 * k), 30.0 * k, _GOOD if done else _ART.INK)
 
 
-func _ball(hub: Vector2, r: float, tint: Color) -> void:
+func _ball(hub: Vector2, r: float, tint: Color, number: int) -> void:
 	draw_circle(hub, r, tint.darkened(0.4), true, -1.0, true)
 	draw_circle(hub, r * 0.86, tint, true, -1.0, true)
 	draw_circle(hub - Vector2(0.3, 0.35) * r, r * 0.28, Color(1.0, 1.0, 1.0, 0.7), true, -1.0, true)
+	_HUES.draw_mark(self, str(number), hub, int(r * 1.4))
 
 
 func _draw_turn(k: float, phase: String) -> void:
@@ -342,7 +348,7 @@ func _draw_board(k: float, final: bool) -> void:
 		if final and names.size() > 1:
 			_ART.write(self, "%d." % (place + 1), Vector2(left + 8.0 * k, y), int(18.0 * k), 24.0 * k, _ART.INK)
 		else:
-			_ball(Vector2(left + 8.0 * k, y), 9.0 * k, tint)
+			_ball(Vector2(left + 8.0 * k, y), 9.0 * k, tint, player + 1)
 		_ART.fit(self, String(names[player]), Vector2(left + 26.0 * k, y), int(18.0 * k), 166.0 * k, _ART.INK, 0.0)
 		_draw_scores((game.get("scores", []) as Array)[player], holes, first, each, total_x, y, k, 1.0)
 		if final:

@@ -1805,9 +1805,9 @@ func _tick_cannon(delta: float, body: CharacterBody3D) -> void:
 		_fire_juror()
 		shots -= 1
 	_ctrl_down = firing
-	var keys := "%s, %s, %s, %s" % [_KEYS.label("forward"), _KEYS.label("left"), _KEYS.label("back"), _KEYS.label("right")]
-	var fire := _KEYS.label("jump")
-	_court_note("Shoot Toons into the jury chairs!\nAim: %s or the arrow keys.  Fire: %s.\nToons left to shoot: %d.  %s" % [keys, fire, maxi(shots, 0), _jury_count()])
+	var keys := _KEYS.walk_hint() + ("" if _KEYS.on_pad else " or the arrow keys")
+	var fire := _KEYS.hint("jump")
+	_court_note("Shoot Toons into the jury chairs!\nAim: %s.  Fire: %s.\nToons left to shoot: %d.  %s" % [keys, fire, maxi(shots, 0), _jury_count()])
 	if (_KEYS.use_held() and _cool <= 0.0) or (shots <= 0 and _air.is_empty() and _land_left <= 0.0):
 		_leave_cannon()
 
@@ -1917,7 +1917,7 @@ func _tick_evidence(delta: float, body: CharacterBody3D) -> void:
 			if not _threw:
 				_hint_left = 30.0
 	var ammo := int((_boss.call("world_state") as Dictionary).get("ammo", 0))
-	var deleting := Input.is_physical_key_pressed(KEY_DELETE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var deleting := _KEYS.throw_held()
 	if deleting and not _delete_down and ammo <= 0 and _pie_age < 0.0 and _restocked:
 		_hint = "You need to get more evidence!"
 		_hint_left = 6.0
@@ -2606,7 +2606,7 @@ func _hold_pie(delta: float, body: CharacterBody3D, pies: int) -> void:
 	if _pie_toss >= 0.0:
 		_advance_toss(delta, actor)
 		return
-	var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_DELETE)
+	var down := _KEYS.throw_held()
 	if _pie_age < 0.0:
 		if not down or _pressed or _cool > 0.0 or pies <= 0 or actor == null:
 			return
@@ -4699,7 +4699,7 @@ func _start_evidence_pages() -> void:
 	_pages = PackedStringArray([
 		first,
 		"Hurry, touch the witness stand to get evidence.",
-		"Press the Delete key to throw the evidence at the lawyers, or at the defense pan.",
+		_KEYS.words("Press the Delete key to throw the evidence at the lawyers, or at the defense pan."),
 	])
 	var bonus := String(_boss.call("cj_bonus_line"))
 	if bonus != "":

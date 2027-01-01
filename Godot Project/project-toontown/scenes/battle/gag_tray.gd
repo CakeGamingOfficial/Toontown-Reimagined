@@ -9,6 +9,7 @@ extends Control
 ## at a time opens above it as a row of round gag buttons, and the four commands are
 ## colored buttons in the corner. The buttons belong to BattleMenu. This places and paints them.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -589,6 +590,8 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 	var owned := menu._loadout.count_of(track, level)
 	var edge := Color(0.1, 0.5, 0.15) if strong else _ART.INK
 	_ART.write(_on, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
+	if strong:
+		_HELP.draw_mark(_on, "+", area.position + Vector2(11.0, 11.0) * _u, int(20.0 * _u))
 
 
 ## A little steel tag over a track the Metronome remembers.

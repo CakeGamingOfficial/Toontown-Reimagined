@@ -3208,7 +3208,7 @@ func _pie_lines(delta: float) -> void:
 		_throw_advice -= delta
 		if _throw_advice <= 0.0:
 			_throw_advice = -1.0
-			_boss_say("Press the Delete key to throw pies!", 6.0)
+			_boss_say(Keybinds.words("Press the Delete key to throw pies!"), 6.0)
 	_cage_chat -= delta
 	if _cage_chat > 0.0:
 		return

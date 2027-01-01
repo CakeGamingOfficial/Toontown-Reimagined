@@ -11,6 +11,7 @@ const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
+const _COLORS := preload("res://scenes/gui/color_help.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _TEST_SOUND := "res://assets/toons/audio/GUI_create_toon_fwd.mp3"
 const _TEXT := Color(0.16, 0.12, 0.3)
@@ -606,6 +607,11 @@ func _fill_video(sheet: Control) -> void:
 	page.pick_line("Smooth Edges", "Softens the jagged edges on toons and buildings.", func() -> String: return DisplaySettings.SMOOTH_NAMES[DisplaySettings.smooth_edges()], func(by: int) -> void:
 		DisplaySettings.set_smooth_edges(posmod(DisplaySettings.smooth_edges() + by, DisplaySettings.SMOOTH_NAMES.size()))
 	)
+	page.head("Colors")
+	page.pick_line("Color Filter", "Moves colors that are hard to tell apart further from each other. Try each one to see which is clearest.", func() -> String: return _COLORS.NAMES[_COLORS.filter()], func(by: int) -> void:
+		_COLORS.set_filter(posmod(_COLORS.filter() + by, _COLORS.NAMES.size()))
+	)
+	page.switch_line("Color Symbols", "Puts a symbol or a letter on things that only a color tells apart, such as the light on a Cog's chest.", _COLORS.marks, _COLORS.set_marks)
 	page.head("Window")
 	page.pick_line("Display Mode", "In a window, the whole screen, or a window with no frame.", DisplaySettings.mode_label, DisplaySettings.cycle_mode)
 	page.pick_line("Resolution", "How big the game's window is.", DisplaySettings.resolution_label, DisplaySettings.cycle_resolution)
@@ -628,6 +634,7 @@ func _fill_video(sheet: Control) -> void:
 	shade.paint = func() -> void:
 		plain.call()
 		shade.dim(not DisplaySettings.day_cycle_on())
+	page.switch_line("Weather", "Rain, fog and snow come and go in the playgrounds and streets, the same for everyone.", DisplaySettings.weather_on, DisplaySettings.set_weather)
 
 
 func _nearest(steps: Array[float], to: float) -> int:
@@ -806,6 +813,8 @@ func _press_reset() -> void:
 			_refresh_binds()
 		2:
 			DisplaySettings.restore_picture()
+			_COLORS.set_filter(0)
+			_COLORS.set_marks(false)
 		3:
 			_ChatSettings.restore()
 		4:

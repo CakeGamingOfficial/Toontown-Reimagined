@@ -5,6 +5,7 @@ extends Control
 ## little lit-up ticker slides out underneath when something is going on.
 
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
+const _COLORS := preload("res://scenes/gui/color_help.gd")
 const _ICONS: Dictionary = {
 	"c": preload("res://assets/gui/cogs/CorpIcon.png"),
 	"l": preload("res://assets/gui/cogs/LegalIcon.png"),
@@ -201,6 +202,9 @@ func _draw_bulb(bulb: Control) -> void:
 	bulb.draw_circle(_BULB, 7.8, _light.darkened(0.45), true, -1.0, true)
 	bulb.draw_circle(_BULB, 6.8, _light, true, -1.0, true)
 	bulb.draw_circle(_BULB - Vector2(2.0, 2.4), 2.4, Color(1.0, 1.0, 1.0, 0.75), true, -1.0, true)
+	# The dark one says nothing, and neither does its symbol.
+	if _light.s > 0.5:
+		_COLORS.draw_mark(bulb, _COLORS.health_mark(0 if _ratio > 0.5 else 1 if _ratio > 0.25 else 3), _BULB, 17)
 
 
 func _draw_name() -> void:

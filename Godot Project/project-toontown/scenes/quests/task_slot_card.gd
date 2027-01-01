@@ -168,6 +168,7 @@ func _draw_task() -> void:
 	draw_circle(dot, band.size.y * 0.5, _ART.INK, true, -1.0, true)
 	draw_circle(dot, band.size.y * 0.41, Color(0.9, 0.62, 0.05) if _tracked else Color(0.92, 0.25, 0.22), true, -1.0, true)
 	_ART.write(self, str(_number), dot, int(unit * 0.115), band.size.y * 0.7, Color.WHITE)
+	_ICONS.draw_line_mark(self, _ICONS.line(_task), Vector2(band.end.x - band.size.y * 0.62, band.get_center().y + band.size.y * 0.08), band.size.y * 1.3)
 	var hub := Vector2(size.x * 0.185, tall * 0.455)
 	_ART.medal(self, hub, unit * 0.19, (_look["ring"] as Color).lightened(0.4), null, 0.0)
 	var picture := _look["picture"] as Texture2D

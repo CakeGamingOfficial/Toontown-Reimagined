@@ -3,6 +3,7 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 ## Ring Game. Sixteen groups swim toward you. Only your color counts.
 ## Tracks, spacing, and the water scroll follow RingGameGlobals and DistributedRingGame.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _SEA := preload("res://assets/minigames/swimming_game.glb")
 const _RING := preload("res://assets/minigames/swimming_ring.glb")
 const _COLORS: Array[Color] = [
@@ -310,6 +311,12 @@ func _make_group(difficulty: int, colors: Array[int], index: int) -> Dictionary:
 		if model != null:
 			pivot.add_child(model)
 			_paint(model, _COLORS[colors[ring_index]])
+		if ring_index == _mine:
+			_HELP.crown_mark(pivot, "YOU", 1.6, Vector3.ZERO)
+			var sign_node := pivot.get_node_or_null("ColorMark") as Label3D
+			if sign_node != null:
+				sign_node.render_priority = _VEIL_ORDER + 3
+				sign_node.outline_render_priority = _VEIL_ORDER + 2
 		var shadow := _shadow(2.2)
 		made.append({
 			"pivot": pivot,
@@ -762,6 +769,7 @@ func _draw_swatch() -> void:
 	# The rim keeps the black and white rings visible against any water.
 	_swatch.draw_arc(hub, radius, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.45), width * 1.35, true)
 	_swatch.draw_arc(hub, radius, 0.0, TAU, 48, _COLORS[_color], width, true)
+	_HELP.draw_mark(_swatch, "YOU", hub, int(radius * 0.7))
 
 
 func _shadow(size: float) -> MeshInstance3D:

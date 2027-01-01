@@ -6,6 +6,7 @@ extends Control
 
 signal closed
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _GUI := preload("res://scenes/toons/toon_gui.gd")
 const _SHEET := preload("res://scenes/gui/bright_card.gd")
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
@@ -137,20 +138,22 @@ func bean(color: Color, tip: String, the_call: Callable) -> void:
 	button.pressed.connect(the_call)
 	_GUI.button_sounds(button)
 	button.draw.connect(func() -> void:
-		jelly(button, button.size * 0.5, button.size.x * (0.46 if button.is_hovered() else 0.4), color))
+		jelly(button, button.size * 0.5, button.size.x * (0.46 if button.is_hovered() else 0.4), color)
+		_HELP.draw_mark(button, tip.left(1), button.size * 0.5, int(button.size.x * 0.5)))
 	_card.add_child(button)
 	_beans.append(button)
 	_layout()
 
 
 ## One hole the recipe can take, empty or with its bean.
-func box(color: Variant) -> void:
+func box(color: Variant, tip := "") -> void:
 	var hole := Control.new()
 	hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hole.draw.connect(func() -> void:
 		_LOOK.ART.blob(hole, Rect2(Vector2.ZERO, hole.size), hole.size.x * 0.3, Color(0.42, 0.26, 0.12), Color(0.55, 0.36, 0.18))
 		if color is Color:
-			jelly(hole, hole.size * 0.5, hole.size.x * 0.38, color as Color))
+			jelly(hole, hole.size * 0.5, hole.size.x * 0.38, color as Color)
+			_HELP.draw_mark(hole, tip.left(1), hole.size * 0.5, int(hole.size.x * 0.5)))
 	_card.add_child(hole)
 	_boxes.append(hole)
 	_layout()

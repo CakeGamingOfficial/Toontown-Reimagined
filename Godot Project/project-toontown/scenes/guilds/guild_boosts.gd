@@ -22,6 +22,9 @@ const KINDS: Array[Dictionary] = [
 
 ## When each of this Toon's boosters ends if they keep playing, on this computer's own clock.
 static var _ends: Dictionary[String, int] = {}
+## Seconds left of the boosters a Toon got for themselves, such as from a daily gift. These wait
+## while the guild's booster of the same kind is on. daily_gift.gd keeps them.
+static var _own: Dictionary[String, float] = {}
 
 
 static func title(id: String) -> String:
@@ -39,7 +42,43 @@ static func set_left(left: Dictionary) -> void:
 
 
 static func seconds(id: String) -> int:
+	return _guild_seconds(id) + own_seconds(id)
+
+
+static func _guild_seconds(id: String) -> int:
 	return maxi(ceili((int(_ends.get(id, 0)) - Time.get_ticks_msec()) / 1000.0), 0)
+
+
+static func own_seconds(id: String) -> int:
+	return ceili(float(_own.get(id, 0.0)))
+
+
+static func own() -> Dictionary:
+	return _own.duplicate()
+
+
+static func set_own(left: Dictionary) -> void:
+	_own.clear()
+	for id: String in left:
+		if title(id) != "" and float(left[id]) > 0.0:
+			_own[id] = float(left[id])
+
+
+static func add_own(id: String, more: int) -> void:
+	_own[id] = float(_own.get(id, 0.0)) + more
+
+
+## False when there was nothing to run down.
+static func run_own(delta: float) -> bool:
+	var ran := false
+	for id: String in _own.keys():
+		if _guild_seconds(id) > 0:
+			continue
+		ran = true
+		_own[id] -= delta
+		if _own[id] <= 0.0:
+			_own.erase(id)
+	return ran
 
 
 ## What this Toon's pay is multiplied by.

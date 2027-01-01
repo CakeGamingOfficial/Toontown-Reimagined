@@ -1430,7 +1430,7 @@ func _coolers_near(body: Node3D) -> void:
 
 
 func _throw_key() -> String:
-	var the_name := Keybinds.label("jump")
+	var the_name := Keybinds.hint("jump")
 	return the_name if the_name != "" else "Ctrl"
 
 

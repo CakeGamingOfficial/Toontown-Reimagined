@@ -5,6 +5,7 @@ extends "res://scenes/trolley/trolley_minigame.gd"
 ## ones without a rider are there to be bumped. Everyone launches at once, and
 ## every screen plays the same slide from the same numbers.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _PANEL := preload("res://scenes/trolley/ice_panel.gd")
 const _MATCHES := 3
 const _ROUNDS := 2
@@ -782,6 +783,8 @@ func _make_tire(index: int) -> Tire:
 	tire.arrow.add_child(tire.shaft)
 	tire.arrow.add_child(tire.head)
 	tire.arrow.visible = false
+	if index == party_index():
+		_HELP.crown_mark(tire.node, "YOU", 1.6, Vector3(0.0, 2.4, 0.0))
 	return tire
 
 

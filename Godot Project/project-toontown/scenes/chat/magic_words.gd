@@ -12,6 +12,7 @@ const _DISGUISE := preload("res://scenes/shticker/disguise_page.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _TITLE := preload("res://scenes/places/zone_title.gd")
 const _DAY := preload("res://scenes/sky/day_cycle.gd")
+const _WEATHER := preload("res://scenes/sky/weather.gd")
 const _LINKS := preload("res://scenes/places/tunnel_links.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 
@@ -207,6 +208,7 @@ const _WORDS: Dictionary = {
 	"timescale": "timescale",
 	"slowmo": "timescale",
 	"settime": "settime",
+	"weather": "weather",
 	"level": "level",
 	"activitylevel": "level",
 	"win": "win",
@@ -275,6 +277,7 @@ const _USAGE := {
 	"showzones": "~showzones",
 	"timescale": "~timescale 0.2, or ~timescale 1",
 	"settime": "~settime 18, or ~settime off",
+	"weather": "~weather rain, fog, snow or clear, or ~weather off",
 	"level": "~level fishing 5",
 	"win": "~win",
 	"mark": "~mark, then ~back",
@@ -341,6 +344,7 @@ const _ABOUT := {
 	"showzones": "Outlines the street blocks around you. Yellow is yours, green and orange are drawn, and red is hidden. Say it again to clear it.",
 	"timescale": "Slows the whole game down or speeds it up, from 0.05 to 8. 1 is normal.",
 	"settime": "Sets the time of day, from hour 0 to 23. Off goes back to the clock.",
+	"weather": "Makes it rain, snow, or turn foggy or clear where you can see it. Off goes back to the real weather.",
 	"level": "Sets your racing, golf or fishing level, from 1 to 20.",
 	"win": "Wins the battle you are in right away.",
 	"mark": "Remembers the spot where you are standing, so ~back can return you to it.",
@@ -698,6 +702,8 @@ static func invoke(scene: Node, text: String) -> String:
 			return _set_level(args)
 		"settime":
 			return _set_time(scene, args)
+		"weather":
+			return _set_weather(args)
 		"win":
 			return _win_battle()
 		"mark":
@@ -1685,6 +1691,17 @@ static func _set_time(scene: Node, args: PackedStringArray) -> String:
 	if cycle == null:
 		return "Clock is forced to %d:00. This place does not run day and night." % int(hour)
 	return "Clock is forced to %d:00. ~settime off goes back to the clock." % int(hour)
+
+
+static func _set_weather(args: PackedStringArray) -> String:
+	var word := args[0].to_lower() if args.size() > 0 else ""
+	if word == "off":
+		_WEATHER.forced = ""
+		return "The weather does what it likes again."
+	if not word in ["rain", "fog", "snow", "clear"]:
+		return "Use ~weather rain, fog, snow or clear, or ~weather off."
+	_WEATHER.forced = word
+	return "Only you see this weather. ~weather off goes back."
 
 
 static func _win_battle() -> String:

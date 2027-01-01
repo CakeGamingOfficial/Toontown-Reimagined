@@ -536,7 +536,7 @@ func _start_show(the_phase: String) -> void:
 			"Now you need to attack the V.P. Cog directly.",
 			"I've got a whole bunch of pies you can use!",
 			"Jump up and touch the bottom of my cage and I'll give you some pies.",
-			"Press the Delete key to throw pies once you've got them!",
+			Keybinds.words("Press the Delete key to throw pies once you've got them!"),
 		])
 	_show.call("pages", the_phase, lines)
 	_button("Continue", _next_show)

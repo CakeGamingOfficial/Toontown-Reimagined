@@ -4,6 +4,7 @@ extends "res://scenes/cog_hq/new_room.gd"
 ## it a corner at a time. Stepping on a diamond's button turns it. A colored gem tints the
 ## beam that goes through it, and the lock only opens for a beam in its own color.
 
+const _HUES := preload("res://scenes/gui/color_help.gd")
 const WAY_IN := Transform3D(Basis.IDENTITY, Vector3.ZERO)
 const WAY_OUT := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -110.0))
 const SPACE: Array = [[-24.0, -6.0, -110.0, 24.0, 40.0, 0.0]]
@@ -160,6 +161,7 @@ func _make_tint(gem: String, spot: Vector3) -> void:
 	var stone := _piece(_STOCK.cut(int(facts[2]), 2.1, 0.8), _STOCK.paint(facts[1]), spot)
 	# The light goes through its face.
 	stone.rotation.y = PI * 0.5 if absf(spot.x) < _LANE else 0.0
+	_HUES.crown_mark(stone, gem.capitalize(), 1.3, Vector3(0.0, 3.2, 0.0))
 	_tints.append({"gem": gem, "spot": spot})
 
 

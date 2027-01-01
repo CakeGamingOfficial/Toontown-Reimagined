@@ -3,6 +3,7 @@ extends "res://scenes/cog_hq/protobot_rooms.gd"
 ## The rooms of Prototype Works, zone 14300, where the Protobots are put together, badly. Belts run under swinging arms, a sample Cog has to be matched
 ## by mixing paint, and jaws close in turn along the scrap chute.
 
+const _HUES := preload("res://scenes/gui/color_help.gd")
 const _DOT := preload("res://assets/battle/particles/soft-dot.png")
 const _STAMP_SFX := "res://assets/cog_hq/audio/CHQ_FACT_stomper_med.ogg"
 const _LEVER_SFX := "res://assets/cog_hq/audio/CHQ_FACT_switch_pressed.ogg"
@@ -22,6 +23,7 @@ const _MIXES: Array[Color] = [
 	Color(0.62, 0.65, 0.68), Color(0.86, 0.16, 0.12), Color(0.96, 0.8, 0.14), Color(0.95, 0.48, 0.1),
 	Color(0.14, 0.34, 0.86), Color(0.52, 0.2, 0.68), Color(0.2, 0.62, 0.24), Color(0.36, 0.24, 0.16),
 ]
+const _MIX_NAMES: PackedStringArray = ["PLAIN", "RED", "YELLOW", "ORANGE", "BLUE", "PURPLE", "GREEN", "BROWN"]
 const _WEAR: PackedStringArray = ["HAT", "JACKET", "TROUSERS"]
 const _LEVERS: Array[Vector2] = [Vector2(-15.0, 178), Vector2(-15.0, 192), Vector2(-15.0, 206)]
 const _PLATE := Vector2(12, 204)
@@ -213,6 +215,8 @@ func _follow_paint() -> void:
 		_sound(_GOOD_SFX)
 	_stage = stage
 	_order.text = "ALL DONE. SHIP IT!" if room_done() else "MATCH THE %s" % _WEAR[stage]
+	if _HUES.marks() and not room_done():
+		_order.text = "%s: %s" % [_WEAR[stage], _MIX_NAMES[_wanted[stage]]]
 
 
 func _burst(at: Vector3, color: Color) -> void:

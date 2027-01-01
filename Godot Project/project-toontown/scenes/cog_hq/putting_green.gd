@@ -5,6 +5,7 @@ extends "res://scenes/cog_hq/course_game.gd"
 ## in a row fall, along with whatever hung on them. Once the white Cog balls are gone the
 ## puzzle is solved. The group shares one pile of puzzles and one clock.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _GOLFER := preload("res://scenes/golf/minigolf_golfer.gd")
 const _GHOST := preload("res://scenes/cog_hq/course_ghost.gdshader")
 const _TOY := preload("res://scenes/cog_hq/course_toy.gdshader")
@@ -40,6 +41,8 @@ const _COLORS: Array[Color] = [
 	Color(0.55, 0.55, 0.55), Color(0.55, 0.08, 0.08), Color(0.08, 0.16, 0.5),
 ]
 const _CODE := "rbgwklyoasRB"
+## What Color Symbols calls each color. The dark red is M for maroon and the dark blue N for navy.
+const _LETTERS := "RBGWKSYOVAMN"
 ## Rows of plain lists. Typed as PackedStringArray, reading one back crashes the game.
 const _BOARDS: Array[Array] = [
 	["rbygl", "r_______b", "byyywgggr", "r_______b", "bggyyyggr", "r_______b", "byylllyyr", "r_______b", "Blllllllr"],
@@ -949,4 +952,6 @@ func _make_ball(color: int) -> Node3D:
 		shape(skin, drum(0.2, 0.2, 0.26), _paints["iron"], Vector3(0.0, _RADIUS, 0.1))
 		shape(skin, ball(0.2), _paints["brass"], Vector3(0.0, _RADIUS * 1.3, 0.1))
 		shape(skin, ball(0.12), _paints["red"], Vector3(0.0, _RADIUS * 1.5, 0.1))
+	elif color != _WILD:
+		_HELP.crown_mark(root, _LETTERS.substr(color, 1), _RADIUS * 1.15, Vector3.ZERO)
 	return root

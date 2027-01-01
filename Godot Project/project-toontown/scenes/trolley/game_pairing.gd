@@ -259,6 +259,15 @@ func _move_heading(x_vel: int, y_vel: int) -> float:
 func _unhandled_input(event: InputEvent) -> void:
 	if not playing or _closing:
 		return
+	if event is InputEventJoypadButton:
+		if Keybinds.matches(event, "jump") and party_size() > 1:
+			_signalling = event.is_pressed()
+			if _signalling:
+				_signal()
+			else:
+				_toon.clear_gesture()
+		elif Keybinds.event_is(event, "use"):
+			_ask_flip(_nearest())
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if (Keybinds.matches(event, "jump") or (key.keycode == KEY_CTRL and Keybinds.spare(KEY_CTRL, "jump"))) and not key.echo and party_size() > 1:

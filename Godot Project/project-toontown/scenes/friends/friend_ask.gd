@@ -72,6 +72,11 @@ func _process(_delta: float) -> void:
 		_card.queue_redraw()
 
 
+## Only a question in the middle of the screen stops everything else.
+func wants_pointer() -> bool:
+	return is_visible_in_tree() and _shade.visible
+
+
 func open() -> bool:
 	return visible
 

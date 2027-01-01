@@ -11,20 +11,20 @@ extends RefCounted
 const _PATH := "user://keybinds.cfg"
 const _AXIS := 1000
 
-const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "use"]
+const ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "book", "gags", "tasks", "cogs", "speedchat", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "use", "menu", "photo"]
 const LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Use",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Use", "Toon Menu", "Photo Mode",
 ]
-const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN, KEY_E]
+const DEFAULTS: Array[int] = [KEY_W, KEY_S, KEY_A, KEY_D, KEY_CTRL, KEY_C, KEY_I, KEY_HOME, KEY_END, KEY_G, KEY_T, KEY_F1, KEY_F2, KEY_F3, KEY_R, KEY_TAB, KEY_PAGEUP, KEY_PAGEDOWN, KEY_E, KEY_Q, KEY_P]
 
-const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "cogs", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down"]
+const PAD_ACTIONS: PackedStringArray = ["forward", "back", "left", "right", "jump", "dive", "use", "book", "gags", "tasks", "cogs", "speedchat", "aim", "cancel", "position", "metrics", "interface", "run", "camera", "look_up", "look_down", "menu", "photo"]
 const PAD_LABELS: PackedStringArray = [
-	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down",
+	"Move Up", "Move Down", "Move Left", "Move Right", "Jump / Swim Up", "Swim Down", "Use", "Shticker Book", "Gags", "ToonTasks", "Cog Gallery", "SpeedChat++", "Aim", "Back", "Position", "Metrics", "Hide Interface", "Run On/Off", "Camera View", "Look Up", "Look Down", "Toon Menu", "Photo Mode",
 ]
 const PAD_DEFAULTS: Array[int] = [
 	int(JOY_BUTTON_DPAD_UP), int(JOY_BUTTON_DPAD_DOWN), int(JOY_BUTTON_DPAD_LEFT), int(JOY_BUTTON_DPAD_RIGHT),
 	int(JOY_BUTTON_A), _AXIS + int(JOY_AXIS_TRIGGER_LEFT), int(JOY_BUTTON_Y), int(JOY_BUTTON_START), int(JOY_BUTTON_LEFT_SHOULDER), int(JOY_BUTTON_RIGHT_SHOULDER), -1,
-	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), int(JOY_BUTTON_BACK), -1, -1,
+	int(JOY_BUTTON_X), _AXIS + int(JOY_AXIS_TRIGGER_RIGHT), int(JOY_BUTTON_B), -1, -1, -1, int(JOY_BUTTON_LEFT_STICK), -1, -1, -1, int(JOY_BUTTON_BACK), -1,
 ]
 
 const _DEAD := 0.22
@@ -33,6 +33,8 @@ static var _keys: Dictionary = {}
 static var _pad: Dictionary = {}
 static var _axis_high: Dictionary = {}
 static var _ready := false
+## The controller was the last thing the player touched. toon_cursor.gd keeps this.
+static var on_pad := false
 ## How fast the mouse and the right stick turn the camera. 1 is the usual speed.
 static var _mouse_speed := 1.0
 static var _stick_speed := 1.0
@@ -69,6 +71,8 @@ static func spare(keycode: Key, but := "") -> bool:
 
 ## How to play, with the keys this player really uses.
 static func words(text: String) -> String:
+	if on_pad:
+		return _pad_words(text)
 	var said := text.replace("arrow keys", "movement keys")
 	var jump := label("jump")
 	if jump != "Ctrl":
@@ -77,6 +81,36 @@ static func words(text: String) -> String:
 	if use != "E":
 		said = said.replace("Press E ", "Press %s " % use).replace(" E steps", " %s steps" % use)
 	return said
+
+
+static func has_pad() -> bool:
+	return on_pad or not Input.get_connected_joypads().is_empty()
+
+
+static func _pad_words(text: String) -> String:
+	var jump := pad_label("jump")
+	var use := pad_label("use")
+	var said := text.replace("the arrow keys", "the left stick").replace("your movement keys", "the left stick").replace("arrow keys", "left stick").replace("movement keys", "left stick")
+	said = said.replace("the Ctrl key", jump).replace("the Control key", jump).replace("Control to", jump + " to").replace("Ctrl", jump)
+	said = said.replace("the Delete key", use).replace("Press Delete", "Press " + use)
+	return said.replace("Press E ", "Press %s " % use).replace(" E steps", " %s steps" % use)
+
+
+## What to press for an action, on whichever of the two is being used.
+static func hint(action: String) -> String:
+	if not on_pad:
+		return label(action)
+	return "the left stick" if action in ["forward", "back", "left", "right"] else pad_label(action)
+
+
+## All four ways to walk, as one hint.
+static func walk_hint() -> String:
+	return "the left stick" if on_pad else "%s, %s, %s, %s" % [label("forward"), label("left"), label("back"), label("right")]
+
+
+## Pies and evidence are thrown with Delete, the mouse, or the Use button of a controller.
+static func throw_held() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_DELETE) or (on_pad and pad_held("use"))
 
 
 ## The bound pad button, or the left stick. The keyboard key is left out,
@@ -419,6 +453,18 @@ static func _ensure() -> void:
 				break
 	if not config.has_section_key("pad", "camera") and not _only("camera", _pad, PAD_ACTIONS):
 		_pad["camera"] = -1
+	# The Toon Menu took the Back button from Camera View, which had it until then.
+	if not config.has_section_key("pad", "menu"):
+		if int(_pad["camera"]) == int(JOY_BUTTON_BACK):
+			_pad["camera"] = -1
+		if not _only("menu", _pad, PAD_ACTIONS):
+			_pad["menu"] = -1
+	for added: Array in [["menu", KEY_Q, KEY_X], ["photo", KEY_P, KEY_O]]:
+		if not config.has_section_key("keys", String(added[0])):
+			for left_over: Key in [added[1], added[2], KEY_NONE]:
+				_keys[added[0]] = left_over
+				if _only(String(added[0]), _keys, ACTIONS):
+					break
 	for tilt: String in ["look_up", "look_down"]:
 		if not config.has_section_key("keys", tilt) and not _only(tilt, _keys, ACTIONS):
 			_keys[tilt] = KEY_NONE

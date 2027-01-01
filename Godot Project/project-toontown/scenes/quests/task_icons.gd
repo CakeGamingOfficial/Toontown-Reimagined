@@ -4,6 +4,14 @@ extends RefCounted
 ## tools/taskicons/make.py. The ToonTask cards and posters show a head instead when the task
 ## is about one Cog or one Toon.
 
+const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
+## Which taskline a task belongs to: a storybook, a Cog gear or the Silly Meter.
+const _STORY := preload("res://assets/gui/quests/icons/line_story.png")
+const _HQ := preload("res://assets/gui/quests/icons/line_hq.png")
+const _SILLY := preload("res://assets/gui/quests/icons/line_silly.png")
+## The old taskline goes on for good from here, so nothing after it is part of the story.
+const _LAST_TIER := 49
+const _HQ_HOODS: Array[int] = [10000, 11000, 12000, 13000, 14000]
 const COG := preload("res://assets/gui/quests/icons/cog.png")
 const PACKAGE := preload("res://assets/gui/quests/icons/package.png")
 const _DEPT: Dictionary = {
@@ -77,6 +85,29 @@ const GAGS: Array[Texture2D] = [
 
 static func dept(code: String) -> Texture2D:
 	return _DEPT.get(code, COG)
+
+
+## Nothing for a Daily, Weekly or Just for Fun task, which are in no taskline.
+static func line(task: Dictionary) -> Texture2D:
+	var quest_id := int(task.get("id", 0))
+	if quest_id <= 0 or task.has("special"):
+		return null
+	if _LINE.is_line(quest_id):
+		var file: Dictionary = _LINE.lane(String(task.get("lane", ""))).get("file", {})
+		if file.is_empty():
+			return null
+		if bool(file.get("side", false)):
+			return _SILLY
+		return _HQ if int(file.get("hood", 0)) in _HQ_HOODS else _STORY
+	if int(task.get("tier", 0)) >= _LAST_TIER:
+		return null
+	return _HQ if int(task.get("hood", 0)) in _HQ_HOODS else _STORY
+
+
+## Draws it around a middle point, on any sort of card.
+static func draw_line_mark(canvas: CanvasItem, mark: Texture2D, middle: Vector2, tall: float) -> void:
+	if mark != null:
+		canvas.draw_texture_rect(mark, Rect2(middle - Vector2.ONE * tall * 0.5, Vector2.ONE * tall), false)
 
 
 ## Nothing for a visit or a gag track, which show a Toon or a gag.

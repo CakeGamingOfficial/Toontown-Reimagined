@@ -872,7 +872,7 @@ func _notice() -> String:
 		if not _pads.is_empty():
 			return "Get off the flashing tiles!"
 		if _chased and (not _swept or _hot or _winding_up()):
-			return "The C.R.D. is after you!\nPress %s to jump over the swinging arm!" % _KEYS.label("jump")
+			return "The C.R.D. is after you!\nPress %s to jump over the swinging arm!" % _KEYS.hint("jump")
 		if not toy.is_empty() and int(toy["target"]) == ToonNet.peer_id():
 			return "The Failed Prototype is after you!\nLead it into the shield!"
 	_alarm = _tip_left > 0.0 and _tip_bad

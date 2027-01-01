@@ -85,6 +85,11 @@ static func icon(on: CanvasItem, kind: String, hub: Vector2, r: float, ink := Co
 			for tip: int in 10:
 				star.append(hub + Vector2.UP.rotated(tip * PI / 5.0) * r * (0.55 if tip % 2 == 0 else 0.24))
 			on.draw_colored_polygon(star, INK)
+		"look":
+			# A film camera, seen from the side.
+			ART.blob(on, Rect2(hub + Vector2(-0.85, -0.45) * r, Vector2(1.15, 1.05) * r), r * 0.22, ink, ink)
+			on.draw_colored_polygon(PackedVector2Array([hub + Vector2(0.38, 0.0) * r, hub + Vector2(0.9, -0.4) * r, hub + Vector2(0.9, 0.55) * r]), ink)
+			on.draw_circle(hub + Vector2(-0.28, 0.07) * r, r * 0.24, INK, true, -1.0, true)
 		"yes":
 			on.draw_polyline(PackedVector2Array([hub + Vector2(-0.6, 0.05) * r, hub + Vector2(-0.15, 0.5) * r, hub + Vector2(0.62, -0.5) * r]), ink, r * 0.34, true)
 		"no":

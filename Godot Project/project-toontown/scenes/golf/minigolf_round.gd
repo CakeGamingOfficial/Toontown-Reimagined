@@ -7,6 +7,7 @@ extends Node3D
 ## cup. Hold Jump or the left button and let go to swing. The bar is the original
 ## three-second cycle. The score card records trophies, cups, and best scores.
 
+const _HELP := preload("res://scenes/gui/color_help.gd")
 const _HOME := "res://scenes/playgrounds/chip_n_dales_minigolf.tscn"
 const _MILL := preload("res://assets/minigolf/golf_windmill_b.glb")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
@@ -104,6 +105,7 @@ func _ready() -> void:
 		ball.visible = false
 		add_child(ball)
 		_balls.append(ball)
+		_HELP.crown_mark(ball, str(index + 1), 0.45, Vector3(0.0, 0.6, 0.0))
 		var shadow := _flat(0.42, Color(0.0, 0.0, 0.0, 0.5))
 		add_child(shadow)
 		_shadows.append(shadow)
@@ -248,7 +250,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var phase := String(game.get("phase", ""))
 	var click := event as InputEventMouseButton
-	var jump := event is InputEventKey and _KEYS.matches(event, "jump")
+	var pad := event is InputEventJoypadButton
+	var jump := (event is InputEventKey or pad) and _KEYS.matches(event, "jump")
 	var down := jump and event.is_pressed()
 	var up := jump and not event.is_pressed()
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
@@ -263,6 +266,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if phase == "tee":
 		if down:
 			ToonNet.minigolf_act("ready", 0, 0.0, 0.0)
+		elif pad and event.is_pressed():
+			_step_tee(game, int(_KEYS.matches(event, "right")) - int(_KEYS.matches(event, "left")))
 		elif event is InputEventKey and event.is_pressed():
 			if _KEYS.matches(event, "left") or (event as InputEventKey).keycode == KEY_LEFT:
 				_step_tee(game, -1)
@@ -275,6 +280,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_release()
 		elif click != null and click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and _hold >= 0.0:
 			_hold = -1.0
+		elif pad and event.is_pressed() and _KEYS.event_is_cancel(event) and _hold >= 0.0:
+			_hold = -1.0
+		elif pad and event.is_pressed() and _KEYS.matches(event, "use"):
+			_face_cup()
 		elif event is InputEventKey and event.is_pressed() and (_KEYS.matches(event, "forward") or (event as InputEventKey).keycode == KEY_UP):
 			_face_cup()
 		elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _hold < 0.0:
@@ -290,7 +299,7 @@ func _face_cup() -> void:
 ## From behind the ball, the tees run left to right or right to left.
 func _step_tee(game: Dictionary, step: int) -> void:
 	var tees: Array = MiniGolfRules.hole(_hole_id)["tees"]
-	if tees.size() < 2:
+	if tees.size() < 2 or step == 0:
 		return
 	var across: Vector3 = (tees[tees.size() - 1] as Vector3) - (tees[0] as Vector3)
 	var aim := float(game.get("aim", _aim))
