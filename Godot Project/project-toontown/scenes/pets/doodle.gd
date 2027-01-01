@@ -3,7 +3,8 @@ extends Node3D
 ## One Doodle from phase_4 TT_pets-mod. Parts are the original geoms, posed
 ## from the neutral, walk, and run clips. A remote doodle plays the pose its
 ## owner published. DNA shows the same pieces Pet.setDNA shows: one head,
-## ears, nose, and tail, plus the body texture and color.
+## ears, nose, and tail, plus the body texture and color. Three more numbers after
+## the DNA are what it wears: a hat, a collar and a bow.
 
 const _PACKED := preload("res://scenes/boot/packed_file.gd")
 const _POSE_MESH := preload("res://scenes/chars/pose_mesh.gd")
@@ -16,18 +17,45 @@ const _LIFE := preload("res://scenes/pets/doodle_traits.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _FPS := {"happy": 12.0, "neutral": 12.0, "walk": 24.0, "run": 24.0, "sadwalk": 24.0, "walkHappy": 24.0, "jump": 24.0, "speak": 24.0, "toBeg": 24.0, "fromBeg": 24.0, "fromPlayDead": 24.0, "swallow": 24.0, "toDig": 24.0, "dig": 24.0, "fromDig": 24.0, "disappear": 24.0, "reappear": 24.0}
+const _COAT := preload("res://scenes/pets/doodle_coat.gdshader")
+const _EYE := preload("res://scenes/pets/doodle_eye.gdshader")
+const _WEAR := preload("res://scenes/pets/doodle_wear.gd")
+const _CARD := preload("res://scenes/pets/doodle_card.gd")
+const _MOODS := preload("res://scenes/pets/doodle_moods.gd")
+const _FPS := {"petOut": 24.0, "playDead": 8.0, "happy": 12.0, "neutral": 12.0, "walk": 24.0, "run": 24.0, "sadwalk": 24.0, "walkHappy": 24.0, "jump": 24.0, "speak": 24.0, "toBeg": 24.0, "fromBeg": 24.0, "fromPlayDead": 24.0, "swallow": 24.0, "toDig": 24.0, "dig": 24.0, "fromDig": 24.0, "disappear": 24.0, "reappear": 24.0}
 const _PALETTE := "pets_palette_3cmla_1.png"
 const _PUPIL := "pets_palette_2tmla_1.png"
 ## The eye pictures are see-through around the edges. They draw in this order.
 const _EYE_ORDER := {"eyeWhites": 1, "leftPupil": 2, "rightPupil": 2, "leftHighlight": 3, "rightHighlight": 3, "leftBrow": 4, "rightBrow": 4}
 const _LIDDED := ["leftPupil", "rightPupil", "leftHighlight", "rightHighlight"]
+## These coats have a color of their own, so their eyelids do too.
+const _LIDS := {"turtle": Color(0.36, 0.6, 0.05), "giraffe": Color(0.98, 0.9, 0.68), "leopard": Color(0.97, 0.91, 0.62)}
 const _STAND := 2.2
 const _TRICK_SOUNDS: Array[String] = ["jump", "beg", "play_dead", "rollover", "backflip", "heal_dance", "speak_v1"]
 ## These play through once and hold. Everything else goes round and round.
-const _ONCE: Array[String] = ["jump", "toBeg", "fromBeg", "playDead", "fromPlayDead", "backflip", "swallow", "speak"]
+const _ONCE: Array[String] = ["petIn", "petOut", "jump", "toBeg", "fromBeg", "playDead", "fromPlayDead", "backflip", "swallow", "speak"]
 ## What one treat in training teaches, by how well it was timed: missed, good, perfect.
 const LESSON: Array[float] = [0.01, 0.03, 0.05]
+## A trick it was only asked for teaches a little too.
+const _HOME_LESSON := 0.005
+## What each thing its Toons do changes. See doodle_traits.feel.
+const _FED := {
+	"affection": 0.35, "anger": -0.07, "boredom": -0.5, "excitement": 0.5,
+	"fatigue": -0.2, "hunger": -0.5, "loneliness": -0.08, "playfulness": 0.1,
+	"restlessness": -0.05, "sadness": -0.2,
+}
+const _PETTED := {
+	"affection": 0.45, "anger": -0.1, "boredom": -0.8, "excitement": 0.5,
+	"fatigue": -0.25, "loneliness": -0.2, "playfulness": 0.1,
+	"restlessness": -0.2, "sadness": -0.2,
+}
+const _HEEDED := {
+	"boredom": -0.85, "restlessness": -0.1, "playfulness": 0.2, "loneliness": -0.4,
+	"sadness": -0.1, "fatigue": -0.05, "excitement": 0.05, "anger": -0.05,
+}
+const _CAME := {"excitement": 0.7, "loneliness": -0.4}
+const _WENT := {"loneliness": 0.1}
+const _BUSY_CLIPS: Array[String] = ["petIn", "petLoop", "petOut", "toBeg", "beg", "fromBeg", "eat", "swallow"]
 const _NEAR := 1.5
 ## PetConstants and PetGoalMgr. Every second and a half the doodle weighs
 ## wandering against going to see each Toon it has noticed. What it is already
@@ -55,6 +83,8 @@ const _HEARD := {
 }
 
 static var _parts: Array = []
+static var _counts: Dictionary = {}
+static var _joints: Dictionary = {}
 static var _clips: PackedByteArray = PackedByteArray()
 static var _catalog: Dictionary = {}
 static var _textures: Dictionary = {}
@@ -102,20 +132,36 @@ var _reverse := false
 var _start_frame := 0
 ## Each part's next frame, already read. It is this frame a moment later.
 var _ahead := {}
+var _worn: Array[Node3D] = []
+var _mark: Node3D
+## Somebody else's doodle says how it feels. See doodle_moods.
+var told_mood := ""
+var _guests: Dictionary = {}
 var _blink := 0.0
-var _ground := 0.0
 var _nodes: Dictionary = {}
 var _meta: Dictionary = {}
 var _dna: Array = []
 var _eyes_open := ""
 var _eyes_shut := ""
+var _lid := Color.WHITE
 var _shown: Dictionary = {}
 
 
 static func _load_shared() -> void:
 	if not _parts.is_empty():
 		return
-	_parts = JSON.parse_string(FileAccess.get_file_as_string(_PARTS_PATH))["parts"]
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_PARTS_PATH))
+	_parts = saved["parts"]
+	_counts = saved["clips"]
+	_joints = saved["joints"]
+	for part: Dictionary in _parts:
+		var flat: Array = part["uv"]
+		var spots := PackedVector2Array()
+		spots.resize(flat.size() >> 1)
+		for index: int in spots.size():
+			spots[index] = Vector2(float(flat[index * 2]), float(flat[index * 2 + 1]))
+		part["uv"] = spots
+		part["tris"] = PackedInt32Array(part["tris"])
 	_clips = _PACKED.bytes_of(_CLIPS_PATH)
 	_catalog = JSON.parse_string(FileAccess.get_file_as_string(_CATALOG_PATH))
 
@@ -127,20 +173,17 @@ static func catalog() -> Dictionary:
 
 func _ready() -> void:
 	_load_shared()
-	_ground = _lowest_foot()
 	for part in _parts:
 		var info: Dictionary = part
 		var mesh_node := MeshInstance3D.new()
 		mesh_node.name = String(info["name"])
 		mesh_node.mesh = ArrayMesh.new()
 		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if _EYE_ORDER.has(String(info["name"])):
-			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			material.render_priority = int(_EYE_ORDER[String(info["name"])])
+		var material := ShaderMaterial.new()
+		material.shader = _EYE if _EYE_ORDER.has(String(info["name"])) else _COAT
+		material.render_priority = int(_EYE_ORDER.get(String(info["name"]), 0))
+		if String(info["name"]).ends_with("Nose"):
+			material.set_shader_parameter("gloss", 0.35)
 		mesh_node.material_override = material
 		add_child(mesh_node)
 		var key := String(info["name"])
@@ -150,17 +193,21 @@ func _ready() -> void:
 	var tag := Label3D.new()
 	tag.name = "Name"
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position = Vector3(0.0, 2.15, 0.0)
-	tag.pixel_size = 0.008
+	tag.position = Vector3(0.0, 2.75, 0.0)
+	tag.pixel_size = 0.005
+	tag.font_size = 60
 	tag.font = _GUI.font()
 	tag.modulate = Color(0.45, 0.0, 0.61, 1.0)
 	tag.outline_modulate = Color(1, 1, 1, 1)
-	tag.outline_size = 8
+	tag.outline_size = 18
 	tag.visible = false
 	add_child(tag)
 	if not gui:
 		add_to_group("doodles")
 		_add_shadow()
+		_mark = _MOODS.new()
+		_mark.position = Vector3(0.0, 3.35, 0.0)
+		add_child(_mark)
 	_pose()
 
 
@@ -186,6 +233,7 @@ func _add_shadow() -> void:
 func show_pet(dna: Array, pet_name: String) -> void:
 	_dna = dna.duplicate()
 	_apply_dna()
+	_dress()
 	var tag := get_node_or_null("Name") as Label3D
 	if tag != null:
 		tag.text = pet_name
@@ -273,6 +321,7 @@ func _process(delta: float) -> void:
 		_follow(delta)
 	_clock += delta
 	_blink += delta
+	_show_mood()
 	_pose()
 
 
@@ -292,6 +341,8 @@ func _follow(delta: float) -> void:
 		else:
 			_roam(delta)
 	_stand(delta)
+	if _act_left <= 0.0 and _wet():
+		_clip = "swim"
 
 
 ## Called over, or fetching a treat. It comes straight here, whatever is in the way.
@@ -339,6 +390,7 @@ func _walk_clip() -> String:
 func _think(delta: float) -> void:
 	_goal_age += delta
 	_think_left -= delta
+	_notice_guests()
 	if _goal == "chase" and not is_instance_valid(_goal_body):
 		_goal = ""
 		_think_left = 0.0
@@ -572,6 +624,7 @@ func _apply_dna() -> void:
 	var eyes: Dictionary = _catalog["eyes"]
 	_eyes_open = String(eyes["boy"] if boy else eyes["girl"])
 	_eyes_shut = String(eyes["boy_blink"] if boy else eyes["girl_blink"])
+	_lid = color * (_LIDS.get(body_name, Color.WHITE) as Color)
 	_paint("eyeWhites", Color.WHITE, _eyes_open)
 	var eye := _palette_eye(int(_dna[7]))
 	_paint("leftPupil", eye, _PUPIL)
@@ -595,66 +648,61 @@ func _paint(part: String, color: Color, texture_name: String) -> void:
 		return
 	var mesh_node := _nodes[part] as MeshInstance3D
 	mesh_node.visible = true
-	var material := mesh_node.material_override as StandardMaterial3D
-	material.albedo_color = color
+	var material := mesh_node.material_override as ShaderMaterial
+	material.set_shader_parameter("tint", color)
 	if texture_name != "":
-		material.albedo_texture = _texture(texture_name)
+		material.set_shader_parameter("picture", _texture(texture_name))
 
 
 func _pose() -> void:
-	var rate := float(_FPS.get(_clip, 12.0))
-	for part in _nodes.keys():
+	var clip := _clip if _counts.has(_clip) else "neutral"
+	var count := maxi(int(_counts[clip]), 1)
+	var cursor := _clock * float(_FPS.get(clip, 12.0))
+	var once := posing or (_act_left > 0.0 and clip != "petLoop") or (remote and _ONCE.has(_clip))
+	if once:
+		cursor = float(count - 1) - cursor if _reverse else cursor + float(_start_frame)
+		cursor = clampf(cursor, 0.0, float(count - 1))
+	else:
+		cursor = fposmod(cursor, float(count))
+	var frame := mini(int(cursor), count - 1)
+	var following := mini(frame + 1, count - 1) if once else (frame + 1) % count
+	var blend := cursor - float(frame)
+	var stamp := "%s:%d:%d" % [clip, frame, following]
+	for part: String in _nodes:
 		var mesh_node := _nodes[part] as MeshInstance3D
 		if not mesh_node.visible:
 			continue
-		var info: Dictionary = _meta[part]
-		var clip := _clip
-		var frames: Dictionary = info["frames"]
-		if not frames.has(clip):
-			clip = "neutral"
-		var count := int(frames.get(clip, 1))
-		if count < 1:
-			continue
-		var cursor := _clock * rate
-		var once := posing or _act_left > 0.0 or (remote and _ONCE.has(_clip))
-		if once:
-			cursor = float(count - 1) - cursor if _reverse else cursor + float(_start_frame)
-			cursor = clampf(cursor, 0.0, float(count - 1))
-		else:
-			cursor = fposmod(cursor, float(count))
-		var frame := mini(int(cursor), count - 1)
-		var following := mini(frame + 1, count - 1) if once else (frame + 1) % count
-		var blend := cursor - float(frame)
-		var stamp := "%s:%d:%d" % [clip, frame, following]
 		if String(_shown.get(part, "")) == stamp:
 			_POSE_MESH.slide(mesh_node, blend)
 			continue
 		_shown[part] = stamp
-		var uv: Array = info["uv"]
-		var verts := uv.size() >> 1
-		var start := int((info["offset"] as Dictionary)[clip])
-		var texcoords := PackedVector2Array()
-		texcoords.resize(verts)
-		for index in verts:
-			texcoords[index] = Vector2(float(uv[index * 2]), float(uv[index * 2 + 1]))
+		var info: Dictionary = _meta[part]
 		# Playing forward, this frame was the last mesh's next one.
-		var pose_key := "%s:%d" % [clip, frame]
 		var kept: Dictionary = _ahead.get(part, {})
-		var positions: PackedVector3Array = kept["points"] if String(kept.get("key", "")) == pose_key else _frame_points(start, frame, verts)
-		var nxt := _frame_points(start, following, verts)
-		_ahead[part] = {"key": "%s:%d" % [clip, following], "points": nxt}
+		var now: Dictionary = kept if String(kept.get("key", "")) == "%s:%d" % [clip, frame] else _frame_of(info, clip, frame)
+		var nxt := _frame_of(info, clip, following)
+		_ahead[part] = nxt
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = positions
-		arrays[Mesh.ARRAY_NORMAL] = _flat_normals(positions)
-		arrays[Mesh.ARRAY_TEX_UV] = texcoords
+		arrays[Mesh.ARRAY_VERTEX] = now["points"]
+		arrays[Mesh.ARRAY_NORMAL] = now["normals"]
+		arrays[Mesh.ARRAY_TEX_UV] = info["uv"]
+		arrays[Mesh.ARRAY_INDEX] = info["tris"]
 		var mesh := mesh_node.mesh as ArrayMesh
 		mesh.clear_surfaces()
 		_POSE_MESH.prepare(mesh)
-		_POSE_MESH.add(mesh, arrays, nxt, _flat_normals(nxt))
+		_POSE_MESH.add(mesh, arrays, nxt["points"], nxt["normals"])
 		_POSE_MESH.slide(mesh_node, blend)
+	for thing: Node3D in _worn:
+		var bone := String(thing.get_meta("bone"))
+		# The collar stretches with the chest, so the whole thing is blended as it is.
+		var now := bone_at(bone, clip, frame)
+		var then := bone_at(bone, clip, following)
+		var mixed := Transform3D(Basis(now.basis.x.lerp(then.basis.x, blend), now.basis.y.lerp(then.basis.y, blend), now.basis.z.lerp(then.basis.z, blend)), now.origin.lerp(then.origin, blend))
+		thing.transform = mixed * (thing.get_meta("rest") as Transform3D)
 	if _blink > 3.4 and _eyes_shut != "":
-		_paint("eyeWhites", Color.WHITE, _eyes_shut if _blink < 3.55 else _eyes_open)
+		var shut := _blink < 3.55
+		_paint("eyeWhites", _lid if shut else Color.WHITE, _eyes_shut if shut else _eyes_open)
 		for part in _LIDDED:
 			if _nodes.has(part):
 				(_nodes[part] as MeshInstance3D).visible = _blink >= 3.55
@@ -662,45 +710,102 @@ func _pose() -> void:
 			_blink = 0.0
 
 
-func _frame_points(start: int, frame: int, verts: int) -> PackedVector3Array:
-	var points := PackedVector3Array()
-	points.resize(verts)
-	var at := (start + frame * verts * 3) * 4
-	for index in verts:
-		points[index] = Vector3(
-			_clips.decode_float(at),
-			_clips.decode_float(at + 4) - _ground,
-			_clips.decode_float(at + 8)
-		)
-		at += 12
-	return points
+## One part at one frame. The file keeps all the points and then all the normals.
+static func _frame_of(info: Dictionary, clip: String, frame: int) -> Dictionary:
+	var count := int(info["count"])
+	var at := (int((info["offset"] as Dictionary)[clip]) + frame * count * 6) * 4
+	var middle := at + count * 12
+	return {
+		"key": "%s:%d" % [clip, frame],
+		"points": _clips.slice(at, middle).to_vector3_array(),
+		"normals": _clips.slice(middle, middle + count * 12).to_vector3_array(),
+	}
 
 
-func _flat_normals(points: PackedVector3Array) -> PackedVector3Array:
-	var normals := PackedVector3Array()
-	normals.resize(points.size())
-	for index in range(0, points.size() - 2, 3):
-		var edge := (points[index + 1] - points[index]).cross(points[index + 2] - points[index])
-		var normal := Vector3.UP if edge.length_squared() < 0.0000001 else edge.normalized()
-		normals[index] = normal
-		normals[index + 1] = normal
-		normals[index + 2] = normal
-	return normals
+## Where the head, neck, tail or mouth is at one frame of a clip.
+static func bone_at(bone: String, clip: String, frame: int) -> Transform3D:
+	_load_shared()
+	var at := (int((_joints[bone] as Dictionary)[clip]) + frame * 12) * 4
+	var rows := _clips.slice(at, at + 48).to_vector3_array()
+	return Transform3D(Basis(rows[0], rows[1], rows[2]), rows[3])
 
 
-func _lowest_foot() -> float:
-	var lowest := 1000.0
-	for part_name in ["leftFoot", "rightFoot"]:
-		for part in _parts:
-			var info: Dictionary = part
-			if String(info["name"]) != part_name:
-				continue
-			var uv: Array = info["uv"]
-			var verts := uv.size() >> 1
-			var start := int((info["offset"] as Dictionary)["neutral"])
-			for index in verts:
-				lowest = minf(lowest, _clips.decode_float((start + index * 3 + 1) * 4))
-	return lowest if lowest < 100.0 else 0.0
+## Its mouth right now, in the world. A tossed jellybean goes there.
+func mouth() -> Vector3:
+	var clip := _clip if _counts.has(_clip) else "neutral"
+	var last := maxi(int(_counts[clip]) - 1, 0)
+	return to_global(bone_at("mouth", clip, clampi(int(_clock * float(_FPS.get(clip, 12.0))), 0, last)).origin)
+
+
+## How long a clip takes to play through.
+static func clip_seconds(clip: String) -> float:
+	_load_shared()
+	return float(_counts.get(clip, 12)) / float(_FPS.get(clip, 12.0))
+
+
+## The hat, collar and bow. Each was made on a doodle standing still, and rides along
+## with its head or neck from there.
+func _dress() -> void:
+	for thing: Node3D in _worn:
+		thing.queue_free()
+	_worn.clear()
+	var hat := false
+	for slot: int in 3:
+		var pick := int(_dna[9 + slot]) if _dna.size() > 9 + slot else -1
+		var thing := _WEAR.make(slot, pick)
+		if thing == null:
+			continue
+		hat = hat or slot == 0
+		var bone := _WEAR.bone_of(slot, pick)
+		thing.set_meta("bone", bone)
+		thing.set_meta("rest", bone_at(bone, "neutral", 0).affine_inverse())
+		add_child(thing)
+		_worn.append(thing)
+	# A tuft of feathers would stick out through a hat.
+	if hat and _nodes.has("feathers"):
+		(_nodes["feathers"] as MeshInstance3D).visible = false
+
+
+func _wet() -> bool:
+	return global_position.y < _water_at(global_position) + 0.25
+
+
+## The picture over its head. During the Silly holidays it says how it feels instead.
+func _show_mood() -> void:
+	if _mark == null:
+		return
+	var mood := told_mood if remote else feeling()
+	if not remote and _said != "" and mood != "confusion":
+		mood = "neutral"
+	_mark.call("feel", mood if _act_left <= 0.0 and not posing else "neutral")
+
+
+## The one thing it feels the most.
+func feeling() -> String:
+	return told_mood if remote else _LIFE.dominant(_mood, _rows)
+
+
+func mood_row() -> Dictionary:
+	return _mood
+
+
+func trait_rows() -> Array:
+	return _rows
+
+
+## Everybody who comes by cheers it up, and it misses them a little when they go.
+func _notice_guests() -> void:
+	var here: Dictionary = {}
+	for remotes in get_tree().get_nodes_in_group("remote_toons"):
+		for actor in remotes.call("people"):
+			here[(actor as Node).get_instance_id()] = true
+	for who: int in here:
+		if not _guests.has(who):
+			_mood = _LIFE.feel(_mood, _CAME)
+	for who: int in _guests:
+		if not here.has(who):
+			_mood = _LIFE.feel(_mood, _WENT)
+	_guests = here
 
 
 func _palette_color(index: int) -> Color:
@@ -754,6 +859,7 @@ func _load_life() -> void:
 	if stamp > 0.0:
 		var elapsed := clampf(Time.get_unix_time_from_system() - stamp, 0.0, 48.0 * 3600.0)
 		_mood = _LIFE.drift(_mood, _rows, elapsed)
+	_mood = _LIFE.feel(_mood, _CAME)
 	_remember()
 	_mood_chat()
 
@@ -779,8 +885,8 @@ func _remember() -> void:
 
 
 ## Pet.showMood during April Toons or the Silly Meter extension. A mood other
-## than confusion is said out loud. Confusion keeps the icon, which this
-## doodle does not draw. Neutral clears the line.
+## than confusion is said out loud. Confusion keeps the picture over its head.
+## Neutral clears the line.
 const _MOOD_LINES := {
 	"hunger": [
 		"I'm tired of JellyBeans! How'bout giving me a slice of pie?",
@@ -867,7 +973,7 @@ func _show_mood_chat(text: String) -> void:
 		label = Label3D.new()
 		label.name = "MoodChat"
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.position = Vector3(0.0, 2.7, 0.0)
+		label.position = Vector3(0.0, 3.3, 0.0)
 		label.pixel_size = 0.008
 		label.font = _GUI.font()
 		label.font_size = 48
@@ -921,9 +1027,9 @@ func practice(trick_id: int, marks: Array[int]) -> float:
 	for mark: int in marks:
 		learned += LESSON[clampi(mark, 0, LESSON.size() - 1)]
 	_tricks[trick_id] = minf(float(_tricks[trick_id]) + learned, 1.0)
-	_mood = _LIFE.nudge(_mood, {
+	_mood = _LIFE.feel(_mood, {
 		"boredom": -0.5, "restlessness": -0.2, "playfulness": 0.2, "loneliness": -0.4,
-		"sadness": -0.1, "excitement": 0.2, "affection": 0.1, "hunger": -0.05,
+		"sadness": -0.1, "excitement": 0.2, "affection": 0.1,
 	})
 	_remember()
 	return knows(trick_id) - before
@@ -948,6 +1054,7 @@ func _try_trick(trick_id: int) -> void:
 	var heals: Array = [[5, 10], [6, 12], [7, 14], [8, 16], [9, 18], [10, 20], [11, 22]]
 	var pair: Array = heals[trick_id]
 	var amount := int(round(lerpf(float(pair[0]), float(pair[1]), aptitude)))
+	_tricks[trick_id] = minf(float(_tricks[trick_id]) + _HOME_LESSON, 1.0)
 	_act_trick = trick_id
 	_tell_trick(trick_id, 0)
 	trick_sound(trick_id)
@@ -968,28 +1075,24 @@ func feed() -> void:
 	_eat()
 
 
+## PetMovies' FEED. The Toon holds up a jellybean, the doodle begs for it, and it is tossed.
 func _eat() -> void:
-	_mood = _LIFE.nudge(_mood, {
-		"affection": 0.35, "anger": -0.07, "boredom": -0.5, "excitement": 0.5,
-		"fatigue": -0.2, "hunger": -0.5, "loneliness": -0.08, "playfulness": 0.1,
-		"restlessness": -0.05, "sadness": -0.2,
-	})
+	_mood = _LIFE.feel(_mood, _FED)
 	_begin([
-		{"clip": "toBeg", "seconds": 26.0 / 24.0},
-		{"clip": "beg", "seconds": 1.6},
-		{"clip": "eat", "seconds": 1.6},
-		{"clip": "swallow", "seconds": 32.0 / 24.0},
+		{"clip": "toBeg", "seconds": clip_seconds("toBeg")},
+		{"clip": "beg", "seconds": clip_seconds("beg")},
+		{"clip": "fromBeg", "seconds": clip_seconds("fromBeg")},
+		{"clip": "eat", "seconds": clip_seconds("eat")},
+		{"clip": "swallow", "seconds": clip_seconds("swallow")},
 	], 0)
-	_remember()
-	ToonTasks.live().note_play("doodle")
-	_hide_panel()
+	_after_care("feed")
 
 
 func scratch() -> void:
 	if remote or gui or _act_left > 0.0:
 		return
 	_caller = _owner_body
-	if _owner_body != null and _away() > 2.0:
+	if _owner_body != null and _away() > 2.4:
 		_fetch("scratch")
 		return
 	_scratched()
@@ -997,15 +1100,30 @@ func scratch() -> void:
 
 func _scratched() -> void:
 	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "scratch")
-	_mood = _LIFE.nudge(_mood, {
-		"affection": 0.45, "anger": -0.1, "boredom": -0.8, "excitement": 0.5,
-		"fatigue": -0.25, "loneliness": -0.2, "playfulness": 0.1,
-		"restlessness": -0.2, "sadness": -0.2,
-	})
-	_begin([{"clip": "happy", "seconds": 2.0}], 0)
+	_mood = _LIFE.feel(_mood, _PETTED)
+	# PetMovies' SCRATCH lasts just over eight seconds, as long as the Toon is bent down.
+	var ends := clip_seconds("petIn") + clip_seconds("petOut")
+	_begin([
+		{"clip": "petIn", "seconds": clip_seconds("petIn")},
+		{"clip": "petLoop", "seconds": maxf(8.042 - ends, 0.5)},
+		{"clip": "petOut", "seconds": clip_seconds("petOut")},
+	], 0)
+	_after_care("scratch")
+
+
+func _after_care(what: String) -> void:
 	_remember()
 	ToonTasks.live().note_play("doodle")
+	if _caller == _owner_body:
+		_with_toon(what)
+
+
+## The player's own Toon acts their half of it.
+func _with_toon(what: String) -> void:
 	_hide_panel()
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null and toon.has_method("doodle_time"):
+		toon.call("doodle_time", self, what)
 
 
 func _away() -> float:
@@ -1021,7 +1139,14 @@ func _fetch(what: String) -> void:
 
 
 func call_over() -> void:
-	if not remote and not gui:
+	if not remote and not gui and _act_left <= 0.0:
+		_come_to(_owner_body)
+		_with_toon("call")
+
+
+## The same without the whistle, for its Toon at the dog house.
+func call_over_quietly() -> void:
+	if not remote and not gui and _act_left <= 0.0:
 		_come_to(_owner_body)
 
 
@@ -1089,10 +1214,7 @@ func listen(what: String, who: Node3D, trick: int = -1) -> void:
 		return
 	if what in ["come", "stay", "praise", "trick"]:
 		_like(who)
-		_mood = _LIFE.nudge(_mood, {
-			"boredom": -0.85, "restlessness": -0.1, "playfulness": 0.2, "loneliness": -0.4,
-			"sadness": -0.1, "fatigue": -0.05, "excitement": 0.05, "anger": -0.05,
-		})
+		_mood = _LIFE.feel(_mood, _HEEDED)
 	if what == "come":
 		_set_mode("chase", who)
 	elif what == "stay":
@@ -1216,7 +1338,7 @@ func _clicked(screen: Vector2) -> bool:
 	if along < 0.0:
 		return false
 	var closest := origin + direction * along
-	return closest.distance_to(global_position + Vector3(0.0, 0.8, 0.0)) < 1.35
+	return closest.distance_to(global_position + Vector3(0.0, 0.8, 0.0)) < 1.35 * maxf(global_basis.get_scale().y, 0.1)
 
 
 func _toggle_panel() -> void:
@@ -1226,57 +1348,72 @@ func _toggle_panel() -> void:
 	_panel = CanvasLayer.new()
 	_panel.layer = 30
 	add_child(_panel)
-	var box := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.55, 0.85, 0.45, 0.92)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(8)
-	box.add_theme_stylebox_override("panel", style)
-	var column := VBoxContainer.new()
-	box.add_child(column)
-	_panel.add_child(box)
-	var view := get_viewport().get_visible_rect().size
-	box.position = Vector2(view.x - 180.0, view.y * 0.35)
-	var broke: bool = _BEANS.pouch() + _BEANS.bank() + _BEANS.vault() <= 0
+	var card := _CARD.new() as Control
+	card.name = "DoodleCard"
+	card.set("pet", self)
+	_panel.add_child(card)
 	if remote:
-		_life_button(column, "Feed", _ask_owner.bind("feed"), broke)
-		_life_button(column, "Scratch", _ask_owner.bind("scratch"))
-		_life_button(column, "Call", _ask_owner.bind("call"))
-		return
-	_life_button(column, "Feed", feed, broke)
-	_life_button(column, "Scratch", scratch)
-	_life_button(column, "Call", call_over)
-	_life_button(column, "Tricks", _open_tricks)
+		card.connect("asked", _ask_owner)
+	else:
+		card.connect("asked", _own_ask)
 
 
-## Training, and asking for a trick. The Toon stands still and holds the screen.
+func _own_ask(what: String) -> void:
+	match what:
+		"feed":
+			feed()
+		"scratch":
+			scratch()
+		"call":
+			call_over()
+		"tricks":
+			_open_tricks()
+		_:
+			_hide_panel()
+
+
+func busy() -> bool:
+	return _act_left > 0.0 or _called > 0.0 or (remote and _BUSY_CLIPS.has(_clip))
+
+
+func pet_title() -> String:
+	var tag := get_node_or_null("Name") as Label3D
+	return tag.text if tag != null else ""
+
+
+func looks() -> Array:
+	return _dna
+
+
+## New clothes go on right away, and the picture of it everywhere else follows.
+func change_clothes(wear: Array) -> void:
+	_dna = _dna.slice(0, 9) + wear
+	_apply_dna()
+	_dress()
+	_shown.clear()
+	_pose()
+
+
+## Training and asking for a trick. The Toon stands still and holds the screen.
 func _open_tricks() -> void:
 	_hide_panel()
 	var toon := get_parent().get_node_or_null("PlaygroundToon")
 	if toon != null and toon.has_method("train_doodle"):
-		call_over()
+		_come_to(_owner_body)
 		toon.call("train_doodle", self)
 
 
 ## Somebody else's doodle lives in their game, so that is where it is asked.
 func _ask_owner(what: String) -> void:
 	_hide_panel()
-	if not _clip in ["neutral", "happy", "sad", "walk", "walkHappy", "sadwalk", "run"]:
+	if what == "close" or not _clip in ["neutral", "happy", "sad", "walk", "walkHappy", "sadwalk", "run", "swim"]:
 		return
 	if what == "feed" and not _BEANS.take_beans(1, true):
 		return
 	ToonNet.home_act(peer, "pet", {"what": what})
-
-
-func _life_button(column: VBoxContainer, text: String, action: Callable, off := false) -> void:
-	var button := Button.new()
-	button.disabled = off
-	button.text = text
-	button.custom_minimum_size = Vector2(140.0, 32.0)
-	button.add_theme_font_override("font", _GUI.font())
-	button.add_theme_font_size_override("font_size", 18)
-	button.pressed.connect(action)
-	column.add_child(button)
+	var toon := get_parent().get_node_or_null("PlaygroundToon")
+	if toon != null and toon.has_method("doodle_time"):
+		toon.call("doodle_time", self, what)
 
 
 func _hide_panel() -> void:

@@ -43,7 +43,7 @@ func show_item(what: Dictionary) -> void:
 	if _window != null:
 		_window.visible = live
 	if live:
-		_table.rotation.y = 0.35 + (PI if String(item.get("kind", "")) == "clothing" else 0.0)
+		_table.rotation.y = 0.35 + (PI if String(item.get("kind", "")) == "clothing" or (String(item.get("kind", "")) == "doodle" and int(item.get("id", 0)) < 200) else 0.0)
 		var model := _MODEL.make(item)
 		if model != null:
 			_table.add_child(model)

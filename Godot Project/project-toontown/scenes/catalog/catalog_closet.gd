@@ -20,6 +20,7 @@ const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _MAIL := "user://mailbox.json"
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
 const _GARDEN := preload("res://scenes/estate/garden.gd")
+const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _EMOTE := [
 	"Wave", "Happy", "Sad", "Angry", "Sleepy", "Shrug", "Dance", "Think", "Bored",
 	"Applause", "Cringe", "Confused", "Belly Flop", "Bow", "Banana Peel",
@@ -66,6 +67,8 @@ static func owns(item: Dictionary) -> bool:
 		return _GARDEN.special_count(item_id) > 0
 	if kind == "house":
 		return has_house(item_id)
+	if kind == "doodle":
+		return _KENNEL.owns(item_id / 100, item_id % 100)
 	if _kept(kind):
 		return _list(row, "catalog").has(_token(item))
 	return false
@@ -187,6 +190,8 @@ static func buy(style: ToonStyle, item: Dictionary) -> void:
 			_share("accessories", letters)
 	elif kind == "pole":
 		_TANK.set_rod(item_id)
+	elif kind == "doodle":
+		_KENNEL.own(item_id / 100, item_id % 100)
 	elif kind == "garden":
 		_GARDEN.add_special(item_id)
 	elif kind == "house":

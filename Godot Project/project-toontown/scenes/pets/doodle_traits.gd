@@ -196,6 +196,16 @@ static func nudge(mood: Dictionary, deltas: Dictionary) -> Dictionary:
 	return next
 
 
+## PetMood.lerpMood. Good or bad, each thing that happens closes part of the gap, so the
+## second jellybean in a row never does as much as the first.
+static func feel(mood: Dictionary, pulls: Dictionary) -> Dictionary:
+	var next := mood.duplicate()
+	for comp: String in pulls:
+		var pull := float(pulls[comp])
+		next[comp] = clampf(lerpf(float(next.get(comp, 0.0)), 1.0 if pull > 0.0 else 0.0, absf(pull)), 0.0, 1.0)
+	return next
+
+
 static func dominant(mood: Dictionary, rows: Array) -> String:
 	var winner := "neutral"
 	var priority := 1.0

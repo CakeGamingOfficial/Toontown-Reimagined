@@ -11,14 +11,14 @@ const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _GOODS := "res://scenes/shticker/dev_catalog.gd"
 const MOST_BEANS := 10000
 ## Only these come from Clarabelle's list. A fishing rod or a house could take away a better one.
-const _ITEM_KINDS: PackedStringArray = ["clothing", "accessory", "furniture", "wallpaper", "flooring", "moulding", "wainscoting", "window", "phrase", "emote", "nametag", "trick", "garden"]
+const _ITEM_KINDS: PackedStringArray = ["clothing", "accessory", "furniture", "wallpaper", "flooring", "moulding", "wainscoting", "window", "phrase", "emote", "nametag", "trick", "garden", "doodle"]
 ## Other words for a kind, so "hat 101" and "shirt 1001" work.
 const _SAID := {
 	"shirt": "clothing", "shorts": "clothing", "skirt": "clothing", "bottom": "clothing", "clothes": "clothing", "clothing": "clothing",
 	"hat": "accessory", "glasses": "accessory", "backpack": "accessory", "shoes": "accessory", "gloves": "accessory", "teleport": "accessory", "accessory": "accessory",
 	"furniture": "furniture", "wallpaper": "wallpaper", "flooring": "flooring", "floor": "flooring", "moulding": "moulding", "molding": "moulding",
 	"wainscoting": "wainscoting", "window": "window", "phrase": "phrase", "emote": "emote", "emotion": "emote", "nametag": "nametag",
-	"trick": "trick", "statue": "garden", "garden": "garden",
+	"trick": "trick", "doodle": "doodle", "statue": "garden", "garden": "garden",
 }
 const _SHOWN := 12
 

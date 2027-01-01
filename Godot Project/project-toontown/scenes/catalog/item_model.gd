@@ -4,6 +4,7 @@ extends RefCounted
 
 const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _TAGS := preload("res://scenes/toons/tag_looks.gd")
+const _WEAR := preload("res://scenes/pets/doodle_wear.gd")
 const _BODY := preload("res://scenes/toons/toon_body.gdshader")
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
@@ -17,6 +18,7 @@ const _KINDS := {
 	"nametag": "Name Tag", "furniture": "Furniture", "wallpaper": "Wallpaper", "flooring": "Flooring",
 	"moulding": "Moulding", "wainscoting": "Wainscoting", "window": "Window", "pole": "Fishing Rod",
 	"rental": "Rental Item", "garden": "Garden Supplies", "house": "House", "trick": "Doodle Training",
+	"doodle": "Doodle Outfit",
 }
 ## Panda's models have Z up.
 const _STAND := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
@@ -64,7 +66,7 @@ static func has_model(item: Dictionary) -> bool:
 		return false
 	if String(item.get("kind", "")) == "garden":
 		return _STATUE.known(int(item.get("id", -1)))
-	return String(item.get("kind", "")) in ["clothing", "accessory", "furniture", "window", "house"]
+	return String(item.get("kind", "")) in ["clothing", "accessory", "furniture", "window", "house", "doodle"]
 
 
 ## One name for each different model.
@@ -85,6 +87,9 @@ static func angle(item: Dictionary) -> Vector3:
 				return Vector3(0.12, 0.1, 1.0)
 			if String(record(item).get("slot", "")) == "backpack":
 				return Vector3(-0.55, 0.45, -1.0)  # The side that shows when it is worn.
+		"doodle":
+			# A tail bow shows from behind. The rest faces the way the doodle does.
+			return Vector3(0.3, 0.5, 1.0) if int(item.get("id", 0)) >= 200 else Vector3(-0.35, 0.35, -1.0)
 		"clothing":
 			return Vector3(-0.2, 0.12, -1.0)  # Toons face away from the camera until they are turned.
 		"window":
@@ -104,6 +109,8 @@ static func make(item: Dictionary) -> Node3D:
 			return _clothes(item)
 		"accessory":
 			return _accessory(record(item))
+		"doodle":
+			return _WEAR.make(int(item.get("id", 0)) / 100, int(item.get("id", 0)) % 100)
 		"garden":
 			return _STATUE.make(int(item.get("id", -1)), 0, false)
 		"house":

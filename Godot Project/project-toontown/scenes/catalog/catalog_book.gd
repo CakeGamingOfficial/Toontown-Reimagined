@@ -19,6 +19,7 @@ const _GARDEN := preload("res://scenes/estate/garden.gd")
 const _HOUSE := preload("res://scenes/estate/estate_house.gd")
 const _FURNITURE := preload("res://scenes/interiors/house_furniture.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
+const _WEAR := preload("res://scenes/pets/doodle_wear.gd")
 const _BADGES := preload("res://scenes/catalog/bound_badge.gd")
 const _PICTURE := preload("res://scenes/catalog/item_picture.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
@@ -36,12 +37,14 @@ const _TABS: Array[Array] = [
 	["Furniture", LOOK.ORANGE, ["furniture", "window"]],
 	["Walls & Floors", LOOK.TEAL, ["wallpaper", "flooring", "moulding", "wainscoting"]],
 	["Chat & Names", LOOK.BLUE, ["phrase", "emote", "nametag"]],
-	["Fun Stuff", LOOK.GREEN, ["pole", "rental", "garden", "trick"]],
+	["Fun Stuff", LOOK.GREEN, ["pole", "rental", "garden"]],
+	["Doodles", Color(0.45, 0.62, 0.95), ["doodle", "trick"]],
 	["Houses", Color(0.8, 0.5, 0.25), ["house"]],
 ]
 const _GREETING := "Hello! Thanks for calling Clarabelle's Cattlelog. Can I help you?"
 const _BROKE := "You don't have enough jellybeans for that."
 const _OWNED := "You already have that."
+const _DOODLES := "Dress up your doodle! Put it on at the dog house by your home."
 const _HOUSES := "Brand new houses! Order one and it moves to your estate when you open your mail."
 const _MOVED := "All moved in! Step outside and see your house."
 
@@ -112,7 +115,7 @@ func _build() -> void:
 
 func _seat() -> void:
 	for index in _tabs.size():
-		_tabs[index].call("seat", 22.0, 74.0 + 62.0 * index, 158.0, 52.0, k)
+		_tabs[index].call("seat", 22.0, 72.0 + 62.0 * index, 158.0, 52.0, k)
 		_tabs[index].set("letters", 20.0)
 	for index in _cells.size():
 		var cell := _cells[index]
@@ -252,7 +255,7 @@ func _label_buy(buy: Button, item: Dictionary) -> void:
 func _open_tab(index: int) -> void:
 	_tab = index
 	_page = 0
-	_spoken = _HOUSES if String(_TABS[index][0]) == "Houses" else _GREETING
+	_spoken = String({"Houses": _HOUSES, "Doodles": _DOODLES}.get(String(_TABS[index][0]), _GREETING))
 	if _shown().is_empty():
 		_spoken = "I don't have any of those this week. Call me again soon!"
 	_show_page()
@@ -369,6 +372,7 @@ static func standing() -> Array[Dictionary]:
 		{"kind": "rental", "id": 1, "name": "48 Hours Of Cannons!", "price": 1000, "gender": "", "minutes": 2880},
 		{"kind": "garden", "id": _GARDEN.FERTILIZER, "name": String(bag["name"]), "price": int(bag["price"]), "gender": ""},
 	]
+	found.append_array(_WEAR.for_sale())
 	for house: Dictionary in _HOUSE.SHOP:
 		found.append({"kind": "house", "id": house["id"], "name": house["name"], "price": house["price"], "gender": ""})
 	return found

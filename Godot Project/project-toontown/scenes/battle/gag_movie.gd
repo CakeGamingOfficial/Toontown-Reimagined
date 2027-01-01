@@ -3438,7 +3438,8 @@ func _pet_spawn(caller: ToonActor, look: Dictionary) -> Node3D:
 	else:
 		ahead = ahead.normalized()
 	pet.global_position = caller.global_position + ahead * 4.0
-	pet.global_basis = caller.global_basis
+	# It stands up straight, even if its Toon is leaning.
+	pet.global_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)).scaled(Vector3.ONE * caller.global_basis.get_scale().y)
 	pet.visible = false
 	pet.call("hold_trick", "neutral", 0.0)
 	return pet

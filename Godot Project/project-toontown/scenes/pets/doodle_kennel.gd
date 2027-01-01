@@ -37,8 +37,10 @@ static func save_pet(pet_name: String, dna: Array, zone: int, traits: Array = []
 	var the_slot := _slot()
 	if the_slot < 0:
 		return
+	var kept: Variant = (_slots[the_slot] as Dictionary).get("wardrobe", [])
 	_slots[the_slot] = {
 		"name": pet_name,
+		"wardrobe": kept,
 		"dna": dna,
 		"zone": zone,
 		"traits": traits,
@@ -60,6 +62,8 @@ static func of_slot(index: int) -> Dictionary:
 static func put_slot(index: int, record: Dictionary) -> void:
 	_ensure()
 	if index >= 0 and index < _slots.size():
+		if not record.has("wardrobe") and (_slots[index] as Dictionary).has("wardrobe"):
+			record["wardrobe"] = _slots[index]["wardrobe"]
 		_slots[index] = record
 		_write()
 
@@ -156,7 +160,54 @@ static func clear() -> void:
 	var the_slot := _slot()
 	if the_slot < 0:
 		return
-	_slots[the_slot] = {}
+	# The clothes stay in the closet for the next doodle.
+	var clothes: Array = (_slots[the_slot] as Dictionary).get("wardrobe", [])
+	_slots[the_slot] = {} if clothes.is_empty() else {"wardrobe": clothes}
+	_write()
+
+
+# ---- Clothes ----
+# Each piece owned is a number: the slot times a hundred, plus which one it is. What the
+# doodle has on comes after its DNA, so every picture of it shows that too.
+
+static func owns(slot_at: int, pick: int) -> bool:
+	_ensure()
+	var the_slot := _slot()
+	if the_slot < 0:
+		return false
+	for token: Variant in (_slots[the_slot] as Dictionary).get("wardrobe", []):
+		if int(token) == slot_at * 100 + pick:
+			return true
+	return false
+
+
+static func own(slot_at: int, pick: int) -> void:
+	var the_slot := _slot()
+	if the_slot < 0 or owns(slot_at, pick):
+		return
+	var clothes: Array = (_slots[the_slot] as Dictionary).get("wardrobe", [])
+	clothes.append(slot_at * 100 + pick)
+	_slots[the_slot]["wardrobe"] = clothes
+	_write()
+
+
+## The hat, collar and bow it has on, with -1 for none.
+static func worn() -> Array:
+	var dna: Array = current().get("dna", [])
+	var found: Array = [-1, -1, -1]
+	for at: int in 3:
+		if dna.size() > 9 + at:
+			found[at] = int(dna[9 + at])
+	return found
+
+
+static func wear(slot_at: int, pick: int) -> void:
+	var record := current()
+	if record.is_empty() or slot_at < 0 or slot_at > 2:
+		return
+	var now := worn()
+	now[slot_at] = pick
+	record["dna"] = (record["dna"] as Array).slice(0, 9) + now
 	_write()
 
 

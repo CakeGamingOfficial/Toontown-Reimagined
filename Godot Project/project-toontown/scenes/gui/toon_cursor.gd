@@ -23,7 +23,7 @@ const _PANELS: PackedStringArray = [
 const _SCREENS: PackedStringArray = [
 	"bright_screen", "battle_menu", "reward_panel", "gag_shop_gui", "auto_fill_card", "house_panel",
 	"crd_prize", "crd_ranger", "garden_drop", "fish_sell_gui", "fishing_dock", "friend_ask", "party_window",
-	"doodle_trainer", "pet_shop_gui", "quest_choice", "track_choice", "race_results", "race_prompt",
+	"doodle_trainer", "doodle_closet", "pet_shop_gui", "quest_choice", "track_choice", "race_results", "race_prompt",
 	"ticket_shop", "golf_hud", "reward_picker", "screen_mover", "cog_gallery", "disconnect_notice",
 	"shticker_book", "toon_menu", "speed_chat",
 ]

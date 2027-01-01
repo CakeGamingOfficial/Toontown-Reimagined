@@ -1037,6 +1037,7 @@ func _physics_process(delta: float) -> void:
 	_try_bank()
 	_try_phone()
 	_try_mailbox()
+	_try_dog_house()
 	_try_closet()
 	_try_building_door()
 	_try_clerk()
@@ -2840,6 +2841,171 @@ func train_doodle(pet: Node3D) -> void:
 	_locked = false
 	if trick >= 0 and is_instance_valid(pet):
 		pet.call("show_off", trick)
+
+
+## The dog house by the Toon's home. Walking up to its door opens the doodle's clothes.
+const _DOG_REACH := 2.6
+var _dog_ready := true
+
+
+func _try_dog_house() -> void:
+	if _body == null or not _PLACES.is_estate(_scene_path()):
+		return
+	var yard := get_parent().get_node_or_null("EstateYard")
+	if yard == null or not bool(yard.call("at_dog_house", _body.global_position, _DOG_REACH)):
+		_dog_ready = true
+		return
+	if not _dog_ready or _locked or _is_sad():
+		return
+	_dog_ready = false
+	if _book != null and _book.is_open():
+		return
+	if _VISIT.visiting():
+		_GUEST.notice(self, "Sorry, this is not your dog house.")
+		return
+	var pet := get_parent().get_node_or_null("Doodle") as Node3D
+	if pet == null:
+		show_notice("This is where a doodle's outfits are kept. Adopt one at the Pet Shop!")
+		return
+	pet.call("call_over_quietly")
+	_pin_for_panel()
+	var closet := (load("res://scenes/pets/doodle_closet.gd") as GDScript).new() as Control
+	closet.name = "DoodleCloset"
+	closet.set("pet", pet)
+	_hud().add_child(closet)
+	await Signal(closet, "finished")
+	if is_inside_tree():
+		_locked = false
+
+
+## PetMovies. The Toon's half of calling, petting and feeding a doodle. A visitor's Toon
+## waits for the doodle to come over first, because it lives in its owner's game.
+const _BEAN_AT := 2.4
+const _BEAN_FLIES := 1.2
+const _PET_FROM := {"l": 2.0, "m": 1.5, "s": 1.0}
+const _BEAN_TINTS: Array[Color] = [Color(0.95, 0.2, 0.25), Color(0.25, 0.75, 0.3), Color(0.25, 0.55, 1.0), Color(1.0, 0.8, 0.15), Color(0.75, 0.35, 0.9), Color(1.0, 0.5, 0.75)]
+
+
+var _doodle_yaw := NAN
+var _yaw_before := 0.0
+
+
+func doodle_time(pet: Node3D, what: String) -> void:
+	if _locked or _body == null or _player == null or _player.disguised or (_book != null and _book.is_open()):
+		return
+	if what == "call":
+		_pin_for_panel()
+		_player.ensure_clip("callPet")
+		if await _act_out("callPet", 64.0 / 24.0, func(elapsed: float, before: float) -> void:
+			if before < 0.54 and elapsed >= 0.54:
+				_play_phone_sfx("res://assets/pets/sfx/call_pet.ogg")):
+			_end_doodle_time()
+		return
+	var cue := "petIn" if what == "scratch" else "toBeg"
+	var waited := 0.0
+	while is_instance_valid(pet) and String(pet.call("clip_name")) != cue:
+		waited += get_process_delta_time()
+		if waited > 12.0 or not await _phone_frame():
+			return
+	if _locked or not is_instance_valid(pet) or pet.global_position.distance_to(_body.global_position) > 7.0:
+		return
+	_pin_for_panel()
+	var away := pet.global_position - _body.global_position
+	away.y = 0.0
+	if away.length_squared() > 0.001:
+		_heading = rad_to_deg(atan2(-away.x, -away.z))
+		_face(_player, _heading)
+		if what == "scratch" and not bool(pet.get("remote")):
+			# The hand has to land on its head.
+			var far := float(_PET_FROM.get(_leg_size(), 1.5))
+			var spot := _body.global_position + away.normalized() * far
+			pet.global_position = Vector3(spot.x, pet.global_position.y, spot.z)
+		if not bool(pet.get("remote")):
+			pet.rotation.y = atan2(away.x, away.z)
+	# The camera swings to the side, so both of them are in the picture.
+	_doodle_yaw = 52.0
+	_yaw_before = _cam_yaw
+	var kept := true
+	if what == "scratch":
+		_play_phone_sfx("res://assets/pets/sfx/pet_the_pet.ogg")
+		var ends := 0.0
+		for clip: String in ["petin", "petloop", "petend"]:
+			_player.ensure_clip(clip)
+		ends = _player.action_length("petin") + _player.action_length("petend")
+		kept = await _act_out("petin", _player.action_length("petin"))
+		kept = kept and await _act_out("petloop", maxf(8.042 - ends, 0.5), Callable(), true)
+		kept = kept and await _act_out("petend", _player.action_length("petend"))
+	else:
+		kept = await _feed_bean(pet)
+	if kept:
+		_end_doodle_time()
+
+
+func _leg_size() -> String:
+	return String(_player.leg_kind())
+
+
+func _end_doodle_time() -> void:
+	if not is_nan(_doodle_yaw):
+		_doodle_yaw = NAN
+		create_tween().tween_property(self, "_cam_yaw", _yaw_before, 0.7).set_trans(Tween.TRANS_SINE)
+	_player.release_pose()
+	_locked = false
+
+
+## Plays one clip while the Toon stands still. False once this Toon has left the place.
+func _act_out(clip: String, seconds: float, watch := Callable(), around := false) -> bool:
+	var elapsed := 0.0
+	var whole := maxf(_player.action_length(clip), 0.05)
+	while elapsed < seconds:
+		_player.pose_action(clip, fposmod(elapsed, whole) if around else minf(elapsed, whole))
+		_place_camera()
+		if not await _phone_frame():
+			return false
+		var before := elapsed
+		elapsed += get_process_delta_time()
+		if not is_nan(_doodle_yaw):
+			_cam_yaw = lerpf(_cam_yaw, _doodle_yaw, 1.0 - exp(-4.0 * get_process_delta_time()))
+		if watch.is_valid():
+			watch.call(elapsed, before)
+	return true
+
+
+func _feed_bean(pet: Node3D) -> bool:
+	_play_phone_sfx("res://assets/pets/sfx/beg_eat_swallow.ogg")
+	_player.ensure_clip("feedPet")
+	var bean := MeshInstance3D.new()
+	var shape := CapsuleMesh.new()
+	shape.radius = 0.09
+	shape.height = 0.3
+	bean.mesh = shape
+	bean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://scenes/pets/doodle_coat.gdshader")
+	paint.set_shader_parameter("tint", _BEAN_TINTS.pick_random())
+	paint.set_shader_parameter("gloss", 0.6)
+	bean.material_override = paint
+	bean.visible = false
+	get_parent().add_child(bean)
+	var hand := _player.find_child("def_joint_right_hold", true, false) as Node3D
+	var from := [Vector3.ZERO]
+	var spin := Vector3(randf(), randf(), randf()) * TAU * 2.0
+	var kept := await _act_out("feedPet", _player.action_length("feedPet"), func(elapsed: float, _before: float) -> void:
+		if not is_instance_valid(bean):
+			return
+		var flown := (elapsed - _BEAN_AT) / _BEAN_FLIES
+		bean.visible = elapsed >= 0.3 and flown < 1.0
+		if flown < 0.0:
+			if hand != null:
+				bean.global_position = hand.global_position + Vector3(0.0, 0.1, 0.0)
+				from[0] = bean.global_position
+		elif flown < 1.0 and is_instance_valid(pet):
+			var goal: Vector3 = pet.call("mouth")
+			bean.global_position = (from[0] as Vector3).lerp(goal, flown) + Vector3.UP * sin(flown * PI) * 1.3
+			bean.rotation = spin * flown)
+	if is_instance_valid(bean):
+		bean.queue_free()
+	return kept
 
 
 func _try_pet_clerk() -> void:

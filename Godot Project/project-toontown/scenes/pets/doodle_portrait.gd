@@ -20,7 +20,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	_view = SubViewport.new()
-	_view.size = Vector2i(420, 420)
+	_view.size = Vector2i(480, 480)
+	_view.msaa_3d = Viewport.MSAA_4X
 	_view.transparent_bg = true
 	_view.own_world_3d = true
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
@@ -45,6 +46,11 @@ func _look(high: float, far: float) -> void:
 
 func show_pet(dna: Array) -> void:
 	_pet.call("show_pet", dna, "")
+
+
+## Turned this many degrees from the usual view.
+func spin(by: float) -> void:
+	_pet.rotation_degrees.y = 130.0 + by
 
 
 ## A trick to go through again and again. Less than zero is only sitting there.

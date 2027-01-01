@@ -18,7 +18,7 @@ const _USE := {
 	"wallpaper": "Goes on your walls.", "flooring": "Goes on your floor.", "moulding": "Goes on your walls.",
 	"wainscoting": "Goes on your walls.", "pole": "Your new fishing rod.", "garden": "Use it from the Garden page.",
 	"rental": "Starts counting down when you take it.", "house": "You move in right away.",
-	"trick": "Teaches your doodle a trick.",
+	"trick": "Teaches your doodle a trick.", "doodle": "Put it on at the dog house.",
 }
 
 var _ready_rows: Array = []

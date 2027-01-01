@@ -39,6 +39,7 @@ var _dent := 0.0
 var _boing: AudioStreamPlayer
 ## Both sides of each gate, by the seat of the Toon who lives behind it.
 var _names: Dictionary[Label3D, int] = {}
+var _dog_houses: Array[Transform3D] = []
 
 
 static func place(host: Node) -> void:
@@ -70,6 +71,10 @@ func _ready() -> void:
 		(kinds[kind] as Array).append(at)
 		if kind == "sign":
 			_write(at, String(row[6]), 5.0, 1.0, Vector3(0.0, 3.1, 0.46))
+		elif kind == "doghouse":
+			_dog_houses.append(at)
+			if row.size() > 6:
+				_write(at, _doodle_line(int(row[6])), 2.3, 0.62, Vector3(0.0, 3.27, 2.64)).modulate = Color.WHITE
 		elif kind == "arch":
 			var seat := int(row[6])
 			for side: float in [0.0, PI]:
@@ -85,6 +90,23 @@ func _ready() -> void:
 			for at: Transform3D in kinds[kind]:
 				_wall(shape, at)
 	_liven(kinds)
+
+
+## The name over a dog house's door, for the Toon who lives there.
+func _doodle_line(seat: int) -> String:
+	if _VISIT.visiting() or seat != ToonRoster.selected_index():
+		return "DOODLE"
+	var called := String((load("res://scenes/pets/doodle_kennel.gd") as GDScript).call("current").get("name", ""))
+	return called.to_upper() if called != "" else "DOODLE"
+
+
+## Whether a spot is at the door of any dog house.
+func at_dog_house(spot: Vector3, reach: float) -> bool:
+	for at: Transform3D in _dog_houses:
+		var door := at * Vector3(0.0, 0.0, 4.2)
+		if Vector2(door.x - spot.x, door.z - spot.z).length() < reach and absf(door.y - spot.y) < 4.0:
+			return true
+	return false
 
 
 func _read_meshes(packed: PackedScene) -> void:

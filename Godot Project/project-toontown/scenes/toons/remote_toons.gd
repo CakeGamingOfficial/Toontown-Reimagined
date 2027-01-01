@@ -236,6 +236,7 @@ func _send() -> void:
 	var pet_yaw := 0.0
 	var pet_anim := "neutral"
 	var pet_trick: Array = [0, -1, 0]
+	var pet_mood := "neutral"
 	var record := _KENNEL.current()
 	var mine = _world.get_node_or_null("Doodle") if _world != null else null
 	var pet_present := false
@@ -253,6 +254,7 @@ func _send() -> void:
 			pet_z = body.global_position.z
 			pet_yaw = body.rotation.y
 			pet_anim = String(body.call("clip_name"))
+			pet_mood = String(body.call("feeling"))
 			pet_trick = (body.get("trick_told") as Array).duplicate()
 	var worn := _CLOSET.accessory_ids()
 	# A quest close-up hides the local mesh because the camera sits on that
@@ -335,6 +337,7 @@ func _send() -> void:
 		"pet_yaw": pet_yaw,
 		"pet_anim": pet_anim,
 		"pet_trick": pet_trick,
+		"pet_mood": pet_mood,
 		"parcel": _actor.carrying_parcel(),
 		"suit_type": _sellbot_type(),
 		"suit_level": int(DisguisePage.suit_progress(3).get("level", 0)),
@@ -1224,6 +1227,7 @@ func _sync_pet(peer: int, puppet: Dictionary, state: Dictionary) -> void:
 	puppet["pet_pos"] = point
 	puppet["pet_yaw"] = float(state.get("pet_yaw", 0.0))
 	puppet["pet_anim"] = anim
+	node.set("told_mood", String(state.get("pet_mood", "neutral")))
 	_hear_trick(puppet, node, state.get("pet_trick"))
 	if node.global_position.distance_squared_to(point) > 144.0:
 		node.global_position = point

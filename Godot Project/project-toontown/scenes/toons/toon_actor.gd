@@ -546,6 +546,11 @@ func _pose_target(suffix: String, clips: Array, joints: Array) -> Dictionary:
 	return {"clips": clips, "joints": joints}
 
 
+## How long its legs are: s, m or l.
+func leg_kind() -> String:
+	return _style.legs if _style != null else "m"
+
+
 func species() -> String:
 	if _style == null:
 		return ""
