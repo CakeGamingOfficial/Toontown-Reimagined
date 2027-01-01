@@ -113,7 +113,7 @@ class Card extends _FORM.Press:
 		if id == ToonNet.WELCOME_VALLEY:
 			return "A friendly District where new Toons can meet. It always leads to Toontown Central."
 		if county:
-			return "%s is a Cog District. Expect plenty of Cogs!" % called
+			return "%s is a Cog County. Every shop is taken. Great for training gags!" % called
 		return "Click to teleport to %s." % called
 
 	func _draw() -> void:
@@ -122,10 +122,10 @@ class Card extends _FORM.Press:
 		var edge := _TINT
 		if here:
 			edge = _FORM.GREEN
-		elif not invasion.is_empty():
-			edge = _FORM.RED
 		elif county:
 			edge = _COG_TINT
+		elif not invasion.is_empty():
+			edge = _FORM.RED
 		elif id == ToonNet.WELCOME_VALLEY:
 			edge = _FORM.YELLOW
 		var face := edge.lightened(0.78)
@@ -139,6 +139,8 @@ class Card extends _FORM.Press:
 		var by := area.size.y * 0.37
 		var hub := Vector2(area.position.x + by + size.y * 0.1, area.get_center().y)
 		_draw_medal(hub, by)
+		if county and not invasion.is_empty():
+			_ART.medal(self, hub + Vector2(by, by) * 0.72, by * 0.42, _COG_TINT, _FORM.icon("cogs"))
 		var left := hub.x + by + size.y * 0.13
 		var end := area.end.x - size.y * 0.14
 		var top := area.position.y
@@ -161,17 +163,28 @@ class Card extends _FORM.Press:
 			var left_words := String(invasion.get("left", ""))
 			var clock_w := ToonGui.font().get_string_size(left_words, HORIZONTAL_ALIGNMENT_LEFT, -1, word_px).x + 6.0
 			_ART.fit(self, left_words, Vector2(end, foot), word_px, clock_w, _FORM.RED.darkened(0.35), 1.0)
-			_ART.fit(self, "%s invasion!" % String(invasion.get("name", "Cog")), Vector2(left, foot), word_px, end - left - clock_w, _FORM.RED.darkened(0.35), 0.0)
+			_ART.fit(self, ("Cog County: %s invasion!" if county else "%s invasion!") % String(invasion.get("name", "Cog")), Vector2(left, foot), word_px, end - left - clock_w, _FORM.RED.darkened(0.35), 0.0)
 		elif not friends.is_empty():
 			var words := "%s is here" % friends[0] if friends.size() == 1 else "%d friends are here" % friends.size()
 			_ART.fit(self, words, Vector2(left, foot), word_px, end - left, _FORM.GREEN.darkened(0.45), 0.0)
 		else:
-			var calm := "Cog District" if county else "No invasion"
+			var calm := "Cog County" if county else "No invasion"
 			_ART.fit(self, calm, Vector2(left, foot), word_px, end - left, Color(_FORM.INK, 0.6), 0.0)
 
 	func _draw_medal(hub: Vector2, by: float) -> void:
 		if invasion.is_empty():
 			_ART.medal(self, hub, by, _COG_TINT if county else _TINT, _FORM.icon("cogs" if county else "toons"))
+			return
+		if bool(invasion.get("all", false)):
+			_ART.medal(self, hub, by, Color.WHITE, null, 0.08)
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			for index in _PARTS.DEPT_ICONS.size():
+				var spot := hub + Vector2.from_angle(TAU * (float(index) / _PARTS.DEPT_ICONS.size() - 0.25)) * by * 0.43
+				draw_texture_rect(_PARTS.DEPT_ICONS.values()[index], Rect2(spot - Vector2.ONE * by * 0.26, Vector2.ONE * by * 0.52), false)
+			return
+		if int(invasion.get("level", 0)) > 0:
+			_ART.medal(self, hub, by, _COG_TINT)
+			_ART.fit(self, str(int(invasion["level"])), hub, int(by * 1.05), by * 1.4, Color.WHITE, 0.5, _FORM.INK, int(by * 0.22))
 			return
 		var dept := String(invasion.get("dept", "c"))
 		if _head == null:
@@ -400,7 +413,7 @@ func _resort(by: int) -> void:
 	refresh()
 
 
-## Districts the two buttons may pick. Cog Districts are only for toons who ask for them.
+## Districts the two buttons may pick. Cog Counties are only for toons who ask for them.
 func _open_rows() -> Array[Dictionary]:
 	var open: Array[Dictionary] = []
 	for row in _rows:

@@ -9,14 +9,25 @@ const _SPAWN_FILE := "user://dev_spawns.json"
 const _ATTACK_FILE := "user://dev_attacks.json"
 const _INVASION_FILE := "user://dev_invasions.json"
 const _ATTACKS := "res://assets/cogs/attack_tables.json"
+## What an invasion can look like, and how often out of 1,000 a random one does.
 const SUITS: Array[Dictionary] = [
-	{"name": "Normal", "skeleton": false, "laser": false, "revives": false, "waiter": false, "rarity": 16},
-	{"name": "Skelecog", "skeleton": true, "laser": false, "revives": false, "waiter": false, "rarity": 8},
-	{"name": "Laser Skelecog", "skeleton": true, "laser": true, "revives": false, "waiter": false, "rarity": 1},
-	{"name": "v2.0", "skeleton": false, "laser": false, "revives": true, "waiter": false, "rarity": 4},
-	{"name": "Waiter", "skeleton": false, "laser": false, "revives": false, "waiter": true, "rarity": 2},
-	{"name": "v2.0 Waiter", "skeleton": false, "laser": false, "revives": true, "waiter": true, "rarity": 1},
+	{"name": "Normal", "rarity": 600},
+	{"name": "Skelecog", "skeleton": true, "rarity": 150},
+	{"name": "v2.0", "revives": true, "rarity": 100},
+	{"name": "Waiter", "waiter": true, "rarity": 60},
+	{"name": "v3.0", "revives": true, "third": true, "rarity": 40},
+	{"name": "Laser Skelecog", "skeleton": true, "laser": true, "rarity": 30},
+	{"name": "v2.0 Waiter", "revives": true, "waiter": true, "rarity": 15},
+	{"name": "v3.0 Waiter", "revives": true, "third": true, "waiter": true, "rarity": 5},
 ]
+
+## Who a random invasion brings: the key, what it is called, and how often out of 100.
+const WHO: Array[Array] = [
+	["cog", "One Cog", 65], ["dept", "Department", 15],
+	["level", "One level", 15], ["all", "All five", 5],
+]
+## The levels a level invasion can be: the lowest, the highest, and how often out of 100.
+const INVASION_LEVELS: Array[Array] = [[5, 7, 50], [8, 10, 35], [11, 12, 15]]
 
 static var _ready := false
 static var _generation := 0
@@ -81,9 +92,17 @@ static func invasion() -> Dictionary:
 
 static func invasion_form() -> Dictionary:
 	var stored := invasion()
-	if stored.has("suits"):
+	# One saved before level invasions has other numbers, which mean nothing now.
+	if stored.has("who"):
 		return stored
-	return {"dept_base": 1, "cog_base": 8, "suits": SUITS.duplicate(true)}
+	var who := {}
+	for row in WHO:
+		who[row[0]] = row[2]
+	return {
+		"who": who,
+		"levels": INVASION_LEVELS.map(func(row: Array) -> int: return row[2]),
+		"suits": SUITS.map(func(suit: Dictionary) -> int: return suit["rarity"]),
+	}
 
 
 static func store_invasion(record: Dictionary) -> void:

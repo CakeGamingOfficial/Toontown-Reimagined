@@ -3061,15 +3061,23 @@ func _build_cog_panel() -> void:
 		func() -> Array: return _ints(_line("levels")), _flip_number.bind("levels"), 10).many = true
 	_add_knobs(_panel_line("spawn", "min", "Fewest Cogs", "The fewest Cogs this place tries to keep out.", "text"), 1, 0, 100)
 	_add_knobs(_panel_line("spawn", "max", "Most Cogs", "The most Cogs this place tries to keep out.", "text"), 1, 0, 100)
-	_panel_head("invasion", "How Often Each Kind Comes")
+	_panel_head("invasion", "What They Wear")
 	_mix("invasion", _invasion_mix)
 	for index in CogRules.SUITS.size():
 		var suit: Dictionary = CogRules.SUITS[index]
-		_add_knobs(_panel_line("invasion", "rarity_%d" % index, String(suit.get("name", "")), "0 never comes. The game starts at %d." % int(suit.get("rarity", 0)), "text"), 1, 0, 1000)
+		_add_knobs(_panel_line("invasion", "rarity_%d" % index, String(suit["name"]), "How often, next to the others. 0 never comes. The game uses %d." % int(suit["rarity"]), "text"), 5, 0, 1000)
 	_panel_head("invasion", "Who Comes")
 	_mix("invasion", _who_mix)
-	_add_knobs(_panel_line("invasion", "dept_base", "Whole department", "How often a whole department invades. The game uses 1.", "text"), 1, 0, 1000)
-	_add_knobs(_panel_line("invasion", "cog_base", "Just one Cog", "How often one kind of Cog invades. The game uses 8.", "text"), 1, 0, 1000)
+	for row in CogRules.WHO:
+		_add_knobs(_panel_line("invasion", "who_%s" % row[0], row[1], "How often, next to the others. 0 never comes. The game uses %d." % row[2], "text"), 1, 0, 1000)
+	_panel_head("invasion", "Level Invasions")
+	_mix("invasion", _band_mix)
+	for index in CogRules.INVASION_LEVELS.size():
+		_add_knobs(_panel_line("invasion", "band_%d" % index, _band_name(index), "How often, next to the others. 0 never comes. The game uses %d." % CogRules.INVASION_LEVELS[index][2], "text"), 1, 0, 1000)
+
+
+func _band_name(index: int) -> String:
+	return "Levels %d to %d" % [CogRules.INVASION_LEVELS[index][0], CogRules.INVASION_LEVELS[index][1]]
 
 
 ## A line nobody sees. The drawn controls keep what was picked in it, so Save and
@@ -3390,15 +3398,31 @@ func _spawn_mix() -> Array:
 	return parts
 
 
+const _MIX_TINTS: Array[Color] = [
+	_FORM.BLUE, _FORM.GREEN, _FORM.YELLOW, _FORM.RED,
+	Color(0.62, 0.4, 0.9), Color(1.0, 0.45, 0.75), Color(0.3, 0.8, 0.85), Color(0.95, 0.6, 0.2),
+]
+
+
 func _invasion_mix() -> Array:
 	var parts: Array = []
 	for index in CogRules.SUITS.size():
-		parts.append([ToonLoadout.TRACK_COLORS[index], int(_line("rarity_%d" % index)), String(CogRules.SUITS[index]["name"])])
+		parts.append([_MIX_TINTS[index], int(_line("rarity_%d" % index)), String(CogRules.SUITS[index]["name"])])
 	return parts
 
 
 func _who_mix() -> Array:
-	return [[_FORM.RED, int(_line("dept_base")), "Department"], [_FORM.BLUE, int(_line("cog_base")), "One Cog"]]
+	var parts: Array = []
+	for index in CogRules.WHO.size():
+		parts.append([_MIX_TINTS[index], int(_line("who_%s" % CogRules.WHO[index][0])), CogRules.WHO[index][1]])
+	return parts
+
+
+func _band_mix() -> Array:
+	var parts: Array = []
+	for index in CogRules.INVASION_LEVELS.size():
+		parts.append([_MIX_TINTS[index], int(_line("band_%d" % index)), _band_name(index)])
+	return parts
 
 
 ## Stretches the chances here to add up to 100.
@@ -3563,10 +3587,7 @@ func _fill_invasions() -> void:
 	var form := CogRules.invasion_form()
 	var suits: Array = form.get("suits", [])
 	for index in suits.size():
-		if not suits[index] is Dictionary:
-			continue
-		var suit: Dictionary = suits[index]
-		_add_row("%s  %d" % [String(suit.get("name", "Kind")), int(suit.get("rarity", 0))], index)
+		_add_row("%s  %d" % [String(CogRules.SUITS[index]["name"]), int(suits[index])], index)
 	_show_rows()
 	_fill_invasion_form(form)
 
@@ -3630,14 +3651,12 @@ func _fill_spawn_form(zone: int) -> void:
 
 
 func _fill_invasion_form(form: Dictionary) -> void:
-	var suits: Array = form.get("suits", [])
 	for index in CogRules.SUITS.size():
-		var rarity := int((CogRules.SUITS[index] as Dictionary).get("rarity", 0))
-		if index < suits.size() and suits[index] is Dictionary:
-			rarity = int((suits[index] as Dictionary).get("rarity", rarity))
-		_set_line("rarity_%d" % index, str(rarity))
-	_set_line("dept_base", str(int(form.get("dept_base", 1))))
-	_set_line("cog_base", str(int(form.get("cog_base", 8))))
+		_set_line("rarity_%d" % index, str(int(form["suits"][index])))
+	for row in CogRules.WHO:
+		_set_line("who_%s" % row[0], str(int(form["who"].get(row[0], 0))))
+	for index in CogRules.INVASION_LEVELS.size():
+		_set_line("band_%d" % index, str(int(form["levels"][index])))
 	_keep_clean()
 
 
@@ -3748,20 +3767,20 @@ func _save_spawn() -> void:
 
 
 func _save_invasion() -> void:
+	var who := {}
+	for row in CogRules.WHO:
+		who[row[0]] = maxi(int(_line("who_%s" % row[0])), 0)
 	var suits: Array = []
 	for index in CogRules.SUITS.size():
-		var suit: Dictionary = (CogRules.SUITS[index] as Dictionary).duplicate(true)
-		suit["rarity"] = maxi(int(_line("rarity_%d" % index)), 0)
-		suits.append(suit)
-	CogRules.store_invasion({
-		"dept_base": maxi(int(_line("dept_base")), 0),
-		"cog_base": maxi(int(_line("cog_base")), 0),
-		"suits": suits,
-	})
+		suits.append(maxi(int(_line("rarity_%d" % index)), 0))
+	var levels: Array = []
+	for index in CogRules.INVASION_LEVELS.size():
+		levels.append(maxi(int(_line("band_%d" % index)), 0))
+	CogRules.store_invasion({"who": who, "levels": levels, "suits": suits})
 	ToonNet.share_dev("rules", CogRules.bundle())
 	_fill_invasions()
 	_keep_clean()
-	_say("Saved the invasion pool. The next natural invasion uses these weights.")
+	_say("Saved the invasion chances. The next random invasion uses them.")
 
 
 func _save_combat(code: String) -> void:

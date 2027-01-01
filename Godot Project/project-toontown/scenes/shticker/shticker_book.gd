@@ -1031,7 +1031,7 @@ func _on_gag(track: int, level: int) -> void:
 	var extra := ToonLoadout.damage_bonus(damage) if grown else 0
 	var bonus := " (+%d)" % extra if extra > 0 else ""
 	var accuracy := ToonLoadout.accuracy_label(track, level, grown)
-	var credit := _HOLIDAYS.gag_credit(ToonNet.district_id(), false, 0) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
+	var credit := _HOLIDAYS.gag_credit(0 if preload("res://scenes/cog_hq/facility_trips.gd").inside(get_tree().current_scene.scene_file_path) else ToonNet.district_id(), false, 0) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
 	_show_on_totals("%s\nDamage: %d%s   Accuracy: %s\n%s   %s" % [
 		_loadout.gag_name(track, level),
 		damage,

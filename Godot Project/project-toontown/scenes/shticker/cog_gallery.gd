@@ -1207,7 +1207,6 @@ func _buildings(dept: int) -> int:
 	var raw: Variant = snap.get("rows", [])
 	if not (raw is Array):
 		return 0
-	var forced := String(_HOLIDAYS.building_track(district))
 	var total := 0
 	for item in raw as Array:
 		if not (item is Dictionary):
@@ -1218,7 +1217,7 @@ func _buildings(dept: int) -> int:
 		var state := String(row.get("state", ""))
 		if state != "suit" and state != "becoming" and state != "clearing":
 			continue
-		var track := forced if forced != "" else String(row.get("track", "c"))
+		var track := String(row.get("track", "c"))
 		if _DEPTS.find(track) == dept:
 			total += 1
 	return total

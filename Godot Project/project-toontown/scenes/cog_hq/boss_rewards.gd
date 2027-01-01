@@ -22,7 +22,6 @@ const _POCKETS := "res://scenes/battle/toon_loadout.gd"
 const _BEANS := "res://scenes/toons/jellybeans.gd"
 const _HOLIDAYS := "res://scenes/shticker/calendar_holidays.gd"
 const _NET := "res://scenes/net/toon_net.gd"
-const _SUITS := "res://scenes/streets/street_suits.gd"
 const _BUILDING := preload("res://scenes/buildings/building_rules.gd")
 ## ~max gives a Toon at least this many Sprockets.
 const _MAX_SPROCKETS := 1000
@@ -994,10 +993,7 @@ static func _apply_summon(card: Dictionary) -> String:
 		return "Stand on a street to use this summon."
 	if kind == "invasion":
 		# doCogInvasion works anywhere in the district, not only on a street.
-		var cog: Dictionary = load(_SUITS).match_cog(CogCatalog.cog_rows(), code)
-		if cog.is_empty():
-			return "This cog does not exist!"
-		return String(load(_HOLIDAYS).begin_invasion(cog, 1000, false))
+		return String(load(_HOLIDAYS).begin({"code": code}, 1000))
 	var suits := tree.root.find_child("StreetSuits", true, false)
 	if suits == null or not suits.has_method("summon_named"):
 		return "Stand on a street to use this summon."

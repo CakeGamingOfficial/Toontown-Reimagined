@@ -390,32 +390,26 @@ static func share_holidays(ids: Array) -> void:
 
 
 ## SuitInvasionManager for the district. One record, sent to every player.
-## Offline play stores it too, so Reload can bring the same invasion back.
+## Offline play stores it too, so Reload can bring the same invasion back. Only the server
+## changes it. A player's game asks with ask_invasion.
 static func share_invasion(state: Dictionary) -> void:
 	var net := live()
-	if net == null:
-		return
-	var packed := net._pack(state) as Dictionary
-	if is_authority():
-		net._store("invasion", packed)
-		return
-	net._states["invasion"] = packed
-	net.state_changed.emit("invasion")
-	net._set_invasion.rpc_id(1, packed)
+	if net != null and is_authority():
+		net._store("invasion", net._pack(state) as Dictionary)
+
+
+## Asks the server to start or stop an invasion in a district.
+static func ask_invasion(district: int, wish: Dictionary) -> void:
+	var net := live()
+	if net != null and net._role == "client":
+		net._ask_invasion.rpc_id(1, district, net._pack(wish) as Dictionary)
 
 
 ## Corporate County's invasion. Separate from a ~invasion on the other districts.
 static func share_county(state: Dictionary) -> void:
 	var net := live()
-	if net == null:
-		return
-	var packed := net._pack(state) as Dictionary
-	if is_authority():
-		net._store("county", packed)
-		return
-	net._states["county"] = packed
-	net.state_changed.emit("county")
-	net._set_county.rpc_id(1, packed)
+	if net != null and is_authority():
+		net._store("county", net._pack(state) as Dictionary)
 
 
 static func submit(channel: String, state: Dictionary) -> void:
@@ -3847,17 +3841,17 @@ func _race_act(kind: String, state: Dictionary) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _set_county(state: Dictionary) -> void:
-	if not is_authority():
+func _ask_invasion(district: int, wish: Dictionary) -> void:
+	if not is_authority() or not district_rows().any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == district):
 		return
-	_store("county", state)
-
-
-@rpc("any_peer", "reliable")
-func _set_invasion(state: Dictionary) -> void:
-	if not is_authority():
-		return
-	_store("invasion", state)
+	# The invasion words act on the district this process sits in.
+	var seat := _here
+	var valley := _welcome
+	_here = district
+	_welcome = false
+	_HOLIDAYS.grant(wish)
+	_here = seat
+	_welcome = valley
 
 
 @rpc("any_peer", "reliable")
@@ -3865,8 +3859,9 @@ func _set_holidays(ids: Array) -> void:
 	if not is_authority():
 		return
 	var clean: Array = []
-	for item in ids:
-		clean.append(int(item))
+	for item: Variant in ids:
+		if (item is int or item is float) and _HOLIDAYS.known(int(item)) and not clean.has(int(item)):
+			clean.append(int(item))
 	_store("holidays", {"ids": clean})
 
 

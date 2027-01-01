@@ -143,12 +143,14 @@ func _input(event: InputEvent) -> void:
 
 
 ## Centered under a card this wide.
+## They are small, and hang on the lower edge of the plate.
 func show_effects(effects: Array[Dictionary], card: Vector2) -> void:
 	if effects != _effects:
 		queue_redraw()
 	_effects = effects
 	size = Vector2(effects.size() * (SIZE + _SPACE) - _SPACE, SIZE)
-	position = Vector2((card.x - size.x) * 0.5, card.y + 3.0)
+	scale = Vector2.ONE * 0.62
+	position = Vector2(card.x - size.x * 0.62 - 8.0, card.y - 4.0)
 	visible = not effects.is_empty()
 
 

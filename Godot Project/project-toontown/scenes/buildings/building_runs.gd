@@ -144,11 +144,10 @@ func _process(delta: float) -> void:
 	_publish_cogdos(delta)
 
 
-## The department a building shows on the street. An invasion dresses every building as its own,
-## so the floors inside have to follow. See street_buildings.gd, _face_track.
-static func shown_track(building: Dictionary, district: int) -> String:
-	var forced: String = _HOLIDAYS.building_track(district)
-	return forced if forced != "" else String(building.get("track", "c"))
+## The department a building shows on the street. An invasion fills the floors with its own Cogs,
+## but the building stays as it was.
+static func shown_track(building: Dictionary, _district: int) -> String:
+	return String(building.get("track", "c"))
 
 
 ## The room each department's Field Office had last in each district.
@@ -1144,10 +1143,7 @@ func _show_row(run: Dictionary, track: String, level: int, number: int, spot: Ve
 
 
 func _suit(run: Dictionary, level: int, index: int, spot: Vector3, story: int, leads := false) -> Dictionary:
-	var district := int(run.get("district", 0))
-	var cog := _mascot(String(run.get("track", "s")), district, level) if leads else {}
-	if cog.is_empty():
-		cog = _invade(StreetSuits.row_track(run), district, level)
+	var cog := _invade(StreetSuits.row_track(run), run, level, leads)
 	if cog.is_empty():
 		return {}
 	return _cog_row(cog, 700000 + int(run.get("block", 0)) * 80 + story * 16 + index, spot)
@@ -1180,41 +1176,35 @@ func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 
 
 ## The Cog on the front of a department's Field Offices leads the fight in it, even below its
-## usual levels. An invasion can dress it, but never replaces it.
-func _mascot(track: String, district: int, level: int) -> Dictionary:
+## usual levels.
+func _mascot(track: String, level: int) -> Dictionary:
 	var cog := _cog_by_code(String(_RULES.MASCOTS.get(track, "")))
 	if cog.is_empty():
 		return {}
-	var plan: Dictionary = _HOLIDAYS.plan_for(district)
-	if not plan.is_empty():
-		StreetSuits.dress_plan(cog, plan)
 	cog["level"] = level
 	return cog
 
 
-## SuitPlannerInteriorAI.__setupSuitInfo. A named invasion replaces every floor
-## cog with that cog. A department invasion keeps the floor's level and picks
-## from that department.
-func _invade(track: String, district: int, level: int) -> Dictionary:
-	var cog := _pick_cog(track, level)
-	if cog.is_empty():
+## SuitPlannerInteriorAI.__setupSuitInfo. An invasion, a holiday one too, brings its own Cogs to
+## every floor and to a Field Office's fight. The floor's level stays, unless the invaders are
+## all of a higher one. leads is the Cog in charge of a Field Office.
+func _invade(track: String, run: Dictionary, level: int, leads: bool) -> Dictionary:
+	var plan: Dictionary = _HOLIDAYS.plan_at(int(run.get("district", 0)), _zone_of(String(run.get("slug", ""))))
+	var shown := maxi(level, int(plan.get("level", 0)))
+	if bool(plan.get("all", false)):
+		track = String(StreetSuits.ALL_DEPTS.pick_random())
+	elif String(plan.get("dept", "")) != "":
+		track = String(plan["dept"])
+	var chosen := _cog_by_code(String(plan.get("code", "")))
+	if not chosen.is_empty():
+		shown = _LEVELS.fit(int(chosen.get("type", 1)), shown)
+	elif leads:
+		chosen = _mascot(track, shown)
+	if chosen.is_empty():
+		chosen = _pick_cog(track, shown).duplicate()
+	if chosen.is_empty():
 		return {}
-	var plan: Dictionary = _HOLIDAYS.plan_for(district)
-	var chosen := cog.duplicate()
-	var shown := level
-	if not plan.is_empty():
-		var code := String(plan.get("code", ""))
-		var dept := String(plan.get("dept", ""))
-		if code != "":
-			var forced := _cog_by_code(code)
-			if not forced.is_empty():
-				chosen = forced
-				shown = _LEVELS.fit(int(forced.get("type", 1)), level)
-		elif dept != "":
-			var forced := _pick_cog(dept, level)
-			if not forced.is_empty():
-				chosen = forced.duplicate()
-		StreetSuits.dress_plan(chosen, plan)
+	StreetSuits.dress_plan(chosen, plan)
 	chosen["level"] = shown
 	return chosen
 

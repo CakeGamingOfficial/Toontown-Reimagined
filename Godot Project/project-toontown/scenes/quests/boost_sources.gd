@@ -75,7 +75,7 @@ static func _add_beans(found: Array[Dictionary], mine: Array[Dictionary]) -> voi
 
 static func _add_gags(found: Array[Dictionary], mine: Array[Dictionary], fight: Dictionary) -> void:
 	var parts := _shared(_GUILD.GAGS)
-	parts.append_array(_open_parts(ToonNet.district_id()) if fight.is_empty() else fight_parts(fight))
+	parts.append_array(_open_parts(ToonNet.district_id(), not _in_facility()) if fight.is_empty() else fight_parts(fight))
 	var every := parts.duplicate()
 	_add_own(every, mine, _BOOSTS.GAGS, -1)
 	if not every.is_empty():
@@ -219,14 +219,25 @@ static func product(parts: Array[Dictionary]) -> float:
 	return times
 
 
-## What counts in every battle of a district: an invasion and the Double Gag Experience event.
-static func _open_parts(district: int) -> Array[Dictionary]:
+## What counts in every battle of a district: the Double Gag Experience event, or an invasion.
+## They never add up. An invasion means nothing in the facilities.
+static func _open_parts(district: int, invaded: bool) -> Array[Dictionary]:
 	var parts: Array[Dictionary] = []
-	if _HOLIDAYS.invasion_scale(district) > 1:
+	if invaded and _HOLIDAYS.invasion_scale(district) > 1:
 		parts.append(_part("Cog invasion", float(_HOLIDAYS.invasion_scale(district)), "until the invasion ends"))
 	if _HOLIDAYS.exp_scale() > 1:
-		parts.append(_part("Double Gag Experience event", float(_HOLIDAYS.exp_scale()), "until the event ends"))
+		var event := _part("Double Gag Experience event", float(_HOLIDAYS.exp_scale()), "until the event ends")
+		if not parts.is_empty():
+			parts[0]["counts"] = false
+			parts[0]["until"] = "the event counts instead"
+		parts.append(event)
 	return parts
+
+
+## Whether this Toon is in a Factory, Mint, D.A. Office, Golf Course or Protobot facility.
+static func _in_facility() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree != null and tree.current_scene != null and _TRIPS.inside(tree.current_scene.scene_file_path)
 
 
 ## What a fight multiplies gag experience by, before anyone's own boosts.
@@ -236,7 +247,8 @@ static func fight_parts(fight: Dictionary) -> Array[Dictionary]:
 	var boss_round := int(fight.get("boss_round", 0))
 	if boss_round > 0:
 		return [_part("Boss battle", float(1 + boss_round), here)]
-	var parts := _open_parts(int(fight.get("district", 0)))
+	var facility: Dictionary = fight.get("facility", {})
+	var parts := _open_parts(int(fight.get("district", 0)), facility.is_empty() and not _in_factory(fight) and not _MINTS.has(int(fight.get("mint", 0))))
 	if bool(fight.get("tough", false)):
 		parts.append(_part("Hard Mode mini-boss", _HARD_CREDIT, here))
 	if int(fight.get("building", 0)) != 0:
@@ -253,7 +265,6 @@ static func fight_parts(fight: Dictionary) -> Array[Dictionary]:
 	if _MINTS.has(minted):
 		parts.append(_part("Cashbot Mint", _MINTS[minted], here))
 	# getStageCreditMultiplier goes by the floor.
-	var facility: Dictionary = fight.get("facility", {})
 	match String(facility.get("kind", "")):
 		"office":
 			if int(facility["floor"]) > 0:

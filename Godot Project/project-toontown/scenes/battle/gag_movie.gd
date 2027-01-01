@@ -3979,15 +3979,14 @@ func _play_chorus(beats: Array, parties: Array, actor_of: Callable, cog_of: Call
 
 ## The camera stays on a v3.0 while it is drawn back in for its last life.
 func _watch_laser(beats: Array, cog_of: Callable, still: Callable) -> void:
-	for item: Variant in beats:
-		if not (item is Dictionary) or not bool((item as Dictionary).get("lasered", false)):
-			continue
-		_aim_cog = cog_of.call(int((item as Dictionary).get("cog", 0))) as Node3D
-		_aim_open = LASER_SECONDS + 1.0
-		_aim_open_name = "three_wide"
-		_aim_open_on = "cog"
-		await _wait(LASER_SECONDS, still)
+	var drawn := _laser_of(beats)
+	if drawn == 0:
 		return
+	_aim_cog = cog_of.call(drawn) as Node3D
+	_aim_open = LASER_SECONDS + 1.0
+	_aim_open_name = "three_wide"
+	_aim_open_on = "cog"
+	await _wait(LASER_SECONDS, still)
 
 
 func _play_party(the_party: Array, actor: ToonActor, marks: Array, delay: float, actor_of: Callable, still: Callable, contact: Callable, pending: Dictionary) -> void:
@@ -4019,6 +4018,9 @@ func _marks(beats: Array, cog_of: Callable) -> Array:
 			"hp": int(beat.get("cog_hp", 1)),
 			"lured": bool(beat.get("lured", false)),
 			"revived": bool(beat.get("revived", false)),
+			"lives": int(beat.get("lives", 1)),
+			"knockout": String(beat.get("tell", "")) == "knockout",
+			"risen_hp": int(beat.get("risen_hp", -1)),
 			"vanish": bool(beat.get("vanish", false)),
 		})
 	return marks
@@ -6551,7 +6553,8 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		depts.append(str(body.get("dept")))
 		var finale := _FINALE.new()
 		add_child(finale)
-		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body), finales.is_empty())
+		var whole := marks.any(func(other: Dictionary) -> bool: return bool(other.get("knockout", false)) and int(other["id"]) == int(row["id"]))
+		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body), finales.is_empty() or whole, whole)
 		var outfit := str(body.get("_outfit"))
 		if star < 0 and _FAREWELL.has(outfit):
 			star = finales.size()
@@ -6660,14 +6663,43 @@ func _prepare_death() -> void:
 		add_child(_scraps)
 
 
+## Several gags can land together, and go through more than one life. The Cog gets up as what it
+## is after the last of them, and not at all when that one finished it.
 func _finish_revives(marks: Array) -> void:
-	for mark in marks:
-		var row: Dictionary = mark
-		if not bool(row.get("revived", false)):
+	var risen := {}
+	for row: Dictionary in marks:
+		var id := int(row["id"])
+		if bool(row["revived"]):
+			var before: int = risen[id]["lives"] if risen.has(id) else 0
+			risen[id] = {"cog": row["cog"], "lives": before + maxi(int(row["lives"]), 1), "hp": int(row["risen_hp"])}
+		elif risen.has(id) and bool(row["hit"]):
+			risen[id]["hp"] = int(row["hp"])
+	for up: Dictionary in risen.values():
+		var cog: Variant = up["cog"]
+		if int(up["hp"]) == 0 or not (_live(cog) and cog is Node and (cog as Node).has_method("finish_revive")):
 			continue
-		var cog: Variant = row.get("cog")
-		if _live(cog) and cog is Node and (cog as Node).has_method("finish_revive"):
+		for life in int(up["lives"]):
 			(cog as Node).call("finish_revive")
+		if int(up["hp"]) > 0 and (cog as Node).has_method("rise_with"):
+			(cog as Node).call("rise_with", int(up["hp"]))
+
+
+## True when a v3.0 is drawn back in for its last life once these gags are over.
+static func draws_laser(beats: Array) -> bool:
+	return _laser_of(beats) != 0
+
+
+static func _laser_of(beats: Array) -> int:
+	var found := 0
+	for item: Variant in beats:
+		if not (item is Dictionary):
+			continue
+		var beat: Dictionary = item
+		if bool(beat.get("lasered", false)):
+			found = int(beat.get("cog", 0))
+		elif found != 0 and int(beat.get("cog", 0)) == found and bool(beat.get("hit", false)) and int(beat.get("cog_hp", 1)) == 0:
+			found = 0
+	return found
 
 
 func _react_one(cog: Variant, key: String, elapsed: float) -> void:
