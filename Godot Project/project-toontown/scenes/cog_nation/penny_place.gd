@@ -18,8 +18,6 @@ const _PRESS_UP := 27.0
 const _PIG_NEAR := 24.0
 const _PIG_SHAKE := 1.5
 const _AT_MACHINE := 5.0
-## How high coins fall out of a mouth, and how fast.
-const _FALL_GRAVITY := 46.0
 const _NO_CARD := "NO KEY CARD? THERE IS A FEE FOR ASKING.\nTHERE IS ALSO A FEE FOR THE FEE."
 const _MACHINES: Array[String] = [
 	"Insert your card. Thank you. It is our card now.",
@@ -96,7 +94,7 @@ func _furnish(plan: Dictionary) -> void:
 	for row: Array in plan.get("belt", []):
 		_belt(row)
 	for row: Array in plan.get("fall", []):
-		_pour_coins(row)
+		_pour(row)
 	_fill_river(plan.get("river", []) as Array)
 
 
@@ -162,39 +160,6 @@ func _run_river() -> void:
 		var part := (far - _way_far[spot]) / maxf(_way_far[spot + 1] - _way_far[spot], 0.001)
 		var turn := Basis(Vector3.UP, atan2(along.x, along.z))
 		_flows[index % 3].set_instance_transform(index / 3, Transform3D(turn, _way[spot] + along * part))
-
-
-## Coins that drop out of a mouth. The row's last number is how far they fall.
-func _pour_coins(row: Array) -> void:
-	var part := _bits.find_child("CoinBit", true, false) as MeshInstance3D
-	if part == null:
-		return
-	var deep := float(row[6])
-	var way := ParticleProcessMaterial.new()
-	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	way.emission_box_extents = Vector3(3.4, 0.4, 2.6)
-	way.direction = Vector3.DOWN
-	way.spread = 8.0
-	way.initial_velocity_min = 3.0
-	way.initial_velocity_max = 7.0
-	way.gravity = Vector3(0.0, -_FALL_GRAVITY, 0.0)
-	way.particle_flag_rotate_y = true
-	way.angle_min = -180.0
-	way.angle_max = 180.0
-	way.angular_velocity_min = -220.0
-	way.angular_velocity_max = 220.0
-	var life := sqrt(2.0 * deep / _FALL_GRAVITY)
-	var coins := GPUParticles3D.new()
-	coins.name = "CoinFall"
-	coins.amount = maxi(int(90.0 * life), 12)
-	coins.lifetime = life
-	coins.preprocess = life
-	coins.process_material = way
-	coins.draw_pass_1 = part.mesh
-	coins.position = Vector3(row[1], row[2], row[3])
-	coins.visibility_aabb = AABB(Vector3(-12.0, -deep - 6.0, -12.0), Vector3(24.0, deep + 12.0, 24.0))
-	coins.visibility_range_end = _SMALL_SIGHT
-	add_child(coins)
 
 
 func _work_moving() -> void:

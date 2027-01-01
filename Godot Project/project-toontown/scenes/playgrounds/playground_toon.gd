@@ -7052,6 +7052,17 @@ func local_toon() -> ToonActor:
 	return _player
 
 
+## In a place with high spots over its own ground, a long drop still ends on that ground. See city_place.gd.
+func _lands_below() -> bool:
+	if not get_parent().has_meta("long_drops"):
+		return false
+	var feet := _body.global_position
+	var query := PhysicsRayQueryParameters3D.create(feet, feet + Vector3.DOWN * 130.0)
+	query.collision_mask &= ~_CAMERA_WALL.LAYER
+	query.exclude = [_body.get_rid()]
+	return not _body.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
 func _leave_water() -> void:
 	if _player != null and not _player.has_meta("party_fly"):
 		_player.set_swimming(false)
@@ -7222,7 +7233,7 @@ func _walk(delta: float) -> void:
 		_void_time += delta
 	else:
 		_void_time = 0.0
-	if _void_time > 0.85:
+	if _void_time > 0.85 and not _lands_below():
 		_void_time = 0.0
 		_body.velocity = Vector3.ZERO
 		_body.position = _home

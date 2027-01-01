@@ -38,7 +38,7 @@ const _SIGHT := 6000.0
 const _CAMERA_OVER := 1.0
 
 ## The districts that are built, by their number in the plan. A crane still stands on the others.
-const _DISTRICTS: Dictionary[int, String] = {0: "res://scenes/cog_nation/hard_sell.gd", 1: "res://scenes/cog_nation/penny_place.gd"}
+const _DISTRICTS: Dictionary[int, String] = {0: "res://scenes/cog_nation/hard_sell.gd", 1: "res://scenes/cog_nation/penny_place.gd", 2: "res://scenes/cog_nation/objection.gd"}
 
 ## The view starts a little further from the eye the higher up it is: this much for every foot.
 ## Seen from the train, the roads and the floor under them would flicker through each other.
@@ -71,6 +71,8 @@ func _ready() -> void:
 	_build_districts(plan.get("crane", []) as Array)
 	_light_beams(plan.get("beam", []) as Array)
 	_raise_sparks(plan.get("moat", []) as Array)
+	# The way in is up on a balcony, so most of the city lies far below it.
+	get_parent().set_meta("long_drops", true)
 	_send_airship()
 	var boards: Array[Label3D] = []
 	for row: Array in plan.get("station", []):

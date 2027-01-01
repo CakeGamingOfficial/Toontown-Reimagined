@@ -71,6 +71,14 @@ def shop(s,name,line,coat,topper,goods,signs=None,tall=34,w=42,d=34):
         m=Mesh(); x=w/2-2.1; m.box((x,29,5.6),(1.0,1.2,9),IRON)
         with m.at(T(x,23.5,7.4)@RY(90)): m.box((0,0,0),(9,9.6,1.4),DEEP); [m.box((0,0,q*.8),(7.6,8.2,.3),INK,bev=0) for q in(-1,1)]
         s.put(m); [s.flash(signs,(x+q*1.0,23.5,7.4),7.0,7.4,'amber',q*90,1.1) for q in(-1,1)]
+def steps(m,s,w,z,n=3,h=3.4,d=3.0):
+    for k in range(n): q=h/n*(k+1); m.box((0,q/2,z+(n-1-k)*d),(w,q,8.0),RIM,bev=.2)
+def ledge(m,w,d,h=6.0,z=0):
+    m.sheets((0,h/2,z),(w,h,d),WHITE,'rust',6.4); m.box((0,h+.6,z),(w-2,1.6,d-2),GOLD)
+def awning(m,z,w=24,y=27.4): m.slab([(-w/2,y+.2),(w/2,y+.2),(w*.4,y+4.2),(-w*.4,y+4.2)],z-10,z,ROSE); m.box((0,y,z-.4),(w+.6,1.2,1.2),GOLD)
+def door_(m,z,coat=NIGHT,w=16,h=20):
+    suitdoor(m,T(0,7.4,z),w,h,coat); awning(m,z+10)
+    for k in range(4): m.box((0,1.0+k*1.9,z+11.9-k*1.9),(24-k,2.0,7.6),RIM,bev=.3)
 def easel(s,text):
     m=Mesh()
     for e in(1,-1):

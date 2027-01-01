@@ -48,14 +48,6 @@ def pile(m,x,z,r,h,seed=0,y=0):
 def billstack(m,x,y,z,n,w=5.0,t=0):
     """notes with a band round them"""
     with m.at(T(x,y,z)@RY(t)): [(m.box((.15*math.sin(i*2.1),i*1.15+.55,0),(w,1.05,w*.5),BILL if i%2 else mix(BILL,WHITE,.25),bev=0),m.box((.15*math.sin(i*2.1),i*1.15+.55,0),(w*.2,1.08,w*.52),CREAM,bev=0)) for i in range(n)]
-def steps(m,s,w,z,n=3,h=3.4,d=3.0):
-    for k in range(n): q=h/n*(k+1); m.box((0,q/2,z+(n-1-k)*d),(w,q,8.0),RIM,bev=.2)
-def ledge(m,w,d,h=6.0,z=0):
-    m.sheets((0,h/2,z),(w,h,d),WHITE,'rust',6.4); m.box((0,h+.6,z),(w-2,1.6,d-2),GOLD)
-def awning(m,z,w=24,y=27.4): m.slab([(-w/2,y+.2),(w/2,y+.2),(w*.4,y+4.2),(-w*.4,y+4.2)],z-10,z,ROSE); m.box((0,y,z-.4),(w+.6,1.2,1.2),GOLD)
-def door_(m,z,coat=NIGHT,w=16,h=20):
-    suitdoor(m,T(0,7.4,z),w,h,coat); awning(m,z+10)
-    for k in range(4): m.box((0,1.0+k*1.9,z+11.9-k*1.9),(24-k,2.0,7.6),RIM,bev=.3)
 # ================================ the towers
 def coin_tower(s,signs,words):
     """a stack of coins with people counting in between"""

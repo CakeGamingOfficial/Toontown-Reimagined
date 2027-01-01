@@ -16,6 +16,7 @@ const _BLINK := 0.42
 ## How close a Toon stands to the card reader, and how long words stay up.
 const _AT_READER := 13.0
 const _TALK := 5.5
+const _FALL_GRAVITY := 46.0
 
 ## Set by each district: the name of its files and what its card reader says.
 var slug := ""
@@ -252,3 +253,37 @@ func _make_bubble() -> void:
 	_words.add_theme_font_override("font", ToonGui.suit_font())
 	_bubble.add_child(_words)
 	layer.add_child(_bubble)
+
+
+## Coins or sand that drop all the time. The row says what, where, how big and how far they fall.
+func _pour(row: Array) -> void:
+	var part := _bits.find_child(String(row[0]), true, false) as MeshInstance3D
+	if part == null:
+		return
+	var deep := float(row[6])
+	var big := float(row[5])
+	var way := ParticleProcessMaterial.new()
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	way.emission_box_extents = Vector3(3.4, 0.4, 2.6) * big
+	way.direction = Vector3.DOWN
+	way.spread = 8.0
+	way.initial_velocity_min = 3.0
+	way.initial_velocity_max = 7.0
+	way.gravity = Vector3(0.0, -_FALL_GRAVITY, 0.0)
+	way.particle_flag_rotate_y = true
+	way.angle_min = -180.0
+	way.angle_max = 180.0
+	way.angular_velocity_min = -220.0
+	way.angular_velocity_max = 220.0
+	var life := sqrt(2.0 * deep / _FALL_GRAVITY)
+	var coins := GPUParticles3D.new()
+	coins.name = "CoinFall"
+	coins.amount = maxi(int(90.0 * life), 12)
+	coins.lifetime = life
+	coins.preprocess = life
+	coins.process_material = way
+	coins.draw_pass_1 = part.mesh
+	coins.position = Vector3(row[1], row[2], row[3])
+	coins.visibility_aabb = AABB(Vector3(-12.0, -deep - 6.0, -12.0), Vector3(24.0, deep + 12.0, 24.0))
+	coins.visibility_range_end = _SMALL_SIGHT
+	add_child(coins)
