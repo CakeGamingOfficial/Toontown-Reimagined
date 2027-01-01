@@ -6,6 +6,7 @@ extends RefCounted
 ## Cupcake and level 0 of squirt is the Squirting Flower.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const TRACK_COUNT := 7
 const LEVEL_COUNT := 7
 const TOON_UP := 0
@@ -877,13 +878,9 @@ func gain_hp(amount: int) -> int:
 
 
 func save() -> void:
-	var root := _read_file()
-	var slots: Array = root.get("slots", [])
-	while slots.size() < ToonRoster.SLOT_COUNT:
-		slots.append(null)
 	if _slot < 0 or _slot >= ToonRoster.SLOT_COUNT:
 		return
-	slots[_slot] = {
+	var row := {
 		"hp": hp,
 		"max_hp": max_hp,
 		"max_carry": max_carry,
@@ -895,8 +892,7 @@ func save() -> void:
 		"exp": _exp,
 		"organic": organic_levels(),
 	}
-	root["slots"] = slots
-	if not _SAFE.write_soon(_PATH, JSON.stringify(root)):
+	if not _SAVES.keep(_PATH, _slot, row):
 		return
 	ToonNet.keep_toon()
 
@@ -924,11 +920,9 @@ func _blank() -> void:
 func _load() -> void:
 	if _slot < 0:
 		return
-	var root := _read_file()
-	var slots: Array = root.get("slots", [])
-	if _slot >= slots.size() or typeof(slots[_slot]) != TYPE_DICTIONARY:
+	var stored := _SAVES.row(_PATH, _slot)
+	if stored.is_empty():
 		return
-	var stored: Dictionary = slots[_slot]
 	hp = int(stored.get("hp", START_HP))
 	max_hp = int(stored.get("max_hp", START_HP))
 	laff_cap = int(stored.get("laff_cap", 0))
@@ -955,18 +949,6 @@ func _load() -> void:
 	if garden != null:
 		for track in TRACK_COUNT:
 			_organic[track] = maxi(_organic[track], int(garden.organic_level(track)))
-
-
-func _read_file() -> Dictionary:
-	if not _SAFE.has(_PATH):
-		return {}
-	var text := _SAFE.read(_PATH)
-	if text.is_empty():
-		return {}
-	var parsed: Variant = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	return parsed
 
 
 func _valid(track: int, level: int) -> bool:

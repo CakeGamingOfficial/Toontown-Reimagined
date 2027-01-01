@@ -7,6 +7,10 @@ const _TREE := preload("res://assets/holidays/winter/prop_christmas_tree.glb")
 const _SPOT := Vector3(-22.0, 0.0, 42.0)
 ## A toon this close when the tree appears is let out before it turns solid.
 const _CLEAR := 11.0
+## Only the trunk is solid under the branches, so a toon can walk between the gifts.
+const _TRUNK := 1.0
+## The gifts are a little smaller to bump into than they look, so nobody catches on a corner.
+const _GIFT := 0.85
 
 var _solid: StaticBody3D
 
@@ -41,7 +45,7 @@ func _make_solid(model: Node3D) -> void:
 	_solid.collision_mask = 0
 	add_child(_solid)
 	var trunk := CylinderShape3D.new()
-	trunk.radius = 4.0
+	trunk.radius = _TRUNK
 	trunk.height = 18.0
 	_add_shape(trunk, Transform3D(Basis.IDENTITY, Vector3(0.0, 9.0, 0.0)))
 	var gifts := model.find_child("gifts", true, false)
@@ -50,7 +54,14 @@ func _make_solid(model: Node3D) -> void:
 	for part in gifts.find_children("*", "MeshInstance3D", true, false):
 		var gift := part as MeshInstance3D
 		if gift.mesh != null:
-			_add_shape(gift.mesh.create_convex_shape(), global_transform.affine_inverse() * gift.global_transform)
+			var middle := gift.mesh.get_aabb().get_center()
+			var smaller := Transform3D(Basis.from_scale(Vector3(_GIFT, _GIFT, 1.0)), Vector3(middle.x, middle.y, 0.0) * (1.0 - _GIFT))
+			var hull := PackedVector3Array()
+			for point in gift.mesh.get_faces():
+				hull.append(smaller * point)
+			var shape := ConvexPolygonShape3D.new()
+			shape.points = hull
+			_add_shape(shape, global_transform.affine_inverse() * gift.global_transform)
 
 
 func _add_shape(shape: Shape3D, at: Transform3D) -> void:

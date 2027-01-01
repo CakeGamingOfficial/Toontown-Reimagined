@@ -5,7 +5,7 @@ extends RefCounted
 ## Jellybean Day, Jellybean Week, and Double Bean Days - Fishing pay double. Every tenth new species is a fishing trophy.
 ## set_rod is what Clarabelle's Cattlelog calls when a pole is delivered.
 
-const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const MAX := 20
 const TOTAL := 70
 const PER_TROPHY := 10
@@ -311,17 +311,9 @@ static func _ensure() -> void:
 		_tanks[index] = []
 		_albums[index] = {}
 		_rods[index] = 0
-	if not _SAFE.has(_PATH):
-		return
-	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	var stored: Array = (parsed as Dictionary).get("slots", [])
-	for index in mini(stored.size(), ToonRoster.SLOT_COUNT):
-		var entry: Variant = stored[index]
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		var row: Dictionary = entry
+	var stored := _SAVES.rows(_PATH)
+	for index in stored.size():
+		var row := stored[index]
 		var tank: Array = row.get("tank", [])
 		var kept: Array = []
 		for the_fish in tank:
@@ -337,7 +329,7 @@ static func _ensure() -> void:
 
 
 static func _write() -> void:
-	var slots: Array = []
+	var rows := {}
 	for index in ToonRoster.SLOT_COUNT:
-		slots.append({"tank": _tanks[index], "album": _albums[index], "rod": int(_rods[index])})
-	_SAFE.write(_PATH, JSON.stringify({"slots": slots}))
+		rows[index] = {"tank": _tanks[index], "album": _albums[index], "rod": int(_rods[index])}
+	_SAVES.keep_all(_PATH, rows, false)

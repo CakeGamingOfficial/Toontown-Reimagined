@@ -19,6 +19,7 @@ extends RefCounted
 ## assigns whatever it points at next. Minnie's Melodyland follows Daisy Gardens.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const COG := "cog"
 const TROLLEY := "trolley"
 const RECOVER := "recover"
@@ -2226,6 +2227,20 @@ func tracked_card() -> Dictionary:
 	return cards[0]
 
 
+## The original tasks, said the same clear way as the rest.
+func _plain_words(card: Dictionary) -> void:
+	var kind := String(card.get("kind", ""))
+	var caption := String(card.get("caption", ""))
+	if kind == RECOVER and String(card.get("holder", "")) == "fish":
+		card["pond"] = true
+		card["headline"] = "FISHING"
+		card["caption"] = "Fish Up " + (caption.left(1).to_lower() + caption.substr(1) if caption.begins_with("A ") or caption.begins_with("Some ") else caption)
+		card["where"] = "In any pond\n" + String(card.get("where", ""))
+	elif String(card.get("headline", "")) == "WANTED" and kind in [COG, SKELE, REVIVE] and not caption.begins_with("Defeat "):
+		card["caption"] = "Defeat " + (caption.left(1).to_lower() + caption.substr(1) if caption.begins_with("A ") else caption)
+	card["how"] = _WORDS.how(card, [])
+
+
 func _card(entry: Dictionary) -> Dictionary:
 	var quest_id := int(entry["id"])
 	var info: Dictionary = _info(quest_id)
@@ -2247,10 +2262,19 @@ func _card(entry: Dictionary) -> Dictionary:
 		card["more"] = more
 		card["progress"] = _PARTS.progress(info, more)
 		if not bool(card["ready"]):
-			var left := _WORDS.checklist(info, more["counts"])
+			var left := _WORDS.checklist(info, more["counts"], true)
 			if left != "":
-				card["where"] = (left + "\n" + String(info["where"])).strip_edges()
+				# The list can already name all that the place line does.
+				var place_words := String(info["where"])
+				var said := true
+				for word: String in place_words.replace("\n", " ").trim_prefix("From ").replace("then ", "").replace(" and ", ", ").split(", ", false):
+					said = said and left.contains(word.strip_edges().trim_prefix("and ").trim_prefix("a "))
+				said = said or (place_words.replace("\n", " ") == "From each of the five departments" and left.contains("Sellbot"))
+				card["where"] = left if said else (left + "\n" + place_words).strip_edges()
 			card["brief"] = _WORDS.brief(info, more["counts"])
+			card["how"] = _WORDS.how(info, more["counts"])
+	elif not bool(card["ready"]):
+		_plain_words(card)
 	if bool(card["ready"]):
 		card["progress"] = goal
 	# Nobody is waiting for these. They pay on the ToonTasks page.
@@ -2310,6 +2334,7 @@ func _card(entry: Dictionary) -> Dictionary:
 	elif not npc.is_empty():
 		card["turn_in"] = str(int(npc.get("zone", dest)))
 		card["return_name"] = String(npc.get("name", ""))
+		card["return_npc"] = dest
 		card["return_where"] = String(npc.get("where", ""))
 		if String(info["kind"]) == VISIT or String(info["kind"]) == TRACK or String(info["kind"]) == GAG:
 			card["where"] = String(npc.get("where", card.get("where", "")))
@@ -2953,10 +2978,6 @@ func apply_dict(record: Dictionary) -> void:
 
 func save() -> void:
 	_unsaved = false
-	var root := _read_file()
-	var slots: Array = root.get("slots", [])
-	while slots.size() < ToonRoster.SLOT_COUNT:
-		slots.append(null)
 	if _slot < 0 or _slot >= ToonRoster.SLOT_COUNT:
 		return
 	var active: Array = []
@@ -2973,7 +2994,7 @@ func save() -> void:
 		if entry.has("more"):
 			row["more"] = entry["more"]
 		active.append(row)
-	slots[_slot] = {
+	var mine := {
 		"has_book": has_book,
 		"met_flippy": met_flippy,
 		"track_id": track_id,
@@ -2992,8 +3013,7 @@ func save() -> void:
 		"done": _done.duplicate(),
 		"tracked": tracked_id,
 	}
-	root["slots"] = slots
-	if not _SAFE.write_soon(_PATH, JSON.stringify(root)):
+	if not _SAVES.keep(_PATH, _slot, mine):
 		return
 	# keep_toon reads this back. It gets the new text even while the disk is still busy.
 	ToonNet.keep_toon()
@@ -3179,6 +3199,10 @@ func _offer_card(quest_id: int, pay: int = -1) -> Dictionary:
 		_stamp_reward(card, pay)
 	card["reward_line"] = _poster_reward(quest_id, maxi(pay, 0))
 	card["bonus_beans"] = _BONUS.beans(info)
+	if info.has("parts"):
+		card["how"] = _WORDS.how(info, [])
+	else:
+		_plain_words(card)
 	return card
 
 
@@ -3736,11 +3760,9 @@ func _load() -> void:
 	last_hood = 0
 	if _slot < 0:
 		return
-	var root := _read_file()
-	var slots: Array = root.get("slots", [])
-	if _slot >= slots.size() or typeof(slots[_slot]) != TYPE_DICTIONARY:
+	var stored := _SAVES.row(_PATH, _slot)
+	if stored.is_empty():
 		return
-	var stored: Dictionary = slots[_slot]
 	has_book = bool(stored.get("has_book", false))
 	met_flippy = bool(stored.get("met_flippy", false))
 	track_id = int(stored.get("track_id", -1))
@@ -3818,18 +3840,6 @@ func _load() -> void:
 		repaired = true
 	if repaired:
 		save()
-
-
-func _read_file() -> Dictionary:
-	if not _SAFE.has(_PATH):
-		return {}
-	var text := _SAFE.read(_PATH)
-	if text.is_empty():
-		return {}
-	var parsed: Variant = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	return parsed
 
 
 ## Whether the new taskline has taken over from the old rewards where this Toon is now.

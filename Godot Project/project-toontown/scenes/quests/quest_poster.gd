@@ -20,6 +20,14 @@ const _RANGERS := preload("res://scenes/resistance/resistance_toon.gd")
 const _INK := Color(0.16, 0.12, 0.3)
 const _RIBBON := preload("res://scenes/quests/prize_ribbon.gd")
 
+## The place on its own, and the line on how the task is done that goes under it.
+## How far to each side of the middle two pictures stand.
+const _SIDE := 0.156
+
+## The picture of the Toon a finished task goes back to.
+var _return_port: SubViewport
+var _place := ""
+var _how := ""
 var _card: Control
 var _headline: Label
 var _caption: Label
@@ -199,34 +207,46 @@ func layout(card: Vector2) -> void:
 	if _complete:
 		_place_sign(_headline, 0.23, 0.05, card)
 		_place_line(_return, 0.0, 0.12, 0.04, card, 11.0)
-		_place_line(_left_name, -0.18, 0.02, 0.0325, card, 11.0)
-		_place_line(_right_name, 0.18, 0.02, 0.0325, card, 11.0)
+		_place_line(_left_name, -_SIDE, 0.02, 0.0325, card, 11.0)
+		_place_line(_right_name, _SIDE, 0.02, 0.0325, card, 11.0)
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
+		_narrow_caption(card, _left_name, -_SIDE, 0.38)
+		var low := _caption_low
+		_narrow_caption(card, _right_name, _SIDE, 0.38)
+		_where.position.y = maxf(_where.position.y, maxf(low, _caption_low))
 	elif _split:
 		# RecoverItemQuest puts the package at x -0.18, "from:" in the middle,
-		# and the holder at x 0.18. Each caption sits under its picture.
+		# and the holder at x 0.18. Ours stand a little closer, clear of the number. Each caption sits under its picture.
 		_place_sign(_headline, 0.23, 0.05, card)
-		_place_line(_caption, -0.18, 0.02, 0.0325, card, 11.0)
-		_place_line(_right_name, 0.18, 0.02, 0.0325, card, 11.0)
+		_place_line(_caption, -_SIDE, 0.02, 0.0325, card, 11.0)
+		_place_line(_right_name, _SIDE, 0.02, 0.0325, card, 11.0)
 		_place_line(_aux, 0.0, 0.12, 0.04, card, 8.0)
+		_where.text = _place
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
+		_narrow_caption(card, _right_name, _SIDE, 0.34)
+		var low := _caption_low
+		_narrow_caption(card, _caption, -_SIDE, 0.42)
+		_where.position.y = maxf(_where.position.y, maxf(low, _caption_low))
 	else:
 		# An open poster keeps the picture centered. The headline sits at z 0.23,
 		# the caption under the frame, and the location under that.
 		_place_sign(_headline, 0.23, 0.05, card)
 		_place_line(_caption, 0.0, 0.015, _info_scale(), card, 13.0)
 		_widen_caption(card)
+		_where.text = _place
 		_place_line(_where, 0.0, _where_z(), _where_scale(), card, _info_wrap())
 		_where.position.y = maxf(_where.position.y, _caption_low)
 	_place_bar(card)
+	_fit_how(card)
 	_headline.self_modulate = Color.TRANSPARENT
 	_tracking.self_modulate = Color.TRANSPARENT
-	# The picture square is image_scale 0.15. Open tasks center it at z 0.13.
-	# A finished task, and an open recover task, shift it to x -0.18.
-	var frame := card * Vector2(0.15 / 0.8, 0.15 / 0.58)
-	var open_center := Vector2(card.x * 0.5, card.y * ((0.29 - 0.13) / 0.58))
-	var left_center := Vector2(card.x * ((-0.18 + 0.4) / 0.8), open_center.y)
-	var right_center := Vector2(card.x * ((0.18 + 0.4) / 0.8), open_center.y)
+	# The picture square is image_scale 0.15. Open tasks center it at z 0.13. Our band is
+	# taller than the original's headline, so the pictures are a little lower and smaller.
+	# A finished task, and an open recover task, have one on each side.
+	var frame := card * Vector2(0.15 / 0.8, 0.15 / 0.58) * 0.88
+	var open_center := Vector2(card.x * 0.5, card.y * 0.298)
+	var left_center := Vector2(card.x * ((0.4 - _SIDE) / 0.8), open_center.y)
+	var right_center := Vector2(card.x * ((0.4 + _SIDE) / 0.8), open_center.y)
 	var shown := left_center if _complete or _split else open_center
 	_frame.position = shown - frame * 0.5
 	_frame.size = frame
@@ -283,16 +303,16 @@ func _draw_card() -> void:
 	# Room is left at the right end for the Choose button or the Tracking tag.
 	var room := size.x * (0.4 if _choosing or _tracked else 0.8)
 	_ART.write(_card, _headline.text, Vector2(size.x * 0.5, band.get_center().y), int(tall * 0.092), room, Color.WHITE, _INK, maxi(int(tall * 0.028), 3), 0.5, ToonGui.sign_font())
-	_ICONS.draw_line_mark(_card, _line_mark, Vector2(size.x * 0.685 if _choosing or _tracked else band.end.x - band.size.y * 0.75, band.get_center().y + band.size.y * 0.08), band.size.y * 1.3)
+	_ICONS.draw_line_mark(_card, _line_mark, Vector2(band.position.x + band.size.y * 0.7 if _choosing or _tracked else band.end.x - band.size.y * 0.7, band.get_center().y), band.size.y * 0.94)
 	if _tracked:
 		var tag := Rect2(size.x * 0.73, band.position.y + band.size.y * 0.1, size.x * 0.23, band.size.y * 0.8)
 		_ART.blob(_card, tag, tag.size.y * 0.5, _ART.GOLD.lightened(0.45), _ART.GOLD)
 		_ART.write(_card, "Tracking", tag.get_center(), int(tall * 0.066), tag.size.x * 0.86, _INK)
 	for frame: TextureRect in [_frame, _right_frame]:
 		if frame.visible:
-			_ART.medal(_card, frame.position + frame.size * 0.5, tall * 0.135, frame.modulate.lightened(0.4), null, 0.0)
+			_ART.medal(_card, frame.position + frame.size * 0.5, tall * 0.119, frame.modulate.lightened(0.4), null, 0.0)
 	if _bean.visible:
-		var cup := Rect2(size.x * 0.84, tall * 0.195, size.x * 0.12, tall * 0.23)
+		var cup := Rect2(size.x * 0.84, tall * 0.19, size.x * 0.12, tall * 0.215)
 		_ART.blob(_card, cup.grow(1.5), tall * 0.05, tint, tint.darkened(0.2))
 		_ART.blob(_card, cup, tall * 0.045, Color.WHITE, _ART.PAPER)
 	if not _reward_text.is_empty():
@@ -392,6 +412,9 @@ func show_task(task: Dictionary, choosing := false) -> void:
 		var show_count := bool(task.get("show_count", false))
 		_badge.visible = show_count
 		_count.text = str(goal)
+	if _return_port != null and is_instance_valid(_return_port):
+		_return_port.queue_free()
+	_return_port = null
 	_return.visible = _complete
 	_left_name.visible = _complete
 	_right_name.visible = _complete
@@ -411,6 +434,8 @@ func show_task(task: Dictionary, choosing := false) -> void:
 		_headline.text = String(task.get("headline", ""))
 		_caption.text = String(task.get("caption", ""))
 		_where.text = String(task.get("where", ""))
+	_place = _where.text
+	_how = "" if _complete else String(task.get("how", ""))
 	_show_activity(task)
 	if _complete:
 		var return_name := String(task.get("return_name", ""))
@@ -420,8 +445,9 @@ func show_task(task: Dictionary, choosing := false) -> void:
 			# A visit or a Flippy task goes back to that toon, not an HQ officer.
 			_right_name.text = return_name
 			_where.text = String(task.get("return_where", _where.text))
-			_right_frame.visible = false
-			_right_icon.visible = false
+			var known := _show_return(int(task.get("return_npc", 0)))
+			_right_frame.visible = known
+			_right_icon.visible = known
 
 
 func _show_activity(task: Dictionary) -> void:
@@ -554,11 +580,16 @@ func _show_recover_holder(task: Dictionary) -> void:
 	_right_frame.visible = true
 	_right_frame.modulate = _GREEN
 	if holder == "fish":
-		_aux.text = "for"
-		_aux.visible = true
-		_right_icon.visible = false
-		_right_frame.visible = false
-		_right_name.visible = false
+		# A pond has it, or it is lying around for anyone to pick up.
+		_split = bool(task.get("pond", false))
+		_right_icon.texture = _ICONS.of({"kind": "catch"})
+		_right_icon.visible = _split
+		_right_frame.visible = _split
+		_right_frame.modulate = _LIGHT_BLUE
+		_right_name.visible = _split
+		_right_name.text = "A Pond"
+		_aux.text = "from:"
+		_aux.visible = _split
 		return
 	_aux.text = "from:"
 	_aux.visible = true
@@ -605,9 +636,13 @@ func _show_later(task: Dictionary) -> bool:
 
 func _show_head(code: String, on_right := false) -> void:
 	var icon := _right_icon if on_right else _icon
-	var packed := load("res://assets/cogs/heads/%s.glb" % code) as PackedScene
+	# The Mastermind has no head model of his own. He wears this one in his fight.
+	var path := "res://assets/cogs/heads/%s.glb" % ("mt" if code == "mastermind" else code)
+	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if packed == null:
-		icon.visible = false
+		icon.texture = _ICONS.COG
+		icon.modulate = Color.WHITE
+		icon.visible = true
 		return
 	var port := SubViewport.new()
 	if on_right:
@@ -772,6 +807,19 @@ func _style_from_dna(dna: Array) -> ToonStyle:
 	return style
 
 
+## The Toon who is waiting, next to "Return to:".
+func _show_return(npc_id: int) -> bool:
+	var leader: Array = _RANGERS.leader_row(npc_id)
+	var style: ToonStyle = _RANGERS.style_of(leader) if not leader.is_empty() else _npc_style(npc_id)
+	if npc_id <= 0 or style == null:
+		return false
+	var shot := _head_shot(style, leader[8] if not leader.is_empty() else {})
+	_return_port = shot["port"]
+	_right_icon.texture = _return_port.get_texture()
+	_frame_head(shot["port"], shot["actor"], shot["camera"])
+	return true
+
+
 func _show_officer() -> void:
 	if _officer_port != null and is_instance_valid(_officer_port):
 		_right_icon.texture = _officer_port.get_texture()
@@ -829,7 +877,7 @@ func _frame_head(port: SubViewport, actor: ToonActor, camera: Camera3D) -> void:
 	if not is_inside_tree():
 		return
 	await get_tree().process_frame
-	if port != _port and port != _officer_port:
+	if port != _port and port != _officer_port and port != _return_port:
 		return
 	if not is_instance_valid(actor) or not is_instance_valid(camera):
 		return
@@ -992,6 +1040,7 @@ func _place_line(label: Label, x: float, z: float, text_scale: float, card: Vect
 		ToonGui.style_sign(label, ink, px, Color(0, 0, 0, 0), 0)
 	else:
 		ToonGui.style_label(label, _INK, px, Color(0, 0, 0, 0), 0)
+	label.remove_theme_constant_override("line_spacing")
 	var metrics := _font_metrics(label.get_theme_font("font"), px)
 	var rows := 1
 	if label == _where:
@@ -1018,7 +1067,8 @@ func _widen_caption(card: Vector2) -> void:
 			if _caption_height(face, small, card.x * 0.92) < face.get_height(small) * 1.5:
 				px = small
 				line = face.get_height(px)
-				wide = card.x * 0.92
+				# A little to spare, or the last word can still drop to a second line.
+				wide = card.x * 0.96
 				break
 	while _caption_height(face, px, wide) > line * 2.5:
 		if wide < card.x * 0.9:
@@ -1031,7 +1081,63 @@ func _widen_caption(card: Vector2) -> void:
 	_caption.add_theme_font_size_override("font_size", px)
 	_caption.position.x = (card.x - wide) * 0.5
 	_caption.size.x = wide
-	_caption_low = _caption.position.y + _caption_height(face, px, wide)
+	_caption_low = _caption.position.y + _tall(face, _caption.text, px, wide, _caption)
+
+
+## Under its own picture there is less than half a card, so a long caption gets smaller letters.
+func _narrow_caption(card: Vector2, label: Label, x: float, part: float) -> void:
+	var face := label.get_theme_font("font")
+	var px := label.get_theme_font_size("font_size")
+	var wide := card.x * part
+	var least := maxi(roundi(px * 0.75), 9)
+	while px > least and _caption_height(face, px, wide) > face.get_height(px) * 2.5:
+		px -= 1
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_constant_override("line_spacing", -roundi(px * 0.3))
+	label.position.x = card.x * ((x + 0.4) / 0.8) - wide * 0.5
+	label.position.x = maxf(label.position.x, card.x * 0.02)
+	label.size.x = wide
+	_caption_low = label.position.y + _tall(face, label.text, px, wide, label)
+
+
+## The place gets smaller letters when it would run into the bar. How the task is done goes
+## under it, when there is a free line for that.
+func _fit_how(card: Vector2) -> void:
+	if _complete:
+		return
+	var face := _where.get_theme_font("font")
+	var px := _where.get_theme_font_size("font_size")
+	var floor_y := card.y * (0.8 if not _reward_text.is_empty() else 0.95)
+	if _bar.visible:
+		floor_y = _bar.position.y
+	var room := floor_y - _where.position.y - px * 0.05
+	var least := maxi(roundi(px * 0.62), 7)
+	# A full card first gives up the gap between its lines, and only then the size of its letters.
+	_where.remove_theme_constant_override("line_spacing")
+	if _tall(face, _place, px, card.x * 0.94) > room:
+		_where.add_theme_constant_override("line_spacing", -roundi(px * 0.3))
+	if _how != "":
+		var words := (_place + "\n" + _how).strip_edges()
+		for small in range(px, maxi(roundi(px * 0.85), 8) - 1, -1):
+			if _tall(face, words, small, card.x * 0.94) <= room:
+				_set_where(words, small, card)
+				return
+	while px > least and _tall(face, _place, px, card.x * 0.94) > room:
+		px -= 1
+	_set_where(_place, px, card)
+
+
+func _set_where(words: String, px: int, card: Vector2) -> void:
+	_where.add_theme_font_size_override("font_size", px)
+	_where.text = words
+	_where.position.x = card.x * 0.03
+	_where.size.x = card.x * 0.94
+
+
+## How tall the words come out in a label, with the gap it leaves between lines.
+func _tall(face: Font, words: String, px: int, wide: float, label: Label = _where) -> float:
+	var high := face.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, wide, px).y
+	return high + roundf(high / face.get_height(px) - 1.0) * label.get_theme_constant("line_spacing")
 
 
 func _caption_height(face: Font, px: int, wide: float) -> float:
@@ -1046,16 +1152,16 @@ func _font_metrics(face: Font, px: int) -> Vector2:
 
 ## The round badge and the quest number sit at the top left.
 func _place_quest_id(card: Vector2) -> void:
-	var id_px := maxi(int(card.y * 0.04 / 0.58), 9)
+	var id_px := maxi(int(card.y * 0.033 / 0.58), 8)
 	ToonGui.style_label(_quest_id, _INK, id_px, Color(0, 0, 0, 0), 0)
 	var text_w := 0.0
 	if _quest_id.visible:
 		text_w = ToonGui.font().get_string_size(_quest_id.text, HORIZONTAL_ALIGNMENT_LEFT, -1, id_px).x
 	# The number stands under the round badge, or in its place.
-	var origin := card * Vector2(0.05, 0.3 if _badge.visible else 0.165)
+	var origin := card * Vector2(0.046, 0.305 if _badge.visible else 0.165)
 	_quest_id.position = origin
 	_quest_id.size = Vector2(maxf(text_w, 1.0), card.y * 0.09)
-	_badge.position = Vector2(card.x * 0.05, card.y * 0.17)
+	_badge.position = Vector2(card.x * 0.046, card.y * 0.17)
 
 
 ## The jellybean and its number stand in the empty strip to the right of the

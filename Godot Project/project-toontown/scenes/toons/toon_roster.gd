@@ -7,6 +7,7 @@ extends RefCounted
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const SLOT_COUNT := 6
 const _PATH := "user://toons.json"
+const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _FISH := preload("res://scenes/fishing/fish_tank.gd")
 
@@ -42,8 +43,12 @@ static func set_slot(index: int, style: ToonStyle) -> void:
 	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
 	if style.av_id <= 0:
 		style.av_id = _fresh_id()
+	var before := get_slot(index)
 	_slots[index] = style
 	_save()
+	if before != null and before.av_id != style.av_id:
+		_SAVES.forget(before.av_id)
+	_SAVES.begin(style.av_id)
 	CatalogCloset.keep_starters(style)
 	# A new toon must not inherit the journal, gags, or jellybeans of whoever used this slot.
 	ToonTasks.reset_slot(index)
@@ -75,6 +80,7 @@ static func clear_slot(index: int) -> void:
 	CogGallery.reset_slot(index)
 	load("res://scenes/shticker/chat_settings.gd").reset_slot(index)
 	load("res://scenes/cog_hq/boss_rewards.gd").reset_slot(index)
+	var before := get_slot(index)
 	_slots[index] = null
 	if _selected == index:
 		_selected = -1
@@ -84,6 +90,8 @@ static func clear_slot(index: int) -> void:
 	_BEANS.reset_slot(index)
 	load("res://scenes/pets/doodle_kennel.gd").reset_slot(index)
 	_FISH.reset_slot(index)
+	if before != null:
+		_SAVES.forget(before.av_id)
 
 
 static func selected_style() -> ToonStyle:

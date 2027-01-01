@@ -14,6 +14,12 @@ const _INTERP_DELAY := 0.2
 const _SNAP_BUFFER := 8
 # Farther than ~run travels in a few broadcasts. A door or ~tp is much farther.
 const _SNAP := 96.0
+## Toons bump into each other, as in the original. This is how close two of them can stand.
+const _ROOM := 1.2
+## Above or below this, they are on different floors or one is jumping over the other.
+const _TALL := 2.6
+## Pushing at somebody this long lets a toon past, so nobody can block a doorway.
+const _PATIENCE := 1.2
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _DOODLE := preload("res://scenes/pets/doodle.gd")
 const _AWAY := preload("res://scenes/toons/away_watch.gd")
@@ -69,6 +75,9 @@ var _sent_gm := -1
 var _meter: LaffMeter
 var _puppets: Dictionary = {}
 var _pins: Dictionary = {}
+## How long this toon has been pushing straight at somebody, and whether they are let through.
+var _pushing := 0.0
+var _slipping := false
 
 
 func bind(world: Node, body: Node3D, actor: ToonActor, tags: Nametags) -> void:
@@ -705,6 +714,45 @@ func people() -> Array[ToonActor]:
 		if actor != null and actor.visible and not bool((_puppets[peer] as Dictionary).get("departing", false)):
 			found.append(actor)
 	return found
+
+
+## The speed across the ground with the part that would walk into another toon taken out.
+## Nobody is ever pushed, so walking away always works, even from inside each other.
+func mind_others(at: Vector3, wanted: Vector2, delta: float) -> Vector2:
+	var going := wanted
+	var crowded := false
+	var blocked := false
+	for peer in _puppets:
+		if _pins.has(peer):
+			continue
+		var puppet: Dictionary = _puppets[peer]
+		var actor := _actor_in(puppet)
+		if actor == null or not actor.is_inside_tree() or not actor.is_visible_in_tree() or bool(puppet.get("departing", false)):
+			continue
+		var anim := String(puppet.get("anim", ""))
+		if anim == "teleport" or anim == "arrival" or anim.begins_with("sit") or anim.begins_with("sling-"):
+			continue
+		var gap := actor.global_position - at
+		var apart := Vector2(gap.x, gap.z)
+		var far := apart.length()
+		if absf(gap.y) > _TALL or far < 0.05:
+			continue
+		crowded = crowded or far < _ROOM + 0.3
+		if _slipping:
+			continue
+		var toward := apart / far
+		var into := going.dot(toward)
+		var left := maxf(far - _ROOM, 0.0) / maxf(delta, 0.001)
+		if into > left:
+			going -= toward * (into - left)
+			blocked = true
+	if not crowded:
+		_slipping = false
+	_pushing = _pushing + delta if blocked and going.length() < wanted.length() * 0.5 else 0.0
+	if _pushing > _PATIENCE:
+		_slipping = true
+		_pushing = 0.0
+	return going
 
 
 func _move_puppets(delta: float) -> void:

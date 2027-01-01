@@ -1,6 +1,9 @@
 extends Node
 class_name StreetSuits
 
+## The same reach as BATTLE_CELL in street_fights.gd, and how long a Cog waits there to be told.
+const _BATTLE_EDGE := 12.0
+const _EDGE_WAIT := 4.0
 const _COG := preload("res://scenes/cogs/street_cog.gd")
 const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -293,6 +296,7 @@ func _process(delta: float) -> void:
 		if _warm_net():
 			return
 		_apply_net()
+		_wait_by_battles(delta)
 		StreetCog.bake_one()
 		return
 	_watch_invasion()
@@ -313,6 +317,31 @@ func _process(delta: float) -> void:
 		_adjust_left = randf_range(300.0, 310.0)
 		_nudge()
 	_publish_net()
+
+
+## Someone else's street: the server decides what a Cog does at a battle, and its word takes a
+## moment to get here. The Cog stands still at the edge until then, but never for long.
+func _wait_by_battles(delta: float) -> void:
+	var rows: Array = ToonNet.latest("fights:%d:%s" % [district_id, street_slug]).get("rows", [])
+	if rows.is_empty() and not _battle_near:
+		return
+	_battle_near = not rows.is_empty()
+	for child in get_children():
+		if not child.has_method("on_lane") or bool(child.get_meta("factory", false)) or not bool(child.call("on_lane")):
+			continue
+		var near := false
+		for item: Variant in rows:
+			var fight := item as Dictionary
+			if fight == null or String(fight.get("state", "")) in ["", "gone"] or int(fight.get("building", 0)) != 0:
+				continue
+			var middle := _as_vec(fight.get("origin", []))
+			var at := (child as Node3D).global_position
+			if Vector2(middle.x - at.x, middle.z - at.z).length() < _BATTLE_EDGE:
+				near = true
+				break
+		var waited := float(child.get_meta("edge_wait", 0.0)) + delta if near else 0.0
+		child.set_meta("edge_wait", waited)
+		child.set_meta("edge_stop", near and waited < _EDGE_WAIT)
 
 
 ## DistributedSuitAI.__enterZone: a Cog that walks into a battle joins it or flies away. It never

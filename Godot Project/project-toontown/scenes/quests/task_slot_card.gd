@@ -168,7 +168,7 @@ func _draw_task() -> void:
 	draw_circle(dot, band.size.y * 0.5, _ART.INK, true, -1.0, true)
 	draw_circle(dot, band.size.y * 0.41, Color(0.9, 0.62, 0.05) if _tracked else Color(0.92, 0.25, 0.22), true, -1.0, true)
 	_ART.write(self, str(_number), dot, int(unit * 0.115), band.size.y * 0.7, Color.WHITE)
-	_ICONS.draw_line_mark(self, _ICONS.line(_task), Vector2(band.end.x - band.size.y * 0.62, band.get_center().y + band.size.y * 0.08), band.size.y * 1.3)
+	_ICONS.draw_line_mark(self, _ICONS.line(_task), Vector2(band.end.x - band.size.y * 0.58, band.get_center().y), band.size.y * 0.92)
 	var hub := Vector2(size.x * 0.185, tall * 0.455)
 	_ART.medal(self, hub, unit * 0.19, (_look["ring"] as Color).lightened(0.4), null, 0.0)
 	var picture := _look["picture"] as Texture2D
@@ -176,14 +176,14 @@ func _draw_task() -> void:
 		var shape := picture.get_size()
 		var fit := shape * (unit * 0.39 * float(_look["fit"]) / maxf(maxf(shape.x, shape.y), 1.0))
 		draw_texture_rect(picture, Rect2(hub - fit * 0.5, fit), false, _look["ink"])
-	var middle := size.x * 0.655
-	var room := size.x * 0.56
 	var goal := int(_task.get("goal", 1))
-	_lines(String(_task.get("caption", "")), Vector2(middle, tall * 0.36), int(unit * 0.125), room)
 	var place := String(_task.get("brief", _task.get("where", ""))).get_slice("\n", 0)
 	if the_ready:
 		place = "See " + String(_task.get("return_name", "an HQ Officer"))
-	_ART.fit(self, place, Vector2(middle, tall * 0.55), int(unit * 0.105), room, _GREEN.darkened(0.45) if the_ready else _ART.INK)
+	var top := band.end.y + edge * 0.5
+	var low := tall * (0.63 if goal > 1 and not the_ready else 0.755)
+	var left := hub.x + unit * 0.21
+	_words(String(_task.get("caption", "")), place, Rect2(left, top, area.end.x - edge * 1.5 - left, low - top), int(unit * 0.125), _GREEN.darkened(0.45) if the_ready else _ART.INK)
 	if goal > 1 and not the_ready:
 		var done := int(_task.get("progress", 0))
 		var tube := Rect2(size.x * 0.08, tall * 0.65, size.x * 0.84, unit * 0.135)
@@ -261,6 +261,44 @@ func _draw_special() -> void:
 	else:
 		side = _wait_words() + " left"
 	_ART.write(self, side, Vector2(size.x * 0.93, foot), int(tall * 0.095), size.x * 0.39, _ART.INK, Color.TRANSPARENT, 0, 1.0)
+
+
+## What to do, and under it where or what is next, in the largest letters that fit the space.
+func _words(caption: String, place: String, space: Rect2, px: int, ink: Color) -> void:
+	var rows: Array[PackedStringArray] = []
+	var small := px
+	var gap := 0.0
+	while px >= 7:
+		small = maxi(int(px * 0.86), 7)
+		gap = px * 0.3
+		rows = [_wrapped(caption, px, space.size.x), _wrapped(place, small, space.size.x)]
+		if rows[0].size() * px * 1.1 + gap + rows[1].size() * small * 1.1 <= space.size.y:
+			break
+		px -= 1
+	px = maxi(px, 7)
+	var tall := rows[0].size() * px * 1.1 + gap + rows[1].size() * small * 1.1 if not rows.is_empty() else 0.0
+	var at := Vector2(space.get_center().x, space.position.y + maxf(space.size.y - tall, 0.0) * 0.5)
+	for part: int in rows.size():
+		var high := (px if part == 0 else small) * 1.1
+		for row: String in rows[part]:
+			_ART.write(self, row, at + Vector2(0.0, high * 0.5), px if part == 0 else small, space.size.x, _ART.INK if part == 0 else ink)
+			at.y += high
+		at.y += gap
+
+
+func _wrapped(words: String, px: int, room: float) -> PackedStringArray:
+	var rows: PackedStringArray = []
+	var row := ""
+	for word: String in words.split(" ", false):
+		var longer := (row + " " + word).strip_edges()
+		if row != "" and ToonGui.font().get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			rows.append(row)
+			row = word
+		else:
+			row = longer
+	if row != "":
+		rows.append(row)
+	return rows
 
 
 ## One line, or two when it is long.

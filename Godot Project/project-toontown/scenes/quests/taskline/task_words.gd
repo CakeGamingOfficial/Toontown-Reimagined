@@ -46,13 +46,28 @@ const _LOOK: Dictionary = {"hit": "cog", "damage": "cog", "aim": "cog", "win": "
 	"treat": "recover", "guard": "recover", "quiz": "visit", "gags": "visit", "follow": "cog", "listen": "cog", "wanted": "cog", "hold": "cog", "use": "cog", "boss": "cog",
 	"find": "recover", "suit": "cogpart", "merits": "cogpart"}
 const _HEADLINE: Dictionary = {
-	"recover": "RECOVER", "fish": "RECOVER", "visit": "VISIT", "hit": "BATTLE", "damage": "BATTLE", "aim": "BATTLE", "win": "BATTLE",
+	"recover": "RECOVER", "fish": "FISHING", "visit": "VISIT", "hit": "BATTLE", "damage": "BATTLE", "aim": "BATTLE", "win": "BATTLE",
 	"heal": "BATTLE", "combo": "BATTLE", "use": "BATTLE", "exp": "BATTLE", "trolley": "TROLLEY", "beans": "TROLLEY", "phone": "CLARABELLE", "catch": "FISHING",
 	"joke": "KNOCK, KNOCK", "treat": "TREAT HUNT", "quiz": "PUNCHLINE", "follow": "FOLLOW", "listen": "LISTEN IN", "guard": "FIND",
 	"hold": "DEFEND", "escort": "LOST TOON", "boat": "ALL ABOARD", "gags": "DELIVER", "building": "WANTED",
 	"race": "RACING", "golf": "MINIGOLF", "plant": "GARDENING", "water": "GARDENING", "flower": "GARDENING",
 	"find": "FIND", "suit": "COG SUIT", "merits": "COG SUIT", "factory": "FACILITY", "mint": "FACILITY", "office": "FACILITY", "course": "FACILITY", "hall": "FACILITY",
 	"trick": "DOODLE", "doodle": "DOODLE", "mazeflower": "GOING UP", "geyser": "SPLASH",
+}
+## The kinds whose words are only the Cogs to beat, and need "Defeat" in front.
+const _BEATEN: Array[String] = ["cog", "skelecog", "revive", "v3", "laser", "waiter"]
+## What a step is called on the list of what is left, for the ones that aren't just Cogs to beat.
+const _STEP_NAME: Dictionary = {
+	"listen": "Listen In", "follow": "Follow", "win": "Battles Won", "joke": "Jokes", "trolley": "Trolley Rides", "beans": "Jellybeans",
+	"trick": "Tricks", "race": "Races", "golf": "MiniGolf", "damage": "Damage", "heal": "Healing", "aim": "Gags in a Row", "combo": "Repeats",
+	"catch": "Fish", "escort": "Walk Home", "phone": "Clarabelle", "boat": "Boat Rides", "building": "Buildings",
+}
+## One short line on how a task is done, for everyone who skipped what the shopkeeper said.
+const _HOW: Dictionary = {
+	"recover": "Beat them until one drops it", "follow": "Stay in its ring, but don't touch it", "listen": "Stay in its ring, but don't touch it",
+	"escort": "Find them, then lead the way", "guard": "Each one has a Cog guarding it", "wanted": "Look for that name over a Cog",
+	"hold": "Touch the Cog at the door to start", "treat": "Walk into them to pick them up", "quiz": "Pick the right end to their joke",
+	"gags": "Have the gags with you",
 }
 ## Words that are only capitals on a poster. Everything else is a name.
 const _PLAIN_WORDS: Array[String] = [
@@ -61,7 +76,7 @@ const _PLAIN_WORDS: Array[String] = [
 	"Jellybeans", "Ride", "Minutes", "One", "Two", "Three", "Losing", "Less", "Piece", "Pieces", "Page", "Pages", "Get", "Visit", "Do",
 	"Different", "Parts", "Password", "Against", "Twice", "Same", "Track", "Tracks", "Heal", "Other", "Call", "Use", "Repeat", "Times", "Bag", "Bags",
 	"Bottle", "Bottles", "Pair", "Half", "Halves", "Can", "Recover", "Item", "Trickier", "Rarer",
-	"Hear", "Pick", "Up", "Tell", "Right", "Punchline", "Follow", "Seconds", "Listen", "In", "Down", "Track", "Defend", "Walk",
+	"Hear", "Pick", "Up", "Any", "Pond", "Tell", "Right", "Punchline", "Follow", "Seconds", "Listen", "In", "Down", "Track", "Defend", "Walk",
 	"Lost", "Home", "Both", "Riddle", "Riddles", "Find", "Take", "Rolls", "Roll", "Cans", "Coins", "The", "Wave", "Waves", "Carry", "Ask", "About",
 	"Party", "Shopkeepers", "Garage", "Bring", "Boat", "Rescue", "Shopkeeper", "Back", "Building", "Buildings", "Then", "Key", "Full",
 	"Stories", "Use", "Your", "Newest", "Times", "Another", "Against", "Oily", "Footprints", "Oil",
@@ -73,7 +88,7 @@ const _PLAIN_WORDS: Array[String] = [
 	"Wet", "Going", "Sad", "Tough", "Switch", "Enough", "Suit", "Toons", "Stolen",
 ]
 const DONE_WORD: Dictionary = {
-	"recover": "recovered", "fish": "recovered", "hit": "landed", "aim": "landed", "damage": "damage", "win": "won",
+	"recover": "recovered", "fish": "fished up", "hit": "landed", "aim": "landed", "damage": "damage", "win": "won",
 	"heal": "healed", "combo": "done", "visit": "visited", "catch": "caught", "beans": "earned", "trolley": "done",
 	"race": "finished", "golf": "finished", "plant": "planted", "water": "done", "flower": "picked",
 	"trick": "done", "doodle": "done", "mazeflower": "ridden", "geyser": "ridden",
@@ -133,7 +148,9 @@ static func fill(made: Dictionary, row: Dictionary, choice: Dictionary) -> void:
 	if not made.has("where"):
 		made["where"] = place_words(parts, choice)
 	var caption := String(made["caption"])
-	made["title"] = caption if _is_deed(made) else ("Recover " if made["kind"] == "recover" else "Defeat ") + caption
+	if String(made["where"]) == "In the playground" and int(first["zone"]) != 0:
+		made["where"] = "In the %s playground" % street_name(int(first["zone"]) - posmod(int(first["zone"]), 1000))
+	made["title"] = caption if _is_deed(made) or not (made["kind"] == "recover" or kind in _BEATEN) else ("Recover " if made["kind"] == "recover" else "Defeat ") + caption
 	if not made.has("speech"):
 		made["speech"] = "I need to %s." % spoken(made).replace(" your ", " my ")
 	# The kind of building goes on the line for the place, where there is room for it.
@@ -141,6 +158,12 @@ static func fill(made: Dictionary, row: Dictionary, choice: Dictionary) -> void:
 	if parts.size() == 1 and String(made["where"]) == "Anywhere" and caption.ends_with(tail):
 		made["caption"] = caption.trim_suffix(tail)
 		made["where"] = "In" + tail.substr(3)
+	if kind == "fish":
+		made["pond"] = true
+	# "4 Cogs" is only clear to somebody who read what the shopkeeper said.
+	if String(made["title"]).begins_with("Defeat ") and not String(made["caption"]).begins_with("Defeat "):
+		var short := String(made["caption"])
+		made["caption"] = "Defeat " + (short.left(1).to_lower() + short.substr(1) if short.begins_with("A ") or short.begins_with("An ") else short)
 
 
 ## The head on the poster. The boss of a facility may be one of several Cogs, so his first
@@ -223,7 +246,7 @@ static func _put(made: Dictionary, words: Dictionary) -> void:
 
 ## Whether the caption says what to do by itself, such as "Win 2 Battles".
 static func _is_deed(made: Dictionary) -> bool:
-	for word: String in ["Clear ", "Gain ", "Bring ", "Take ", "Rescue ", "Repeat ", "Carry ", "Ask ", "Cheer ", "Hear ", "Pick ", "Tell ", "Follow ", "Listen ", "Track ", "Find ", "Defend ", "Walk ", "Hit ", "Do ", "Land ", "Win ", "Finish ", "Defeat ", "Catch ", "Visit ", "Heal ", "Earn ", "Ride ", "Get ", "Use ", "Call ", "Plant ", "Water ", "Care ", "Play ", "Switch ", "Meet "]:
+	for word: String in ["Fish ", "Clear ", "Gain ", "Bring ", "Take ", "Rescue ", "Repeat ", "Carry ", "Ask ", "Cheer ", "Hear ", "Pick ", "Tell ", "Follow ", "Listen ", "Track ", "Find ", "Defend ", "Walk ", "Hit ", "Do ", "Land ", "Win ", "Finish ", "Defeat ", "Catch ", "Visit ", "Heal ", "Earn ", "Ride ", "Get ", "Use ", "Call ", "Plant ", "Water ", "Care ", "Play ", "Switch ", "Meet "]:
 		if String(made["caption"]).begins_with(word):
 			return true
 	return false
@@ -288,7 +311,9 @@ static func part_words(part: Dictionary) -> String:
 			return "Defend %s" % shop_name(int(part.get("npc", 0)))
 		"escort":
 			return "Walk %s Home" % (ToonTasks.npc_name(int(part["who"])) if part.has("who") else "a Lost Toon")
-		"recover", "fish":
+		"fish":
+			return "Fish Up %s" % _count(goal, String(part.get("item", "Item")))
+		"recover":
 			return _count(goal, String(part.get("item", "Item")))
 		"hit":
 			return _hit_words(part, goal)
@@ -536,6 +561,8 @@ static func place_words(parts: Array, choice: Dictionary) -> String:
 		return "" if some == 0 or names.is_empty() else "In " + street_name(some - posmod(some, 1000))
 	var zone := int(zones.keys()[0])
 	match String((parts[0] as Dictionary)["kind"]):
+		"fish", "catch" when zone != 0 and parts.size() == 1:
+			return ("In any pond in %s" if posmod(zone, 1000) == 0 else "In the pond on %s") % street_name(zone)
 		"trolley", "beans":
 			return "In any playground"
 		"race":
@@ -558,14 +585,15 @@ static func place_words(parts: Array, choice: Dictionary) -> String:
 
 
 ## What is left of each part, for a task with more than one: "Sellbots 1/2, Cashbots 0/2".
-static func checklist(info: Dictionary, counts: Array) -> String:
+static func checklist(info: Dictionary, counts: Array, short := false) -> String:
 	var parts: Array = info["parts"]
 	if parts.size() < 2:
 		return ""
 	var streets: Dictionary = {}
 	var npcs := true
 	for part: Dictionary in parts:
-		streets[int(part["zone"])] = true
+		if int(part["zone"]) != 0:
+			streets[int(part["zone"])] = true
 		npcs = npcs and String(part["kind"]) in ["visit", "quiz", "gags"]
 	var said: PackedStringArray = []
 	for index in parts.size():
@@ -585,6 +613,16 @@ static func checklist(info: Dictionary, counts: Array) -> String:
 			name = String(FACILITIES[int(part["zone"])])
 		elif npcs:
 			name = ToonTasks.npc_name(int(part.get("npc", 0)))
+		elif String(part["kind"]) == "building" and String(part.get("dept", "")) != "":
+			name = _thing({"dept": part["dept"]}) + " Building"
+		elif _STEP_NAME.has(String(part["kind"])):
+			name = String(_STEP_NAME[part["kind"]])
+		elif String(part["kind"]) in ["visit", "quiz", "gags"]:
+			name = ToonTasks.npc_name(int(part.get("npc", 0)))
+		elif String(part["kind"]) == "wanted" and part.has("called"):
+			name = String(part["called"])
+		elif part.has("item") and not parts.any(func(other: Dictionary) -> bool: return other != part and other.get("item") == part["item"]):
+			name = String(part["item"])
 		elif streets.size() == parts.size():
 			name = street_name(int(part["zone"]))
 		elif String(info["mode"]) == "cover" and index == 0:
@@ -593,15 +631,60 @@ static func checklist(info: Dictionary, counts: Array) -> String:
 			name = TRACKS[int((part["finish"] as Array)[0])]
 		elif part.has("tracks"):
 			name = _track_words(part).strip_edges()
-		elif part.has("item") and String(part.get("dept", "")) == "":
-			name = String(part["item"])
 		elif int(part["goal"]) > 1:
 			name = plural(name)
+		var apart := _apart(part, parts)
+		if apart != "":
+			name = apart
 		said.append("%s %d/%d" % [name, mini(floori(float(counts[index]) + 0.0001), int(part["goal"])), int(part["goal"])])
+	# Too many steps to read on a card. It shows the one to do now.
+	if short and said.size() > 6 and said.size() == parts.size():
+		for index in parts.size():
+			if float(counts[index]) + 0.0001 < float(parts[index]["goal"]):
+				return "Step %d of %d: %s" % [index + 1, said.size(), said[index]]
 	if said.size() < 3:
 		return ", ".join(said)
 	var half := ceili(said.size() / 2.0)
 	return ", ".join(said.slice(0, half)) + "\n" + ", ".join(said.slice(half))
+
+
+## Two steps of one kind would have the same name on the list. This is what sets this one apart.
+static func _apart(part: Dictionary, parts: Array) -> String:
+	var kind := String(part["kind"])
+	if parts.size() != 2 or String(parts[0]["kind"]) != String(parts[1]["kind"]):
+		return ""
+	var other: Dictionary = parts[1] if String(part.get("key", "")) == String(parts[0].get("key", "")) else parts[0]
+	if kind == "win" and part.has("cogs") and other.has("cogs"):
+		return "Against %d%s Cogs" % [int(part["cogs"]), "" if int(part["cogs"]) >= 4 else "+"]
+	if kind == "win" and part.has("party") != other.has("party"):
+		return "With a Friend" if part.has("party") else "Alone"
+	if kind == "building" and part.has("floors") != other.has("floors"):
+		return "%d+ Stories" % int(part["floors"]) if part.has("floors") else "Any Other"
+	if kind == "building" and not part.has("dept") and int(part["zone"]) != int(other["zone"]):
+		return "Anywhere" if int(part["zone"]) == 0 else street_name(int(part["zone"]))
+	return ""
+
+
+## How the next open step is done, or "" when the card already says it all.
+static func how(info: Dictionary, counts: Array) -> String:
+	if not info.has("parts"):
+		return String(_HOW["recover"]) if String(info.get("kind", "")) == "recover" and String(info.get("holder", "any")) != "fish" else ""
+	var parts: Array = info["parts"]
+	for index in parts.size():
+		var part: Dictionary = parts[index]
+		if index < counts.size() and float(counts[index]) + 0.0001 >= float(part["goal"]):
+			continue
+		if bool(part.get("riddle", false)):
+			return "Beat the Cog that fits the hint"
+		if part.has("hot"):
+			return "Hurry! You have %d minutes" % maxi(roundi(float(part["hot"]) / 60.0), 1)
+		if bool(part.get("fragile", false)):
+			return "A battle on the way will break it"
+		var said := String(_HOW.get(String(part["kind"]), ""))
+		if said.begins_with("Beat them") and int(part["goal"]) > 1:
+			return "Beat them until they drop them all"
+		return said
+	return ""
 
 
 ## One short line for the small cards and the bar on the screen: what is next, or where.
@@ -613,12 +696,22 @@ static func brief(info: Dictionary, counts: Array) -> String:
 			if String(info["mode"]) == "cover" and index == 0:
 				continue
 			if float(counts[index]) + 0.0001 < float(parts[index]["goal"]):
-				return "Next: " + list[index]
+				var step := part_words(parts[index])
+				if String(parts[index]["kind"]) == "recover":
+					step = "Get " + step
+				elif not _is_deed({"caption": step}):
+					step = "Defeat " + step
+				if int(parts[index]["goal"]) > 1:
+					step += " (%s)" % list[index].get_slice(" ", list[index].get_slice_count(" ") - 1)
+				step = step.replace(" A ", " a ").replace(" An ", " an ")
+				return "Next: " + (step if step.length() <= 42 else list[index])
 		return list[0]
 	var where := String(info["where"])
 	if not where.contains("\n"):
 		return where
 	var zone := int((parts[0] as Dictionary)["zone"])
+	if zone == 0:
+		return where.replace(",\n", ", ").replace("\n", " " if where.begins_with("At ") or where.begins_with("With ") else ", ")
 	if FACILITIES.has(zone):
 		return "In the " + String(FACILITIES[zone])
 	return ("In %s" if posmod(zone, 1000) == 0 else "On %s") % street_name(zone)

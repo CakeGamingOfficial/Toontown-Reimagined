@@ -2932,6 +2932,30 @@
    "zone": 2705,
    "live": true
   },
+  "2109": {
+   "name": "Babbles Blowhard",
+   "where": "Hogwash & Dry\nSilly Street",
+   "zone": 2604,
+   "live": true
+  },
+  "2123": {
+   "name": "Spamonia Biggles",
+   "where": "Canned Bottles\nSilly Street",
+   "zone": 2643,
+   "live": true
+  },
+  "2215": {
+   "name": "Sid Seltzer",
+   "where": "Seltzer Bottles and Cans\nLoopy Lane",
+   "zone": 2727,
+   "live": true
+  },
+  "2315": {
+   "name": "Chewy Morsel",
+   "where": "Rubber Chicken Sandwiches\nPunchline Place",
+   "zone": 2822,
+   "live": true
+  },
   "2211": {
    "name": "Sally Spittake",
    "where": "Soup and Crack Ups\nLoopy Lane",

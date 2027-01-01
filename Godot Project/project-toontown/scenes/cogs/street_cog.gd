@@ -1361,6 +1361,12 @@ func follow_net(state: Dictionary) -> void:
 		if _phase == 1:
 			dance_then_fly()
 		return
+	# It met a battle it can't join. Waiting until the server dropped it let this copy
+	# walk on for six seconds, right through the fight.
+	if int(state.get("phase", -1)) == 2:
+		if _phase == 1:
+			fly_away()
+		return
 	if _path_ready or not bool(state.get("pathed", false)):
 		return
 	set_meta("net_edges", int(state.get("edges", 40)))
@@ -1741,7 +1747,7 @@ func on_lane() -> bool:
 
 func _roam(delta: float) -> void:
 	# It is about to join a battle, and waits for the round to end.
-	if bool(get_meta("stand_by", false)):
+	if bool(get_meta("stand_by", false)) or bool(get_meta("edge_stop", false)):
 		_idle(delta)
 		return
 	if bool(get_meta("playback", false)) and not _path_ready:

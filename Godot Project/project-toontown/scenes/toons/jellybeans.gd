@@ -7,7 +7,7 @@ extends RefCounted
 ## the jellybean vault, once Banker Bob has opened one. take_beans is the
 ## purchase path (takeMoney) and spends the vault after the bank.
 
-const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const START_POUCH := 250
 const POUCH_MAX := 1000
 const BANK_MAX := 12000
@@ -307,18 +307,9 @@ static func _ensure() -> void:
 	_limit.fill(START_POUCH)
 	_vault.fill(0)
 	_vault_tier.fill(0)
-	if not _SAFE.has(_PATH):
-		return
-	var parsed: Variant = JSON.parse_string(_SAFE.read(_PATH))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	var root: Dictionary = parsed
-	var stored: Array = root.get("slots", [])
-	for index in mini(stored.size(), ToonRoster.SLOT_COUNT):
-		var entry: Variant = stored[index]
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		var row: Dictionary = entry
+	var stored := _SAVES.rows(_PATH)
+	for index in stored.size():
+		var row := stored[index]
 		_limit[index] = clampi(int(row.get("max", START_POUCH)), START_POUCH, POUCH_MAX)
 		_pouch[index] = clampi(int(row.get("pouch", 0)), 0, _limit[index])
 		_bank[index] = clampi(int(row.get("bank", 0)), 0, BANK_MAX)
@@ -327,15 +318,15 @@ static func _ensure() -> void:
 
 
 static func _write() -> void:
-	var slots: Array = []
+	var rows := {}
 	for index in ToonRoster.SLOT_COUNT:
-		slots.append({
+		rows[index] = {
 			"pouch": _pouch[index],
 			"bank": _bank[index],
 			"max": _limit[index],
 			"vault": _vault[index],
 			"vault_tier": _vault_tier[index],
-		})
-	if not _SAFE.write_soon(_PATH, JSON.stringify({"slots": slots})):
+		}
+	if not _SAVES.keep_all(_PATH, rows):
 		return
 	ToonNet.keep_toon()

@@ -8,7 +8,7 @@ extends RefCounted
 ## those in a row and it wilts.
 
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
-const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _DATA := "res://scenes/estate/garden_data.json"
 const _FILE := "user://garden.json"
@@ -765,16 +765,15 @@ static func _ensure() -> void:
 		return
 	_loaded = true
 	_rows = []
-	if not _SAFE.has(_FILE):
-		return
-	var parsed: Variant = JSON.parse_string(_SAFE.read(_FILE))
-	if parsed is Dictionary:
-		var saved: Array = (parsed as Dictionary).get("slots", [])
-		_rows = saved
+	_rows.append_array(_SAVES.rows(_FILE))
 
 
 static func _save() -> void:
-	_SAFE.write(_FILE, JSON.stringify({"slots": _rows}))
+	var rows := {}
+	for slot: int in _rows.size():
+		if _rows[slot] is Dictionary:
+			rows[slot] = _rows[slot]
+	_SAVES.keep_all(_FILE, rows, false)
 
 
 static func _load_book() -> Dictionary:

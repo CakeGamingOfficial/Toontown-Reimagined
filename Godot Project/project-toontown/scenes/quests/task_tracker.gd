@@ -230,7 +230,9 @@ func _draw_card() -> void:
 		_ART.blob(_panel, ribbon, 14.0, Color(1.0, 0.96, 0.6), Color(1.0, 0.85, 0.3))
 	else:
 		_ART.blob(_panel, ribbon, 14.0, tint.lightened(0.12), tint.darkened(0.15))
-	_ART.write(_panel, String(_facts["title"]), ribbon.get_center(), 21, room, ink, Color.WHITE if ink.get_luminance() < 0.6 else tint.darkened(0.65), 6)
+	# The book or gear of its taskline has the right end of the ribbon.
+	var mark_room := 30.0 if _facts["line"] != null else 0.0
+	_ART.write(_panel, String(_facts["title"]), ribbon.get_center() - Vector2(mark_room * 0.5, 0.0), 21, room - mark_room, ink, Color.WHITE if ink.get_luminance() < 0.6 else tint.darkened(0.65), 6)
 	var goal := int(_facts["goal"])
 	var place: PackedStringArray = _facts["place"]
 	var coming := int(_facts["coming"])
@@ -250,7 +252,7 @@ func _draw_card() -> void:
 		for line: int in mini(place.size(), 2):
 			_ART.write(_panel, place[line], Vector2(middle, 58.0 + line * 19.0), 18 if line == 0 else 15, room, _ART.INK)
 	var hub := _HUB
-	_ICONS.draw_line_mark(_panel, _facts["line"] as Texture2D, Vector2(ribbon.end.x + 4.0, ribbon.get_center().y + 2.0), 42.0)
+	_ICONS.draw_line_mark(_panel, _facts["line"] as Texture2D, Vector2(ribbon.end.x - 19.0, ribbon.get_center().y), 27.0)
 	if not _pointing:
 		var picture := _facts["picture"] as Texture2D
 		_ART.medal(_panel, hub, 44.0, tint.lightened(0.4), null if _reel.ready_to_show() else picture, 0.0 if picture != null else 0.3)

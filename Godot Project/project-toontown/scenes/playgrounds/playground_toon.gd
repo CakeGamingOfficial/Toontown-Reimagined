@@ -6769,6 +6769,8 @@ func _walk(delta: float) -> void:
 		speed *= 1.0 - 0.2 * clampf(_LIQUID_PLAY.depth_at(_body.global_position) / 3.5, 0.0, 1.0)
 	var wanted := Vector2(forward.x, forward.z) * speed
 	var ground := _swim.glide(wanted, Vector2(_body.velocity.x, _body.velocity.z), delta) if swimming else _feel.move(wanted, on_floor, delta)
+	if _remotes != null and not swimming and not MagicWords.ghosting():
+		ground = _remotes.mind_others(_body.global_position, ground, delta)
 	_body.velocity.x = ground.x
 	_body.velocity.z = ground.y
 	if on_floor and not swimming and speed != 0.0:
