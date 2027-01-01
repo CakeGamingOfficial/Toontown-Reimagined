@@ -104,6 +104,18 @@ const _SITES: Dictionary = {
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 7.7, 4.45), Vector3(0.0, 0.0, -4.0), 74, _CREAM, _INK],
 		"gags": [["creampie", Vector3(-3.2, 3.8, 0.6), 1.5], ["bikehorn", Vector3(-1.2, 3.8, 0.9), 1.7], ["glass", Vector3(0.6, 3.8, 0.8), 1.3], ["flowerpot", Vector3(2.2, 3.8, 0.0), 1.7], ["fruitpie", Vector3(3.7, 3.8, 0.6), 1.5]],
 	},
+	"red_tape_row.tscn": {
+		# Behind the supply closet, where the Cogs keep what they never hand out.
+		"model": "", "at": Vector3(-85.0, 0.05, -200.0), "yaw": 0.0,
+		"crew": [
+			[Vector3(-12.5, 0.0, 3.0), -40.0, "Rhea Lentless", "rls", "ms", "m", "f", 9, "law", "khaki_skirt", {"glasses": 207, "backpack": 305}],
+		],
+		"signs": [["TOON RESISTANCE", Vector3(-19.4, 11.0, 0.0), Vector3(0.0, 90.0, 0.0), 130, _CREAM, _INK]],
+		"stand": "gs_law", "stand_at": Vector3(1.0, 0.0, -8.6), "stand_yaw": 0.0,
+		"seller": [Vector3(-6.6, 0.0, 3.2), 0.0, "Clerk Stan Pede", "hls", "ms", "m", "m", 15, "lawC", "lawC_shorts", {"hat": 130}],
+		"stand_sign": ["GAG SHOP", Vector3(0.0, 11.6, -0.05), Vector3(0.0, 0.0, 3.0), 74, _CREAM, _INK],
+		"gags": [["creampie", Vector3(-3.0, 3.7, 1.9), 1.5], ["squirting-flower", Vector3(-1.0, 3.7, 1.9), 1.5], ["whistle", Vector3(0.7, 3.7, 1.9), 1.3], ["fruitpie", Vector3(2.9, 3.7, 1.9), 1.5], ["bikehorn", Vector3(-4.3, 6.8, -0.4), 1.8], ["flowerpot", Vector3(4.3, 6.8, -0.4), 2.0], ["megaphone", Vector3(4.3, 3.7, -0.4), 2.0], ["magnet", Vector3(-4.3, 3.7, -0.4), 2.0]],
+	},
 }
 ## The stairs down into the Sellbot pit, from the edge nearest the HQ.
 const _STAIRS_AT := Vector3(-17.0, 0.04, 5.2)

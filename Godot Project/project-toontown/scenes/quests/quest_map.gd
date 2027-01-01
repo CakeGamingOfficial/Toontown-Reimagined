@@ -57,6 +57,7 @@ const _CORNER := {
 	19200: [180.0, 200.0, -220.0, -200.0],
 	19300: [210.0, 187.0, -170.0, -193.0],
 	20100: [482.0, 462.0, -118.0, -138.0],
+	20200: [90.0, 450.0, -470.0, -110.0],
 }
 ## The street scenes were slid to the middle of the world when they were made,
 ## and the tables here still use the original spots. Adding this to a place in
@@ -162,6 +163,7 @@ const _COG_AT := {
 	19200: [0.335, -0.35],
 	19300: [0.335, -0.35],
 	20100: [0.335, -0.35],
+	20200: [0.335, -0.35],
 }
 var _tasks: ToonTasks
 var _zone := 0

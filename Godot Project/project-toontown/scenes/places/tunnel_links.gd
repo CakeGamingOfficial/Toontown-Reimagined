@@ -77,6 +77,7 @@ const _BRANCH: Dictionary = {
 	19200: "res://scenes/streets/smore_street.tscn",
 	19300: "res://scenes/streets/pancake_pass.tscn",
 	20100: "res://scenes/cog_nation/pipeline_pass.tscn",
+	20200: "res://scenes/cog_nation/red_tape_row.tscn",
 	20300: "res://scenes/cog_nation/dig_room.tscn",
 }
 
@@ -195,7 +196,8 @@ const _EXITS: Dictionary = {
 	19100: [19000, 1400],
 	19200: [19000],
 	19300: [19000],
-	20100: [20300],
+	20100: [20300, 20200],
+	20200: [20100],
 	20300: [6000],
 }
 

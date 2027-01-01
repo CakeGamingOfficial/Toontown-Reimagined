@@ -165,7 +165,7 @@ static func by_door(info: Dictionary) -> bool:
 
 
 static func _boss_zone(file: String) -> Dictionary:
-	if file.get_basename() == _DEEP.SLUG:
+	if _DEEP.has(file.get_basename()):
 		return {
 			"max": 4, "seats": 4, "kind": STRONGHOLD, "promo": -1, "ride": "", "boss": STRONGHOLD, "names": ["a Cog Stronghold"], "laff": [0],
 			"lets": ["Let's take on a Cog Stronghold."], "going": ["We're going into a Cog Stronghold."],

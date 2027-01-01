@@ -1033,11 +1033,13 @@ func _credit_place(run: Dictionary) -> void:
 
 ## A Cog Stronghold pays in jellybeans and the best SOS cards, and counts as a very tall building.
 func _credit_deep(run: Dictionary, tasks: ToonTasks) -> void:
-	_BEANS.add_beans(_DEEP.BEANS)
+	var id := String(run["place"])
+	var beans := _DEEP.beans(id)
+	_BEANS.add_beans(beans)
 	var card := String(load("res://scenes/cog_hq/boss_rewards.gd").call("grant_field_sos", _DEEP.SOS))
 	card = card.trim_prefix("Thanks for the rescue!").strip_edges()
-	var words := "You beat %s! Here are %d jellybeans.%s" % [String(run.get("title", "the Stronghold")), _DEEP.BEANS, "\n" + card if card != "" else ""]
-	tasks.note_building(String(run.get("track", "")), _DEEP.FLOORS - 1, _DEEP.ZONE, _victor_laff(run))
+	var words := "You beat %s! Here are %d jellybeans.%s" % [String(run.get("title", "the Stronghold")), beans, "\n" + card if card != "" else ""]
+	tasks.note_building(String(run.get("track", "")), _DEEP.FLOORS - 1, int(_DEEP.of(id)["zone"]), _victor_laff(run))
 	tasks.take_quest_gains()
 	# The banner comes down first.
 	await get_tree().create_timer(5.5).timeout

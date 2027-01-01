@@ -1,6 +1,6 @@
 extends Node3D
 
-## The front doors of the Cog Strongholds in Pipeline Pass. A Toon who walks up to one is told
+## The front doors of the Cog Strongholds in the tunnels. A Toon who walks up to one is told
 ## what is behind it, and then goes in. Nothing in this place belongs to the Toons, so there are
 ## no buildings on it for the battle code to find; this stands in for the two parts of a street
 ## it asks for, as the hatch in Toon Hall does.
@@ -16,6 +16,8 @@ const _NEAR := 20.0
 
 ## As [block, x, y, z, turn], from the plan of the model.
 var doors: Array = []
+## The street they are on.
+var slug := ""
 
 var _scene: Node3D
 var _toon: Node
@@ -41,7 +43,7 @@ func _street() -> void:
 		var stand := _HATCH.Stand.new()
 		stand.name = "StreetBuildings"
 		stand.district_id = ToonNet.district_id()
-		stand.street_slug = _DEEP.SLUG
+		stand.street_slug = slug
 		stand.painter = (load("res://scenes/streets/street_buildings.gd") as GDScript).new()
 		_scene.add_child(stand)
 	if not _scene.has_node("CogBuilding"):
@@ -82,7 +84,7 @@ func _door_by(here: Vector3, reach: float) -> Array:
 func _enter(door: Array, sure := false) -> void:
 	_busy = true
 	var block := int(door[0])
-	var about: Dictionary = _DEEP.of(_DEEP.at(_DEEP.SLUG, block))
+	var about: Dictionary = _DEEP.of(_DEEP.at(slug, block))
 	if not sure:
 		if not _told.has(block):
 			var lines := PackedStringArray(["%s is a Cog Stronghold!" % String(about["title"]), "Six floors of the toughest Cogs, and a boss at the top.", "You should bring friends and plenty of gags."])
@@ -122,7 +124,7 @@ func near_boss() -> String:
 	if _toon == null or _rider == null or bool(_rider.call("inside")):
 		return ""
 	var door := _door_by(_toon.call("battle_point"), _NEAR)
-	return _DEEP.at(_DEEP.SLUG, int(door[0])) if not door.is_empty() else ""
+	return _DEEP.at(slug, int(door[0])) if not door.is_empty() else ""
 
 
 ## The leader pressed GO. There are five of these, so everybody goes where the leader is.

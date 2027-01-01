@@ -85,7 +85,7 @@ static func fight_at(run: Dictionary) -> Vector3:
 ## floors between are the cubicle hall. Those models are the original rooms.
 static func room_for(run: Dictionary, level: int) -> String:
 	if is_deep(run):
-		return _DEEP.room(level)
+		return _DEEP.room(String(run["place"]), level)
 	return room_kind(level, int(run.get("floors", 1)))
 
 
@@ -796,16 +796,17 @@ func _floor_cogs(run: Dictionary) -> Dictionary:
 
 ## One floor of a Cog Stronghold. See deep_offices.gd for what is on it.
 func _deep_cogs(run: Dictionary) -> Dictionary:
-	var about := _PLACES.of(String(run["place"]))
+	var id := String(run["place"])
+	var about := _PLACES.of(id)
 	var boss: Dictionary = about["boss"]
 	var story := int(run.get("floor", 0))
 	var party := clampi((run["toons"] as Array).size(), 1, MAX_TOONS)
 	var origin := room_at(run)
-	var deep := Vector3(0.0, 0.0, -_DEEP.depth(_DEEP.room(story)))
+	var deep := Vector3(0.0, 0.0, -_DEEP.depth(_DEEP.room(id, story)))
 	var number := 11000000 + posmod(int(run["id"]), 9000) * 100 + story * 12
 	var active: Array = []
 	var reserves: Array = []
-	for want: Dictionary in _DEEP.plan(story, party):
+	for want: Dictionary in _DEEP.plan(id, story, party):
 		var index := active.size() + reserves.size()
 		var first := int(want["wave"]) == 0
 		var spot := _stand(origin, "office", active.size(), false, true) if first else origin + deep + (_out_seat(Vector3.ZERO, "", reserves.size()) + Vector3(0.0, 0.0, _room_depth("")))
@@ -838,7 +839,7 @@ func _deep_cogs(run: Dictionary) -> Dictionary:
 	for index: int in active.size():
 		(active[index] as Dictionary)["from_h"] = float(heads[index])
 	var out := origin + deep
-	return {"active": active, "reserves": reserves, "room": _DEEP.room(story), "out": [out.x, out.y, out.z]}
+	return {"active": active, "reserves": reserves, "room": _DEEP.room(id, story), "out": [out.x, out.y, out.z]}
 
 
 func _deep_cog(track: String, type: int) -> Dictionary:

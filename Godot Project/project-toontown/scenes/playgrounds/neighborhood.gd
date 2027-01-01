@@ -118,6 +118,9 @@ func _ready_playground_treasures() -> void:
 	elif file == "pipeline_pass.tscn":
 		# In the outpost behind the broom closet.
 		playground = "cn"
+	elif file == "red_tape_row.tscn":
+		# In the one behind the supply closet.
+		playground = "cn2"
 	if playground == "":
 		return
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, playground)

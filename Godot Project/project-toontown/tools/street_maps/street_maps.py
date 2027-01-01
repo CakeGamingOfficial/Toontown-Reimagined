@@ -1,6 +1,6 @@
 """Draws the street map cards for the streets that never had one.
 
-    python street_maps.py <project folder> <output folder> [barnyard haywire pitchfork sleep hickory driftwood smore pancake pipeline]
+    python street_maps.py <project folder> <output folder> [barnyard haywire pitchfork sleep hickory driftwood smore pancake pipeline tape]
 
 Needs Pillow. North on a card is -Z in the scene. SPAN is what each card covers:
 middle x, middle z and width, and _CORNER in scenes/quests/quest_map.gd must match.
@@ -9,7 +9,7 @@ import json,math,os,random,sys
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 ROOT,OUT=sys.argv[1],sys.argv[2]; HERE=os.path.dirname(os.path.abspath(__file__))
 SIZE,SS=1024,3; N=SIZE*SS
-SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380),20100:(182,-162,600)}
+SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380),20100:(182,-162,600),20200:(-190,-170,560)}
 LEAN=.42  # how far a roof stands above its walls, for each unit of height
 FARM=ROOT+'/assets/neighborhoods/funny_farm/'
 FONT=ROOT+'/assets/toons/fonts/ImpressBT.ttf'
@@ -441,7 +441,38 @@ def pipeline():
         if on(land,r[0],r[2]): s.add(r[2],gear,s,r[0],r[2],r[4]*1.15,hx('c98b3a'),r[1]*.5)
     # The hideout is a secret, so it is left off.
     s.flush(); finish(s,[(cabin_sign,0,52),(nation_sign,far[0],far[1]-10)],'cog_nation_20100_english.png')
-ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake,pipeline=pipeline)
+def pass_sign():
+    im=Image.new('RGBA',(600,520),(0,0,0,0)); d=ImageDraw.Draw(im); I=hx('2b2d36'); C=hx('b9633a')
+    d.rounded_rectangle((90,60,510,210),70,fill=C,outline=I,width=12); [d.rounded_rectangle((x,40,x+70,230),16,fill=hx('f2bd3c'),outline=I,width=10) for x in(60,265,470)]
+    d.rounded_rectangle((10,270,590,490),34,fill=hx('3a3f4c'),outline=hx('f2bd3c'),width=14); words(d,300,330,'PIPELINE',96,hx('ffe08a'),I,10); words(d,300,426,'PASS',96,hx('ffe08a'),I,10); return im.resize((110,95),Image.LANCZOS)
+def tape():
+    """Red Tape Row: a checkered floor with a red carpet, between filing cabinets, and the hall with no bottom."""
+    F=ROOT+'/assets/cog_nation/'; D=load(F+'red_tape_row.json'); W=load(F+'red_tape_row_suits.json'); s=Card(20200); R=random.Random(8); shape,fill=painter(s)
+    way=[(p[0],p[2]) for p in W['points']]; h=len(way)//2; mid=[((way[i][0]+way[-i-2][0])/2,(way[i][1]+way[-i-2][1])/2) for i in range(h)]; far=D['far']; L=[[(0,40)]+mid+[tuple(far)]]; hall=(-195,-150); pit=[(hall[0],hall[1],60,108)]
+    land=grow(shape(L,50,pit),6*s.k); lip=ImageChops.offset(land,0,int(6*s.k)); fill(hx('2b303c'),lip); fill(hx('7f8da6'),land); d=ImageDraw.Draw(s.im)
+    def inside(m,x,z,g=0): a,b=s.p(x,z); return all(0<=int(a+u)<N and 0<=int(b+v)<N and m.getpixel((int(a+u),int(b+v)))>0 for u,v in((-g,-g),(g,-g),(-g,g),(g,g)))
+    for i in range(-60,61):                          # the tops of the cabinets
+        for j in range(-60,61):
+            x,z=s.x+i*8,s.z+j*8
+            if inside(land,x,z,int(3.6*s.k)): s.d.polygon([s.p(x+a*3.5,z+b*3.5) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))],fill=hx(['8f9db6','97a5bd','8896af'][(i*7+j*3)%3]),outline=hx('5d6a82')); s.disc(x,z+1.2,1.0,hx('f2bd3c'),0)
+    fill(hx('efe6c8'),shape([],1,[(hall[0],hall[1],46,92)]))
+    for i in range(240):
+        x,z=hall[0]+R.uniform(-31,31),hall[1]+R.uniform(-64,64); t=R.uniform(0,180); s.d.polygon([s.p(*q) for q in turn(x,z,t,[(-3,4),(3,4),(3,-4),(-3,-4)])],fill=hx(R.choice(['fffaf0','f7e3a8','e9edf2'])),outline=hx('b5a98c'))
+    fill(hx('3a4050'),shape(L,33)); floor=shape(L,31); fill(hx('cfc8b2'),floor)
+    for i in range(-60,61):
+        for j in range(-60,61):
+            x,z=s.x+i*8,s.z+j*8
+            if (i+j)%2 and inside(floor,x,z,int(3.8*s.k)): s.d.polygon([s.p(x+a*4,z+b*4) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))],fill=hx('8d9ca2'))
+    fill(hx('f2bd3c'),shape(L,11.5)); fill(hx('d23b32'),shape(L,10))
+    C={17:'a8466a',20:'3f8f5a',23:'4f7fc4',26:'d98240',29:'7a4a2c'}
+    def tower(x,z,t,c):
+        q=turn(x,z,t,[(-16,2),(16,2),(16,-15),(-16,-15)]); s.block(q,30,hx(c),hx('5c6270'),None); m=turn(x,z,t,[(0,-6)])[0]; gear(s,m[0],m[1],10,hx('f2bd3c'),30)
+        for k in(-1,1): s.disc(m[0]+k*4,m[1]-.5,3.6,hx('fff3d0'),30,hx('2b2d36'),.7); s.disc(m[0]+k*3.6,m[1],1.9,hx('e23a2e'),30)
+    for b,x,y,z,t in D['deep']: s.add(z+8,tower,x,z,t,C[b])
+    def stamp():
+        x,z=D['stamp'][0],D['stamp'][2]; s.block(turn(x,z,0,[(-15,13),(15,13),(15,-13),(-15,-13)]),8,hx('7a4a34'),hx('9a6244'),None); s.block(turn(x,z,0,[(-9,7),(9,7),(9,-7),(-9,-7)]),16,hx('d2352f'),hx('f2bd3c'),None); s.disc(x,z,5,hx('7a4a34'),26,hx('3c2418'),.7)
+    s.add(D['stamp'][2]+10,stamp); s.flush(); finish(s,[(pass_sign,0,50),(nation_sign,far[0],far[1]-8)],'cog_nation_20200_english.png')
+ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake,pipeline=pipeline,tape=tape)
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True)
     for f in sys.argv[3:] or ALL: ALL[f]()

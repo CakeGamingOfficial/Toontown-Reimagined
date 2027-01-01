@@ -2,11 +2,19 @@ extends "res://scenes/buildings/proto_floor.gd"
 
 ## The moving parts of a Cog Stronghold's floors: the presses, the molten metal, and the cases
 ## the Cogs keep their heads in. Also what stops a Toon in there, and the department's color on
-## the banners. The rooms are made by tools/pipeline_pass/strongholds.py.
+## the banners. On Red Tape Row these are stamps, shredders
+## and drawers. The rooms are made by strongholds.py and row_rooms.py in tools/pipeline_pass.
 
 const _CREEP := 0.02
 const _FALL := -0.55
+const _BELT := 0.12
 const _SLAM := 3.4
+## How fast the shredders turn, and how far and how long a drawer comes out.
+const _GRIND := 1.6
+const _PULL := 5.6
+const _OPENS := 9.0
+## A drawer this close to the camera stays shut, so that it never hides a battle.
+const _CLEAR := 11.0
 const _UP := 4.2
 const _DOWN := -1.7
 ## A Toon this close to a press hears it.
@@ -41,6 +49,8 @@ const _ENDS := [
 var _presses: Array[Node3D] = []
 var _melts: Array[StandardMaterial3D] = []
 var _slammed: Array[bool] = []
+var _rolls: Array[Node3D] = []
+var _drawers: Array[Node3D] = []
 
 
 ## room is the floor's model, and track says whose Stronghold it is.
@@ -58,7 +68,12 @@ func furnish(room: Node3D, kind: String, track: String) -> void:
 			_presses.append(part)
 			_slammed.append(false)
 		elif label.begins_with("Molten"):
-			_flow(part as MeshInstance3D, _FALL if label == "MoltenFall" else _CREEP)
+			_flow(part as MeshInstance3D, _FALL if label == "MoltenFall" else (_BELT if label == "MoltenBelt" else _CREEP))
+		elif label.begins_with("Roll"):
+			_rolls.append(part)
+		elif label.begins_with("Drawer"):
+			part.set_meta("home", part.position.x)
+			_drawers.append(part)
 		elif label == "Tint":
 			_color(part as MeshInstance3D, _COATS.get(track, Color.WHITE))
 	if kind == "store":
@@ -82,6 +97,23 @@ func _process(delta: float) -> void:
 		head.rotation.y = float(head.get_meta("turn")) + sin(_age * 0.4 + float(index) * 1.4) * 0.5
 	for index: int in _presses.size():
 		_slam(index)
+	# The two in a shredder turn towards each other.
+	for index: int in _rolls.size():
+		_rolls[index].rotation.z = _age * _GRIND * (1.0 if String(_rolls[index].name).substr(5, 1) == ("0" if _rolls[index].position.x > 0.0 else "1") else -1.0)
+	for index: int in _drawers.size():
+		_slide(_drawers[index], index)
+
+
+func _slide(drawer: Node3D, index: int) -> void:
+	var clock := fposmod(_age + float(index) * _OPENS * 0.3, _OPENS) / _OPENS
+	var out := smoothstep(0.1, 0.25, clock) - smoothstep(0.72, 0.8, clock)
+	var home := float(drawer.get_meta("home"))
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera != null:
+		var front := Vector3(home - signf(home) * (_PULL + 4.0), drawer.position.y, drawer.position.z)
+		if camera.global_position.distance_to(_model.to_global(front)) < _CLEAR:
+			out = 0.0
+	drawer.position.x = home - signf(home) * out * _PULL
 
 
 ## Down with a bang, and then slowly up again. They take turns.
@@ -168,6 +200,11 @@ func _fill_heads(codes: Array) -> void:
 			if stand == null or head == null:
 				continue
 			stand.add_child(head)
+			var drawer := _part("Drawer%d%s" % [index, side])
+			if drawer != null:
+				# Cogs who are away are kept on file.
+				stand.reparent(drawer)
+				head.scale *= 0.8
 			head.set_meta("high", 2.6)
 			head.set_meta("turn", PI * 0.5 if side == "L" else -PI * 0.5)
 			_floaters.append(head)

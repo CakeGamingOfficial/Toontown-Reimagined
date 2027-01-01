@@ -303,7 +303,7 @@ static func seat_at(seat: int) -> Vector3:
 
 
 static func at(slug: String, block: int) -> String:
-	if slug == _DEEP.SLUG:
+	if _DEEP.has(slug):
 		return _DEEP.at(slug, block)
 	for id: String in PLACES:
 		if String(PLACES[id]["slug"]) == slug and int(PLACES[id]["block"]) == block:

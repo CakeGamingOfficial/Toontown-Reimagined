@@ -55,6 +55,7 @@ const HOOD := {
 	13000: Vector2i(10, 20),
 	14000: Vector2i(10, 20),
 	20100: Vector2i(10, 18),
+	20200: Vector2i(10, 18),
 }
 ## Cog HQ zones and the one department that walks there, as its row in the Cog
 ## list (see dept_row; Protobots are row 4). HQ suit planners only plan their own department, and invasions stay
@@ -101,6 +102,7 @@ const SHARES := {
 	"haywire_highway": [15, 15, 15, 15, 40],
 	"pitchfork_place": [5, 5, 5, 5, 80],
 	"pipeline_pass": [20, 20, 20, 20, 20],
+	"red_tape_row": [20, 20, 20, 20, 20],
 }
 ## The street each map card belongs to.
 const ZONE_SLUG := {
@@ -130,6 +132,7 @@ const ZONE_SLUG := {
 	19200: "smore_street",
 	19300: "pancake_pass",
 	20100: "pipeline_pass",
+	20200: "red_tape_row",
 }
 const STREETS := {
 	"silly_street": "res://assets/neighborhoods/toontown_central/streets/silly_street_suits.json",
@@ -155,6 +158,7 @@ const STREETS := {
 	"smore_street": "res://assets/neighborhoods/acorn_playground/streets/smore_street_suits.json",
 	"pancake_pass": "res://assets/neighborhoods/acorn_playground/streets/pancake_pass_suits.json",
 	"pipeline_pass": "res://assets/cog_nation/pipeline_pass_suits.json",
+	"red_tape_row": "res://assets/cog_nation/red_tape_row_suits.json",
 	"pajama_place": "res://assets/neighborhoods/donalds_dreamland/streets/pajama_place_suits.json",
 	"lullaby_lane": "res://assets/neighborhoods/donalds_dreamland/streets/lullaby_lane_suits.json",
 	"sleep_street": "res://assets/neighborhoods/donalds_dreamland/streets/sleep_street_suits.json",

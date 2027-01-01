@@ -200,6 +200,7 @@ const _PLACES: Array[Dictionary] = [
 	{"where": "In Goofy Speedway", "hood": 8000, "zone": 0},
 	{"where": "Under the Cabin", "hood": 0, "zone": 20300},
 	{"where": "On Pipeline Pass", "hood": 0, "zone": 20100},
+	{"where": "On Red Tape Row", "hood": 0, "zone": 20200},
 	{"where": "In Sellbot HQ", "hood": 11000, "zone": 0},
 	{"where": "In the Oil Factory", "hood": 0, "zone": 11500},
 	{"where": "In the Gear Factory", "hood": 0, "zone": 11600},

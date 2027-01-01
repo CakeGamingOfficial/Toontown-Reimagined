@@ -84,8 +84,15 @@ const TALKS: Dictionary = {
 	"Doug Tunnels": [
 		["Shh! Close the door. Well, it closes itself. Shh anyway!", "Doug Tunnels, Toon Resistance. The Cogs think this is a broom closet.", "No Cog has ever looked inside. That would mean sweeping."],
 		["Out there is Pipeline Pass. The Cogs are digging from Toontown down to somewhere very big.", "I asked one where it goes. It said I would have to fill in a form.", "I ate the form."],
-		["The big doors at the far end go to Red Tape Row. They're shut tight.", "Nobody has filed Form 27-B yet. Nobody can find Form 27-A."],
+		["The big doors at the far end go to Red Tape Row. They open for anybody.", "It's getting out again that takes three signatures."],
 		["Catch your breath in here, and grab some treats. Mina has gags if you're low.", "The Cogs out there are big ones. Bring a friend, or bring a very long ladder."],
+	],
+	"Rhea Lentless": [
+		["Get in, quick! Rhea Lentless, Toon Resistance. The Cogs think this is a supply closet.", "You need a form to open it. They ran out of forms. The forms are in here."],
+		["That's Red Tape Row. Every rule the Cogs have ever made is in those drawers.", "I've read the first nine thousand. They're all about the other rules."],
+		["Don't bother taking a number. I took one on the day I got here.", "They're on number three."],
+		["The city of Cog Nation is behind the gates at the end. The Cogs say it's in a meeting.", "We don't know how to get in yet. We're working on it."],
+		["The Strongholds here are worse than the ones on Pipeline Pass. Everybody inside got promoted.", "Bring three friends. Bring all of your gags. Bring a pen."],
 	],
 	"Tess Tube": [
 		["Oh, hello! Tess Tube, inventor. Everything I make works!", "It just never does the thing I made it for.", "That toaster makes excellent weather."],

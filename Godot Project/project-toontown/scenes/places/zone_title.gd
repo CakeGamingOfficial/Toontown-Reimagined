@@ -80,6 +80,7 @@ const _ZONE: Dictionary = {
 	"res://scenes/streets/smore_street.tscn": 19200,
 	"res://scenes/streets/pancake_pass.tscn": 19300,
 	"res://scenes/cog_nation/pipeline_pass.tscn": 20100,
+	"res://scenes/cog_nation/red_tape_row.tscn": 20200,
 	"res://scenes/cog_nation/dig_room.tscn": 20300,
 }
 
@@ -140,6 +141,7 @@ const _PLACE: Dictionary = {
 	19200: "S'more Street",
 	19300: "Pancake Pass",
 	20100: "Pipeline Pass",
+	20200: "Red Tape Row",
 	20300: "Under the Cabin",
 	10000: "Bossbot HQ Country Club",
 	10100: "Bossbot HQ Lobby",
