@@ -971,6 +971,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _night_cogs(run, 9500000, "in_timber")
 	if String(run["place"]) == _PLACES.BLANKET:
 		return _night_cogs(run, 10500000, "in_leak")
+	if String(run["place"]) == _PLACES.PRESSURE:
+		return _night_cogs(run, 11000000, "in_steam")
 	if String(run["place"]) == _PLACES.MASTERMIND:
 		return _night_cogs(run, 10000000, "")
 	var about := _PLACES.of(String(run["place"]))
@@ -1081,7 +1083,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 	var active: Array = []
 	var reserves: Array = []
 	# The Mastermind grows his last helpers himself, two crops of them. See think_tank.gd.
-	var tubes := 2 * helpers if waits == "" else 1
+	var tubes := 2 * helpers if waits == "" else int(about.get("waiting", 1))
 	for index: int in shift + helpers + 1 + tubes:
 		var leads := index == shift
 		var first := index < party
@@ -1104,6 +1106,10 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				# He doesn't take the lift. He is in his chair the whole time.
 				var stands := origin + _PLACES.CHAIR_STANDS
 				row["pos"] = [stands.x, stands.y, stands.z]
+			if String(run["place"]) == _PLACES.PRESSURE:
+				# He comes out of his own furnace, once the door lets go of him.
+				var pops := origin + _PLACES.FURNACE_STANDS
+				row["pos"] = [pops.x, pops.y, pops.z]
 			if String(run["place"]) == _PLACES.MASTERMIND:
 				# He has been behind his scarecrow all along.
 				var hides := origin + _PLACES.CROW_STANDS
@@ -1124,6 +1130,8 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 		row["from_h"] = 180.0
 		if leads and String(run["place"]) == _PLACES.MANAGER:
 			row["from_h"] = _PLACES.CHAIR_FACES
+		if leads and String(run["place"]) == _PLACES.PRESSURE:
+			row["from_h"] = _PLACES.FURNACE_FACES
 		if leads and String(run["place"]) == _PLACES.MASTERMIND:
 			row["from_h"] = _PLACES.CROW_FACES
 		reserves.append(row)

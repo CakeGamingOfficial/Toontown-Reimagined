@@ -88,6 +88,30 @@ const TALKS: Dictionary = {
 		["The big doors at the far end go to Red Tape Row. They open for anybody.", "It's getting out again that takes three signatures."],
 		["Catch your breath in here, and grab some treats. Mina has gags if you're low.", "The Cogs out there are big ones. Bring a friend, or bring a very long ladder."],
 	],
+	"Doug Through the Door": [
+		["Still here! We're all right. Cole has thirty-six sandwiches left.", "He had thirty-seven this morning. He says he doesn't know what happened."],
+		["Shh! A Cog is coming!", "No, that was Wanda. She walked into the mop again."],
+		["Cole packed forty sandwiches and no flashlight. He says you can't eat a flashlight.", "We have sat on nine sandwiches so far."],
+		["A Cog came by for a broom this morning. He rattled the locks, and he sighed, and he went away.", "We all held our breath. Mina held a pie."],
+		["Wanda found a second door! It was very exciting.", "It was the first door. She had turned around."],
+		["Tell Lord Lowden that we're fine. But don't bring him here.", "We'd like to stay hidden."],
+	],
+	"Doug After One Key": [
+		["One down, two to go! Cole wanted to celebrate, so we had sandwiches.", "We were going to have sandwiches anyway."],
+		["It's so much quieter without the whistling.", "Now we can hear Cole chewing."],
+		["The dustpan key has a dustpan on it. Mina has swept the whole closet. Twice.", "There's nowhere to put the dust. It's in the corner. We've named it."],
+		["A Cog came by with a bandage on his foot. He looked up at the door for a long time.", "He's walking on the other side of the road now."],
+		["Two locks! That's hardly any locks. That's what I tell Wanda.", "Mop Key next, then the Broom Key. We're asking around. Quietly. Through a door."],
+	],
+	"Wanda Off": [
+		["Wanda Off. I'm the guide! I have never been lost.", "I've been early to a lot of places nobody was going to."],
+		["I knew this was a closet. I said so as soon as we had been in it for a day."],
+		["My map works fine. It's the tunnel that's upside down."],
+	],
+	"Cole Mines": [
+		["Cole Mines. I packed the sandwiches. Would you like one? They're mostly cheese.", "The others are mostly dark."],
+		["I forgot the flashlight. Everybody brings that up.", "Nobody brings up how good the sandwiches were."],
+	],
 	"Rhea Lentless": [
 		["Get in, quick! Rhea Lentless, Toon Resistance. The Cogs think this is a supply closet.", "You need a form to open it. They ran out of forms. The forms are in here."],
 		["That's Red Tape Row. Every rule the Cogs have ever made is in those drawers.", "I've read the first nine thousand. They're all about the other rules."],

@@ -188,7 +188,11 @@ func _look_for_boss(delta: float, group: Dictionary) -> void:
 	var info := BoardingParty.zone_info() if scene != null else {}
 	if BoardingParty.by_door(info):
 		var rider := scene.find_child("CogBuilding", true, false)
-		var door := get_tree().get_first_node_in_group("boss_door")
+		# A street of Cog Nation has more than one keeper of doors.
+		var door: Node = null
+		for keeper: Node in get_tree().get_nodes_in_group("boss_door"):
+			if door == null or String(door.call("near_boss")) == "":
+				door = keeper
 		if rider != null and bool(rider.call("inside")):
 			near = String(rider.call("waiting_for"))
 		elif door != null:

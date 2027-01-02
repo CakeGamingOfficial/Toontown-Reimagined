@@ -8,7 +8,7 @@ extends SceneTree
 ## tools/npc_looks/build.py checks the outfits themselves: that they fit, and that nobody is left out.
 
 ## These came after the new clothes and wear their own, so they aren't on the list.
-const _CAME_DRESSED: PackedStringArray = ["resistance.doug_tunnels", "resistance.rhea_lentless"]
+const _CAME_DRESSED: PackedStringArray = ["resistance.doug_tunnels", "resistance.rhea_lentless", "resistance.wanda_off", "resistance.cole_mines"]
 const _LIST := "res://assets/toons/npc_looks.json"
 const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _ASKS := "npc_looks.gd"

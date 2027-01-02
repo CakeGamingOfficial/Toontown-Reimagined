@@ -32,7 +32,8 @@ const _BADGES: Dictionary = {DAY: 1, WEEK: 3, MEGA: 5}
 const PART := 60
 
 ## The mini-bosses. Every one in the Cog Gallery has a Bounty, and so does every mega-boss. lane is
-## the end of the storyline that opens one's own building, and facility is the place whose lobby
+## the end of the storyline that opens one's own building, keys is how many keys of the Broom Closet
+## a Toon has to have brought back instead of finishing it, and facility is the place whose lobby
 ## has to advise no more Laff than the Toon has.
 const MINI: Dictionary = {
 	"foreman": {"facility": "factory"},
@@ -48,6 +49,7 @@ const MINI: Dictionary = {
 	"branch": {"lane": "aa.finale"},
 	"mastermind": {"lane": "ff.finale"},
 	"blanket": {"lane": "silly.meter"},
+	"pressure": {"lane": "chair.closet", "keys": 1},
 }
 ## The mega-bosses, and the Cog suit each one asks for in the order of the Disguise page.
 const MEGAS: Dictionary = {"vp": 3, "cfo": 2, "cj": 1, "ceo": 0, "crd": 4}
@@ -77,6 +79,7 @@ const LIMITS: Dictionary = {
 	"branch": [17, 13, 13, 10],
 	"mastermind": [19, 15, 14, 12],
 	"blanket": [18, 15, 14, 12],
+	"pressure": [18, 15, 14, 12],
 	"foreman": [7, 7, 7, 6],
 	"supervisor": [10, 10, 8, 8],
 	"clerk": [9, 7, 7, 7],
@@ -288,7 +291,7 @@ static func _lets_in(boss: String, tasks: ToonTasks, laff: int) -> bool:
 		# The ladder in Toon Hall is only up while the Silly Meter's storyline is on.
 		if String(home.get("slug", "")) == _PLACES.HALL and tasks.lane_step(String(about["lane"])) < 0:
 			return false
-		return tasks.lane_done(String(about["lane"]))
+		return tasks.closet_keys() >= int(about["keys"]) if about.has("keys") else tasks.lane_done(String(about["lane"]))
 	return laff >= _SPECIAL.advised_laff(String(about["facility"]))
 
 

@@ -13,6 +13,7 @@ const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
+const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
@@ -99,6 +100,11 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		if bool(suit.get("leaking", false)):
 			var until := maxi(int(suit.get("count", 1)), 1)
 			found.append(_effect("cold_shower", "Cold Shower", "Every third round a cold bath comes down on every Toon. Hit him with Sound or Drop in that round and it tips over him. It waits while he is lured.\n%s" % ("This round!" if until == 1 else "In %s." % _count(until, "turn")), _WET.WATER, until, null))
+	if _HEAT.is_boiler(suit):
+		var steam := _HEAT.gauge(suit)
+		found.append(_effect("heat_up", "Under Pressure", "His gauge is at %d of %d. When it is full, steam hits every Toon.\nSquirt takes %d off it, and it stays where it is while he is lured. At %d or more, Squirt cracks him and he misses his turn." % [steam, _HEAT.FULL, _HEAT.COOLS, _HEAT.HOT], _HEAT.color_of(steam), steam, null))
+		if bool(suit.get("burst", false)):
+			found.append(_effect("pipe_burst", "Burst Pipe", "A pipe has burst, so his gauge goes up much faster.", _HEAT.HEAT, 0, null))
 	if _THINK.is_mastermind(suit):
 		var knew := _THINK.called(suit, ToonNet.peer_id())
 		if knew >= 0:

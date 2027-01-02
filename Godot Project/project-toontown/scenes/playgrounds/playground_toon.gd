@@ -1214,7 +1214,11 @@ func show_popup(message: String) -> void:
 	label.size = Vector2(panel.size.x * 0.8, panel.size.y * 0.48)
 	ToonGui.settle(label, Vector2(panel.size.x * 0.8, panel.size.y * 0.48))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), int(panel.size.y * 0.075), Color(0, 0, 0, 0), 0)
+	# A longer message is written smaller, so that it stays above the button.
+	var letters := int(panel.size.y * 0.075)
+	while letters > 13 and ToonGui.font().get_multiline_string_size(message, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x * 0.8, letters).y > panel.size.y * 0.5:
+		letters -= 1
+	ToonGui.style_label(label, Color(0.05, 0.05, 0.05), letters, Color(0, 0, 0, 0), 0)
 	panel.add_child(label)
 	var button := TextureButton.new()
 	button.texture_normal = _OK_UP

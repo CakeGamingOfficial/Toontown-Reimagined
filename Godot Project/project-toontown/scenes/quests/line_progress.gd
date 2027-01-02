@@ -21,6 +21,7 @@ const _LOOK: Dictionary = {
 	13000: ["Lawbot HQ", Color(0.6, 0.75, 0.98), Color(0.2, 0.34, 0.7)],
 	10000: ["Bossbot HQ", Color(0.85, 0.68, 0.5), Color(0.5, 0.3, 0.16)],
 	14000: ["Protobot HQ", Color(0.8, 0.62, 1.0), Color(0.46, 0.2, 0.72)],
+	20000: ["Cog Nation", Color(0.72, 0.78, 0.86), Color(0.34, 0.4, 0.5)],
 }
 
 var _rows: Array[Dictionary] = []
@@ -61,6 +62,9 @@ func _column(rows: Array, box: Rect2, heading: String, mark: Texture2D) -> float
 	_ICONS.draw_line_mark(self, mark, box.position + Vector2(unit * 4.0, unit * 3.4), unit * 7.5)
 	_ART.write(self, heading, box.position + Vector2(box.size.x * 0.5, unit * 3.4), int(unit * 5.4), box.size.x * 0.7, _ART.INK)
 	var tall := (size.y - unit * 7.5) / 8.0
+	# The card with the whole story on it needs its room below the right side.
+	if rows.size() == 7:
+		tall = unit * 10.1
 	for index: int in rows.size():
 		_row(rows[index], Rect2(box.position.x, box.position.y + unit * 7.5 + tall * index, box.size.x, tall - unit * 1.3))
 	return box.position.y + unit * 7.5 + tall * rows.size()
@@ -80,7 +84,7 @@ func _row(row: Dictionary, box: Rect2) -> void:
 	draw_string(ToonGui.font(), box.position + Vector2(box.size.x * 0.04, unit * 4.3), String(look[0]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x * 0.62, px, ink)
 	var state := "Finished!" if whole else ("Not open yet" if closed else "%d of %d" % [found.x, found.y])
 	draw_string(ToonGui.font(), box.position + Vector2(box.size.x * 0.5, unit * 4.3), state, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x * 0.46, int(unit * 3.1), Color(0.1, 0.5, 0.16) if whole else ink)
-	_bar(Rect2(box.position.x + box.size.x * 0.04, box.end.y - unit * 4.6, box.size.x * (0.8 if whole else 0.92), unit * 3.4), found, [look[1], look[2]], unit, closed)
+	_bar(Rect2(box.position.x + box.size.x * 0.04, box.end.y - unit * (4.6 if box.size.y > unit * 9.5 else 3.9), box.size.x * (0.8 if whole else 0.92), unit * (3.4 if box.size.y > unit * 9.5 else 3.0)), found, [look[1], look[2]], unit, closed)
 	if whole:
 		var at := Vector2(box.end.x - box.size.x * 0.075, box.end.y - unit * 3.1)
 		if bool(row["hard"]):

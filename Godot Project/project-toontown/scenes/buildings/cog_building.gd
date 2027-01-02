@@ -112,10 +112,13 @@ const _POPCORN := preload("res://scenes/buildings/popcorn_win.gd")
 const _TANK_SHOW := preload("res://scenes/battle/tank_show.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _DAMP_SHOW := preload("res://scenes/battle/damp_show.gd")
+const _STEAM_SHOW := preload("res://scenes/battle/steam_show.gd")
+const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
 const _DEEP_FLOOR := preload("res://scenes/cog_nation/deep_floor.gd")
 const _DEEP_WIN := preload("res://scenes/cog_nation/deep_win.gd")
 const _DAMP_WIN := preload("res://scenes/buildings/damp_win.gd")
+const _STEAM_WIN := preload("res://scenes/buildings/steam_win.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -707,8 +710,23 @@ func _check_harder(run: Dictionary) -> void:
 func _pick_harder(place: String, id: int) -> void:
 	var boss := String((_PLACES.of(place)["boss"] as Dictionary)["name"])
 	var lines := PackedStringArray(["You have beaten %s before!" % boss, "How do you want to fight this time?", "Hard Mode has more health and hits harder,", "and pays %d jellybeans and more gag experience." % _PLACES.hard_beans(place)])
+	_close_harder(id)
 	if bool(await _toon().call("ask_choice", lines, "Hard Mode", "Standard")):
 		_harder_picked = id
+
+
+## A Boarding Group can leave while somebody is still looking at that question. It closes by
+## itself then, as Standard, so it is not in the way for the whole fight.
+func _close_harder(id: int) -> void:
+	await get_tree().process_frame
+	var toon := _toon()
+	var card: Node = (toon.call("_hud") as Node).get_node_or_null("VaultChoice") if toon != null else null
+	while is_inside_tree() and is_instance_valid(card) and not card.is_queued_for_deletion():
+		var run := _mine()
+		if int(run.get("id", 0)) != id or waiting_for() == "" or _in_far_car(run, ToonNet.peer_id()):
+			card.set_meta("choice", 2)
+			return
+		await get_tree().process_frame
 
 
 ## The waiting room's front door is behind a Toon who has just come in.
@@ -806,6 +824,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		_show_court(fight)
 	if String(run.get("place", "")) == _PLACES.BLANKET:
 		_show_attic(fight)
+	if String(run.get("place", "")) == _PLACES.PRESSURE:
+		_show_boiler(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MANAGER:
 		_show_deck(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MASTERMIND:
@@ -885,8 +905,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		if fight_state == "reward" and not _boss_floor(run):
 			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
-			# The Mastermind has a second song from the harvest on.
-			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or _tune == String(place["music_late"]))
+			# The Mastermind has a second song from the harvest on, and the Pressure Point from the burst pipe.
+			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or (bool(_HEAT.boiler(fight).get("burst", false)) and fight_state != "movie") or _tune == String(place["music_late"]))
 			_play_theme(run, String(place["music_late"]) if late else String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
 			var keeper := _BEAT.keeper(fight)
 			if _music != null and bool(keeper.get("double", false)) and (fight_state != "movie" or bool(keeper.get("double_was", false))):
@@ -1102,6 +1122,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 		return
 	if String(run["place"]) == _PLACES.BLANKET:
 		_DAMP_WIN.pose(_room, _win_props, camera, age, delta)
+		return
+	if String(run["place"]) == _PLACES.PRESSURE:
+		_STEAM_WIN.pose(_room, _win_props, camera, age, delta)
 		return
 	if String(run["place"]) == _PLACES.MANAGER:
 		_LET_GO.pose(_room, _win_props, camera, age, delta)
@@ -2046,6 +2069,23 @@ func _show_attic(fight: Dictionary) -> void:
 		show.name = "DampShow"
 		_room.add_child(show)
 	show.call("watch", fight)
+
+
+## The Pressure Point's furnace and all of his steam. See steam_show.gd.
+func _show_boiler(fight: Dictionary, delta: float) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var show := _room.get_node_or_null("SteamShow")
+	if show == null:
+		show = _STEAM_SHOW.new()
+		show.name = "SteamShow"
+		_room.add_child(show)
+	show.call("watch", fight, delta)
+	for cog: Dictionary in fight.get("cogs", []):
+		if _HEAT.is_boiler(cog):
+			for body: Node in _suits.get_children():
+				if int(body.get_meta("do_id", 0)) == int(cog["id"]):
+					show.call("follow", body)
 
 
 ## Everything else a mini-boss brings along, loaded quietly before it is needed.

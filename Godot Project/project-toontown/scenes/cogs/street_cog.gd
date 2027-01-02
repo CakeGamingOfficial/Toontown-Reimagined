@@ -204,6 +204,9 @@ const _SQUASH_HIGH := 5.42
 const _DROP_FROM := 5.7
 ## These two falls were never exported, and a missing clip leaves the suit standing still.
 const _STAND_IN := {"glower": ["magic1"], "slip-backward": ["slip-forward", "squirt-large"], "flail": ["slip-forward", "squirt-large"]}
+## When the smoke of a defeat is at its thickest.
+const _SHOES_GO := 6.1
+
 var _lose_on := false
 var _lose_tried := false
 var _lose_age := 0.0
@@ -1034,12 +1037,103 @@ func play_lose(elapsed: float) -> void:
 	if following == frame:
 		fraction = 0.0
 	_pose_clip(_lose_bank, frame, following, fraction)
+	_seat_collar(cursor)
+	_clear_shoes(elapsed)
 	_squash_lose(elapsed)
 	_keep_lose_face()
 	if _laser and _version >= 3:
 		_fade_pieces(elapsed)
 	if elapsed >= LOSE_SECONDS:
 		_hide_lose()
+
+
+## The clip leaves the two shoes standing there. Once the smoke is gone they are only black lumps on
+## the floor, so they go while the smoke still covers them.
+func _clear_shoes(elapsed: float) -> void:
+	if elapsed < _SHOES_GO or _lose_bank.has("barefoot") or bool(_source.get("skeleton", false)):
+		return
+	_lose_bank["barefoot"] = true
+	for clip: Dictionary in _lose_bank.get("clips", []):
+		if String((clip["source"] as Dictionary)["name"]) != "pieces":
+			continue
+		var gone := StandardMaterial3D.new()
+		gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gone.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+		var paints: Array = clip["overrides"]
+		# The tall thin body has each shoe on its own. They come first in every one of the three.
+		for index: int in mini(2 if body == "b" else 1, paints.size()):
+			paints[index] = gone
+			(clip["instance"] as MeshInstance3D).set_surface_override_material(index, gone)
+
+
+## The dark lining inside the collar of the short, stout body stays where it is in that clip, so it
+## hung in the air like a black scrap. It goes wherever the coat goes.
+func _seat_collar(cursor: float) -> void:
+	if not _lose_bank.has("collar"):
+		_lose_bank["collar"] = _find_collar()
+	var collar: Dictionary = _lose_bank["collar"]
+	if collar.is_empty() or not is_instance_valid(collar["lining"]):
+		return
+	var lining := collar["lining"] as MeshInstance3D
+	var frame := int(cursor)
+	var now := _collar_frame(collar, frame)
+	if frame + 1 < int(_lose_bank["frames"]):
+		var next := _collar_frame(collar, frame + 1)
+		for axis: int in 3:
+			now.basis[axis] = now.basis[axis].lerp(next.basis[axis], cursor - frame)
+		now.origin = now.origin.lerp(next.origin, cursor - frame)
+	# The coat is gone once it has no size left.
+	lining.visible = now.basis[2].length() > 0.15 * (collar["first"] as Transform3D).basis[2].length()
+	if lining.visible:
+		lining.global_transform = (collar["coat"] as Node3D).global_transform * now * (collar["first"] as Transform3D).affine_inverse() * (collar["home"] as Transform3D)
+
+
+## The lining, the coat, and three points of the coat around the collar that it can hold on to.
+func _find_collar() -> Dictionary:
+	var lining: MeshInstance3D = null
+	var coat: MeshInstance3D = null
+	var source: Dictionary = {}
+	for clip: Dictionary in _lose_bank.get("clips", []):
+		match String((clip["source"] as Dictionary)["name"]):
+			"pieces2":
+				lining = clip["instance"]
+			"torso":
+				coat = clip["instance"]
+				source = clip["source"]
+	if lining == null or coat == null:
+		return {}
+	var cloth: Dictionary = (source["surfaces"] as Array)[0]
+	var points := _read_positions(source["bytes"], int(cloth["base"]), 0, int(cloth["verts"]))
+	var home := coat.global_transform.affine_inverse() * lining.global_transform
+	var middle := home * lining.get_aabb().get_center()
+	var near: Array = range(points.size())
+	near.sort_custom(func(a: int, b: int) -> bool: return points[a].distance_squared_to(middle) < points[b].distance_squared_to(middle))
+	near = near.slice(0, 24)
+	var best := 0.0
+	var held: Array[int] = []
+	for second: int in near:
+		for third: int in near:
+			var size := (points[second] - points[near[0]]).cross(points[third] - points[near[0]]).length()
+			if size > best:
+				best = size
+				held = [near[0], second, third]
+	if held.is_empty():
+		return {}
+	var collar := {"lining": lining, "coat": coat, "held": held, "bytes": source["bytes"], "base": int(cloth["base"]), "verts": int(cloth["verts"]), "home": home}
+	collar["first"] = _collar_frame(collar, 0)
+	return collar
+
+
+func _collar_frame(collar: Dictionary, frame: int) -> Transform3D:
+	var bytes: PackedByteArray = collar["bytes"]
+	var spots: Array[Vector3] = []
+	for point: int in collar["held"]:
+		var at := int(collar["base"]) + (frame * int(collar["verts"]) + point) * 12
+		spots.append(Vector3(bytes.decode_float(at), bytes.decode_float(at + 4), bytes.decode_float(at + 8)))
+	var along := spots[1] - spots[0]
+	var across := spots[2] - spots[0]
+	var up := along.cross(across)
+	return Transform3D(Basis(along, across, up / sqrt(maxf(up.length(), 0.000001))), spots[0])
 
 
 ## He wobbles more and more as he spins, sinks down, and shoots up just before the bang.

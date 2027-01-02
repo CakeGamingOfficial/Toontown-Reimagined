@@ -65,9 +65,9 @@ const _NO_POSTER_REWARD := [101, 110, 121, 131, 141, 145, 150, 160, 161, 162, 16
 
 # NPCToons ids the Toontown Central chain visits, and the interior zone the
 # quest map uses for that building.
-## The last six are the Toon Resistance: Lord Lowden Clear, and the leader at each Cog HQ.
+## The last seven are the Toon Resistance: Lord Lowden Clear, the leader at each Cog HQ, and Doug Tunnels.
 const _NPC_ZONE := {2001: 2513, 2002: 2514, 2005: 2518, 2018: 2513, 2019: 2513, 2020: 2513, 2119: 2629, 2311: 2809,
-	90000: 2513, 90001: 11000, 90002: 12000, 90003: 13000, 90004: 10000, 90005: 14000}
+	90000: 2513, 90001: 11000, 90002: 12000, 90003: 13000, 90004: 10000, 90005: 14000, 90006: 20100}
 const _NPC_NAME := {
 	2002: "Banker Bob",
 	2001: "Flippy",
@@ -83,6 +83,7 @@ const _NPC_NAME := {
 	90003: "Justin Case",
 	90004: "Birdie Fore",
 	90005: "Tess Tube",
+	90006: "Doug Tunnels",
 }
 const _NPC_WHERE := {
 	2002: "Toontown Bank\nToontown Central",
@@ -99,6 +100,7 @@ const _NPC_WHERE := {
 	90003: "Resistance Outpost\nLawbot HQ",
 	90004: "Resistance Outpost\nBossbot HQ",
 	90005: "Resistance Outpost\nProtobot HQ",
+	90006: "Broom Closet\nPipeline Pass",
 }
 
 ## What only the Cog HQ and Silly Meter tasklines pay: something to wear under a name, an outfit that is not
@@ -1031,6 +1033,8 @@ func _move_along(entry: Dictionary, info: Dictionary, before: int, won: bool) ->
 			_remember_gain(old_id, before, goal, info)
 		_battle_notes.append("Next ToonTask: %s" % ahead)
 	ToonSocial.hold_notice("Toon HQ: Well done! Here is your next ToonTask: %s." % ahead)
+	if info.has("told"):
+		news.append(String(info["told"]))
 	if not _done.has(old_id):
 		_done.append(old_id)
 	preload("res://scenes/toons/jellybeans.gd").earn(doubled(_BONUS.beans(info)))
@@ -1039,6 +1043,8 @@ func _move_along(entry: Dictionary, info: Dictionary, before: int, won: bool) ->
 	entry["progress"] = 0
 	entry["to_npc"] = int(next.get("npc", 0))
 	entry["more"] = _PARTS.fresh(next)
+	if not next.has("parts"):
+		entry.erase("more")
 	entry.erase("misses")
 	if tracked_id == old_id:
 		tracked_id = next_id
@@ -4986,6 +4992,21 @@ func nation_open() -> bool:
 	return ending_seen() and laugh_seen()
 
 
+## How many locks are still on the Broom Closet of Pipeline Pass. Each of its three keys takes
+## one off. There are none for a Toon who has turned the taskline off.
+func closet_locks() -> int:
+	return 0 if lane_step("chair.closet") < 0 else 3 - closet_keys()
+
+
+## The keys of the Broom Closet this Toon has brought back. Each one is from a boss of Cog Nation.
+func closet_keys() -> int:
+	return clampi(int(line.get("closet_keys", 0)), 0, 3)
+
+
+## What this Toon found out by finishing a part of a task, until task_events.gd can show it.
+var news: PackedStringArray = []
+
+
 var _crd_look := -1
 var _crd_beaten := false
 
@@ -5049,6 +5070,9 @@ func line_progress() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var here := _line_file()
 	for file in _LINE.files():
+		# Nobody hears of Cog Nation before the tunnel opens.
+		if bool((file.get("opens", {}) as Dictionary).get("nation", false)) and not nation_open():
+			continue
 		var tiers: Array = file["tiers"]
 		var found := _LINE.count(file, line.get("at", {}))
 		var open := is_same(file, here)
@@ -5079,6 +5103,8 @@ func _line_on(file: Dictionary) -> bool:
 ## finished with the HQ before it.
 func _hq_open(file: Dictionary) -> bool:
 	var opens: Dictionary = file.get("opens", {})
+	if bool(opens.get("nation", false)) and not nation_open():
+		return false
 	return reward_tier >= int(opens.get("tier", 0)) and (String(opens.get("after", "")) == "" or lane_done(String(opens["after"])))
 
 
@@ -5293,6 +5319,8 @@ func _line_finish(info: Dictionary) -> void:
 	if home.is_empty() or not _line_in_step(lane_id, at, int(info["n"])):
 		return
 	_line_put("at", lane_id, at + 1)
+	if info.has("key"):
+		line["closet_keys"] = maxi(int(line.get("closet_keys", 0)), int(info["key"]))
 	if bool(info.get("hard", false)):
 		_line_put("hards", lane_id, int((line.get("hards", {}) as Dictionary).get(lane_id, 0)) + 1)
 	_line_put("last", lane_id, String(info["sort"]))

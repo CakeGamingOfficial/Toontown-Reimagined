@@ -53,7 +53,7 @@ const _HEADLINE: Dictionary = {
 	"recover": "RECOVER", "fish": "FISHING", "visit": "VISIT", "hit": "BATTLE", "damage": "BATTLE", "aim": "BATTLE", "win": "BATTLE",
 	"heal": "BATTLE", "combo": "BATTLE", "use": "BATTLE", "exp": "BATTLE", "trolley": "TROLLEY", "beans": "TROLLEY", "phone": "CLARABELLE", "catch": "FISHING",
 	"joke": "KNOCK, KNOCK", "treat": "TREAT HUNT", "quiz": "PUNCHLINE", "follow": "FOLLOW", "listen": "LISTEN IN", "guard": "FIND",
-	"hold": "DEFEND", "escort": "LOST TOON", "boat": "ALL ABOARD", "gags": "DELIVER", "building": "WANTED",
+	"hold": "DEFEND", "escort": "LOST TOON", "boat": "ALL ABOARD", "reach": "EXPLORE", "gags": "DELIVER", "building": "WANTED",
 	"race": "RACING", "golf": "MINIGOLF", "plant": "GARDENING", "water": "GARDENING", "flower": "GARDENING",
 	"find": "FIND", "suit": "COG SUIT", "merits": "COG SUIT", "factory": "FACILITY", "mint": "FACILITY", "office": "FACILITY", "course": "FACILITY", "hall": "FACILITY",
 	"trick": "DOODLE", "doodle": "DOODLE", "mazeflower": "GOING UP", "geyser": "SPLASH",
@@ -97,7 +97,7 @@ const DONE_WORD: Dictionary = {
 	"race": "finished", "golf": "finished", "plant": "planted", "water": "done", "flower": "picked",
 	"trick": "done", "doodle": "done", "mazeflower": "ridden", "geyser": "ridden",
 	"joke": "heard", "treat": "found", "quiz": "told", "follow": "seconds", "listen": "heard", "guard": "found", "hold": "saved", "escort": "home",
-	"boat": "sailed", "gags": "delivered", "use": "used", "exp": "earned",
+	"boat": "sailed", "reach": "reached", "gags": "delivered", "use": "used", "exp": "earned",
 	"find": "found", "suit": "done", "merits": "earned",
 	"factory": "cleared", "mint": "cleared", "office": "cleared", "course": "cleared", "hall": "cleared",
 }
@@ -106,7 +106,7 @@ const _WORK: Dictionary = {
 	"hit": 0.35, "aim": 0.35, "damage": 0.06, "win": 1.5, "heal": 0.05, "combo": 0.7, "visit": 0.7, "fish": 0.8,
 	"catch": 0.5, "beans": 0.05, "trolley": 1.0, "building": 8.0,
 	"joke": 0.4, "treat": 0.3, "quiz": 0.7, "follow": 0.05, "listen": 0.8, "wanted": 2.0, "guard": 1.4, "hold": 1.0, "escort": 1.5,
-	"boat": 1.0, "gags": 0.7, "use": 0.35, "boss": 6.0,
+	"boat": 1.0, "reach": 1.0, "gags": 0.7, "use": 0.35, "boss": 6.0,
 	"v3": 3.0, "laser": 1.5, "waiter": 1.5,
 	"factory": 20.0, "foreman": 20.0, "mint": 18.0, "supervisor": 18.0, "office": 22.0, "course": 26.0, "hall": 26.0, "field": 12.0,
 	"vp": 45.0, "cfo": 45.0, "cj": 55.0, "ceo": 60.0, "crd": 60.0, "miniboss": 15.0, "megaboss": 50.0,
@@ -354,6 +354,8 @@ static func part_words(part: Dictionary) -> String:
 			if part.has("fish"):
 				return "Catch %s" % _count(goal, _fish_name(part["fish"]))
 			return "Catch %d Fish" % goal
+		"reach":
+			return "Find %s" % street_name(int(part["zone"]))
 		"boat":
 			return "Ride Donald's Boat" if goal == 1 else "Ride Donald's Boat %d Times" % goal
 		"gags":

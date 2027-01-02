@@ -11,7 +11,7 @@ const INK := Color(0.09, 0.09, 0.12)
 const STEEL := Color(0.6, 0.63, 0.68)
 const PALE := Color(0.88, 0.91, 0.95)
 ## Everything that is not on this list is a Cog's own doing.
-const BY_TOONS: PackedStringArray = ["", "lured", "trapped", "frozen", "shrunk", "task", "undug", "off_beat", "overruled", "paid", "lights_on", "cracked", "no_help", "trial_cut", "short_out", "washed_up"]
+const BY_TOONS: PackedStringArray = ["", "lured", "trapped", "frozen", "shrunk", "task", "undug", "off_beat", "overruled", "paid", "lights_on", "cracked", "no_help", "trial_cut", "short_out", "washed_up", "crack_up"]
 
 static var _badges: Dictionary = {}
 

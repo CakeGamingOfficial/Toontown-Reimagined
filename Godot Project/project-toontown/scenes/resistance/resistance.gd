@@ -129,6 +129,8 @@ const _SITES: Dictionary = {
 		"model": "", "at": Vector3(105.0, 0.05, -210.0), "yaw": 0.0,
 		"crew": [
 			[Vector3(-12.5, 0.0, 3.0), -40.0, "Doug Tunnels", "bls", "ms", "s", "m", 5, "sell", "khaki_shorts", {"hat": 134, "backpack": 305}],
+			[Vector3(12.5, 0.0, 1.0), 50.0, "Wanda Off", "hsl", "md", "l", "f", 12, "sell", "khaki_skirt", {"hat": 106, "glasses": 204}],
+			[Vector3(-15.0, 0.0, -8.0), -60.0, "Cole Mines", "pss", "ss", "s", "m", 17, "sell", "khaki_shorts", {"hat": 138, "backpack": 313}],
 		],
 		"signs": [["TOON RESISTANCE", Vector3(-19.4, 11.0, 0.0), Vector3(0.0, 90.0, 0.0), 130, _CREAM, _INK]],
 		"stand": "gs_sell", "stand_at": Vector3(1.0, 0.0, -8.6), "stand_yaw": 0.0,

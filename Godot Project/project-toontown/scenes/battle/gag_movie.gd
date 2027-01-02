@@ -47,6 +47,7 @@ const _SNOW := preload("res://scenes/battle/snow_show.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
+const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DRIP := preload("res://scenes/battle/damp_show.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _COUNTING := preload("res://scenes/battle/night_show.gd")
@@ -356,6 +357,14 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 			return _WET.POUR_SECONDS + (5.6 if died else 0.0)
 		"washed_up":
 			return _WET.TIP_SECONDS
+		"heat_up":
+			return _HEAT.HEAT_SECONDS
+		"let_off":
+			return _HEAT.BLOW_SECONDS + (5.6 if died else 0.0)
+		"crack_up":
+			return _HEAT.CRACK_SECONDS
+		"pipe_burst":
+			return _HEAT.BURST_SECONDS
 	if kind == "memo":
 		return _MANAGE.NOTE_SECONDS
 	if kind == "cuts":
@@ -1981,6 +1990,14 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _cold_shower(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "washed_up":
 		await _washed_up(lead, _first_cog(marks), still, contact)
+	elif kind == "heat_up":
+		await _heat_up(lead, _first_cog(marks), still, contact)
+	elif kind == "let_off":
+		await _let_off(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "crack_up":
+		await _crack_up(lead, _first_cog(marks), still, contact)
+	elif kind == "pipe_burst":
+		await _pipe_burst(lead, _first_cog(marks), still, contact)
 	elif kind == "memo":
 		await _stick_note(lead, _first_cog(marks), still, contact)
 	elif kind == "cuts":
@@ -3241,6 +3258,142 @@ func _washed_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callabl
 	if is_instance_valid(room):
 		room.call("put_away")
 		room.set("busy", false)
+
+
+func _steam_room() -> Node3D:
+	return get_tree().get_first_node_in_group("steam_show") as Node3D
+
+
+## The top of his chimney.
+func _stack(cog: Node3D) -> Vector3:
+	var hat := cog.find_child("Hat", true, false) as Node3D
+	return hat.global_transform * Vector3(0.0, 1.2, 0.0) if hat != null else _head_top(cog)
+
+
+## The needle goes into the red, and he starts to rattle like a lid.
+func _heat_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _steam_room()
+	if not _live(cog):
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.7)
+	var gate := {}
+	await _run(_HEAT.HEAT_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		_react_one(cog, "glower", elapsed)
+		_once("heat-whistle", elapsed, 0.5, "res://assets/cog_nation/steam_whistle.ogg")
+		if elapsed >= _HEAT.HEATS_AT and _latch(gate, "hot"):
+			contact.call()
+		for index: int in 7:
+			if room != null and elapsed >= 0.6 + index * 0.28 and _latch(gate, "puff%d" % index):
+				room.call("cloud", _stack(cog), 1.1 + index * 0.16, Vector3.UP * 1.2, 1.1)
+	)
+
+
+## All of it comes out at once: out of the hat, out of his ears, and over the floor.
+func _let_off(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var room := _steam_room()
+	var hit: Array[ToonActor] = []
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null and bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.4)
+	var gate := {}
+	var lands := bool(lead.get("hit", false))
+	await _run(_HEAT.BLOW_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		if elapsed < _HEAT.BLOWS_AT - 0.3:
+			_react_one(cog, "glower", elapsed)
+		else:
+			_react_one(cog, "magic1", elapsed - _HEAT.BLOWS_AT + 0.9)
+		_once("blow-whistle", elapsed, 0.15, "res://assets/cog_nation/steam_whistle.ogg")
+		_once("blow-bang", elapsed, _HEAT.BLOWS_AT - 0.2, "res://assets/audio/sfx/MG_cannon_hit_dirt.ogg")
+		_once("blow-hiss", elapsed, _HEAT.BLOWS_AT - 0.1, "res://assets/cog_nation/steam_hiss.ogg")
+		for index: int in 6:
+			if elapsed >= 0.3 + index * 0.25 and _latch(gate, "puff%d" % index):
+				room.call("cloud", _stack(cog), 1.2 + index * 0.25, Vector3.UP * 1.5, 0.9)
+		if elapsed >= _HEAT.BLOWS_AT - 0.2 and _latch(gate, "blow"):
+			room.call("blast", _stack(cog), 20, 2.0, Vector3.UP * (1.8 if lands else 3.0))
+			if lands:
+				room.call("wave", _GROUND.floor_of(cog), 27.0)
+			else:
+				room.call("blast", _stack(cog) + Vector3.UP * 5.0, 18, 2.6, _forward(cog) * 2.0)
+		if elapsed < _HEAT.BLOWS_AT + 0.25:
+			return
+		if _latch(gate, "hit"):
+			contact.call()
+		var since := elapsed - _HEAT.BLOWS_AT - 0.25
+		for index: int in hit.size():
+			if not is_instance_valid(hit[index]):
+				continue
+			hit[index].pose_action("cringe", since)
+			for puff: int in 3:
+				# They go on steaming for a while, like a cup of tea.
+				if since >= 0.5 + puff * 0.5 + index * 0.1 and _latch(gate, "toon%d-%d" % [index, puff]):
+					room.call("cloud", hit[index].global_position + Vector3.UP * 3.6, 0.6, Vector3.UP * 1.1, 1.2)
+	)
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
+
+
+## Cold water, hot iron. CRACK! He stands there and rattles, and can't do a thing.
+func _crack_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _steam_room()
+	if not _live(cog):
+		contact.call()
+		return
+	var gate := {}
+	var full := cog.scale
+	await _run(_HEAT.CRACK_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog):
+			return
+		var since := maxf(elapsed - _HEAT.CRACKS_AT, 0.0)
+		_react_one(cog, "glower" if since <= 0.0 else "slip-backward", elapsed if since <= 0.0 else since)
+		_once("crack-hiss", elapsed, 0.1, "res://assets/cog_nation/steam_hiss.ogg")
+		_once("crack-ice", elapsed, _HEAT.CRACKS_AT, "res://assets/audio/battle/AA_sound_Opera_Singer_Cog_Glass.ogg")
+		_once("crack-thud", elapsed, _HEAT.CRACKS_AT + 0.45, "res://assets/audio/battle/Toon_bodyfall_synergy.ogg")
+		# He shakes all over while it happens.
+		var shake := sin(elapsed * 57.0) * 0.035 * (1.0 - smoothstep(_HEAT.CRACKS_AT, _HEAT.CRACKS_AT + 0.5, elapsed))
+		cog.scale = full * Vector3(1.0 + shake, 1.0 - shake, 1.0 + shake)
+		if elapsed >= _HEAT.CRACKS_AT and _latch(gate, "crack"):
+			contact.call()
+			if room != null:
+				room.call("blast", _GROUND.floor_of(cog) + Vector3.UP * 6.0, 18, 1.8, Vector3.UP * 1.2)
+		if since >= 1.3 and _latch(gate, "says"):
+			_shout(cog, String(lead.get("said", "")), 2.0)
+	)
+	if is_instance_valid(cog):
+		cog.scale = full
+
+
+## He loses his temper, and the plumbing loses it with him.
+func _pipe_burst(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _steam_room()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 4.4)
+	var gate := {}
+	await _run(_HEAT.BURST_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		_react_one(cog, "finger-wag" if elapsed < _HEAT.BURSTS_AT else "magic1", elapsed if elapsed < _HEAT.BURSTS_AT else elapsed - _HEAT.BURSTS_AT)
+		_once("burst-creak", elapsed, 0.6, "res://assets/buildings/boss/branch_creak.ogg")
+		_once("burst-whistle", elapsed, 0.9, "res://assets/cog_nation/steam_whistle.ogg")
+		for index: int in 5:
+			if elapsed >= 0.7 + index * 0.3 and _latch(gate, "puff%d" % index):
+				room.call("cloud", _stack(cog), 1.2 + index * 0.25, Vector3.UP * 1.4, 1.0)
+		if elapsed >= _HEAT.BURSTS_AT and _latch(gate, "burst"):
+			room.call("burst_pipe")
+			contact.call()
+	)
 
 
 ## The saw comes through, and the tree comes down on everybody.
@@ -7446,6 +7599,12 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, "snowed" if kind == "cold_shower" else shot, "battle")
 		if kind == "cold_shower":
 			_aim_open = _WET.POURS_AT - 0.5
+		return
+	if kind in _HEAT.KINDS:
+		_assign_shot(true, "cog_row" if kind in ["heat_up", "crack_up", "let_off"] else "tee", "battle")
+		_assign_shot(false, "snowed" if kind == "let_off" else ("tee" if kind == "pipe_burst" else "cog_row"), "battle")
+		if kind == "let_off":
+			_aim_open = _HEAT.BLOWS_AT - 0.35
 		return
 	if kind in _MANAGE.KINDS:
 		var shot := "cog_row" if kind == "memo" else ("tee" if kind == "cuts" else "felled")

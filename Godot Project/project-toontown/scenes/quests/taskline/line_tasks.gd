@@ -15,7 +15,7 @@ extends RefCounted
 ## A Cog HQ has no tiers, so it runs next to the playgrounds. It has opens instead: tier (how far
 ## a Toon has to be), after (the lane that comes first) and hint (what is said until then).
 ## A step there can have its own from, and also: a Toon who gives it as well, and skips the
-## visit to himself. story: it waits for the end of the main story, and waits is what is said.
+## visit to himself. nation, in opens: it waits for the tunnel in Chip 'n Dale's Park to open. story: it waits for the end of the main story, and waits is what is said.
 ## A lane with no steps yet is a place kept for later. Everybody gets its tasks once it has some.
 ##
 ## A side taskline is like a Cog HQ, with side: its tasks are offered after all the others. A step
@@ -37,6 +37,8 @@ extends RefCounted
 ##             beside: the battle has to be next to a hydrant, a mailbox or a trash can.
 ##             zones: any of these Cog facilities will do, in the order of how hard they are. It takes the place of zone.
 ##             who: the Toon to walk home, when it is somebody special. drips: the Cog leaves puddles.
+##             trail: which of the missing Rangers' clues, or which talking Cogs, in ranger_trail.gd.
+##             told: what this Toon finds out when a part with now is done. It waits for the battle to be over.
 
 const _PARTS := preload("res://scenes/quests/taskline/task_parts.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
@@ -67,6 +69,7 @@ const _FILES: Array[String] = [
 	"res://scenes/quests/taskline/bossbot_hq.json",
 	"res://scenes/quests/taskline/protobot_hq.json",
 	"res://scenes/quests/taskline/silly_meter.json",
+	"res://scenes/quests/taskline/chairman.json",
 ]
 ## These happen in one place anyway, so they count wherever a Toon does them.
 const _ANYWHERE: Array[String] = ["phone", "trolley", "beans", "race", "golf", "visit", "quiz", "gags",
@@ -78,7 +81,7 @@ const _PART_KEYS: Array[String] = [
 	"comes", "bare", "look", "friends", "single", "variety", "newest", "with", "group", "hq",
 	"called", "boss", "giver", "hot", "fragile", "ambush", "stops", "waves", "riddle", "lost", "fish", "bring",
 	"mixed", "stars", "invasion", "inside",
-	"tough", "upright", "beside", "who", "drips",
+	"tough", "upright", "beside", "who", "drips", "trail",
 ]
 
 static var _files: Array[Dictionary] = []
@@ -239,7 +242,7 @@ static func _make(number: int, choice: Dictionary, hard: bool) -> Dictionary:
 	}
 	if bool(row.get("hq", from.get("hq", false))) and int(made["npc"]) != 0:
 		made["also_hq"] = true
-	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene", "knows"]:
+	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene", "knows", "told", "key"]:
 		if row.has(key):
 			made[key] = row[key]
 	if made.has("within"):

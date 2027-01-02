@@ -1,0 +1,207 @@
+{
+	"hood": 20000,
+	"tiers": [],
+	"ready": false,
+	"rare": 0,
+	"opens": {
+		"tier": 7,
+		"after": "",
+		"nation": true,
+		"hint": []
+	},
+	"pools": {},
+	"lanes": [
+		{
+			"id": "chair.closet",
+			"name": "The Missing Rangers",
+			"from": 90006,
+			"to": 90006,
+			"needs": [],
+			"steps": [
+				{
+					"pay": 612,
+					"from": 0,
+					"also": 90000,
+					"versions": [
+						{
+							"n": 8501,
+							"sort": "visit",
+							"lines": [
+								"Lord Lowden Clear has been shouting into the phone all morning. We think it was for us.",
+								"We heard \"Rangers\", and we heard \"tunnel\". Please go and see him at Toon Hall, before the phone breaks."
+							],
+							"kind": "visit",
+							"npc": 90000,
+							"after": [
+								"AHEM! THERE you are! I called Toon HQ, and they said that they could hear me without the phone!"
+							],
+							"then": {
+								"n": 8502,
+								"sort": "item",
+								"lines": [
+									"I have lost four Rangers! Doug Tunnels took a crew into the tunnel in Chip 'n Dale's Park! They said they'd be back for lunch! That was YESTERDAY'S lunch!",
+									"I went to the cabin, and I shouted down the tunnel. Twice! Nobody answered! EVERYBODY answers me!",
+									"Everybody who goes into that tunnel signs the sheet by the cabin! It's a rule! I shouted it myself!",
+									"Go to the cabin in Chip 'n Dale's Park, and read that sheet! Then follow their trail! I'll stay here, and listen!"
+								],
+								"caption": "Find the Sign-In Sheet",
+								"where": "By the cabin in Chip 'n Dale's Park",
+								"speech": "I need to find the sign-in sheet by the cabin in Chip 'n Dale's Park.",
+								"parts": [
+									{
+										"kind": "find",
+										"goal": 1,
+										"item": "Sign-In Sheet",
+										"zone": 6000,
+										"trail": "sheet"
+									}
+								],
+								"now": true,
+								"then": {
+									"n": 8503,
+									"sort": "go",
+									"lines": [
+										"Four names signed in, and nobody signed out. They must still be down there."
+									],
+									"caption": "Ride Down to Pipeline Pass",
+									"where": "The elevator is under the cabin",
+									"speech": "I need to ride the elevator under the cabin down to Pipeline Pass.",
+									"parts": [
+										{
+											"kind": "reach",
+											"zone": 20100
+										}
+									],
+									"now": true,
+									"then": {
+										"n": 8504,
+										"sort": "item",
+										"lines": [
+											"The Rangers came this way, and they dropped things. They always drop things."
+										],
+										"caption": "Find 3 Things the Rangers Dropped",
+										"speech": "I need to find 3 things that the Rangers dropped on Pipeline Pass.",
+										"parts": [
+											{
+												"kind": "find",
+												"goal": 3,
+												"item": "Dropped Thing",
+												"zone": 20100,
+												"trail": "dropped",
+												"different": "spot"
+											}
+										],
+										"now": true,
+										"then": {
+											"n": 8505,
+											"sort": "cogs",
+											"lines": [
+												"The trail stops here. One of these Cogs must know something."
+											],
+											"parts": [
+												{
+													"kind": "cog",
+													"goal": 10,
+													"zone": 20100
+												}
+											],
+											"told": "The last Cog mutters as it falls apart: \"First the broom thieves, and now you! At least we locked THEM out!\"\n\nBroom thieves? There is a Broom Closet on this street...",
+											"now": true,
+											"then": {
+												"n": 8506,
+												"sort": "visit",
+												"lines": [
+													"The Cogs locked somebody out of the Broom Closet. Or did they lock somebody in?"
+												],
+												"caption": "Knock on the Broom Closet",
+												"speech": "I need to knock on the Broom Closet on Pipeline Pass.",
+												"kind": "visit",
+												"npc": 90006,
+												"after": [
+													"Knock, knock!",
+													"No, wait. YOU'RE knocking. I always do that. Who's there?",
+													"A Toon? It's a TOON! Everybody, it's a Toon! Shh! Cheer quietly!",
+													"Doug Tunnels, Toon Resistance. We hid in this closet for a minute, and then something went CLICK. Three times.",
+													"The Cogs don't know we're in here. Brooms kept going missing, so they put three locks on the door. That was us. We needed the brooms.",
+													"We're all right! Cole packed forty sandwiches. Wanda says that we're in Donald's Dock. We've stopped asking Wanda."
+												]
+											}
+										}
+									}
+								}
+							}
+						}
+					]
+				},
+				{
+					"pay": 612,
+					"versions": [
+						{
+							"n": 8507,
+							"sort": "listen",
+							"lines": [
+								"Can you see the locks from out there? We can only see the backs. What's on them?",
+								"A dustpan, a mop and a broom? Then there must be a Dustpan Key, a Mop Key and a Broom Key.",
+								"Two Cogs are always gossiping by the big pipes, up the road from here. Listen in on them, and find out who has the Dustpan Key. Don't touch them!"
+							],
+							"busy": [
+								"Did you find out who has the Dustpan Key? Listen to the two Cogs by the big pipes, up the road.",
+								"Take your time. Cole is counting the sandwiches again."
+							],
+							"caption": "Listen In on the Cogs by the Pipes",
+							"speech": "I need to listen in on the two Cogs by the pipes on Pipeline Pass.",
+							"parts": [
+								{
+									"kind": "listen",
+									"goal": 1,
+									"zone": 20100,
+									"comes": true,
+									"dept": "m",
+									"level": 10,
+									"top": 11,
+									"trail": "pipes"
+								}
+							],
+							"after": [
+								"The Pressure Point? I know that one. We can hear him from here. He whistles when he's cross, like a kettle.",
+								"So he has the Dustpan Key. He keeps the boiler room running, and nobody goes in there. It's ninety degrees, and that's the good corner.",
+								"Three keys, and we know where one of them is! That's the best news since sandwich number twelve.",
+								"Come and knock any time. We're not going anywhere."
+							]
+						}
+					]
+				},
+				{
+					"pay": 615,
+					"versions": [
+						{
+							"n": 8508,
+							"sort": "boss",
+							"lines": [
+								"The Pressure Point keeps the boiler going, behind the door that says DRAIN & GAIN. It's up the road, and it's the warm one.",
+								"He has a gauge on his front. When it gets to the top, he blows! Squirt him to cool him down. If he's red hot, it cracks him right open!",
+								"Bring friends if you can. And bring us the Dustpan Key! Mina wants to see it. She's been sitting in dust for a week."
+							],
+							"busy": [
+								"He's behind the door that says DRAIN & GAIN, up the road. Squirt him when he's red hot!",
+								"We can hear him whistling from here. Please make it stop."
+							],
+							"after": [
+								"It went quiet! Then there was a big bang! Then it went REALLY quiet!",
+								"And you have the Dustpan Key! Slide it... no, don't slide it under the door. Put it in the top lock!",
+								"One down! Cole wants to celebrate. We're having sandwiches.",
+								"The Mop Key and the Broom Key are still out there somewhere. We'll keep our ears on the door. Stand back, now. That lock is heavy!"
+							],
+							"kind": "boss",
+							"boss": "pressure_point",
+							"caption": "The Pressure Point",
+							"where": "Drain & Gain\nPipeline Pass",
+							"speech": "I need to defeat The Pressure Point.",
+							"key": 1
+						}
+					]
+				}
+			]
+		}
+	]
+}

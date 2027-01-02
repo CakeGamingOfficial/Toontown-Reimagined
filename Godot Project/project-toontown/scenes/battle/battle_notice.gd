@@ -50,6 +50,10 @@ const _TITLES := {
 	"redline": ["Redline!", Color(0.95, 0.2, 0.18)],
 	"quicksilver": ["Quicksilver!", Color(0.42, 0.54, 0.7)],
 	"short_fuse": ["Short Fuse!", Color(0.95, 0.45, 0.08)],
+	"heat_up": ["Under Pressure!", Color(0.86, 0.5, 0.1)],
+	"let_off": ["Red Hot!", Color(0.94, 0.25, 0.14)],
+	"crack_up": ["Cold Shower!", Color(0.3, 0.68, 0.34)],
+	"pipe_burst": ["Burst Pipe!", Color(0.94, 0.25, 0.14)],
 	"washed_up": ["All Washed Up!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22

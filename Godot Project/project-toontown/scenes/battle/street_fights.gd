@@ -21,6 +21,7 @@ const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
+const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -1586,6 +1587,12 @@ func _resolve(fight: Dictionary) -> void:
 		if _WET.pours(fighter):
 			_cold_shower(fight, fighter, beats)
 			continue
+		if _HEAT.cracked(fighter):
+			beats.append(_HEAT.crack_up(fighter))
+			continue
+		if _HEAT.blows(fight, fighter):
+			_let_off_steam(fight, fighter, beats)
+			continue
 		if _THINK.storms(fighter):
 			_brainstorm(fight, fighter, beats)
 			continue
@@ -1999,6 +2006,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		npc_hp = _THINK.cut(knew, npc_hp)
 		var soggy := _WET.strike(fight, suit, gag_track)
 		npc_hp = _WET.cut(soggy, npc_hp)
+		var shock := _HEAT.strike(fight, suit, gag_track)
+		npc_hp = _HEAT.cut(shock, npc_hp)
 		var beamed := _SPOT.strike(suit, gag_track)
 		npc_hp = _SPOT.cut(beamed, npc_hp)
 		var popped := _THINK.in_tube(suit)
@@ -2018,6 +2027,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		_MANAGE.mark(fight, beat, suit, passed)
 		_THINK.mark(beat, knew)
 		_WET.mark(beat, soggy)
+		_HEAT.mark(beat, suit, shock)
 		_SPOT.mark(beat, beamed)
 		if popped:
 			beat["popped"] = true
@@ -2131,6 +2141,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var soggy := _WET.strike(fight, suit, track)
 		dealt = _WET.cut(soggy, dealt)
 		counted = _WET.cut(soggy, counted)
+		var shock := _HEAT.strike(fight, suit, track)
+		dealt = _HEAT.cut(shock, dealt)
+		counted = _HEAT.cut(shock, counted)
 		var beamed := _SPOT.strike(suit, track)
 		dealt = _SPOT.cut(beamed, dealt)
 		counted = _SPOT.cut(beamed, counted)
@@ -2157,6 +2170,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		_MANAGE.mark(fight, beat, suit, passed)
 		_THINK.mark(beat, knew)
 		_WET.mark(beat, soggy)
+		_HEAT.mark(beat, suit, shock)
 		_SPOT.mark(beat, beamed)
 		if popped:
 			beat["popped"] = true
@@ -2975,6 +2989,20 @@ func _cold_shower(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## The Pressure Point's gauge is full, and all of it comes out at once.
+func _let_off_steam(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
+	if victims.is_empty():
+		return
+	var damage := _weighed(suit, _HEAT.steam_damage(fight))
+	var beat := _HEAT.let_off(suit)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The steam hit every Toon for %d damage!" % damage if lands else "The steam went over the Toons."
+	beat["banner"] = "He let off all of his steam!" if lands else "It missed!"
+	beats.append(beat)
+
+
 ## One hit of the same size on every one of these Toons.
 func _hit_everyone(fight: Dictionary, victims: Array, damage: int, beat: Dictionary) -> void:
 	var lands := not bool(fight.get("sos_miss", false))
@@ -3227,6 +3255,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	_MANAGE.send_home(fight)
 	_THINK.send_home(fight)
 	_WET.send_home(fight)
+	_HEAT.send_home(fight)
 	fight.erase("growing")
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
@@ -3243,7 +3272,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
-			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary) and not _WET.waits(item as Dictionary):
+			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary) and not _WET.waits(item as Dictionary) and not _HEAT.waits(item as Dictionary):
 				next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
@@ -3263,6 +3292,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 				comes = _THINK.comes(fight, cog)
 			if _WET.waits(cog):
 				comes = _WET.comes(fight)
+			if _HEAT.waits(cog):
+				comes = _HEAT.comes(fight)
 		if comes and kept.size() + joining.size() < MAX_COGS:
 			joining.append(cog)
 		else:

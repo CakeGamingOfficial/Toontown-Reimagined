@@ -41,6 +41,10 @@ var _hide: Array[Node3D] = []
 var _hide_wall: CollisionShape3D
 var _hide_open := 0.0
 var _hide_at := Vector3.INF
+## The Broom Closet of Pipeline Pass stays shut until this Toon has all three keys.
+var _hide_locked := false
+## A Toon can still teleport to a friend in there, and the door lets them out again.
+var _hide_leaving := false
 ## As {way, stand, leaves, wall, open}.
 var _gates: Array[Dictionary] = []
 var _stamp: Node3D
@@ -73,6 +77,12 @@ func _ready() -> void:
 	_melt()
 	if plan.has("hide"):
 		_hide_door(plan["hide"])
+		var tasks := ToonTasks.for_selected()
+		if file == "pipeline_pass" and tasks != null and tasks.closet_locks() > 0:
+			_hide_locked = true
+			preload("res://scenes/cog_nation/closet_locks.gd").hang(self, _hide_at, tasks)
+			_use_painted_light()
+	# The doors of the key bosses are with them. See deep_doors.gd.
 	if plan.has("deep"):
 		var doors: Node3D = (load("res://scenes/cog_nation/deep_doors.gd") as GDScript).new()
 		doors.set("doors", plan["deep"])
@@ -360,12 +370,18 @@ func _hide_door(row: Array) -> void:
 func _work_hide(delta: float) -> void:
 	if _hide.size() < 2 or _hide[0] == null or _hide[1] == null:
 		return
-	var wanted := _close_to_hide(get_parent().get_node_or_null("Player") as Node3D)
+	var player := get_parent().get_node_or_null("Player") as Node3D
+	var wanted := _close_to_hide(player)
+	if _hide_locked:
+		wanted = wanted and _on_way_out(player)
+		var locks := get_node_or_null("ClosetLocks") as Node3D
+		if locks != null:
+			locks.visible = not wanted
 	if wanted:
 		_FEATS.note_once("closet")
 	if not wanted:
 		for other: ToonActor in preload("res://scenes/cog_hq/facility_trips.gd").others(get_parent()):
-			wanted = wanted or _close_to_hide(other)
+			wanted = wanted or (not _hide_locked and _close_to_hide(other))
 	var goal := 1.0 if wanted else 0.0
 	if is_equal_approx(goal, _hide_open):
 		return
@@ -376,6 +392,13 @@ func _work_hide(delta: float) -> void:
 	_hide[0].position.x = -slide
 	_hide[1].position.x = slide
 	_hide_wall.disabled = _hide_open > 0.35
+
+
+## From inside the closet until a few steps into the street.
+func _on_way_out(who: Node3D) -> bool:
+	var past := who.global_position.z - _hide_at.z
+	_hide_leaving = past < (2.6 if _hide_leaving else -0.8)
+	return _hide_leaving
 
 
 func _close_to_hide(who: Node3D) -> bool:

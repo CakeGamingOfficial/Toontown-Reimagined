@@ -18,6 +18,7 @@ extends RefCounted
 ##   bills, collects, lights_out, lights_on, last_call, in_dark   the same for the Night Auditor. See night_audit.gd
 ##   ices, ices_himself, snaps, breathes, ready, blows   the same for the Abominable Lawbot. See cold_snap.gd
 ##   soaks, rains, leaks, fills, ready, pours, tipped, waits   the same for the Wet Blanket. See wet_blanket.gd
+##   heats, blows, cracks, bursts, ready, waits   the same for the Pressure Point. See under_pressure.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
@@ -224,6 +225,35 @@ const SCENES: Dictionary = {
 		"pours": ["RINSE AND REPEAT!", "BATH TIME IS OVER!"],
 		"tipped": ["That was MY good blanket.", "Now I'm wet. WETTER.", "I meant to do that. I did not."],
 		"waits": ["Is it over yet?", "Sigh.", "I could be at home. Being gray.", "Please stop bouncing."],
+	},
+	_OUTFITS.PRESSURE: {
+		"call": ["Boss! There's a draft! It's wearing shorts!", "Boss! We've got Toons in the pipes!", "Boss! Somebody left the door open!"],
+		"entrance": 13.7,
+		"lines": [
+			[3.4, 5.5, "WHO let the cold air in?", "glower"],
+			[6.7, 9.0, "Those doors stay SHUT. That furnace is my OFFICE.", "finger-wag"],
+			[9.2, 11.3, "I am a very calm Cog. Ask ANYBODY.", "speak"],
+			[11.5, 13.5, "Now look. You've got me up to TWO already!", "finger-wag"],
+		],
+		"shots": [
+			[0.0, Vector3(0.6, 6.0, 2.0), Vector3(-25.0, 7.6, -20.0), 56.0, "", Vector3(-0.9, 0.0, -0.8)],
+			[2.4, Vector3(-4.6, 4.2, -5.0), Vector3(-22.0, 6.2, -17.6), 56.0],
+			[5.5, Vector3(0.0, 3.6, -3.0), Vector3(-18.5, 6.2, -15.0), 56.0],
+			[6.7, Vector3(-9.4, 7.6, -6.4), "boss", 50.0, "", Vector3(-0.3, 0.1, -0.3)],
+			[9.2, Vector3(-3.0, 5.0, -9.0), "boss", 54.0],
+			[11.5, Vector3(-6.4, 6.0, -7.4), Vector3(-17.5, 6.9, -14.2), 48.0, "", Vector3(-0.5, 0.0, -0.3)],
+		],
+		"rumble": 2.5,
+		"attacks": [
+			"You're getting on my last valve.", "I don't lose my temper. I know exactly where it is.", "Let me vent for a minute.", "You're in hot water now!",
+			"I work best under pressure!", "If you can't stand the heat, good!", "I'm about to boil over, and I JUST mopped!", "This will only hurt until it stops!",
+		],
+		"heats": ["Is it hot in here? It's ME. I'm hot.", "I can feel it in my pipes!", "Nobody touch ANYTHING cold!"],
+		"blows": ["AND ANOTHER THING!", "I AM CALM! THIS IS ME, CALM!", "THIS IS GOOD FOR ME!"],
+		"cracks": ["C-c-c-cold! Who DOES that?", "That was my good side!", "I'm not crying. I'm c-c-condensing."],
+		"bursts": ["That's IT! I am officially STEAMED!"],
+		"ready": ["I'm going to count to ten. I'm at NINE.", "Stand back. I need to get something off my chest.", "Hear that whistle? That's not lunch!"],
+		"waits": ["I'm fine. This is fine.", "Breathe in. Breathe out. Breathe STEAM.", "Who keeps humming?", "My doctor says I should go outside. HA!"],
 	},
 	_OUTFITS.MASTERMIND: {
 		"call": ["Boss! They did something silly!", "Boss! This wasn't in the plan!", "Boss? You said that we would win!"],

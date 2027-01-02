@@ -14,6 +14,8 @@ extends Node3D
 ## Branch Manager does something himself for once, and saws off the limb he is standing on. The
 ## Mastermind thinks so hard that all of his corn pops, and it takes him out through the roof.
 ## The Wet Blanket gets the joke, days late. He tries to hold the laugh in, and it is too big.
+## The Pressure Point stays very calm until he blows his top. All of the steam goes out of him, and he
+## goes around the room like a balloon. The hat comes back down last.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -29,7 +31,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
 const _WOOD := "res://assets/buildings/boss/branch_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2, _OUTFITS.PRESSURE: 11.4}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -81,6 +83,12 @@ const _LINES: Dictionary = {
 		[6.5, 1.0, "No. NO. I am NOT going to--"],
 		[7.6, 0.8, "Pffffft!"],
 		[8.5, 1.7, "HA! HAHA! HAHAHAHAAA!"],
+	],
+	_OUTFITS.PRESSURE: [
+		[0.1, 1.9, "I'm fine. I am PERFECTLY calm."],
+		[2.2, 1.6, "I never, EVER lose my..."],
+		[4.0, 1.5, "...TEMPERRRRRRR!"],
+		[9.3, 1.5, "Ahh. I feel so much better."],
 	],
 	_OUTFITS.MASTERMIND: [
 		[0.1, 1.8, "I know EXACTLY how this ends."],
@@ -183,6 +191,17 @@ const _HOLDS := 6.4
 const _SLIPS := 7.6
 const _GIVES_UP := 8.5
 var _swell := Vector3.ONE
+# The Pressure Point's times: when he starts to swell, when his top comes off, when he is empty and
+# comes down, when he is flat on the floor, and when the hat starts to come back.
+const _WARMS := 2.0
+const _BLOWS := 5.3
+const _EMPTY := 8.3
+const _FLAT := 8.7
+const _HAT_BACK := 10.3
+const _STEAM := "res://assets/cog_nation/steam_%s.ogg"
+const _GAUGES := preload("res://scenes/cogs/boiler_gauge.gd")
+var _topper: Node3D
+var _puffed := 0.0
 
 
 static func has(outfit: String) -> bool:
@@ -232,6 +251,9 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		for _index: int in 7:
 			_cobs.append(_prop(_CORN % "cob"))
 		_make_corn()
+	elif outfit == _OUTFITS.PRESSURE:
+		_topper = _prop("res://assets/cog_nation/steam_hat.glb")
+		get_tree().call_group("steam_show", "calm")
 	elif outfit == _OUTFITS.BLANKET:
 		get_tree().call_group("damp_show", "calm")
 	elif outfit == _OUTFITS.CRITIC:
@@ -271,6 +293,9 @@ func play(elapsed: float, delta: float) -> Vector2:
 			elif _who == _OUTFITS.MASTERMIND:
 				_sound(_HIT + "AA_drop_bigweight.ogg")
 				_sound(_CORN.replace("%s.glb", "popping.ogg"), 2.0)
+			elif _who == _OUTFITS.PRESSURE:
+				_topper.visible = false
+				get_tree().call_group("steam_show", "blast", _spot + Vector3.UP, 30, 2.4, Vector3.UP * 1.6)
 			elif _who == _OUTFITS.BLANKET:
 				_sound("res://assets/effects/fireworks/firework_explosion_02.ogg", 2.0)
 				get_tree().call_group("damp_show", "splash", _spot + Vector3.UP * _tall * 0.5, 180, 15.0)
@@ -299,6 +324,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _pop_corn(elapsed)
 	if _who == _OUTFITS.BLANKET:
 		return _hold_it_in(elapsed)
+	if _who == _OUTFITS.PRESSURE:
+		return _blow_top(elapsed, delta)
 	return _tick(elapsed, delta)
 
 
@@ -337,7 +364,14 @@ func place() -> void:
 	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1) + _cog.global_basis.inverse() * _drift
 	body.rotation.z = _lean
 	body.rotation.x = _dip
-	if _who == _OUTFITS.BLANKET:
+	if _who == _OUTFITS.PRESSURE:
+		var hat := body.find_child("Hat", true, false) as Node3D
+		if hat != null:
+			hat.visible = _time < _BLOWS
+		for works: Node in body.find_children(_GAUGES.NODE, "", true, false):
+			works.set("cold", true)
+			works.set("pressure", 2.0 + 9.0 * smoothstep(_WARMS, _BLOWS - 0.4, _time) if _time < _BLOWS else 0.0)
+	if _who in [_OUTFITS.BLANKET, _OUTFITS.PRESSURE]:
 		if not body.has_meta("size"):
 			body.set_meta("size", body.scale)
 		body.scale = (body.get_meta("size") as Vector3) * _swell
@@ -910,6 +944,83 @@ func _laugh_shot() -> Array:
 	return _from(13.5 + (_time - _GIVES_UP) * 0.7, -2.8, 3.6, Vector3.UP * _tall * 0.56, 68.0, shake)
 
 
+# The Pressure Point
+
+func _blow_top(elapsed: float, delta: float) -> Vector2:
+	var hot := smoothstep(_WARMS, _BLOWS, elapsed)
+	_high = 0.0
+	_drift = Vector3.ZERO
+	_lean = 0.0
+	_dip = 0.0
+	_puffed -= delta
+	if elapsed < _BLOWS:
+		# He gets bigger and bigger, and shakes more and more.
+		var shake := sin(elapsed * 61.0) * 0.035 * hot
+		_swell = Vector3(1.0 + hot * 0.34 + shake, 1.0 + hot * 0.1 - shake, 1.0 + hot * 0.34 + shake)
+		_high = absf(sin(elapsed * 23.0)) * 0.5 * hot * hot
+		if elapsed >= _WARMS + 0.9 and _first("whistle"):
+			_sound(_STEAM % "whistle", 2.0, 0.92)
+		if hot > 0.05 and _puffed <= 0.0:
+			_puffed = lerpf(0.4, 0.07, hot)
+			get_tree().call_group("steam_show", "cloud", _spot + Vector3.UP * (_tall * 1.16 + 1.2), 0.9 + hot, Vector3.UP * 1.7, 0.9)
+		return Vector2(0.3 + sin(elapsed * (3.0 + hot * 22.0)) * 0.12, 0.0)
+	if _first("top"):
+		_sound(_SFX + "MG_cannon_hit_dirt.ogg", 4.0)
+		_sound(_STEAM % "hiss", 3.0)
+		get_tree().call_group("steam_show", "blast", _spot + Vector3.UP * _tall, 34, 2.4, Vector3.UP * 2.6)
+	# The hat leaves through the roof.
+	var gone := elapsed - _BLOWS
+	_topper.visible = gone < 1.3 or elapsed >= _HAT_BACK
+	_topper.scale = Vector3.ONE * 1.3 * 1.3
+	if elapsed < _HAT_BACK:
+		_topper.global_position = _spot + Vector3.UP * (_tall + gone * 42.0)
+		_topper.rotation = Vector3(gone * 6.0, 0.0, gone * 9.0)
+	else:
+		var back := clampf((elapsed - _HAT_BACK) / (float(_BOOM_AT[_who]) - _HAT_BACK), 0.0, 1.0)
+		_topper.rotation = Vector3(0.0, elapsed * 3.0, sin(elapsed * 9.0) * 0.14)
+		_topper.global_position = _spot + _drift + Vector3.UP * lerpf(40.0, 0.7, back * back)
+		if _first("falls"):
+			_sound(_HIT + "incoming_whistleALT.ogg")
+	if elapsed < _EMPTY:
+		# A balloon that somebody let go of.
+		if _first("flat"):
+			_sound(_STEAM % "flat", 4.0)
+		var along := gone / (_EMPTY - _BLOWS)
+		var far := sin(along * PI)
+		var turn := along * along * TAU * 2.6 + 0.4
+		_drift = (_side * sin(turn) * 7.5 - _toward * (1.0 - cos(turn)) * 3.2) * far
+		_high = far * (6.5 + sin(elapsed * 9.0) * 1.8)
+		_lean = sin(turn * 1.3) * 1.1 * far
+		_dip = cos(turn) * 0.8 * far
+		_swell = Vector3(1.34, 1.1, 1.34).lerp(Vector3(0.8, 0.72, 0.5), along)
+		if _puffed <= 0.0:
+			_puffed = 0.05
+			get_tree().call_group("steam_show", "cloud", _spot + _drift + Vector3.UP * (_high + 3.0), lerpf(1.5, 0.6, along), Vector3.DOWN * 0.7, 0.8)
+		return Vector2(2.75 + sin(elapsed * 15.0) * 0.4, 0.0)
+	var down := smoothstep(_EMPTY, _FLAT, elapsed)
+	if elapsed >= _FLAT - 0.1 and _first("plop"):
+		_sound(_SFX + "TT_splash2.ogg", -3.0, 0.7)
+		_sound(_HIT + "Toon_bodyfall_synergy.ogg")
+	var wobble := exp(-maxf(elapsed - _FLAT, 0.0) * 4.0) * sin(maxf(elapsed - _FLAT, 0.0) * 20.0) * 0.07
+	_swell = Vector3(0.8, 0.72, 0.5).lerp(Vector3(1.5 + wobble, 0.07 + absf(wobble) * 0.3, 1.5 + wobble), down)
+	return Vector2(0.3, 0.0)
+
+
+func _top_shot() -> Array:
+	var shake := _jolt(_BLOWS, 0.7) + _jolt(11.4, 0.5) + 0.1 * smoothstep(_WARMS, _BLOWS, _time) * (1.0 if _time < _BLOWS else 0.0)
+	if _time < _WARMS:
+		return _from(17.0 - _time * 0.5, 3.4, _tall * 0.45, Vector3.UP * _tall * 0.72, 54.0, shake)
+	if _time < _BLOWS - 1.2:
+		return _from(14.5, -3.2, _tall * 0.55, Vector3.UP * _tall * 0.8, 54.0, shake)
+	if _time < _BLOWS + 0.5:
+		return _from(14.0, 2.6, 3.0, Vector3.UP * _tall * 0.8, 74.0, shake)
+	if _time < _EMPTY:
+		return _from(19.0, -2.0, 7.0, _drift * 0.5 + Vector3.UP * (4.0 + _high * 0.45), 72.0, shake)
+	if _time < _HAT_BACK:
+		return _from(15.0, 2.4, 7.0, Vector3.UP * 0.9, 54.0, shake)
+	return _from(17.0 + maxf(_time - 11.4, 0.0) * 0.7, 2.6, 4.4, Vector3.UP * 4.0, 68.0, shake)
+
+
 # The camera
 
 ## [camera, what it looks at, how wide]
@@ -926,6 +1037,8 @@ func shot() -> Array:
 		return _corn_shot()
 	if _who == _OUTFITS.BLANKET:
 		return _laugh_shot()
+	if _who == _OUTFITS.PRESSURE:
+		return _top_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

@@ -145,6 +145,11 @@ const _BOSSES: Array[Dictionary] = [
 		"about": "He soaks your gag tracks, and they do half damage. At half health he pours cold baths on everyone.", "tip": "Hit him with Sound or Drop to tip the bath on him.",
 	},
 	{
+		"id": "boss_pressure", "dept": "m", "name": "The Pressure Point", "place": "Pipeline Pass", "outfit": _OUTFITS.PRESSURE,
+		"codes": ["rb"], "levels": Vector2i(13, 13), "move": "Under Pressure!",
+		"about": "His gauge goes up every round. When it is full, steam hits everyone. At half health a pipe bursts.", "tip": "Squirt cools him down. Squirt him when he is red hot and he cracks!",
+	},
+	{
 		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
 		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
 		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",

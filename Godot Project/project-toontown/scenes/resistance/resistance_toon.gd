@@ -28,7 +28,7 @@ const _QUIET := 25.0
 const _CALLS_OUT := {"Lord Lowden Clear": 8.5}
 const _SEEN := 130.0
 ## The ones who hand out ToonTasks. toon_tasks.gd has their names.
-const _LEADERS := {"Lord Lowden Clear": 90000, "Noah Sale": 90001, "Loosie Change": 90002, "Justin Case": 90003, "Birdie Fore": 90004, "Tess Tube": 90005}
+const _LEADERS := {"Lord Lowden Clear": 90000, "Noah Sale": 90001, "Loosie Change": 90002, "Justin Case": 90003, "Birdie Fore": 90004, "Tess Tube": 90005, "Doug Tunnels": 90006}
 
 var _actor: ToonActor
 var _home := 0.0

@@ -166,6 +166,13 @@ static func by_door(info: Dictionary) -> bool:
 
 static func _boss_zone(file: String) -> Dictionary:
 	if _DEEP.has(file.get_basename()):
+		var key_boss: Dictionary = _BOSSES.PLACES.get(near_boss, {})
+		if String(key_boss.get("slug", "-")) == file.get_basename():
+			var who := String((key_boss["boss"] as Dictionary)["name"])
+			return {
+				"max": 4, "seats": 4, "kind": STRONGHOLD, "promo": -1, "ride": "", "boss": STRONGHOLD, "names": [who], "laff": [0],
+				"lets": ["Let's go fight %s." % who], "going": ["We're going to fight %s." % who],
+			}
 		return {
 			"max": 4, "seats": 4, "kind": STRONGHOLD, "promo": -1, "ride": "", "boss": STRONGHOLD, "names": ["a Cog Stronghold"], "laff": [0],
 			"lets": ["Let's take on a Cog Stronghold."], "going": ["We're going into a Cog Stronghold."],

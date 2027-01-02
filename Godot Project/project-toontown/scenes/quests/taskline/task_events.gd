@@ -28,6 +28,7 @@ const _FRONT := preload("res://scenes/buildings/boss_front.gd")
 const _SHOPS := preload("res://scenes/streets/street_buildings.gd")
 const _RULES := preload("res://scenes/buildings/building_rules.gd")
 const _HQ := preload("res://scenes/interiors/toon_hq_door.gd")
+const _TRAIL := preload("res://scenes/cog_nation/ranger_trail.gd")
 const _STANDING: Array[String] = ["wanted", "guard", "hold", "follow", "listen"]
 ## How near counts as following or listening, and how long one secret takes.
 const RING := 13.0
@@ -91,6 +92,7 @@ static func attach(host: Node, toon: Node, tasks: ToonTasks) -> void:
 	node.set("_tasks", tasks)
 	host.add_child(node)
 	(load("res://scenes/quests/taskline/facility_finds.gd") as GDScript).call("attach", node, toon, tasks, _TITLES.zone_of(host.scene_file_path))
+	_TRAIL.attach(node, toon, tasks, _TITLES.zone_of(host.scene_file_path))
 
 
 ## The trip through a tunnel or a shop door is about to start.
@@ -141,7 +143,7 @@ func _moved_in(id: String) -> bool:
 
 func _dress_bosses() -> void:
 	for id: String in _BOSSES.PLACES:
-		if String(_BOSSES.of(id)["slug"]) == _suits.street_slug and _moved_in(id):
+		if String(_BOSSES.of(id)["slug"]) == _suits.street_slug and int(_BOSSES.of(id)["shop"]) >= 0 and _moved_in(id):
 			_FRONT.put_on(_BLDG.find_for_zone(int(_BOSSES.of(id)["shop"])), id)
 
 
@@ -218,6 +220,7 @@ func _process(delta: float) -> void:
 		_listen(here, delta)
 		_offer_trip()
 		_walk_in()
+		_tell_news()
 	else:
 		_show_ring(null)
 	_escort(here, delta)
@@ -229,6 +232,14 @@ func _process(delta: float) -> void:
 
 func _tell(message: String) -> void:
 	_NOTICE.tell(_toon.call("_hud") as CanvasLayer, message)
+
+
+## Something this Toon found out by finishing a part of a task, once there is time to read it.
+func _tell_news() -> void:
+	if _tasks.news.is_empty() or bool(_toon.get("_locked")) or bool(_toon.call("battle_busy")):
+		return
+	_toon.call("show_popup", _tasks.news[0])
+	_tasks.news.remove_at(0)
 
 
 func _report(event: Dictionary) -> void:
@@ -272,6 +283,9 @@ func _refresh() -> void:
 func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 	var part: Dictionary = job["part"]
 	var point := _shop_front(part) if String(part["kind"]) == "hold" else _spot(int(job["id"]), spot, int(part["goal"]))
+	var talk: Array = _TRAIL.TALKERS.get(String(part.get("trail", "")), [])
+	if not talk.is_empty():
+		point = _world(talk[0])
 	if not point.is_finite():
 		return
 	var actor: Node3D = null
@@ -289,7 +303,10 @@ func _put_out(name_of: String, job: Dictionary, spot: int) -> void:
 			box.global_position = _ground(point + Vector3(4.2, 0.0, 0.0))
 		elif String(part.get("look", "")) in ["sold", "stump", "hay", "box", "crate"]:
 			box.global_position = _ground(point + Vector3(3.2, 0.0, 0.0))
-	_stands[name_of] = {"actor": actor, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
+	var pal: Node3D = null
+	if not talk.is_empty():
+		pal = _build(_crew(part, int(job["id"]), spot + 1, 1)[0], _world(talk[1]))
+	_stands[name_of] = {"actor": actor, "pal": pal, "box": box, "job": job, "spot": spot, "point": point, "spoke": false}
 
 
 ## The street or the sidewalk right here, whichever it is.
@@ -640,7 +657,7 @@ func _carry_bucket(actor: Node3D) -> void:
 func _take_away(name_of: String) -> void:
 	var stand: Dictionary = _stands[name_of]
 	_stands.erase(name_of)
-	for key: String in ["actor", "box"]:
+	for key: String in ["actor", "pal", "box"]:
 		if is_instance_valid(stand[key]):
 			(stand[key] as Node).queue_free()
 
@@ -662,11 +679,17 @@ func _touch_stands(here: Vector3) -> void:
 			continue
 		var actor := stand["actor"] as Node3D
 		var gap := Vector2(actor.global_position.x - here.x, actor.global_position.z - here.z)
+		if is_instance_valid(stand["pal"]):
+			# These two only have eyes for each other.
+			var pal := stand["pal"] as Node3D
+			var across := Vector2(pal.global_position.x - actor.global_position.x, pal.global_position.z - actor.global_position.z).normalized()
+			actor.call("_face", across)
+			pal.call("_face", -across)
 		if gap.length() > 22.0:
 			stand["spoke"] = false
 			continue
 		var kind := String(stand["job"]["part"]["kind"])
-		if kind != "follow":
+		if kind != "follow" and not is_instance_valid(stand["pal"]):
 			actor.call("_face", -gap.normalized())
 		if not bool(stand["spoke"]) and not kind in ["follow", "listen"]:
 			stand["spoke"] = true
@@ -1169,7 +1192,8 @@ func _listen(here: Vector3, delta: float) -> void:
 				next = child
 		if next != _near_cog:
 			_near_cog = next
-			_secret = _JOKES.secret(_place)
+			var talk := _talk_of(next)
+			_secret = talk.get("lines", _JOKES.secret(_place))
 			_said = -1
 	_show_ring(_near_cog)
 	if _near_cog == null or _gap(_near_cog, here) > RING or bool(_toon.call("battle_busy")):
@@ -1189,11 +1213,13 @@ func _listen(here: Vector3, delta: float) -> void:
 				_report(cog)
 		else:
 			_heard += delta
-			var line := mini(floori(_heard / (SECRET / 3.0)), 2)
+			var line := mini(floori(_heard / (SECRET / 3.0)), _secret.size() - 1)
 			if line != _said:
 				_said = line
-				_say(_near_cog, String(_secret[line]), SECRET / 3.0 - 0.3)
-			if _heard >= SECRET:
+				# Two Cogs who talk to each other take turns.
+				var pal: Variant = _talk_of(_near_cog).get("pal")
+				_say(pal as Node3D if line % 2 == 1 and is_instance_valid(pal) else _near_cog, String(_secret[line]), SECRET / 3.0 - 0.3)
+			if _heard >= SECRET / 3.0 * _secret.size():
 				_heard = 0.0
 				_said = -1
 				if own == "":
@@ -1203,6 +1229,14 @@ func _listen(here: Vector3, delta: float) -> void:
 				_report(cog)
 				_tell("You heard the whole secret!")
 				return
+
+
+## The other one of two Cogs who talk, and what they say. Empty for a Cog who talks to himself.
+func _talk_of(cog: Node3D) -> Dictionary:
+	for stand: Dictionary in _stands.values():
+		if cog != null and is_same(stand["actor"], cog) and is_instance_valid(stand["pal"]):
+			return {"pal": stand["pal"], "lines": _TRAIL.TALKERS[String(stand["job"]["part"]["trail"])][2]}
+	return {}
 
 
 func _gap(cog: Node3D, here: Vector3) -> float:
@@ -1427,6 +1461,11 @@ func point_for(quest_id: int) -> Vector3:
 	var visit := get_parent().get_node_or_null("CogBuilding")
 	if visit != null and bool(visit.call("inside")):
 		return Vector3.INF
+	var trail := get_node_or_null("RangerTrail")
+	if trail != null:
+		var clue: Vector3 = trail.call("point_for", quest_id)
+		if clue.is_finite():
+			return clue
 	var here: Vector3 = _toon.call("battle_point")
 	var best := Vector3.INF
 	for name_of: String in _stands:
@@ -1451,6 +1490,12 @@ func point_for(quest_id: int) -> Vector3:
 				if ride != null:
 					return ride.call("place_of") as Vector3
 			"boss":
+				# The key bosses of Cog Nation are behind doors of their own. See deep_doors.gd.
+				for keeper: Node in get_tree().get_nodes_in_group("boss_door"):
+					if keeper.has_method("place_for"):
+						var door: Vector3 = keeper.call("place_for", String(job["part"]["boss"]))
+						if door.is_finite():
+							return door
 				# The boss of a facility has no shop on a street.
 				var home := _BLDG.find_for_zone(int(_BOSSES.of(String(job["part"]["boss"])).get("shop", -1)))
 				if home != null and home.is_inside_tree():

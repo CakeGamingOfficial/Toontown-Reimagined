@@ -14,6 +14,7 @@ extends SceneTree
 ## places    Field Offices, shared buildings, strong Cogs and bosses count in every sort of task
 ## hq N      N Toons do all five Cog HQs, and only what should count does
 ## silly N   N Toons do the whole Silly Meter side taskline with Flippy
+## chair N   N Toons look for the missing Rangers, once the tunnel is open for them
 ## tally     tall Cog buildings count before Lil Oldman asks for them, and Acorn Acres opens
 ## dream N   the same, for Toons who were already in The Brrrgh, which came first in the old taskline
 
@@ -91,12 +92,15 @@ func _initialize() -> void:
 		"hq":
 			for index in many:
 				_play_hq(index)
+		"chair":
+			for index in many:
+				_play_chair(index)
 		"silly":
 			for index in many:
 				_play_silly(index)
 		_:
 			_list()
-	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn", "hq", "silly"] else many):
+	if _went < (1 if not what in ["play", "old", "dock", "garden", "melody", "dream", "brrrgh", "acorn", "hq", "silly", "chair"] else many):
 		_fail("only %d of the checks ran" % _went)
 	print("%s: %d checked, %d problems" % [what, _went, _bad])
 	quit(1 if _bad > 0 else 0)
@@ -737,7 +741,7 @@ func _play_hq(index: int) -> void:
 	var beans: GDScript = load("res://scenes/toons/jellybeans.gd")
 	beans.call("write_slot", 0, 0, 0, 0, 1000, 0)
 	for file: Dictionary in _line.files():
-		if not file.has("opens") or bool(file.get("side", false)):
+		if not file.has("opens") or bool(file.get("side", false)) or bool(file["opens"].get("nation", false)):
 			continue
 		var home: Dictionary = file["lanes"][0]
 		var lane_id := String(home["id"])
@@ -800,6 +804,127 @@ func _play_hq(index: int) -> void:
 		tasks.turn_title(1)
 	if tasks.title_text() != worn:
 		_fail("going through the titles does not come back round")
+
+
+## Nothing of it is there before the party and the last laugh. Then it goes from Toon HQ to Lord
+## Lowden Clear, down the tunnel, and on to Doug Tunnels behind his door.
+func _play_chair(index: int) -> void:
+	_went += 1
+	const LANE := "chair.closet"
+	const DOUG := 90006
+	var tasks := _new_toon()
+	_undress()
+	tasks.in_playground = true
+	tasks.last_hood = 2000
+	tasks.visited = [2000] as Array[int]
+	tasks._done = [101, 110, 145, 150, 175, 400, 401] as Array[int]
+	tasks.quest_carry = 9
+	tasks.reward_tier = 7
+	if _hard:
+		tasks.start_hard()
+	tasks.save()
+	tasks.line_try(true)
+	# The Cog HQs are behind them, as they are for everybody who has had the last laugh.
+	if not tasks.line.has("at"):
+		tasks.line["at"] = {}
+	for file: Dictionary in _line.files():
+		if file.has("opens") and not bool(file["opens"].get("nation", false)):
+			for lane: Dictionary in file["lanes"]:
+				(tasks.line["at"] as Dictionary)[String(lane["id"])] = (lane["steps"] as Array).size()
+	tasks.save()
+	(load("res://scenes/toons/jellybeans.gd") as GDScript).call("write_slot", 0, 0, 0, 0, 1000, 0)
+	var rows := tasks.line_progress().size()
+	for npc: int in [0, 90000, DOUG]:
+		if not _hq_cards(tasks, npc, LANE).is_empty():
+			_fail("%d talks about the Rangers before the tunnel is open" % npc)
+	tasks.note_ending()
+	if tasks.nation_open() or not _hq_cards(tasks, 0, LANE).is_empty():
+		_fail("the party alone opens the tunnel")
+	tasks.note_laugh()
+	tasks = _again(tasks)
+	if tasks.line_progress().size() != rows + 1:
+		_fail("the ToonTasks page does not show Cog Nation once it is open")
+	if tasks.closet_locks() != 3:
+		_fail("the Broom Closet has %d locks" % tasks.closet_locks())
+	if not _hq_cards(tasks, DOUG, LANE).is_empty():
+		_fail("Doug Tunnels hands out the first task himself")
+	# Half of them go to Lord Lowden Clear without asking Toon HQ.
+	var first := _hq_cards(tasks, 0 if index % 2 == 0 else 90000, LANE)
+	if first.size() != 1:
+		_fail("the first task is offered %d times" % first.size())
+		return
+	tasks.assign(int(first[0]["id"]), 0 if index % 2 == 0 else 90000, int(first[0]["pay"]))
+	if index % 2 == 0:
+		var card := tasks.for_npc(90000)
+		if not bool(card.get("ready", false)) or tasks.turn_in(int(card["id"]), 90000) == 0:
+			_fail("Lord Lowden Clear has nothing more to say")
+	var said: Array[String] = []
+	# What happens, in order, and what has to come after it.
+	for turn: Array in [["sheet", "reach"], ["reach", "find"], ["scarf", "find"], ["scarf", "find"], ["map", "find"], ["sandwich", "cog"]]:
+		tasks = _again(tasks)
+		match String(turn[0]):
+			"sheet":
+				_clue(tasks, 6000, "")
+			"reach":
+				tasks.note_events([{"kind": "reach", "place": 20300}] as Array[Dictionary])
+				if tasks.open_parts(["reach"]).is_empty():
+					_fail("the room under the cabin counts as Pipeline Pass")
+				tasks.note_events([{"kind": "reach", "place": 20100}] as Array[Dictionary])
+			_:
+				_clue(tasks, 20100, String(turn[0]))
+		said.append(String(turn[0]))
+		if tasks.open_parts([turn[1]]).is_empty():
+			_fail("after %s there is no %s" % [", ".join(said), turn[1]])
+			return
+	tasks = _again(tasks)
+	var wanted := 13 if _hard else 10
+	for beaten in wanted:
+		if bool(tasks.for_npc(DOUG).get("ready", false)):
+			_fail("Doug Tunnels is there after %d Cogs" % beaten)
+		tasks.note_events([{"kind": "cog", "code": "mb", "dept": "m", "level": 10, "place": 20100}] as Array[Dictionary])
+	if tasks.news.size() != 1:
+		_fail("the last Cog says %d things" % tasks.news.size())
+	for step in 3:
+		tasks = _again(tasks)
+		if tasks.has_boss("pressure_point") or tasks.closet_keys() != 0:
+			_fail("the boiler room is open at step %d" % (step + 1))
+		if step >= 1:
+			var next := _hq_cards(tasks, DOUG, LANE)
+			if next.size() != 1 or not _hq_cards(tasks, 0, LANE).is_empty():
+				_fail("Doug Tunnels has %d tasks" % next.size())
+				return
+			tasks.assign(int(next[0]["id"]), DOUG, int(next[0]["pay"]))
+			if step == 2:
+				if not tasks.has_boss("pressure_point") or bool(tasks.for_npc(DOUG).get("ready", false)):
+					_fail("the task for the Pressure Point does not open his door")
+				tasks.note_mini_boss("wet_blanket", 2000)
+				if bool(tasks.for_npc(DOUG).get("ready", false)):
+					_fail("any boss will do for the Dustpan Key")
+				tasks.note_mini_boss("pressure_point", 20100)
+				tasks = _again(tasks)
+			for job in tasks.open_parts(["listen"]):
+				tasks.note_events([{"kind": "listen", "code": "mb", "dept": "m", "level": 10, "place": 20100}] as Array[Dictionary])
+				if tasks.open_parts(["listen"]).is_empty():
+					_fail("any Cog will do to listen to")
+				tasks.note_events([{"kind": "listen", "key": job["part"]["key"], "code": "mb", "dept": "m", "level": 10, "place": 20100}] as Array[Dictionary])
+		var card := tasks.for_npc(DOUG)
+		if not bool(card.get("ready", false)):
+			_fail("Doug Tunnels does not take back step %d" % (step + 1))
+			return
+		var pay := tasks.reward_due(int(card["id"]))
+		if index == 0:
+			print("chair %d: %s | %s | %s" % [step + 1, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
+		if pay <= 0:
+			_fail("step %d pays nothing" % (step + 1))
+		tasks.turn_in(int(card["id"]), DOUG)
+	tasks = _again(tasks)
+	if not tasks.lane_done(LANE) or tasks.closet_locks() != 2 or tasks.closet_keys() != 1:
+		_fail("it does not end with one lock off the door")
+
+
+func _clue(tasks: ToonTasks, place: int, spot: String) -> void:
+	for job in tasks.open_parts(["find"]):
+		tasks.note_events([{"kind": "find", "key": job["part"]["key"], "place": place, "spot": spot}] as Array[Dictionary])
 
 
 ## Flippy gives all of it and takes all of it back, and each chapter waits for its playground.
@@ -873,7 +998,8 @@ func _deliver(tasks: ToonTasks, part: Dictionary) -> void:
 		var gone := tasks.watch_carried(part.has("fragile"))
 		if gone.is_empty():
 			_fail("nothing spoils on the way to %s" % who)
-		if tasks.for_npc(npc).has("stop"):
+		# They may still have something to say about another task.
+		if tasks.for_npc(npc).get("stop", []) == part.get("say", ["Thanks for stopping by!"]):
 			_fail("%s takes something spoiled" % who)
 		var giver := int(part.get("giver", 0))
 		if not tasks.needs_new(giver):

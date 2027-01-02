@@ -4,8 +4,12 @@ extends Node3D
 ## what is behind it, and then goes in. Nothing in this place belongs to the Toons, so there are
 ## no buildings on it for the battle code to find; this stands in for the two parts of a street
 ## it asks for, as the hatch in Toon Hall does.
+##
+## The key bosses of the Broom Closet are behind doors here too, which stay locked until a ToonTask
+## leads to them. See boss_places.gd.
 
 const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
+const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _HATCH := preload("res://scenes/interiors/attic_hatch.gd")
 const _RUNS := preload("res://scenes/buildings/building_runs.gd")
 const _SHUTTLE := preload("res://scenes/cog_hq/facility_trips.gd")
@@ -13,6 +17,11 @@ const _REACH := 3.3
 const _HALF := 4.2
 const _STEP_OFF := 7.0
 const _NEAR := 20.0
+## The doors of the key bosses: [street, x, y, z, turn], what hangs around each, and how many keys
+## a Toon has once its boss is beaten.
+const KEY_DOORS: Dictionary = {
+	_PLACES.PRESSURE: {"slug": "pipeline_pass", "at": [411.75, 0.0, -250.0, -90.0], "front": "res://assets/cog_nation/steam_front.glb", "keys": 1},
+}
 
 ## As [block, x, y, z, turn], from the plan of the model.
 var doors: Array = []
@@ -31,8 +40,45 @@ var _told: Dictionary[int, bool] = {}
 func _ready() -> void:
 	name = "DeepDoors"
 	add_to_group("boss_door")
+	doors = doors.duplicate()
+	for id: String in KEY_DOORS:
+		if String(KEY_DOORS[id]["slug"]) == slug:
+			_hang(id)
 	_scene = get_tree().current_scene as Node3D
 	_street.call_deferred()
+
+
+func _hang(id: String) -> void:
+	var at: Array = KEY_DOORS[id]["at"]
+	var door: Array = [int(_PLACES.of(id)["block"]), at[0], at[1], at[2], at[3]]
+	doors.append(door)
+	var front := (load(String(KEY_DOORS[id]["front"])) as PackedScene).instantiate() as Node3D
+	front.name = "Front_" + id
+	front.transform = _frame(door)
+	for item: Node in front.find_children("*", "MeshInstance3D", true, false):
+		(item as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(front)
+
+
+func _place_of(door: Array) -> String:
+	return _PLACES.at(slug, int(door[0]))
+
+
+## A key boss lets in a Toon who has his ToonTask or a Bounty on him, and one who has beaten him and
+## came back to help. The other doors are open to everybody.
+func _lets_in(id: String) -> bool:
+	if not KEY_DOORS.has(id):
+		return true
+	var tasks := _toon.get("_tasks") as ToonTasks
+	return tasks != null and (tasks.has_boss(id) or tasks.closet_keys() >= int(KEY_DOORS[id]["keys"]) or tasks.has_bounty(_PLACES.gallery_id(id)))
+
+
+## Where the arrow of a ToonTask points for a key boss, or nowhere.
+func place_for(id: String) -> Vector3:
+	for door: Array in doors:
+		if _place_of(door) == id:
+			return _frame(door) * Vector3(0.0, 0.0, _REACH + 1.0)
+	return Vector3.INF
 
 
 func _street() -> void:
@@ -84,9 +130,14 @@ func _door_by(here: Vector3, reach: float) -> Array:
 func _enter(door: Array, sure := false) -> void:
 	_busy = true
 	var block := int(door[0])
-	var about: Dictionary = _DEEP.of(_DEEP.at(slug, block))
+	var id := _place_of(door)
+	if not _lets_in(id):
+		_toon.call("show_notice", String(_PLACES.of(id)["locked"]))
+		_busy = false
+		return
+	var about: Dictionary = _PLACES.of(id) if KEY_DOORS.has(id) else _DEEP.of(id)
 	if not sure:
-		if not _told.has(block):
+		if not _told.has(block) and not KEY_DOORS.has(id):
 			var lines := PackedStringArray(["%s is a Cog Stronghold!" % String(about["title"]), "Six floors of the toughest Cogs, and a boss at the top.", "You should bring friends and plenty of gags."])
 			if not bool(await _toon.call("ask_choice", lines, "Go in", "Not now")) or not is_inside_tree():
 				_busy = false
@@ -124,10 +175,10 @@ func near_boss() -> String:
 	if _toon == null or _rider == null or bool(_rider.call("inside")):
 		return ""
 	var door := _door_by(_toon.call("battle_point"), _NEAR)
-	return _DEEP.at(slug, int(door[0])) if not door.is_empty() else ""
+	return _place_of(door) if not door.is_empty() and _lets_in(_place_of(door)) else ""
 
 
-## The leader pressed GO. There are five of these, so everybody goes where the leader is.
+## The leader pressed GO. There are several of these, so everybody goes where the leader is.
 func visit_with_group(_id: String) -> void:
 	if _busy or _toon == null or _rider == null or bool(_rider.call("inside")) or bool(_toon.call("battle_busy")):
 		return

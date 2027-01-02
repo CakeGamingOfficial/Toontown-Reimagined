@@ -19,8 +19,15 @@ const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
 ## The Silly Meter's. He is on no street, so he has no department's story to him.
 const BLANKET := "wet_blanket"
+## The first of the three who keep the keys of the Broom Closet, in Cog Nation.
+const PRESSURE := "pressure_point"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _CLOTH: Dictionary = {
+	PRESSURE: {
+		"torso": "res://assets/cogs/cloth/pressure_point_blazer.png",
+		"arms": "res://assets/cogs/cloth/pressure_point_sleeve.png",
+		"legs": "res://assets/cogs/cloth/pressure_point_leg.png",
+	},
 	BLANKET: {
 		"torso": "res://assets/cogs/cloth/wet_blanket_blazer.png",
 		"arms": "res://assets/cogs/cloth/wet_blanket_sleeve.png",
@@ -162,7 +169,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET] else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET, PRESSURE] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -184,7 +191,11 @@ static func _swap_head(actor: Node3D, path: String, size: float) -> void:
 		for index: int in piece.mesh.get_surface_count():
 			var skin := piece.mesh.surface_get_material(index) as BaseMaterial3D
 			if skin != null:
-				piece.set_surface_override_material(index, _paint(Color.WHITE, skin.albedo_texture))
+				var paint := _paint(Color.WHITE, skin.albedo_texture)
+				# The parts of this one without a picture are colored in the model.
+				if skin.vertex_color_use_as_albedo and path.ends_with(PRESSURE + ".glb"):
+					paint.set_shader_parameter("use_vertex_color", 1.0)
+				piece.set_surface_override_material(index, paint)
 
 
 ## The Metronome's arm swings in front of the dial on his head.
@@ -225,6 +236,9 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 		_swap_head(actor, "res://assets/cogs/heads/branch_manager.glb", 1.3)
 	if outfit == BLANKET:
 		_swap_head(actor, "res://assets/cogs/heads/wet_blanket.glb", 1.3)
+	if outfit == PRESSURE:
+		_swap_head(actor, "res://assets/cogs/heads/pressure_point.glb", 1.3)
+		(load("res://scenes/cogs/boiler_gauge.gd") as GDScript).call("fit", actor, actor.find_child("OutfitHead", true, false))
 	if outfit == CRITIC:
 		_swap_head(actor, "res://assets/cogs/heads/critic.glb", 1.45)
 		_add_pen(actor)

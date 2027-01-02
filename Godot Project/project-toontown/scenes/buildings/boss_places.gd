@@ -16,8 +16,11 @@ const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
 ## What the Cog Gallery calls them, without its "boss_", where that is not the same.
-const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket"}
+const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket", PRESSURE: "pressure"}
 const BLANKET := "wet_blanket"
+## The Pressure Point is in Cog Nation, behind a door of Pipeline Pass that says DRAIN & GAIN. See
+## steam_door.gd.
+const PRESSURE := "pressure_point"
 ## The Wet Blanket is not on a street. The way to him is a ladder in Toon Hall, and only for Toons
 ## who are at that ToonTask. See attic_hatch.gd.
 const HALL := "toon_hall"
@@ -233,6 +236,30 @@ const PLACES: Dictionary = {
 		"locked": "The hatch is shut. A sign says: \"Closed. (It leaks.)\"",
 		"lost": "The Wet Blanket is still up in the attic. You can try again.",
 	},
+	PRESSURE: {
+		"slug": "pipeline_pass", "block": 32, "zone": 20100, "shop": -1, "hood_tier": 7, "lane": "chair.closet", "home": true,
+		"title": "Drain & Gain", "street": "Pipeline Pass", "track": "m",
+		"boss": {"code": "rb", "name": "The Pressure Point", "level": 13, "outfit": "pressure_point", "size": 1.2, "more_hp": Vector2i(80, 170)},
+		"crew": Vector2i(9, 11), "waiting": 2,
+		"rooms": {
+			"lobby": "res://assets/cog_nation/steam_lobby.glb",
+			"office": "res://assets/cog_nation/steam_office.glb",
+		},
+		"lift": "res://assets/cog_nation/steam_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/pressure_point.glb", "res://assets/cog_nation/steam_gauge.glb", "res://assets/cog_nation/steam_hat.glb",
+			"res://assets/cog_nation/steam_hiss.ogg", "res://assets/cog_nation/steam_whistle.ogg", "res://assets/cog_nation/steam_flat.ogg", "res://assets/cog_nation/steam_late.ogg",
+		],
+		"front": "",
+		"win": [
+			"res://assets/cog_nation/steam_banner.glb", "res://assets/cog_nation/steam_rose.glb", "res://assets/cog_nation/steam_hat.glb", "res://assets/cog_nation/steam_key.glb",
+			"res://assets/cog_nation/steam_umbrella.glb", "res://assets/cog_nation/steam_umbrella_b.glb", "res://assets/cog_nation/steam_umbrella.glb",
+			"res://assets/cog_nation/steam_duck.glb", "res://assets/cog_nation/steam_duck.glb", "res://assets/cog_nation/steam_duck.glb", "res://assets/cog_nation/steam_duck.glb",
+		],
+		"music": "res://assets/cog_nation/steam.ogg", "music_late": "res://assets/cog_nation/steam_late.ogg",
+		"locked": "The door is locked, and it's very warm. A sign says: \"Go away. I'm CALM.\"",
+		"lost": "The Pressure Point is still down in his boiler room. You can try again.",
+	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are
 ## from the middle of the room, and the headings are where a Cog looks.
@@ -257,6 +284,11 @@ const CHAIR_FACES := 229.0
 const CROW := Vector3(10.0, 0.0, -25.0)
 const CROW_STANDS := Vector3(10.9, 0.0, -28.2)
 const CROW_FACES := 164.0
+## The Pressure Point's furnace, the way it looks, and where he stands once he has popped out of it.
+const FURNACE := Vector3(-25.0, 0.0, -20.0)
+const FURNACE_TURN := 52.0
+const FURNACE_STANDS := Vector3(-17.5, 0.0, -14.15)
+const FURNACE_FACES := 232.0
 const _SPOTS := 8
 
 
@@ -305,12 +337,10 @@ static func seat_at(seat: int) -> Vector3:
 
 
 static func at(slug: String, block: int) -> String:
-	if _DEEP.has(slug):
-		return _DEEP.at(slug, block)
 	for id: String in PLACES:
 		if String(PLACES[id]["slug"]) == slug and int(PLACES[id]["block"]) == block:
 			return id
-	return ""
+	return _DEEP.at(slug, block) if _DEEP.has(slug) else ""
 
 
 static func for_shop(shop_zone: int) -> String:
