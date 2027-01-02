@@ -138,12 +138,13 @@ const _EDGE := "
 shader_type spatial;
 render_mode unshaded, cull_front;
 uniform float lumps = 0.0;
+uniform vec3 ink = vec3(0.42, 0.47, 0.6);
 void vertex() {
 	float size = max(length(MODEL_MATRIX[0].xyz), 0.001);
 	VERTEX = VERTEX * (1.0 + sin(NORMAL.x * 4.0 + lumps) * sin(NORMAL.y * 4.0 + 1.0) * sin(NORMAL.z * 4.0 + lumps * 2.0) * 0.05) + NORMAL * min(0.035 / size, 0.035);
 }
 void fragment() {
-	ALBEDO = vec3(0.42, 0.47, 0.6);
+	ALBEDO = ink;
 }
 "
 ## The lumps of one cloud: where each is and how big. Together they are about as big as one ball.
@@ -151,12 +152,13 @@ const _LUMPS: Array[Vector4] = [
 	Vector4(0.0, 0.06, 0.0, 0.66), Vector4(0.34, -0.06, 0.06, 0.46), Vector4(-0.34, -0.04, -0.05, 0.5),
 	Vector4(0.14, 0.26, -0.12, 0.44), Vector4(-0.16, 0.2, 0.2, 0.4), Vector4(0.06, -0.12, 0.32, 0.42), Vector4(-0.05, -0.1, -0.32, 0.44)]
 static var _ball: ArrayMesh
-static var _paints: Array[ShaderMaterial] = []
+static var _paints: Dictionary[Color, Array] = {}
+const STEAM := Color(0.96, 0.97, 1.0)
 
 
 ## A few clouds to pick from, so a lot of them cost nothing to make.
-static func _cloud_paint() -> ShaderMaterial:
-	if _paints.is_empty():
+static func _cloud_paint(tint: Color) -> ShaderMaterial:
+	if _ball == null:
 		var lump := SphereMesh.new()
 		lump.radial_segments = 16
 		lump.rings = 8
@@ -164,6 +166,8 @@ static func _cloud_paint() -> ShaderMaterial:
 		for at: Vector4 in _LUMPS:
 			heap.append_from(lump, 0, Transform3D(Basis.from_scale(Vector3.ONE * at.w), Vector3(at.x, at.y, at.z)))
 		_ball = heap.commit()
+	if not _paints.has(tint):
+		var made: Array[ShaderMaterial] = []
 		var cloud := Shader.new()
 		cloud.code = _CLOUD
 		var edge := Shader.new()
@@ -172,24 +176,26 @@ static func _cloud_paint() -> ShaderMaterial:
 			var paint := ShaderMaterial.new()
 			paint.shader = cloud
 			paint.set_shader_parameter("lumps", index * 1.3)
-			paint.set_shader_parameter("tint", Vector3(0.96, 0.97, 1.0))
+			paint.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 			paint.next_pass = ShaderMaterial.new()
 			(paint.next_pass as ShaderMaterial).shader = edge
 			(paint.next_pass as ShaderMaterial).set_shader_parameter("lumps", index * 1.3)
-			_paints.append(paint)
-	return _paints.pick_random()
+			(paint.next_pass as ShaderMaterial).set_shader_parameter("ink", Vector3(tint.r * 0.44, tint.g * 0.48, tint.b * 0.6))
+			made.append(paint)
+		_paints[tint] = made
+	return _paints[tint].pick_random()
 
 
 ## One ball of cartoon smoke, up and away. It swells, keeps its size for `stays` of its time, and
 ## then melts away to nothing.
-static func puff(near: Node3D, at: Vector3, size: float, way := Vector3.UP, seconds := 1.3, stays := 0.0) -> void:
+static func puff(near: Node3D, at: Vector3, size: float, way := Vector3.UP, seconds := 1.3, stays := 0.0, tint := STEAM) -> void:
 	if near == null or not near.is_inside_tree():
 		return
 	var host := near.get_tree().current_scene
 	if host == null:
 		return
 	var cloud := MeshInstance3D.new()
-	cloud.material_override = _cloud_paint()
+	cloud.material_override = _cloud_paint(tint)
 	cloud.mesh = _ball
 	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(cloud)

@@ -10,6 +10,7 @@ const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _SCALE := preload("res://scenes/buildings/boss_scale.gd")
 const _DEEP := preload("res://scenes/cog_nation/deep_offices.gd")
+const _DUST := preload("res://scenes/battle/dust_up.gd")
 const _BUILDINGS := preload("res://scenes/streets/street_buildings.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _PARTY := preload("res://scenes/cog_hq/party_scale.gd")
@@ -973,6 +974,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _night_cogs(run, 10500000, "in_leak")
 	if String(run["place"]) == _PLACES.PRESSURE:
 		return _night_cogs(run, 11000000, "in_steam")
+	if String(run["place"]) == _PLACES.SWEEP:
+		return _night_cogs(run, 12000000, "in_dust")
 	if String(run["place"]) == _PLACES.MASTERMIND:
 		return _night_cogs(run, 10000000, "")
 	var about := _PLACES.of(String(run["place"]))
@@ -1110,6 +1113,10 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				# He comes out of his own furnace, once the door lets go of him.
 				var pops := origin + _PLACES.FURNACE_STANDS
 				row["pos"] = [pops.x, pops.y, pops.z]
+			if String(run["place"]) == _PLACES.SWEEP:
+				# He slides all the way down the room first, until he is nose to nose with the Toons.
+				var stops := origin + _PLACES.SWEEP_STANDS
+				row["pos"] = [stops.x, stops.y, stops.z]
 			if String(run["place"]) == _PLACES.MASTERMIND:
 				# He has been behind his scarecrow all along.
 				var hides := origin + _PLACES.CROW_STANDS
@@ -1126,6 +1133,8 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				row["batch"] = 1 if index <= shift + helpers * 2 else 2
 			else:
 				row[waits] = true
+				if waits == "in_dust":
+					_DUST.make_dusty(row)
 		row["join"] = 100
 		row["from_h"] = 180.0
 		if leads and String(run["place"]) == _PLACES.MANAGER:

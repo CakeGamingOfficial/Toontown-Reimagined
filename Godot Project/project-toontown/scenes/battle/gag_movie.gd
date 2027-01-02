@@ -48,6 +48,8 @@ const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
+const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _KIT := preload("res://scenes/cogs/sweep_kit.gd")
 const _DRIP := preload("res://scenes/battle/damp_show.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _COUNTING := preload("res://scenes/battle/night_show.gd")
@@ -198,6 +200,8 @@ const _SHOTS: Dictionary = {
 	# From the Toons' side, facing the whole row of Cogs.
 	"cog_row": {"rel": false, "x": 3.0, "y": -9.5, "z": 6.0, "look": 4.6, "along": 5.0},
 	# Far enough back for the Club President, his ball and the Cog it lands on.
+	# The Clean Sweep is a long one, with a hat and a speech bubble on top of that.
+	"depot": {"rel": false, "x": 3.0, "y": -14.5, "z": 6.4, "look": 7.4, "along": 5.0},
 	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
 	# A Lab Warden is twice as tall as the Cogs he upgrades.
 	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
@@ -357,6 +361,16 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 			return _WET.POUR_SECONDS + (5.6 if died else 0.0)
 		"washed_up":
 			return _WET.TIP_SECONDS
+		"dust_up":
+			return _DUST.DUST_SECONDS
+		"swept_up":
+			return _DUST.SWEPT_SECONDS
+		"clean_sweep":
+			return _DUST.CLEAN_SECONDS + (5.6 if died else 0.0)
+		"spring_clean":
+			return _DUST.SPRING_SECONDS
+		"achoo":
+			return _DUST.ACHOO_SECONDS
 		"heat_up":
 			return _HEAT.HEAT_SECONDS
 		"let_off":
@@ -1990,6 +2004,16 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _cold_shower(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "washed_up":
 		await _washed_up(lead, _first_cog(marks), still, contact)
+	elif kind == "dust_up":
+		await _dust_up(lead, _first_cog(marks), still, contact)
+	elif kind == "swept_up":
+		await _swept_up(lead, _first_cog(marks), still, contact)
+	elif kind == "clean_sweep":
+		await _clean_sweep(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "spring_clean":
+		await _spring_clean(lead, _first_cog(marks), still, contact)
+	elif kind == "achoo":
+		await _achoo(lead, _first_cog(marks), still, contact)
 	elif kind == "heat_up":
 		await _heat_up(lead, _first_cog(marks), still, contact)
 	elif kind == "let_off":
@@ -3258,6 +3282,205 @@ func _washed_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callabl
 	if is_instance_valid(room):
 		room.call("put_away")
 		room.set("busy", false)
+
+
+func _depot() -> Node3D:
+	return get_tree().get_first_node_in_group("dust_show") as Node3D
+
+
+## He shakes out his apron, and looks the other way.
+func _dust_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _depot()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.5)
+	var gate := {}
+	await _run(_DUST.DUST_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		_react_one(cog, "pickpocket", elapsed)
+		_once("dust-swish", elapsed, 0.3, room.SWISH)
+		for index: int in 3:
+			if elapsed >= 0.35 + index * 0.25 and _latch(gate, "puff%d" % index):
+				room.call("blast", cog.global_position + Vector3.UP * 4.0 + _forward(cog) * 1.5, 3, 0.7, Vector3.DOWN * 0.3 + _forward(cog) * 0.7)
+		if elapsed >= _DUST.DUSTS_AT and _latch(gate, "down"):
+			contact.call()
+	)
+
+
+## The broom goes all the way around and brings every pile to the middle. There is somebody in it.
+func _swept_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _depot()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 3.4)
+	var gate := {}
+	var broom := _wide_broom(room)
+	_KIT.tell(cog, "away", true)
+	var heap: Vector3 = room.HEAP
+	await _run(_DUST.SWEPT_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room) or not is_instance_valid(broom):
+			return
+		_react_one(cog, "finger-wag" if elapsed < 2.4 else "magic1", elapsed if elapsed < 2.4 else elapsed - 2.4)
+		for index: int in 4:
+			_once("sweep%d" % index, elapsed, 0.35 + index * 0.42, room.SWISH)
+		# One big circle around the piles, and every time a smaller one.
+		var part := clampf((elapsed - 0.25) / (_DUST.SWEEPS_AT - 0.1), 0.0, 1.0)
+		var turn := part * TAU * 1.5 + PI
+		var wide := lerpf(9.5, 1.6, part * part)
+		var way := Vector3(sin(turn), 0.0, cos(turn))
+		broom.visible = elapsed > 0.2 and elapsed < _DUST.SWEEPS_AT + 0.9
+		broom.position = heap + way * wide + Vector3.UP * (0.04 + maxf(elapsed - _DUST.SWEEPS_AT - 0.2, 0.0) * 22.0)
+		broom.rotation.y = turn + PI
+		if elapsed < _DUST.SWEEPS_AT:
+			room.call("gather", smoothstep(0.15, 1.0, part), heap)
+			if fmod(elapsed, 0.16) < 0.02:
+				room.call("cloud", broom.global_position - way * 1.5 + Vector3.UP * 0.7, 0.9, -way * 0.4, 0.8)
+			return
+		if _latch(gate, "heap"):
+			room.call("blast", room.to_global(heap) + Vector3.UP, 10, 1.3, Vector3.UP * 0.6)
+			contact.call()
+		# Whatever is in there wants to get out.
+		var since := elapsed - _DUST.SWEEPS_AT
+		var bump := maxf(sin(since * 8.5), 0.0) * 0.2 * smoothstep(0.5, 1.6, since)
+		room.call("heap_up", heap, minf(since * 6.0, 1.45) + bump)
+		_once("sweep-knock", elapsed, _DUST.SWEEPS_AT + 1.0, "res://assets/audio/sfx/GUI_knock_3.ogg")
+	)
+	if is_instance_valid(broom):
+		broom.queue_free()
+	if is_instance_valid(room):
+		room.call("heap_up", heap, 0.0)
+	_KIT.tell(cog if is_instance_valid(cog) else null, "away", false)
+
+
+## All of the dust, all of the Toons, one broom.
+func _clean_sweep(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var room := _depot()
+	var hit: Array[ToonActor] = []
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null and bool(row.get("hit", false)) and not bool(row.get("died", false)):
+			hit.append(toon)
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.6)
+	var gate := {}
+	var broom := _wide_broom(room)
+	_KIT.tell(cog, "away", true)
+	var from := Vector3(0.0, 0.0, -1.4)
+	var lands := bool(lead.get("hit", false))
+	await _run(_DUST.CLEAN_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room) or not is_instance_valid(broom):
+			return
+		_react_one(cog, "finger-wag" if elapsed < 1.2 else "magic1", elapsed if elapsed < 1.2 else elapsed - 1.2)
+		_once("clean-back", elapsed, 0.5, room.SWISH)
+		_once("clean-go", elapsed, _DUST.CLEANS_AT - 0.15, room.SLIDE)
+		_once("clean-swish", elapsed, _DUST.CLEANS_AT, room.SWISH)
+		# Back, back, and then all the way.
+		var back := sin(clampf(elapsed / _DUST.CLEANS_AT, 0.0, 1.0) * PI) * 1.6
+		var push := clampf((elapsed - _DUST.CLEANS_AT) / 0.45, 0.0, 1.0)
+		broom.visible = elapsed > 0.15 and elapsed < _DUST.CLEANS_AT + 1.1
+		broom.position = from + Vector3(0.0, 0.04, push * push * 5.6 - back)
+		broom.rotation.y = 0.0
+		if elapsed < _DUST.CLEANS_AT:
+			room.call("gather", smoothstep(0.2, 1.4, elapsed), from + Vector3(0.0, 0.0, 1.9))
+			return
+		if _latch(gate, "go"):
+			room.call("heap_up", from, 0.0)
+			room.call("wave", room.to_global(from + Vector3(0.0, 0.0, 1.6)), 15.0 if lands else 9.0)
+		if elapsed < _DUST.CLEANS_AT + 0.35:
+			return
+		if _latch(gate, "hit"):
+			contact.call()
+		var since := elapsed - _DUST.CLEANS_AT - 0.35
+		for index: int in hit.size():
+			if not is_instance_valid(hit[index]):
+				continue
+			hit[index].pose_action("cringe", since)
+			for puff: int in 3:
+				# They cough some of it back up.
+				if since >= 0.6 + puff * 0.5 + index * 0.1 and _latch(gate, "toon%d-%d" % [index, puff]):
+					room.call("cloud", hit[index].global_position + Vector3.UP * 3.2, 0.55, Vector3.FORWARD * 0.9 + Vector3.UP * 0.4, 1.0)
+	)
+	for toon: ToonActor in hit:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
+	if is_instance_valid(broom):
+		broom.queue_free()
+	_KIT.tell(cog if is_instance_valid(cog) else null, "away", false)
+
+
+## He opens the vacuum the wrong way around.
+func _spring_clean(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _depot()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 4.0)
+	var gate := {}
+	var full := cog.scale
+	await _run(_DUST.SPRING_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		_react_one(cog, "finger-wag" if elapsed < _DUST.SPRINGS_AT - 0.4 else "magic1", elapsed if elapsed < _DUST.SPRINGS_AT - 0.4 else elapsed - _DUST.SPRINGS_AT + 0.4)
+		_once("spring-motor", elapsed, 0.8, room.MOTOR)
+		var shake := sin(elapsed * 53.0) * 0.03 * smoothstep(1.0, _DUST.SPRINGS_AT, elapsed) * (1.0 - smoothstep(_DUST.SPRINGS_AT + 0.6, _DUST.SPRINGS_AT + 1.2, elapsed))
+		cog.scale = full * Vector3(1.0 + shake, 1.0 - shake, 1.0 + shake)
+		for index: int in 5:
+			if elapsed >= 1.1 + index * 0.35 and _latch(gate, "puff%d" % index):
+				room.call("cloud", cog.global_position + Vector3.UP * 7.0 - _forward(cog) * 2.0, 0.8 + index * 0.2, Vector3.UP, 1.0)
+		if elapsed >= _DUST.SPRINGS_AT and _latch(gate, "open"):
+			room.call("open_up", cog)
+		if elapsed >= _DUST.SPRINGS_AT + 0.35 and _latch(gate, "fall"):
+			contact.call()
+	)
+	if is_instance_valid(cog):
+		cog.scale = full
+
+
+## Dust in his mustache. Ah... AAH... CHOO!
+func _achoo(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _depot()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	var gate := {}
+	var full := cog.scale
+	await _run(_DUST.ACHOO_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		var since := elapsed - _DUST.SNEEZES_AT
+		_react_one(cog, "glower" if since < 0.0 else "slip-backward", elapsed if since < 0.0 else since)
+		_once("achoo", elapsed, _DUST.SNEEZES_AT - 1.24, room.SNEEZE)
+		_once("achoo-thud", elapsed, _DUST.SNEEZES_AT + 0.5, "res://assets/audio/battle/Toon_bodyfall_synergy.ogg")
+		# In, and in again, and out.
+		var breath := 0.5 * smoothstep(0.7, 1.15, elapsed) + 0.5 * smoothstep(1.3, 1.85, elapsed)
+		var out := exp(-maxf(since, 0.0) * 6.0) if since >= 0.0 else 0.0
+		if since >= 0.0:
+			breath = 0.0
+		_KIT.tell(cog, "sneeze", breath - out * 0.8)
+		cog.scale = full * Vector3(1.0 - breath * 0.05 + out * 0.16, 1.0 + breath * 0.1 - out * 0.2, 1.0 - breath * 0.05 + out * 0.16)
+		if since >= 0.0 and _latch(gate, "choo"):
+			contact.call()
+			var mouth := _head_top(cog) + Vector3.DOWN * 2.6 + _forward(cog) * 1.6
+			for index: int in 16:
+				room.call("cloud", mouth + _forward(cog) * index * 0.25, randf_range(0.7, 1.5), _forward(cog) * randf_range(1.2, 2.6) + Vector3(randf_range(-0.6, 0.6), randf_range(-0.4, 0.5), 0.0), randf_range(0.8, 1.4))
+		if since >= 1.3 and _latch(gate, "says"):
+			_shout(cog, String(lead.get("said", "")), 2.0)
+	)
+	if is_instance_valid(cog):
+		cog.scale = full
+		_KIT.tell(cog, "sneeze", 0.0)
+
+
+func _wide_broom(room: Node3D) -> Node3D:
+	var broom := (load("res://assets/cog_nation/sweep_broom_wide.glb") as PackedScene).instantiate() as Node3D
+	broom.visible = false
+	room.add_child(broom)
+	return broom
 
 
 func _steam_room() -> Node3D:
@@ -7599,6 +7822,12 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, "snowed" if kind == "cold_shower" else shot, "battle")
 		if kind == "cold_shower":
 			_aim_open = _WET.POURS_AT - 0.5
+		return
+	if kind in _DUST.KINDS:
+		_assign_shot(true, "depot" if kind in ["dust_up", "achoo", "spring_clean"] else "tee", "battle")
+		_assign_shot(false, "snowed" if kind == "clean_sweep" else ("depot" if kind == "achoo" else "tee"), "battle")
+		if kind == "clean_sweep":
+			_aim_open = _DUST.CLEANS_AT - 0.1
 		return
 	if kind in _HEAT.KINDS:
 		_assign_shot(true, "cog_row" if kind in ["heat_up", "crack_up", "let_off"] else "tee", "battle")

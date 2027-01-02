@@ -119,6 +119,9 @@ const _DEEP_FLOOR := preload("res://scenes/cog_nation/deep_floor.gd")
 const _DEEP_WIN := preload("res://scenes/cog_nation/deep_win.gd")
 const _DAMP_WIN := preload("res://scenes/buildings/damp_win.gd")
 const _STEAM_WIN := preload("res://scenes/buildings/steam_win.gd")
+const _DUST_SHOW := preload("res://scenes/battle/dust_show.gd")
+const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _SWEEP_WIN := preload("res://scenes/buildings/sweep_win.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
 const _THEATER := preload("res://scenes/battle/theater_show.gd")
@@ -826,6 +829,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		_show_attic(fight)
 	if String(run.get("place", "")) == _PLACES.PRESSURE:
 		_show_boiler(fight, delta)
+	if String(run.get("place", "")) == _PLACES.SWEEP:
+		_show_depot(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MANAGER:
 		_show_deck(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MASTERMIND:
@@ -905,8 +910,9 @@ func _show(run: Dictionary, delta: float) -> void:
 		if fight_state == "reward" and not _boss_floor(run):
 			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
-			# The Mastermind has a second song from the harvest on, and the Pressure Point from the burst pipe.
-			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or (bool(_HEAT.boiler(fight).get("burst", false)) and fight_state != "movie") or _tune == String(place["music_late"]))
+			# The Mastermind has a second song from the harvest on, the Pressure Point from the burst pipe and
+			# The Clean Sweep from his spring cleaning.
+			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or ((bool(_HEAT.boiler(fight).get("burst", false)) or bool(_DUST.sweeper(fight).get("spring", false))) and fight_state != "movie") or _tune == String(place["music_late"]))
 			_play_theme(run, String(place["music_late"]) if late else String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
 			var keeper := _BEAT.keeper(fight)
 			if _music != null and bool(keeper.get("double", false)) and (fight_state != "movie" or bool(keeper.get("double_was", false))):
@@ -1125,6 +1131,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 		return
 	if String(run["place"]) == _PLACES.PRESSURE:
 		_STEAM_WIN.pose(_room, _win_props, camera, age, delta)
+		return
+	if String(run["place"]) == _PLACES.SWEEP:
+		_SWEEP_WIN.pose(_room, _win_props, camera, age, delta)
 		return
 	if String(run["place"]) == _PLACES.MANAGER:
 		_LET_GO.pose(_room, _win_props, camera, age, delta)
@@ -2069,6 +2078,23 @@ func _show_attic(fight: Dictionary) -> void:
 		show.name = "DampShow"
 		_room.add_child(show)
 	show.call("watch", fight)
+
+
+## The Clean Sweep's brushes, buckets and dust. See dust_show.gd.
+func _show_depot(fight: Dictionary, delta: float) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var show := _room.get_node_or_null("DustShow")
+	if show == null:
+		show = _DUST_SHOW.new()
+		show.name = "DustShow"
+		_room.add_child(show)
+	show.call("watch", fight, delta)
+	for cog: Dictionary in fight.get("cogs", []):
+		if _DUST.is_sweep(cog):
+			for body: Node in _suits.get_children():
+				if int(body.get_meta("do_id", 0)) == int(cog["id"]):
+					show.call("follow", body)
 
 
 ## The Pressure Point's furnace and all of his steam. See steam_show.gd.

@@ -103,6 +103,13 @@ const TALKS: Dictionary = {
 		["A Cog came by with a bandage on his foot. He looked up at the door for a long time.", "He's walking on the other side of the road now."],
 		["Two locks! That's hardly any locks. That's what I tell Wanda.", "Mop Key next, then the Broom Key. We're asking around. Quietly. Through a door."],
 	],
+	"Doug After Two Keys": [
+		["Two down, one to go! If anybody asks, there are no brooms in here.", "There are eleven. And Wanda is not sitting on any of them."],
+		["A Cog came by and asked the door if it had seen number 41.", "Wanda said no. OUT LOUD. He said \"thank you\" and left."],
+		["Cole dropped a crumb on the floor. We all waited.", "Nothing happened. Nobody came! It was beautiful."],
+		["Mina has the Mop Key's mop, Cole has the dustpan, and Wanda has... nothing. She has nothing. Next question.", "It's the cleanest closet in Cog Nation."],
+		["One lock! You could nearly knock it off with a sandwich.", "Cole says no. Cole says that every single time."],
+	],
 	"Wanda Off": [
 		["Wanda Off. I'm the guide! I have never been lost.", "I've been early to a lot of places nobody was going to."],
 		["I knew this was a closet. I said so as soon as we had been in it for a day."],

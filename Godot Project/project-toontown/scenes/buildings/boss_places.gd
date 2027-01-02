@@ -16,11 +16,13 @@ const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
 ## What the Cog Gallery calls them, without its "boss_", where that is not the same.
-const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket", PRESSURE: "pressure"}
+const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket", PRESSURE: "pressure", SWEEP: "sweep"}
 const BLANKET := "wet_blanket"
 ## The Pressure Point is in Cog Nation, behind a door of Pipeline Pass that says DRAIN & GAIN. See
 ## steam_door.gd.
 const PRESSURE := "pressure_point"
+## The Clean Sweep is on the same street, behind the door that says SLUSH FUND. See dust_up.gd.
+const SWEEP := "clean_sweep"
 ## The Wet Blanket is not on a street. The way to him is a ladder in Toon Hall, and only for Toons
 ## who are at that ToonTask. See attic_hatch.gd.
 const HALL := "toon_hall"
@@ -260,6 +262,31 @@ const PLACES: Dictionary = {
 		"locked": "The door is locked, and it's very warm. A sign says: \"Go away. I'm CALM.\"",
 		"lost": "The Pressure Point is still down in his boiler room. You can try again.",
 	},
+	SWEEP: {
+		"slug": "pipeline_pass", "block": 33, "zone": 20100, "shop": -1, "hood_tier": 7, "lane": "chair.closet", "home": true,
+		"title": "Slush Fund", "street": "Pipeline Pass", "track": "c",
+		"boss": {"code": "hh", "name": "The Clean Sweep", "level": 14, "outfit": "clean_sweep", "size": 1.28, "more_hp": Vector2i(80, 170)},
+		"crew": Vector2i(10, 12), "waiting": 10,
+		"rooms": {
+			"lobby": "res://assets/cog_nation/sweep_lobby.glb",
+			"office": "res://assets/cog_nation/sweep_office.glb",
+		},
+		"lift": "res://assets/cog_nation/sweep_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/clean_sweep.glb", "res://assets/cog_nation/sweep_vacuum.glb", "res://assets/cog_nation/sweep_broom_held.glb",
+			"res://assets/cog_nation/sweep_broom_wide.glb", "res://assets/cog_nation/sweep_pile.glb", "res://assets/cog_nation/sweep_print.glb", "res://assets/cog_nation/sweep_fluff.glb",
+			"res://assets/cog_nation/sweep_achoo.ogg", "res://assets/cog_nation/sweep_vacuum.ogg", "res://assets/cog_nation/sweep_late.ogg",
+		],
+		"front": "",
+		"win": [
+			"res://assets/cog_nation/sweep_banner.glb", "res://assets/cog_nation/sweep_vacuum.glb", "res://assets/cog_nation/sweep_key.glb",
+			"res://assets/cog_nation/sweep_cushion.glb", "res://assets/cog_nation/sweep_cushion.glb", "res://assets/cog_nation/sweep_cushion.glb",
+			"res://assets/cog_nation/sweep_book.glb", "res://assets/cog_nation/sweep_book.glb", "res://assets/cog_nation/sweep_book.glb", "res://assets/cog_nation/sweep_book.glb",
+		],
+		"music": "res://assets/cog_nation/sweep.ogg", "music_late": "res://assets/cog_nation/sweep_late.ogg",
+		"locked": "The door is locked. A sign says: \"Floor is wet. Go around. All the way around.\"",
+		"lost": "The Clean Sweep is still mopping up in there. You can try again.",
+	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are
 ## from the middle of the room, and the headings are where a Cog looks.
@@ -289,6 +316,8 @@ const FURNACE := Vector3(-25.0, 0.0, -20.0)
 const FURNACE_TURN := 52.0
 const FURNACE_STANDS := Vector3(-17.5, 0.0, -14.15)
 const FURNACE_FACES := 232.0
+## Where The Clean Sweep stops, right in front of the Toons.
+const SWEEP_STANDS := Vector3(0.0, 0.0, 0.6)
 const _SPOTS := 8
 
 

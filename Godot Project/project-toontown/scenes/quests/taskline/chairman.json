@@ -200,6 +200,65 @@
 							"key": 1
 						}
 					]
+				},
+				{
+					"pay": 612,
+					"versions": [
+						{
+							"n": 8509,
+							"sort": "item",
+							"lines": [
+								"Next is the Mop Key. A Cog went by this morning and read his cleaning schedule out loud. He stopped right outside. We all stopped breathing.",
+								"\"3:10, look for broom 41.\" Every day! Wanda says it's a clue. Wanda is sitting on a broom. I'm not saying which one.",
+								"The Cogs on Pipeline Pass all carry one of those schedules. Get 4 of them, and we'll find out who writes them."
+							],
+							"busy": [
+								"Do you have those cleaning schedules? The Cogs on Pipeline Pass carry them around.",
+								"Somebody swept right up to the door just now. Then he sniffed."
+							],
+							"after": [
+								"Let me see! Push them under the door. The FLAT way. \"3:00, sweep. 3:05, sweep again. 3:10, look for broom 41.\"",
+								"They're all signed by The Clean Sweep, Executive Vice President of Floors. So HE wrote to them about the brooms! He's why there are three locks!",
+								"And he keeps the Mop Key. Of course he does. He'd mop a puddle.",
+								"Number 41? What number 41? Nobody in here is sitting on anything. Wanda, put it behind you."
+							],
+							"kind": "recover",
+							"goal": 4,
+							"item": "Cleaning Schedule",
+							"chance": 75,
+							"street": 20100
+						}
+					]
+				},
+				{
+					"pay": 615,
+					"versions": [
+						{
+							"n": 8510,
+							"sort": "boss",
+							"lines": [
+								"The Clean Sweep is behind the door that says SLUSH FUND. It's up the road, and it's the only doormat on the street without a footprint.",
+								"Every Cog you beat leaves a pile of dust, and he sweeps the dust into MORE Cogs! Squirt washes a pile away. But Sound blows all of it up his mustache!",
+								"Bring friends, and bring us that Mop Key. And please don't bring up broom 41."
+							],
+							"busy": [
+								"He's behind the door that says SLUSH FUND. Blow the dust in his face with Sound!",
+								"Wipe your feet before you go in. Or don't! Don't, actually."
+							],
+							"after": [
+								"We heard a sneeze. Then we heard about two hundred buckets. Then something went squeak, squeak, squeak.",
+								"You have the Mop Key! Middle lock, please. Mind your toes. Mind everybody's toes.",
+								"Two down! Did he say anything about a broom? No reason.",
+								"That leaves the Broom Key. Cole has nineteen sandwiches left, so we have all the time in the world. Or until Thursday."
+							],
+							"kind": "boss",
+							"boss": "clean_sweep",
+							"caption": "The Clean Sweep",
+							"where": "Slush Fund\nPipeline Pass",
+							"speech": "I need to defeat The Clean Sweep.",
+							"key": 2
+						}
+					]
 				}
 			]
 		}

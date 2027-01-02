@@ -19,6 +19,7 @@ extends RefCounted
 ##   ices, ices_himself, snaps, breathes, ready, blows   the same for the Abominable Lawbot. See cold_snap.gd
 ##   soaks, rains, leaks, fills, ready, pours, tipped, waits   the same for the Wet Blanket. See wet_blanket.gd
 ##   heats, blows, cracks, bursts, ready, waits   the same for the Pressure Point. See under_pressure.gd
+##   dusts, sweeps, cleans, sneezes, springs, ready, waits   the same for The Clean Sweep. See dust_up.gd
 ##   bored, speeds, counts, ready, plays, misses   the same for the Metronome. See keep_beat.gd
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
@@ -225,6 +226,34 @@ const SCENES: Dictionary = {
 		"pours": ["RINSE AND REPEAT!", "BATH TIME IS OVER!"],
 		"tipped": ["That was MY good blanket.", "Now I'm wet. WETTER.", "I meant to do that. I did not."],
 		"waits": ["Is it over yet?", "Sigh.", "I could be at home. Being gray.", "Please stop bouncing."],
+	},
+	_OUTFITS.SWEEP: {
+		"call": ["Boss! They didn't wipe their feet!", "Boss! Toons! And they're MUDDY!", "Nobody move! You're leaving FOOTPRINTS!"],
+		"entrance": 14.6,
+		"lines": [
+			[7.0, 9.2, "You. Are. STANDING. On my FLOOR.", "glower"],
+			[9.4, 11.7, "I own forty-eight brooms. I can find forty-SEVEN.", "finger-wag"],
+			[11.9, 14.2, "No matter. I only need ONE for you.", "speak"],
+		],
+		"shots": [
+			[0.0, Vector3(-3.0, 1.5, 3.4), Vector3(1.5, 0.0, -9.0), 58.0, "", Vector3(0.5, 0.2, -1.1)],
+			[2.2, Vector3(10.5, 3.4, -10.0), Vector3(-1.0, 4.4, -24.0), 64.0, "", Vector3(-0.5, 0.2, 1.2)],
+			[4.5, Vector3(-9.0, 7.5, 7.5), Vector3(0.0, 3.6, -7.0), 62.0, "", Vector3(0.5, -0.2, 0.3)],
+			[6.9, Vector3(-8.6, 6.0, 7.2), Vector3(0.0, 6.4, 2.6), 54.0, "", Vector3(0.35, 0.1, -0.2)],
+			[9.4, Vector3(3.4, 7.0, 10.6), "boss", 44.0, "", Vector3(-0.3, 0.1, -0.3)],
+			[11.9, Vector3(-4.6, 8.4, 9.0), "boss", 42.0, "", Vector3(0.1, 0.0, -0.5)],
+		],
+		"attacks": [
+			"I just mopped there.", "Did you wipe your feet? ALL of them?", "Dust to dust. Toons to dust.", "Where is forty-one?",
+			"I'm going to wipe the floor with you!", "You missed a spot. It's YOU.", "Time to take out the trash!", "I run a very tidy business.",
+		],
+		"dusts": ["Hm. I was saving that.", "A little more, and it's a co-worker.", "Nobody saw that."],
+		"sweeps": ["Waste not, want not. Get UP!", "Everybody pull yourself together!", "I make my own help around here!"],
+		"cleans": ["Out! Out! OUT!", "And STAY out!", "Coming through! Lift your feet!"],
+		"sneezes": ["Who put DUST in here?", "That was my good mustache!", "Nobody say bless you. NOBODY."],
+		"springs": ["That's it. SPRING. CLEANING!"],
+		"ready": ["Look at all this dust. What a waste.", "Stand still. I'm going to tidy up.", "I love this part."],
+		"waits": ["Somebody left a fingerprint. I WILL find out who.", "I alphabetize my buckets.", "Is that a crumb?", "Forty-one? Is that you?"],
 	},
 	_OUTFITS.PRESSURE: {
 		"call": ["Boss! There's a draft! It's wearing shorts!", "Boss! We've got Toons in the pipes!", "Boss! Somebody left the door open!"],

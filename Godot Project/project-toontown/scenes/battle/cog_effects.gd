@@ -14,6 +14,7 @@ const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
+const _DUST := preload("res://scenes/battle/dust_up.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
@@ -100,6 +101,12 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 		if bool(suit.get("leaking", false)):
 			var until := maxi(int(suit.get("count", 1)), 1)
 			found.append(_effect("cold_shower", "Cold Shower", "Every third round a cold bath comes down on every Toon. Hit him with Sound or Drop in that round and it tips over him. It waits while he is lured.\n%s" % ("This round!" if until == 1 else "In %s." % _count(until, "turn")), _WET.WATER, until, null))
+	if _DUST.is_sweep(suit):
+		found.append(_effect("dust_up", "Dust Up", "Every beaten Cog leaves a pile of dust. With %d piles he sweeps a new Cog together.\nSquirt washes one pile away. Sound blows all of it away, and %d piles or more make him sneeze and miss his turn." % [_DUST.needs(suit), _DUST.TICKLES], _DUST.DUST, 0, null))
+		if bool(suit.get("spring", false)):
+			found.append(_effect("spring_clean", "Spring Cleaning", "He has opened his vacuum, so %d piles of dust are enough for a new Cog." % _DUST.NEEDS_SPRING, _DUST.ALARM, 0, null))
+	if _DUST.is_dusty(suit):
+		found.append(_effect("swept_up", "Made of Dust", "It has half the health of other Cogs and leaves no dust.\nIt gives no gag experience and doesn't count for ToonTasks.", _DUST.DUST, 0, null))
 	if _HEAT.is_boiler(suit):
 		var steam := _HEAT.gauge(suit)
 		found.append(_effect("heat_up", "Under Pressure", "His gauge is at %d of %d. When it is full, steam hits every Toon.\nSquirt takes %d off it, and it stays where it is while he is lured. At %d or more, Squirt cracks him and he misses his turn." % [steam, _HEAT.FULL, _HEAT.COOLS, _HEAT.HOT], _HEAT.color_of(steam), steam, null))

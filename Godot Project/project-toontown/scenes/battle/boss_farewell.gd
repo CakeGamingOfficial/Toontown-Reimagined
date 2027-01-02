@@ -16,6 +16,8 @@ extends Node3D
 ## The Wet Blanket gets the joke, days late. He tries to hold the laugh in, and it is too big.
 ## The Pressure Point stays very calm until he blows his top. All of the steam goes out of him, and he
 ## goes around the room like a balloon. The hat comes back down last.
+## The Clean Sweep slips on his own floor, goes through every tower of buckets he has, and sweeps
+## himself out. What blows up is the vacuum he left behind.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -31,7 +33,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
 const _WOOD := "res://assets/buildings/boss/branch_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2, _OUTFITS.PRESSURE: 11.4}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2, _OUTFITS.PRESSURE: 11.4, _OUTFITS.SWEEP: 13.4}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -83,6 +85,13 @@ const _LINES: Dictionary = {
 		[6.5, 1.0, "No. NO. I am NOT going to--"],
 		[7.6, 0.8, "Pffffft!"],
 		[8.5, 1.7, "HA! HAHA! HAHAHAHAAA!"],
+	],
+	_OUTFITS.SWEEP: [
+		[0.1, 1.9, "Look at that floor. Not ONE speck."],
+		[2.2, 1.6, "So smooth. So shiny. So..."],
+		[4.0, 1.6, "...SLIPPERYYYYYY!"],
+		[6.2, 1.6, "NOT THE BUCKETS!"],
+		[8.4, 1.4, "I alphabetized those!"],
 	],
 	_OUTFITS.PRESSURE: [
 		[0.1, 1.9, "I'm fine. I am PERFECTLY calm."],
@@ -201,6 +210,23 @@ const _HAT_BACK := 10.3
 const _STEAM := "res://assets/cog_nation/steam_%s.ogg"
 const _GAUGES := preload("res://scenes/cogs/boiler_gauge.gd")
 var _topper: Node3D
+# The Clean Sweep's times: when his feet leave the floor, when he starts to slide, when he is out of
+# the door, and when one hand comes back for what he touched on the way.
+const _SLIPPED := 3.9
+const _SLIDES := 4.5
+const _SWEPT_OUT := 9.6
+const _HAND := 10.7
+const _HAND_GONE := 12.5
+## The way he goes around the room, through the towers, from the middle of it.
+const _LANE: Array[Vector3] = [Vector3(23.5, 0.0, -14.5), Vector3(27.0, 0.0, -2.0), Vector3(24.5, 0.0, 13.0), Vector3(20.0, 0.0, 26.0), Vector3(0.0, 0.0, 29.0), Vector3(-22.0, 0.0, 26.0), Vector3(-24.5, 0.0, 13.0), Vector3(-27.0, 0.0, -2.0), Vector3(-23.5, 0.0, -14.5), Vector3(-9.0, 0.0, -25.0), Vector3(0.0, 0.0, -42.0)]
+## The towers in the order he meets them, and which place on the way each one is.
+const _BOWLED: Array = [[4, 0], [5, 1], [6, 2], [7, 3], [3, 5], [2, 6], [1, 7], [0, 8]]
+const _SWEPT := "res://assets/cog_nation/sweep_%s.%s"
+var _tank: Node3D
+var _bag: Node3D
+var _hand: Node3D
+var _spun := 0.0
+var _room_at := Vector3.ZERO
 var _puffed := 0.0
 
 
@@ -251,6 +277,13 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		for _index: int in 7:
 			_cobs.append(_prop(_CORN % "cob"))
 		_make_corn()
+	elif outfit == _OUTFITS.SWEEP:
+		_tank = _prop(_SWEPT % ["vacuum", "glb"])
+		_bag = _tank.find_child("Bag", true, false) as Node3D
+		_hand = _prop(_SWEPT % ["glove_b", "glb"])
+		get_tree().call_group("dust_show", "calm")
+		var depot := get_tree().get_first_node_in_group("dust_show") as Node3D
+		_room_at = depot.global_position if depot != null else spot
 	elif outfit == _OUTFITS.PRESSURE:
 		_topper = _prop("res://assets/cog_nation/steam_hat.glb")
 		get_tree().call_group("steam_show", "calm")
@@ -293,6 +326,11 @@ func play(elapsed: float, delta: float) -> Vector2:
 			elif _who == _OUTFITS.MASTERMIND:
 				_sound(_HIT + "AA_drop_bigweight.ogg")
 				_sound(_CORN.replace("%s.glb", "popping.ogg"), 2.0)
+			elif _who == _OUTFITS.SWEEP:
+				_tank.visible = false
+				_hand.visible = false
+				_sound(_SWEPT % ["cushion", "ogg"], 2.0, 0.7)
+				get_tree().call_group("dust_show", "blast", _spot + Vector3.UP * 2.0, 40, 3.0, Vector3.UP * 1.6)
 			elif _who == _OUTFITS.PRESSURE:
 				_topper.visible = false
 				get_tree().call_group("steam_show", "blast", _spot + Vector3.UP, 30, 2.4, Vector3.UP * 1.6)
@@ -324,6 +362,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _pop_corn(elapsed)
 	if _who == _OUTFITS.BLANKET:
 		return _hold_it_in(elapsed)
+	if _who == _OUTFITS.SWEEP:
+		return _slip_out(elapsed)
 	if _who == _OUTFITS.PRESSURE:
 		return _blow_top(elapsed, delta)
 	return _tick(elapsed, delta)
@@ -352,7 +392,8 @@ func place() -> void:
 		body.rotation.z = 0.0
 		body.rotation.x = 0.0
 		if _first("shown"):
-			body.visible = true
+			# The Clean Sweep is long gone by then.
+			body.visible = _who != _OUTFITS.SWEEP
 		return
 	if _who == _OUTFITS.GROUNDBREAKER:
 		var fall := clampf((_time - _DROPS) / (_LANDS - _DROPS), 0.0, 1.0)
@@ -364,6 +405,14 @@ func place() -> void:
 	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1) + _cog.global_basis.inverse() * _drift
 	body.rotation.z = _lean
 	body.rotation.x = _dip
+	if _who == _OUTFITS.SWEEP:
+		if not body.has_meta("faced"):
+			body.set_meta("faced", body.rotation.y)
+		body.rotation.y = float(body.get_meta("faced")) + _spun
+		body.visible = _time < _SWEPT_OUT
+		var pack := body.find_child("SweepVacuum", true, false) as Node3D
+		if pack != null:
+			pack.visible = _time < _SLIPPED + 0.2
 	if _who == _OUTFITS.PRESSURE:
 		var hat := body.find_child("Hat", true, false) as Node3D
 		if hat != null:
@@ -944,6 +993,100 @@ func _laugh_shot() -> Array:
 	return _from(13.5 + (_time - _GIVES_UP) * 0.7, -2.8, 3.6, Vector3.UP * _tall * 0.56, 68.0, shake)
 
 
+# The Clean Sweep
+
+func _lane(part: float) -> Vector3:
+	var points: Array[Vector3] = [_spot - _room_at]
+	points.append_array(_LANE)
+	var along := clampf(part, 0.0, 1.0) * (points.size() - 1)
+	var index := mini(int(along), points.size() - 2)
+	var before := points[maxi(index - 1, 0)]
+	var after := points[mini(index + 2, points.size() - 1)]
+	return points[index].cubic_interpolate(points[index + 1], before, after, along - index)
+
+
+func _slip_out(elapsed: float) -> Vector2:
+	_high = 0.0
+	_drift = Vector3.ZERO
+	_lean = 0.0
+	_dip = 0.0
+	_spun = 0.0
+	if elapsed < _SLIPPED:
+		# He can't stop looking at it, and bends down further and further.
+		_dip = -0.12 * smoothstep(1.8, 3.6, elapsed)
+		_drift = _side * sin(elapsed * 3.0) * 0.25 * smoothstep(2.6, _SLIPPED, elapsed)
+		return Vector2(0.3 + sin(elapsed * 2.2) * 0.1, 0.0)
+	if _first("slip"):
+		_sound(_SWEPT % ["slide", "ogg"], 1.0, 1.25)
+		_sound(_SFX + "MG_sfx_vine_game_fall.ogg", -3.0)
+	var depot := get_tree().get_first_node_in_group("dust_show")
+	# The vacuum comes off, lands on its feet, and goes on humming.
+	var loose := elapsed - _SLIPPED - 0.2
+	_tank.visible = loose >= 0.0
+	var hop := maxf(1.0 - pow(loose * 2.2 - 1.0, 2.0), 0.0) * 3.0 if loose < 0.91 else 0.0
+	var fat := smoothstep(_SWEPT_OUT, float(_BOOM_AT[_who]), elapsed)
+	var hum := sin(elapsed * 47.0) * (0.01 + 0.05 * fat)
+	_tank.global_transform = Transform3D(Basis(Vector3.UP, atan2(_side.x, _side.z) + sin(elapsed * 2.0) * 0.1).scaled(Vector3(1.0 + hum, 1.0 - hum, 1.0 + hum) * 1.5), _spot + Vector3.UP * (2.4 + hop + absf(sin(elapsed * 9.0)) * fat * 0.7))
+	if _bag != null:
+		_bag.scale = Vector3(1.0 + fat * 2.3, 1.0 + fat * 0.9, 1.0 + fat * 2.3)
+	if fat > 0.02 and _first("hums"):
+		_sound(_SWEPT % ["vacuum", "ogg"], 1.0, 1.1)
+	if fat > 0.55 and _first("hums2"):
+		_sound(_SWEPT % ["vacuum", "ogg"], 3.0, 1.5)
+	var falls := clampf((elapsed - _SLIPPED) / (_SLIDES - _SLIPPED), 0.0, 1.0)
+	_dip = lerpf(-0.12, 1.45, falls)
+	_high = sin(falls * PI) * 2.6 + 0.9 * falls
+	if elapsed >= _SLIDES and _first("bump"):
+		_sound(_HIT + "Toon_bodyfall_synergy.ogg", 2.0)
+	if elapsed < _SWEPT_OUT:
+		var part := clampf((elapsed - _SLIDES) / (_SWEPT_OUT - _SLIDES), 0.0, 1.0)
+		_drift = _lane(part) - (_spot - _room_at)
+		_spun = part * TAU * 4.0
+		if depot != null:
+			for row: Array in _BOWLED:
+				if part >= (int(row[1]) + 0.9) / float(_LANE.size()) and _first("tower%d" % int(row[0])):
+					depot.call("topple", int(row[0]), _lane(part + 0.02) - _lane(part) + _lane(part) * 0.03)
+			_puffed -= get_process_delta_time()
+			if _puffed <= 0.0:
+				_puffed = 0.07
+				depot.call("cloud", _spot + _drift + Vector3.UP * 0.5, 0.8, Vector3.UP * 0.5, 0.8, 0.0, Color(0.8, 0.93, 1.0))
+		if part > 0.4 and _first("again"):
+			_sound(_SWEPT % ["slide", "ogg"], 0.0, 0.85)
+		return Vector2(2.75 + sin(elapsed * 15.0) * 0.4, 0.0)
+	if _first("out"):
+		_sound(_SFX + "MG_cannon_hit_dirt.ogg", 3.0)
+		_sound(_SWEPT % ["buckets", "ogg"], 0.0, 0.8)
+		if depot != null:
+			depot.call("blast", _room_at + Vector3(0.0, 3.0, -34.0), 24, 2.0, Vector3.BACK * 1.2)
+	# It is quiet. Then one rubber hand comes around the door and wipes where he touched it.
+	var out := smoothstep(_HAND, _HAND + 0.35, elapsed) * (1.0 - smoothstep(_HAND_GONE - 0.25, _HAND_GONE, elapsed))
+	_hand.visible = out > 0.01
+	var wipe := sin((elapsed - _HAND) * 15.0) * smoothstep(_HAND + 0.3, _HAND + 0.5, elapsed)
+	_hand.global_transform = Transform3D((Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 1.0 + wipe * 0.25)).scaled(Vector3.ONE * 1.5), _room_at + Vector3(lerpf(2.6, 5.4, out), 6.0 + wipe * 0.8, -33.6))
+	for index: int in 3:
+		if elapsed >= _HAND + 0.45 + index * 0.42 and _first("wipe%d" % index):
+			_sound("res://assets/audio/sfx/GUI_balloon_popup.ogg", -8.0, 2.0 + index * 0.1)
+			_sound(_SWEPT % ["swish", "ogg"], -5.0, 1.7)
+	return Vector2(0.3, 0.0)
+
+
+func _slip_shot() -> Array:
+	var boom := float(_BOOM_AT[_who])
+	var shake := _jolt(_SLIDES, 0.4) + _jolt(_SWEPT_OUT, 0.6) + _jolt(boom, 0.6)
+	if _time < _SLIPPED - 1.7:
+		return _from(16.0 - _time * 0.5, 3.0, _tall * 0.5, Vector3.UP * _tall * 0.74, 54.0, shake)
+	if _time < _SLIDES:
+		return _from(18.0, -5.0, 3.0, Vector3.UP * _tall * 0.5, 62.0, shake)
+	if _time < _SWEPT_OUT + 0.5:
+		# From high up in a corner, turning after him.
+		var at := _room_at + Vector3(sin(_time * 0.3) * 3.0, 15.0, 2.0)
+		var look := _spot + _drift if _time < _SWEPT_OUT else _room_at + Vector3(0.0, 4.0, -34.0)
+		return [at + Vector3(sin(_time * 63.0), sin(_time * 71.0), 0.0) * shake, look.lerp(_room_at, 0.1), 62.0]
+	if _time < _HAND_GONE + 0.1:
+		return [_room_at + Vector3(0.5, 6.4, -14.0 - (_time - _SWEPT_OUT) * 0.9), _room_at + Vector3(2.8, 5.6, -36.0), 52.0]
+	return _from(17.0 + maxf(_time - boom, 0.0) * 0.8, 2.6, 4.4, Vector3.UP * 4.0, 66.0, shake)
+
+
 # The Pressure Point
 
 func _blow_top(elapsed: float, delta: float) -> Vector2:
@@ -1039,6 +1182,8 @@ func shot() -> Array:
 		return _laugh_shot()
 	if _who == _OUTFITS.PRESSURE:
 		return _top_shot()
+	if _who == _OUTFITS.SWEEP:
+		return _slip_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

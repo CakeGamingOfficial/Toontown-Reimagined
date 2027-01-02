@@ -7,6 +7,8 @@ uniform float use_albedo_texture = 0.0;
 uniform float use_vertex_color = 0.0;
 // Glasses and the medallion. 0 keeps the whole surface.
 uniform float cutout = 0.0;
+// The Cogs The Clean Sweep makes are gray all over. See dust_up.gd.
+uniform float dusty = 0.0;
 // 0 shows this frame. In between, CUSTOM0 is the next position and TANGENT
 // is the next normal, so the pose moves at the display rate.
 uniform float pose_blend = 0.0;
@@ -38,5 +40,9 @@ void fragment() {
 		tint *= COLOR.rgb;
 	}
 	// No lamps, like the original. The folds and shadows are in the picture.
-	ALBEDO = tint * sampled.rgb;
+	vec3 paint = tint * sampled.rgb;
+	if (dusty > 0.0) {
+		paint = mix(paint, dot(paint, vec3(0.3, 0.59, 0.11)) * vec3(0.66, 0.62, 0.57) + vec3(0.30, 0.28, 0.26), dusty);
+	}
+	ALBEDO = paint;
 }

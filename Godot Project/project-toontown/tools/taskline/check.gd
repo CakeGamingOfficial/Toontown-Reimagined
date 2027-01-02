@@ -918,8 +918,41 @@ func _play_chair(index: int) -> void:
 			_fail("step %d pays nothing" % (step + 1))
 		tasks.turn_in(int(card["id"]), DOUG)
 	tasks = _again(tasks)
-	if not tasks.lane_done(LANE) or tasks.closet_locks() != 2 or tasks.closet_keys() != 1:
-		_fail("it does not end with one lock off the door")
+	if tasks.lane_done(LANE) or tasks.closet_locks() != 2 or tasks.closet_keys() != 1:
+		_fail("the Dustpan Key does not take one lock off the door")
+	for step: int in [9, 10]:
+		tasks = _again(tasks)
+		var next := _hq_cards(tasks, DOUG, LANE)
+		if next.size() != 1:
+			_fail("Doug Tunnels has %d tasks at step %d" % [next.size(), step])
+			return
+		tasks.assign(int(next[0]["id"]), DOUG, int(next[0]["pay"]))
+		if tasks.has_boss("clean_sweep") != (step == 10):
+			_fail("the door of the Clean Sweep is wrong at step %d" % step)
+		if bool(tasks.for_npc(DOUG).get("ready", false)):
+			_fail("step %d is done before it starts" % step)
+		if step == 9:
+			for _beaten in 400:
+				if bool(tasks.for_npc(DOUG).get("ready", false)):
+					break
+				tasks.note_cog_defeat("mb", 20100, "m", 10, false, 0, false, [], {})
+		else:
+			tasks.note_mini_boss("pressure_point", 20100)
+			if bool(tasks.for_npc(DOUG).get("ready", false)):
+				_fail("any boss will do for the Mop Key")
+			tasks.note_mini_boss("clean_sweep", 20100)
+		tasks = _again(tasks)
+		var card := tasks.for_npc(DOUG)
+		if not bool(card.get("ready", false)):
+			_fail("Doug Tunnels does not take back step %d" % step)
+			return
+		var pay := tasks.reward_due(int(card["id"]))
+		if index == 0:
+			print("chair %d: %s | %s | %s" % [step, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
+		tasks.turn_in(int(card["id"]), DOUG)
+	tasks = _again(tasks)
+	if not tasks.lane_done(LANE) or tasks.closet_locks() != 1 or tasks.closet_keys() != 2:
+		_fail("it does not end with two locks off the door")
 
 
 func _clue(tasks: ToonTasks, place: int, spot: String) -> void:

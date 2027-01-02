@@ -21,8 +21,18 @@ const MASTERMIND := "mastermind"
 const BLANKET := "wet_blanket"
 ## The first of the three who keep the keys of the Broom Closet, in Cog Nation.
 const PRESSURE := "pressure_point"
+## The second of them.
+const SWEEP := "clean_sweep"
+## A Cog he has swept together out of dust.
+const DUSTY := "dusty"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
+const _KIT := preload("res://scenes/cogs/sweep_kit.gd")
 const _CLOTH: Dictionary = {
+	SWEEP: {
+		"torso": "res://assets/cogs/cloth/clean_sweep_blazer.png",
+		"arms": "res://assets/cogs/cloth/clean_sweep_sleeve.png",
+		"legs": "res://assets/cogs/cloth/clean_sweep_leg.png",
+	},
 	PRESSURE: {
 		"torso": "res://assets/cogs/cloth/pressure_point_blazer.png",
 		"arms": "res://assets/cogs/cloth/pressure_point_sleeve.png",
@@ -169,7 +179,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET, PRESSURE] else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET, PRESSURE, SWEEP] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -192,8 +202,8 @@ static func _swap_head(actor: Node3D, path: String, size: float) -> void:
 			var skin := piece.mesh.surface_get_material(index) as BaseMaterial3D
 			if skin != null:
 				var paint := _paint(Color.WHITE, skin.albedo_texture)
-				# The parts of this one without a picture are colored in the model.
-				if skin.vertex_color_use_as_albedo and path.ends_with(PRESSURE + ".glb"):
+				# The parts of these two without a picture are colored in the model.
+				if skin.vertex_color_use_as_albedo and (path.ends_with(PRESSURE + ".glb") or path.ends_with(SWEEP + ".glb")):
 					paint.set_shader_parameter("use_vertex_color", 1.0)
 				piece.set_surface_override_material(index, paint)
 
@@ -220,6 +230,29 @@ static func _add_arm(actor: Node3D) -> void:
 				piece.set_surface_override_material(index, _paint(Color.WHITE, skin.albedo_texture))
 
 
+## Gray from his hat to his shoes, with some fluff left on his head.
+static func _add_dust(actor: Node3D) -> void:
+	for item: Node in actor.find_children("*", "MeshInstance3D", true, false):
+		var piece := item as MeshInstance3D
+		for index: int in piece.mesh.get_surface_count() if piece.mesh != null else 0:
+			var skin := piece.get_surface_override_material(index) as ShaderMaterial
+			if skin != null:
+				skin.set_shader_parameter("dusty", 0.9)
+	var joint := actor.find_child("joint_head", true, false) as Node3D
+	var packed := load("res://assets/cog_nation/sweep_fluff.glb") as PackedScene
+	if joint == null or packed == null or joint.has_node("OutfitFluff"):
+		return
+	var top := 0.0
+	for item: Node in joint.find_children("*", "MeshInstance3D", true, false):
+		if (item as MeshInstance3D).visible and item.get_parent() == joint:
+			var box := (item as MeshInstance3D).transform * (item as MeshInstance3D).get_aabb()
+			top = maxf(top, box.end.z)
+	var fluff := packed.instantiate() as Node3D
+	fluff.name = "OutfitFluff"
+	joint.add_child(fluff)
+	fluff.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)).scaled(Vector3.ONE * 0.55), Vector3(0.12, -0.05, maxf(top, 0.8) - 0.14))
+
+
 ## The pieces that are not painted on. The suit has to be standing in its first
 ## pose, before any animation has moved it.
 static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
@@ -239,6 +272,12 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 	if outfit == PRESSURE:
 		_swap_head(actor, "res://assets/cogs/heads/pressure_point.glb", 1.3)
 		(load("res://scenes/cogs/boiler_gauge.gd") as GDScript).call("fit", actor, actor.find_child("OutfitHead", true, false))
+	if outfit == SWEEP:
+		_swap_head(actor, "res://assets/cogs/heads/clean_sweep.glb", 1.3)
+		_add_rubber_gloves(actor, _KIT.RUBBER)
+		_KIT.fit(actor, actor.find_child("OutfitHead", true, false) as Node3D)
+	if outfit == DUSTY:
+		_add_dust(actor)
 	if outfit == CRITIC:
 		_swap_head(actor, "res://assets/cogs/heads/critic.glb", 1.45)
 		_add_pen(actor)
@@ -344,14 +383,14 @@ static func _add_glove(actor: Node3D) -> void:
 		glove.set_shader_parameter("albedo_color", Color(1.0, 1.0, 1.0))
 
 
-static func _add_rubber_gloves(actor: Node3D) -> void:
+static func _add_rubber_gloves(actor: Node3D, color := RUBBER) -> void:
 	var hands := actor.find_child("hands", true, false) as MeshInstance3D
 	if hands == null or hands.mesh == null:
 		return
 	for index: int in hands.mesh.get_surface_count():
 		var glove := hands.get_surface_override_material(index) as ShaderMaterial
 		if glove != null:
-			glove.set_shader_parameter("albedo_color", RUBBER)
+			glove.set_shader_parameter("albedo_color", color)
 
 
 ## On a head joint +Y is forward and +Z is up.

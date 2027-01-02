@@ -829,6 +829,7 @@
 "8419": {"parts": {"0": {"goal": 6}}, "say": [["Get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can.", "Get 6 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can."]]},
 "8420": {"parts": {"0": {"goal": 8}}, "say": [["Defeat 6 of the tough ones in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can.", "Defeat 8 of the tough ones in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can."]]},
 "8505": {"parts": {"0": {"goal": 13}}},
+"8509": {"goal": 5, "say": [["The Cogs on Pipeline Pass all carry one of those schedules. Get 4 of them, and we'll find out who writes them.", "The Cogs on Pipeline Pass all carry one of those schedules. Get 5 of them, and we'll find out who writes them."]]},
 "9007": {"goal": 4, "say": [["The Cogs took its springs. Get 3 of them back. Hold them tight, or you will be in Donald's Dock.", "The Cogs took its springs. Get 4 of them back. Hold them tight, or you will be in Donald's Dock."]]},
 "9008": {"goal": 4, "say": [["The Cogs took them for their office chairs. Get 3 back, before there is a meeting.", "The Cogs took them for their office chairs. Get 4 back, before there is a meeting."]]},
 "9009": {"goal": 4, "say": [["The Cogs took them away to oil them. Get 3 back while they still squeak.", "The Cogs took them away to oil them. Get 4 back while they still squeak."]]},

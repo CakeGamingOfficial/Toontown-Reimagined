@@ -29,7 +29,8 @@ extends RefCounted
 ## While he is lured or frozen himself, the upgrade does not move on.
 
 ## The Groundbreaker's two moves are in groundwork.gd, the Mastermind's three in think_tank.gd
-## and the Wet Blanket's in wet_blanket.gd. The Pressure Point's are in under_pressure.gd.
+## and the Wet Blanket's in wet_blanket.gd. The Pressure Point's are in under_pressure.gd,
+## and The Clean Sweep's in dust_up.gd.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -41,6 +42,7 @@ const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
+const _DUST := preload("res://scenes/battle/dust_up.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -390,6 +392,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_THINK.end_round(fight, beats, bags)
 	_WET.end_round(fight, beats)
 	_HEAT.end_round(fight, beats)
+	_DUST.end_round(fight, beats)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -444,6 +447,8 @@ static func notice(fight: Dictionary) -> String:
 		return _WET.notice(fight)
 	if not _HEAT.boiler(fight).is_empty():
 		return _HEAT.notice(fight)
+	if not _DUST.sweeper(fight).is_empty():
+		return _DUST.notice(fight)
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -506,6 +511,8 @@ static func notice_look(fight: Dictionary) -> Dictionary:
 		return _WET.notice_look(fight)
 	if not _HEAT.boiler(fight).is_empty():
 		return _HEAT.notice_look(fight)
+	if not _DUST.sweeper(fight).is_empty():
+		return _DUST.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -568,7 +575,7 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": "brainstorm"}
 		"short_out":
 			return {"kind": "short_out"}
-		"soak", "rain_check", "leak", "washed_up", "heat_up", "let_off", "crack_up", "pipe_burst":
+		"soak", "rain_check", "leak", "washed_up", "heat_up", "let_off", "crack_up", "pipe_burst", "dust_up", "swept_up", "clean_sweep", "spring_clean", "achoo":
 			return {"kind": String(beat["kind"])}
 		"run_bath", "cold_shower":
 			return {"kind": "cold_shower"}

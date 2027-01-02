@@ -22,6 +22,7 @@ const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
+const _DUST := preload("res://scenes/battle/dust_up.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -1603,6 +1604,15 @@ func _resolve(fight: Dictionary) -> void:
 		if _HEAT.blows(fight, fighter):
 			_let_off_steam(fight, fighter, beats)
 			continue
+		if _DUST.sneezes(fighter):
+			beats.append(_DUST.achoo(fighter))
+			continue
+		if _DUST.sweeps(fight, fighter):
+			if _DUST.has_room(fight):
+				beats.append(_DUST.sweep_up(fight, fighter))
+			else:
+				_clean_sweep(fight, fighter, beats)
+			continue
 		if _THINK.storms(fighter):
 			_brainstorm(fight, fighter, beats)
 			continue
@@ -2045,6 +2055,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		if revived:
 			_note_rise(beat, suit)
 		beats.append(beat)
+	if hit:
+		_DUST.gag(fight, gag_track, beats)
 
 
 func _living_ids(rows: Array, skip: int) -> Array:
@@ -2197,7 +2209,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 			_note_combo(fight, track, int(toon.get("id", 0)), int(suit.get("id", 0)), counted, beats.size() - 1)
 		landed = true
 	_SUMMARY.note(fight, int(toon.get("id", 0)), who, harm, 0, 1)
-	if landed and track != 1:
+	if landed:
+		_DUST.gag(fight, track, beats)
+	if landed and track != 1 and _DUST.earns(living):
 		_grant(fight, int(toon.get("id", 0)), track, level)
 
 
@@ -3001,6 +3015,20 @@ func _cold_shower(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	beats.append(beat)
 
 
+## The Clean Sweep has dust, and no room for another Cog.
+func _clean_sweep(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
+	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
+	if victims.is_empty():
+		return
+	var damage := _weighed(suit, _DUST.sweep_damage(fight))
+	var beat := _DUST.sweep_out(fight, suit)
+	_hit_everyone(fight, victims, damage, beat)
+	var lands := bool(beat["hit"])
+	beat["text"] = "The dust hit every Toon for %d damage!" % damage if lands else "The dust went past the Toons."
+	beat["banner"] = "He swept all of it at the Toons!" if lands else "It missed!"
+	beats.append(beat)
+
+
 ## The Pressure Point's gauge is full, and all of it comes out at once.
 func _let_off_steam(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var victims: Array = (fight["toons"] as Array).filter(func(member: Dictionary) -> bool: return int(member.get("hp", 0)) > 0 and not bool(member.get("running", false)))
@@ -3272,6 +3300,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	_THINK.send_home(fight)
 	_WET.send_home(fight)
 	_HEAT.send_home(fight)
+	_DUST.send_home(fight)
 	fight.erase("growing")
 	var reserves: Array = fight.get("reserves", [])
 	var show := _CROWD.on(fight)
@@ -3288,7 +3317,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	var next_wave := 99
 	if waves:
 		for item: Variant in reserves:
-			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary) and not _WET.waits(item as Dictionary) and not _HEAT.waits(item as Dictionary):
+			if not _NIGHT.waits_for_dark(item as Dictionary) and not _SNAP.waits(item as Dictionary) and not _MANAGE.waits(item as Dictionary) and not _THINK.waits(item as Dictionary) and not _WET.waits(item as Dictionary) and not _HEAT.waits(item as Dictionary) and not _DUST.waits(item as Dictionary):
 				next_wave = mini(next_wave, int((item as Dictionary)["wave"]))
 	var stay: Array = []
 	for item in reserves:
@@ -3310,6 +3339,8 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 				comes = _WET.comes(fight)
 			if _HEAT.waits(cog):
 				comes = _HEAT.comes(fight)
+			if _DUST.waits(cog):
+				comes = _DUST.comes(fight)
 		if comes and kept.size() + joining.size() < MAX_COGS:
 			joining.append(cog)
 		else:
@@ -3342,8 +3373,9 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	if show and _CROWD.stage(fight) == _CROWD.FINALE and not joining.is_empty():
 		_throw_back(fight)
 	fight["joining"] = ids
+	_DUST.arrives(fight, joining)
 	_place(fight)
-	if not joining.is_empty() and joining.all(func(cog: Dictionary) -> bool: return cog.has("in_tube")):
+	if not joining.is_empty() and joining.all(func(cog: Dictionary) -> bool: return cog.has("in_tube") or _DUST.waits(cog)):
 		# These come up out of the ground, each in its own place in the line.
 		fight["growing"] = true
 		for cog: Dictionary in fight.get("cogs", []):
@@ -3387,7 +3419,7 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			walk = maxf(walk, starts + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
 		span = hold + maxf(walk, 4.0)
 		if bool(fight.get("growing", false)):
-			span = _THINK.GROW_SECONDS
+			span = _DUST.RISE_SECONDS if joining.any(func(cog: Dictionary) -> bool: return _DUST.waits(cog)) else _THINK.GROW_SECONDS
 	elif wave:
 		_queue_behind(fight, ids)
 		# They walk out of the tubes one second apart.
@@ -4049,7 +4081,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		for key: String in ["size", "head_tall"]:
 			if cog.has(key):
 				row[key] = float(cog[key])
-	for key: String in ["perch", "immune", "seat", "in_tube", "batch", "need_up", "hit_up", "crew_up"]:
+	for key: String in ["perch", "immune", "seat", "in_tube", "in_dust", "batch", "need_up", "hit_up", "crew_up"]:
 		if cog.has(key):
 			row[key] = cog[key]
 	if bool(cog.get("stunned", false)):

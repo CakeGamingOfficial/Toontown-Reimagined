@@ -12,6 +12,7 @@ const DOUG := 90006
 ## His lines for a Toon outside. Inside he is only Doug Tunnels.
 const _THROUGH := "Doug Through the Door"
 const _LATER := "Doug After One Key"
+const _LATEST := "Doug After Two Keys"
 ## The Cog who wants a broom at just the wrong moment.
 const _FETCHER := "pp"
 const _TOES := Vector3(8.2, 0.0, 3.4)
@@ -28,6 +29,10 @@ const _STEP := Vector3(0.0, 0.0, 5.0)
 const _CLOSE := 4.6
 const _GONE := 9.0
 const _LEAVE := 11.0
+const _PAIL := "res://assets/cog_nation/sweep_pail.glb"
+const _SLIDES := "res://assets/cog_nation/sweep_slide.ogg"
+## Where the bucket stops for the middle lock.
+const _UNDER := Vector3(0.0, 0.0, 4.2)
 const _SHUT := "The Broom Closet has three locks on it. That's a lot of locks for some brooms."
 
 var _voice: Node3D
@@ -106,7 +111,10 @@ func _unlock(toon: Node) -> void:
 			continue
 		var lock := _locks[index]
 		_locks.erase(index)
-		await _drop(lock, toon)
+		if index == 1:
+			await _roll_away(lock, toon)
+		else:
+			await _drop(lock, toon)
 
 
 func _drop(lock: Node3D, toon: Node) -> void:
@@ -180,6 +188,84 @@ func _drop(lock: Node3D, toon: Node) -> void:
 		lock.queue_free()
 
 
+## The Mop Key's lock lands in a mop bucket, and the bucket has wheels. A Cog just lost it.
+func _roll_away(lock: Node3D, toon: Node) -> void:
+	var home := lock.position
+	var before := get_viewport().get_camera_3d()
+	var was_locked := bool(toon.get("_locked"))
+	toon.set("_locked", true)
+	var eye := Camera3D.new()
+	eye.fov = 52.0
+	add_child(eye)
+	eye.look_at_from_position(to_global(_SEEN_FROM), to_global(_SEEN))
+	eye.make_current()
+	var pail := (load(_PAIL) as PackedScene).instantiate() as Node3D
+	add_child(pail)
+	var cog := _fetcher()
+	var age := 0.0
+	var did: Dictionary[String, bool] = {}
+	const COMES := 2.2
+	const LANDS := 3.5
+	const ROLLS := 4.1
+	while age < 9.0 and is_inside_tree() and is_instance_valid(lock) and is_instance_valid(pail):
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		age += get_process_delta_time()
+		# Here comes a mop bucket, all by itself. It stops right under the lock.
+		var along := clampf(age / COMES, 0.0, 1.0)
+		along = 1.0 - (1.0 - along) * (1.0 - along)
+		var spot := Vector3(-22.0, 0.0, 9.0).lerp(_UNDER, along)
+		var rolls := maxf(age - ROLLS, 0.0)
+		spot.x += rolls * rolls * 7.0
+		var dip := exp(-maxf(age - LANDS, 0.0) * 6.0) * sin(maxf(age - LANDS, 0.0) * 22.0) * 0.25 if age > LANDS else 0.0
+		pail.position = spot + Vector3.UP * 0.05
+		pail.scale = Vector3(1.0 + dip * 0.4, 1.0 - dip, 1.0 + dip * 0.4) * 1.5
+		pail.rotation = Vector3(0.0, age * 2.0 if along < 1.0 else 0.0, sin(age * 21.0) * 0.07 * (1.0 if along < 1.0 or rolls > 0.0 else 0.0))
+		if not did.has("squeaks"):
+			did["squeaks"] = true
+			_sound(_SLIDES, 0.7)
+		if age < LANDS - 0.6:
+			lock.rotation.z = sin(age * 44.0) * 0.12 * smoothstep(LANDS - 1.5, LANDS - 0.7, age)
+			if age > LANDS - 1.3 and not did.has("click"):
+				did["click"] = true
+				_sound(_KNOCK, 1.5)
+		else:
+			var fall := clampf((age - LANDS + 0.6) / 0.6, 0.0, 1.0)
+			lock.scale = Vector3.ONE * lerpf(1.0, 0.5, fall)
+			lock.position = home.lerp(spot, fall) * Vector3(1.0, 0.0, 1.0) + Vector3.UP * lerpf(home.y, 2.3 + dip, fall * fall)
+			lock.rotation.z = fall * 0.5
+			if fall >= 1.0 and not did.has("splash"):
+				did["splash"] = true
+				_sound("res://assets/audio/sfx/TT_splash2.ogg")
+				_sound("res://assets/audio/battle/AA_drop_bigweight.ogg", 1.3)
+			if rolls > 0.0 and not did.has("goes"):
+				did["goes"] = true
+				_sound(_SLIDES, 1.1)
+			if rolls > 0.0:
+				eye.look_at(to_global(_SEEN.lerp(Vector3(minf(spot.x, 30.0), 3.0, 4.0), smoothstep(0.0, 1.4, rolls))))
+		# And here comes the Cog whose bucket it was.
+		if cog != null and is_instance_valid(cog):
+			var chase := age - ROLLS - 0.5
+			cog.visible = chase > 0.0
+			if chase > 0.0:
+				cog.hold_fight(true, to_global(Vector3(-20.0 + chase * 14.0, 0.0, 8.5)), global_rotation.y - PI * 0.5)
+				cog.march(true)
+				if chase > 0.7 and not did.has("shouts"):
+					did["shouts"] = true
+					_say(cog, "Come back! That's a COMPANY bucket!", 2.6)
+			if chase > 3.4:
+				break
+	eye.queue_free()
+	if is_instance_valid(before):
+		before.make_current()
+	if is_instance_valid(toon):
+		toon.set("_locked", was_locked)
+	for gone: Variant in [lock, pail, cog]:
+		if is_instance_valid(gone):
+			(gone as Node).queue_free()
+
+
 func _say(cog: StreetCog, words: String, seconds: float) -> void:
 	cog.set_meta("chat_line", words)
 	cog.set_meta("chat_until", Time.get_ticks_msec() + int(seconds * 1000.0))
@@ -228,7 +314,7 @@ func _knock(toon: Node) -> void:
 		if not ready_now or not is_inside_tree() or _tasks.offers_for(DOUG).is_empty():
 			break
 	if is_inside_tree() and is_instance_valid(toon) and not said:
-		for line: String in _LORE.next_talk(_LATER if _tasks.closet_keys() > 0 else _THROUGH):
+		for line: String in _LORE.next_talk([_THROUGH, _LATER, _LATEST][mini(_tasks.closet_keys(), 2)]):
 			if not await toon.call("chat_line", _voice, line, _LEAVE) or not is_inside_tree():
 				break
 		if is_inside_tree() and is_instance_valid(toon):
