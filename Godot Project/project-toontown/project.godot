@@ -13,7 +13,7 @@ config_version=5
 config/name="Toontown-Reimagined"
 run/main_scene="uid://dh6s3kjjrtt0d"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://game_icon.png"
 
 [autoload]
 
