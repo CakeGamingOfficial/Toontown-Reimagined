@@ -196,6 +196,8 @@ static func _build_nation() -> void:
 	_add("nation_20100", NATION, "Pipe Dreams", "Reach Pipeline Pass", 1, "did:in:20100", _FUNNY % "nation_pipe", _GREEN)
 	_add("nation_20200", NATION, "Caught on Tape", "Reach Red Tape Row", 1, "did:in:20200", _FUNNY % "nation_tape", _PINK)
 	_add("nation_closet", NATION, "Supply and Demand", "Find the Resistance behind the supply closet", 1, "did:closet", _FUNNY % "nation_closet", _GOLD, "Not every door on Red Tape Row is really a closet...")
+	_add("nation_keys", NATION, "Key Player", "Beat The Lockout", 1, "beat:boss_lockout", _FUNNY % "nation_keys", _GOLD)
+	_add("nation_broom", NATION, "Clean Getaway", "Let the missing Rangers out of the Broom Closet", 1, "did:broom", _FUNNY % "nation_broom", _GREEN, "Somebody is behind that door. Knock, knock...")
 	_add("fort_1", NATION, "Hold the Fort", "Beat a Cog Stronghold", 1, "did:fort", _FUNNY % "nation_fort", _BLUE)
 	_add("fort_pass", NATION, "Pipe Cleaner", "Beat all five Strongholds on Pipeline Pass", 5, "forts:deep", _FUNNY % "nation_forts", _GREEN)
 	_add("fort_row", NATION, "Cut the Red Tape", "Beat all five Strongholds on Red Tape Row", 5, "forts:row", _FUNNY % "nation_row", _PINK, "", true)

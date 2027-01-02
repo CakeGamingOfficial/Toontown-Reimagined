@@ -4533,7 +4533,9 @@ func _place_clerk_line(delta: float) -> void:
 	var room := 30.0 if _quest_wait else 16.0
 	if not is_equal_approx(card.content_margin_right, room):
 		card.content_margin_right = room
-	ToonGui.seat_over(_clerk_line, _clerk_mouth, _camera)
+	# In a scene that is watched through another camera, the words go where that one sees him.
+	var eye := get_viewport().get_camera_3d()
+	ToonGui.seat_over(_clerk_line, _clerk_mouth, eye if eye != null else _camera)
 
 
 ## Their words stand where their name was, so the name steps aside until they are done.

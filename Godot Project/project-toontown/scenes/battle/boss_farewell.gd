@@ -18,6 +18,7 @@ extends Node3D
 ## goes around the room like a balloon. The hat comes back down last.
 ## The Clean Sweep slips on his own floor, goes through every tower of buckets he has, and sweeps
 ## himself out. What blows up is the vacuum he left behind.
+## The Lockout hides in his vault and locks all seven doors. From the inside. It was the wrong side.
 
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
@@ -33,7 +34,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _ICY := "res://assets/buildings/boss/abominable_%s.glb"
 const _WOOD := "res://assets/buildings/boss/branch_%s.glb"
 ## When the burst comes for each boss. The rest of the clip plays after it.
-const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2, _OUTFITS.PRESSURE: 11.4, _OUTFITS.SWEEP: 13.4}
+const _BOOM_AT: Dictionary = {_OUTFITS.GROUNDBREAKER: 7.5, _OUTFITS.METRONOME: 8.5, _OUTFITS.CRITIC: 8.6, _OUTFITS.AUDITOR: 9.0, _OUTFITS.LAWBOT: 9.0, _OUTFITS.MANAGER: 9.4, _OUTFITS.MASTERMIND: 10.8, _OUTFITS.BLANKET: 10.2, _OUTFITS.PRESSURE: 11.4, _OUTFITS.SWEEP: 13.4, _OUTFITS.LOCKOUT: 12.6}
 const _AFTER := 2.85
 ## The theater goes dark behind the smoke, just before the Toons start to dance.
 const _LIGHTS_OUT := 10.3
@@ -92,6 +93,12 @@ const _LINES: Dictionary = {
 		[4.0, 1.6, "...SLIPPERYYYYYY!"],
 		[6.2, 1.6, "NOT THE BUCKETS!"],
 		[8.4, 1.4, "I alphabetized those!"],
+	],
+	_OUTFITS.LOCKOUT: [
+		[0.1, 1.9, "You can't catch me in HERE!"],
+		[6.5, 1.6, "Ha! ...Ha."],
+		[8.4, 1.1, "Hello?"],
+		[9.8, 1.5, "It's locked."],
 	],
 	_OUTFITS.PRESSURE: [
 		[0.1, 1.9, "I'm fine. I am PERFECTLY calm."],
@@ -222,6 +229,19 @@ const _LANE: Array[Vector3] = [Vector3(23.5, 0.0, -14.5), Vector3(27.0, 0.0, -2.
 ## The towers in the order he meets them, and which place on the way each one is.
 const _BOWLED: Array = [[4, 0], [5, 1], [6, 2], [7, 3], [3, 5], [2, 6], [1, 7], [0, 8]]
 const _SWEPT := "res://assets/cog_nation/sweep_%s.%s"
+# The Lockout's times: when he runs, when he is inside, when the doors start to slam, when they start
+# to lock, when he tries the cat flap, and when it all starts to swell.
+const _RUNS := 1.5
+const _INSIDE := 3.2
+const _SLAMS := 3.3
+const _CLICKS := 5.1
+const _TRIES := 8.5
+const _SWELLS := 11.0
+## How far in front of his vault the burst is.
+const _VAULT_BURST := 9.0
+const _LOCKS := "res://assets/cog_nation/lock_%s.%s"
+var _ring: Node3D
+var _ahead := Vector3.BACK
 var _tank: Node3D
 var _bag: Node3D
 var _hand: Node3D
@@ -284,6 +304,14 @@ func setup(outfit: String, cog: Node3D, spot: Vector3, toward: Vector3, tall: fl
 		get_tree().call_group("dust_show", "calm")
 		var depot := get_tree().get_first_node_in_group("dust_show") as Node3D
 		_room_at = depot.global_position if depot != null else spot
+	elif outfit == _OUTFITS.LOCKOUT:
+		_ring = _prop(_LOCKS % ["loop", "glb"])
+		get_tree().call_group("lock_show", "calm")
+		var vault := _vault()
+		if vault != null:
+			vault.set("held", true)
+			_ahead = vault.call("ahead")
+			_room_at = vault.call("mouth", 0.0)
 	elif outfit == _OUTFITS.PRESSURE:
 		_topper = _prop("res://assets/cog_nation/steam_hat.glb")
 		get_tree().call_group("steam_show", "calm")
@@ -331,6 +359,15 @@ func play(elapsed: float, delta: float) -> Vector2:
 				_hand.visible = false
 				_sound(_SWEPT % ["cushion", "ogg"], 2.0, 0.7)
 				get_tree().call_group("dust_show", "blast", _spot + Vector3.UP * 2.0, 40, 3.0, Vector3.UP * 1.6)
+			elif _who == _OUTFITS.LOCKOUT:
+				_sound(_LOCKS % ["slam", "ogg"], 3.0, 0.7)
+				_sound(_LOCKS % ["pop", "ogg"], 3.0, 0.8)
+				var vault := _vault()
+				if vault != null:
+					vault.call("swell", Vector3.ONE)
+					for index: int in 7:
+						vault.call("swing", index, true)
+					vault.call("blast", vault.call("mouth", 6.0, 6.0), 46, 3.6, _ahead * 1.5 + Vector3.UP * 0.5)
 			elif _who == _OUTFITS.PRESSURE:
 				_topper.visible = false
 				get_tree().call_group("steam_show", "blast", _spot + Vector3.UP, 30, 2.4, Vector3.UP * 1.6)
@@ -345,6 +382,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 			_toss_bark(elapsed)
 		if _who == _OUTFITS.MASTERMIND:
 			_pose_corn(elapsed)
+		if _who == _OUTFITS.LOCKOUT:
+			_roll_ring(elapsed - boom)
 		_move_notes(delta)
 		var after := _FINALE.BOOM + elapsed - boom
 		return Vector2(after, after)
@@ -364,6 +403,8 @@ func play(elapsed: float, delta: float) -> Vector2:
 		return _hold_it_in(elapsed)
 	if _who == _OUTFITS.SWEEP:
 		return _slip_out(elapsed)
+	if _who == _OUTFITS.LOCKOUT:
+		return _hide_away(elapsed)
 	if _who == _OUTFITS.PRESSURE:
 		return _blow_top(elapsed, delta)
 	return _tick(elapsed, delta)
@@ -386,14 +427,16 @@ func place() -> void:
 	var boom := float(_BOOM_AT[_who])
 	if _time >= boom:
 		_cog.remove_meta("tag_lift")
+		_cog.remove_meta("tag_move")
+		_cog.remove_meta("behind_doors")
 		body.position = home
 		if body.has_meta("size"):
 			body.scale = body.get_meta("size")
 		body.rotation.z = 0.0
 		body.rotation.x = 0.0
 		if _first("shown"):
-			# The Clean Sweep is long gone by then.
-			body.visible = _who != _OUTFITS.SWEEP
+			# The Clean Sweep is long gone by then, and The Lockout is not where he was.
+			body.visible = not _who in [_OUTFITS.SWEEP, _OUTFITS.LOCKOUT]
 		return
 	if _who == _OUTFITS.GROUNDBREAKER:
 		var fall := clampf((_time - _DROPS) / (_LANDS - _DROPS), 0.0, 1.0)
@@ -405,6 +448,14 @@ func place() -> void:
 	body.position = home + Vector3.UP * _high / maxf(_cog.global_basis.get_scale().y, 0.1) + _cog.global_basis.inverse() * _drift
 	body.rotation.z = _lean
 	body.rotation.x = _dip
+	if _who == _OUTFITS.LOCKOUT:
+		_cog.set_meta("tag_move", _drift)
+		if not body.has_meta("faced"):
+			body.set_meta("faced", body.rotation.y)
+		body.rotation.y = float(body.get_meta("faced")) + _spun
+		body.visible = _time < _SLAMS + 0.5
+		# Behind his doors only his voice is left.
+		_cog.set_meta("behind_doors", _time >= _SLAMS and Time.get_ticks_msec() >= int(_cog.get_meta("chat_until", 0)))
 	if _who == _OUTFITS.SWEEP:
 		if not body.has_meta("faced"):
 			body.set_meta("faced", body.rotation.y)
@@ -420,7 +471,7 @@ func place() -> void:
 		for works: Node in body.find_children(_GAUGES.NODE, "", true, false):
 			works.set("cold", true)
 			works.set("pressure", 2.0 + 9.0 * smoothstep(_WARMS, _BLOWS - 0.4, _time) if _time < _BLOWS else 0.0)
-	if _who in [_OUTFITS.BLANKET, _OUTFITS.PRESSURE]:
+	if _who in [_OUTFITS.BLANKET, _OUTFITS.PRESSURE, _OUTFITS.LOCKOUT]:
 		if not body.has_meta("size"):
 			body.set_meta("size", body.scale)
 		body.scale = (body.get_meta("size") as Vector3) * _swell
@@ -1087,6 +1138,105 @@ func _slip_shot() -> Array:
 	return _from(17.0 + maxf(_time - boom, 0.0) * 0.8, 2.6, 4.4, Vector3.UP * 4.0, 66.0, shake)
 
 
+# The Lockout
+
+func _vault() -> Node3D:
+	return get_tree().get_first_node_in_group("lock_show") as Node3D
+
+
+## Where the burst is. Everybody else goes off right where they stand.
+static func ends_at(outfit: String, stands: Vector3, tree: SceneTree) -> Vector3:
+	var vault := tree.get_first_node_in_group("lock_show") as Node3D if outfit == _OUTFITS.LOCKOUT else null
+	return stands if vault == null else vault.call("mouth", _VAULT_BURST)
+
+
+func _hide_away(elapsed: float) -> Vector2:
+	var vault := _vault()
+	_high = 0.0
+	_lean = 0.0
+	_swell = Vector3.ONE
+	if vault == null:
+		return Vector2(minf(elapsed, 2.75), 0.0)
+	var there := _room_at - _ahead * 4.0 - _spot
+	var run := clampf((elapsed - _RUNS) / (_INSIDE - _RUNS), 0.0, 1.0)
+	_drift = there * run
+	_spun = _toward.signed_angle_to(Vector3(there.x, 0.0, there.z), Vector3.UP) * smoothstep(_RUNS - 0.45, _RUNS - 0.1, elapsed)
+	for index: int in 7:
+		if elapsed >= 0.5 + index * 0.07 and _first("open%d" % index):
+			vault.call("swing", index, true)
+			_sound(_LOCKS % ["creak", "ogg"], -5.0, 1.0 + index * 0.12)
+		# The one that is the furthest in goes first.
+		if elapsed >= _SLAMS + index * 0.22 and _first("slam%d" % index):
+			vault.call("swing", 6 - index, false)
+		if elapsed >= _SLAMS + 0.2 + index * 0.22 and _first("bang%d" % index):
+			_sound(_LOCKS % ["slam", "ogg"], -4.0 + index, 1.5 - index * 0.11)
+			if index == 6:
+				vault.call("shake_lock")
+				vault.call("blast", vault.call("mouth", 6.0, 1.0), 14, 1.4, _ahead * 0.9)
+		if elapsed >= _CLICKS + index * 0.17 and _first("click%d" % index):
+			_sound(_LOCKS % ["click", "ogg"], 2.0, 0.85 + index * 0.06)
+	if elapsed < _INSIDE + 0.5:
+		# Short legs, big steps, and he gets smaller the closer he is to his doors.
+		var step := absf(sin((elapsed - _RUNS) * 15.0)) if run > 0.0 and run < 1.0 else 0.0
+		_high = step * 1.1
+		_lean = sin((elapsed - _RUNS) * 15.0) * 0.12 if step > 0.0 else 0.0
+		_swell = Vector3.ONE * lerpf(1.0, 0.3, smoothstep(0.62, 1.0, run))
+		for index: int in 5:
+			if elapsed >= _RUNS + index * 0.33 and _first("step%d" % index):
+				_sound(_HIT + "Toon_bodyfall_synergy.ogg", -9.0, 1.7)
+				_sound(_LOCKS % ["jingle", "ogg"], -3.0, 1.1)
+		return Vector2(2.75 + sin(elapsed * 17.0) * 0.4 if elapsed >= _RUNS else elapsed, 0.0)
+	# What he says now comes out of the big door.
+	_drift = _room_at + _ahead * 7.0 - _spot
+	_high = -_tall * 0.25
+	for index: int in 3:
+		if elapsed >= _TRIES + index * 0.5 and _first("try%d" % index):
+			vault.call("rattle_flap")
+			_sound(_SFX + "GUI_knock_3.ogg", -2.0, 1.2)
+			_sound(_LOCKS % ["click", "ogg"], -4.0, 1.3)
+	var fat := smoothstep(_SWELLS, float(_BOOM_AT[_who]), elapsed)
+	if fat > 0.0:
+		if _first("swells"):
+			_sound(_LOCKS % ["swell", "ogg"], 3.0)
+		var shake := sin(elapsed * 57.0) * 0.02 * fat
+		vault.call("swell", Vector3(1.0 + fat * 0.16 + shake, 1.0 + fat * 0.1 - shake, 1.0 + fat * 0.16 + shake))
+	return Vector2(0.3, 0.0)
+
+
+## The bow of his lock is all that is left. It rolls out, goes around and around, and falls over.
+func _roll_ring(since: float) -> void:
+	_ring.visible = since > 0.25
+	var roll := clampf((since - 0.25) / 1.0, 0.0, 1.0)
+	var spin := maxf(since - 1.25, 0.0)
+	var flat := smoothstep(0.55, 1.25, spin)
+	var at := _room_at + _ahead * lerpf(4.0, 12.0, 1.0 - (1.0 - roll) * (1.0 - roll))
+	var side := _ahead.cross(Vector3.UP)
+	# While it rolls it stands on its edge. Then it turns on one spot like a coin.
+	var turn := Basis(Vector3.UP, atan2(side.x, side.z) + spin * (9.0 + spin * 9.0)) * Basis(Vector3.RIGHT, -flat * PI * 0.48)
+	_ring.global_transform = Transform3D(turn * Basis(Vector3.BACK, -(roll * 9.0)).scaled(Vector3.ONE * 2.1), at + Vector3.UP * lerpf(1.5, 0.3, flat))
+	if roll > 0.0 and _first("rolls"):
+		_sound(_LOCKS % ["jingle", "ogg"], 0.0, 0.7)
+	if spin > 1.2 and _first("falls"):
+		_sound(_LOCKS % ["click", "ogg"], 2.0, 0.8)
+
+
+func _vault_shot() -> Array:
+	var boom := float(_BOOM_AT[_who])
+	var shake := _jolt(_SLAMS + 1.52, 0.5) + _jolt(boom, 0.8) + 0.12 * smoothstep(_SWELLS, boom, _time) * (1.0 if _time < boom else 0.0)
+	var wobble := Vector3(sin(_time * 63.0), sin(_time * 71.0), 0.0) * shake
+	var side := _ahead.cross(Vector3.UP)
+	if _time < _RUNS - 0.1:
+		return _from(16.0 - _time * 0.5, -3.0, _tall * 0.55, Vector3.UP * _tall * 0.74, 54.0, shake)
+	if _time < _TRIES - 0.3:
+		# From the side of the battle, with the whole vault in it.
+		return [_room_at + _ahead * 30.0 + side * 5.0 + Vector3.UP * 9.0 + wobble, _room_at + Vector3.UP * 8.6, 50.0]
+	if _time < _SWELLS:
+		return [_room_at + _ahead * 21.0 - side * 3.0 + Vector3.UP * 4.4 + wobble, _room_at + _ahead * 5.0 + Vector3.UP * 4.9, 66.0]
+	if _time < boom + 0.9:
+		return [_room_at + _ahead * 31.0 - side * 3.0 + Vector3.UP * 6.0 + wobble, _room_at + _ahead * 4.0 + Vector3.UP * 8.4, 56.0]
+	return [_room_at + _ahead * 27.5 - side * 2.0 + Vector3.UP * 7.4 + wobble, _room_at + _ahead * 9.0 + Vector3.UP * 2.6, 64.0]
+
+
 # The Pressure Point
 
 func _blow_top(elapsed: float, delta: float) -> Vector2:
@@ -1184,6 +1334,8 @@ func shot() -> Array:
 		return _top_shot()
 	if _who == _OUTFITS.SWEEP:
 		return _slip_shot()
+	if _who == _OUTFITS.LOCKOUT:
+		return _vault_shot()
 	return _dig_shot() if _who == _OUTFITS.GROUNDBREAKER else _tick_shot()
 
 

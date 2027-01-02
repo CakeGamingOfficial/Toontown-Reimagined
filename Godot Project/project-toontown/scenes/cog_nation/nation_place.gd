@@ -43,6 +43,8 @@ var _hide_open := 0.0
 var _hide_at := Vector3.INF
 ## The Broom Closet of Pipeline Pass stays shut until this Toon has all three keys.
 var _hide_locked := false
+## How far open the rescue wants the door, or less than nothing when the door works by itself.
+var hide_hold := -1.0
 ## A Toon can still teleport to a friend in there, and the door lets them out again.
 var _hide_leaving := false
 ## As {way, stand, leaves, wall, open}.
@@ -78,7 +80,7 @@ func _ready() -> void:
 	if plan.has("hide"):
 		_hide_door(plan["hide"])
 		var tasks := ToonTasks.for_selected()
-		if file == "pipeline_pass" and tasks != null and tasks.closet_locks() > 0:
+		if file == "pipeline_pass" and tasks != null and tasks.closet_shut():
 			_hide_locked = true
 			preload("res://scenes/cog_nation/closet_locks.gd").hang(self, _hide_at, tasks)
 			_use_painted_light()
@@ -365,10 +367,39 @@ func _hide_door(row: Array) -> void:
 	body.collision_mask = 0
 	add_child(body)
 	_hide_wall = _solid(body, Vector3(12.0, 13.0, 1.0), _hide_at + Vector3(0.0, 6.5, 0.0), 0.0)
+	if get_parent().scene_file_path.get_file() == "pipeline_pass.tscn":
+		_furnish(body)
+
+
+## Who lives in there has made themselves at home: bunk beds, a table and a map. See tools/lockout/closet.py.
+func _furnish(body: StaticBody3D) -> void:
+	var packed := load(_FOLDER + "closet_home.glb") as PackedScene
+	if packed == null:
+		return
+	var home := packed.instantiate() as Node3D
+	home.position = _hide_at
+	add_child(home)
+	_solid(body, Vector3(4.6, 10.0, 9.8), _hide_at + Vector3(16.9, 5.0, -22.0), 0.0)
+	_solid(body, Vector3(9.8, 10.0, 4.6), _hide_at + Vector3(-9.0, 5.0, -29.4), 0.0)
+	_solid(body, Vector3(5.6, 4.0, 5.6), _hide_at + Vector3(8.6, 2.0, -11.4), 0.0)
+
+
+## The Rangers are out, and the door opens for this Toon from now on.
+func free_closet() -> void:
+	_hide_locked = false
+	var locks := get_node_or_null("ClosetLocks")
+	if locks != null:
+		locks.queue_free()
 
 
 func _work_hide(delta: float) -> void:
 	if _hide.size() < 2 or _hide[0] == null or _hide[1] == null:
+		return
+	if hide_hold >= 0.0:
+		_hide_open = hide_hold
+		var held := hide_hold * _HIDE_WIDE
+		_hide[0].position.x = -held
+		_hide[1].position.x = held
 		return
 	var player := get_parent().get_node_or_null("Player") as Node3D
 	var wanted := _close_to_hide(player)
@@ -377,7 +408,7 @@ func _work_hide(delta: float) -> void:
 		var locks := get_node_or_null("ClosetLocks") as Node3D
 		if locks != null:
 			locks.visible = not wanted
-	if wanted:
+	if wanted and get_parent().scene_file_path.get_file() != "pipeline_pass.tscn":
 		_FEATS.note_once("closet")
 	if not wanted:
 		for other: ToonActor in preload("res://scenes/cog_hq/facility_trips.gd").others(get_parent()):

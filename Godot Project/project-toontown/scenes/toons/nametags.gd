@@ -41,6 +41,10 @@ static var picking_friends := false
 ## The Toons in this Toon's battle while they pick their gags. Somebody who only walks through is
 ## in the way then, so clicks go past their name.
 static var fighters: Array = []
+
+## A scene that plays behind a wall. Nobody outside of it shows a name through that wall: no Cog
+## while it is set, and no Toon either once it has the "inside" mark.
+static var stage: Node3D
 ## Part of the view, from the top, that a Cog's balloon keeps out of. The name
 ## of its attack is written there.
 static var kept_clear := 0.0
@@ -314,6 +318,14 @@ const COG_NEAR := 50.0
 const COG_FAR := 75.0
 
 
+func _off_stage(item: Dictionary, actor: Node3D) -> bool:
+	if bool(actor.get_meta("behind_doors", false)):
+		return true
+	if not is_instance_valid(stage) or stage.is_ancestor_of(actor):
+		return false
+	return String(item.get("kind", "")) == "cog" or stage.has_meta("inside")
+
+
 ## How much of its name a Cog shows from here. The big bosses fill their own rooms, and keep theirs.
 func _nearness(actor: Node3D, point: Vector3) -> float:
 	if not actor is StreetCog:
@@ -338,7 +350,7 @@ func place() -> void:
 			_free_chat(item)
 			continue
 		var actor := raw as Node3D
-		if actor == null or not actor.visible or not actor.is_visible_in_tree():
+		if actor == null or not actor.visible or not actor.is_visible_in_tree() or _off_stage(item, actor):
 			if is_instance_valid(label):
 				label.visible = false
 			_hide_icon(item)
@@ -364,7 +376,7 @@ func place() -> void:
 			lift = maxf(lift, float(actor.call("head_top")) + 0.6)
 		# A boss whose defeat takes him up off the floor takes his words along.
 		lift += float(actor.get_meta("tag_lift", 0.0))
-		var point := actor.global_position + Vector3(0.0, lift, 0.0)
+		var point := actor.global_position + Vector3(0.0, lift, 0.0) + (actor.get_meta("tag_move", Vector3.ZERO) as Vector3)
 		# Somebody whose clip walks them away from where they stand keeps their name overhead.
 		var feet: Variant = actor.get_meta("tag_over") if actor.has_meta("tag_over") else null
 		if is_instance_valid(feet):

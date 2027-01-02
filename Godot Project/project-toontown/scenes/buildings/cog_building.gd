@@ -121,6 +121,9 @@ const _DAMP_WIN := preload("res://scenes/buildings/damp_win.gd")
 const _STEAM_WIN := preload("res://scenes/buildings/steam_win.gd")
 const _DUST_SHOW := preload("res://scenes/battle/dust_show.gd")
 const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _LOCK_SHOW := preload("res://scenes/battle/lock_show.gd")
+const _LOCK := preload("res://scenes/battle/lockdown.gd")
+const _LOCK_WIN := preload("res://scenes/buildings/lock_win.gd")
 const _SWEEP_WIN := preload("res://scenes/buildings/sweep_win.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _THEATER_WIN := preload("res://scenes/buildings/theater_win.gd")
@@ -831,6 +834,8 @@ func _show(run: Dictionary, delta: float) -> void:
 		_show_boiler(fight, delta)
 	if String(run.get("place", "")) == _PLACES.SWEEP:
 		_show_depot(fight, delta)
+	if String(run.get("place", "")) == _PLACES.LOCKOUT:
+		_show_vault(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MANAGER:
 		_show_deck(fight, delta)
 	if String(run.get("place", "")) == _PLACES.MASTERMIND:
@@ -910,9 +915,9 @@ func _show(run: Dictionary, delta: float) -> void:
 		if fight_state == "reward" and not _boss_floor(run):
 			_play_theme(run, _WAIT_MUSIC, _WAIT_VOL)
 		elif _boss_floor(run):
-			# The Mastermind has a second song from the harvest on, the Pressure Point from the burst pipe and
-			# The Clean Sweep from his spring cleaning.
-			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or ((bool(_HEAT.boiler(fight).get("burst", false)) or bool(_DUST.sweeper(fight).get("spring", false))) and fight_state != "movie") or _tune == String(place["music_late"]))
+			# The Mastermind has a second song from the harvest on, the Pressure Point from the burst pipe,
+			# The Clean Sweep from his spring cleaning and The Lockout from his dead bolt.
+			var late := place.has("music_late") and (int(_THINK.mastermind(fight).get("crop", 0)) > 0 or ((bool(_HEAT.boiler(fight).get("burst", false)) or bool(_DUST.sweeper(fight).get("spring", false)) or bool(_LOCK.keeper(fight).get("bolted", false))) and fight_state != "movie") or _tune == String(place["music_late"]))
 			_play_theme(run, String(place["music_late"]) if late else String(place.get("music", _BOSS_MUSIC)), _BATTLE_VOL)
 			var keeper := _BEAT.keeper(fight)
 			if _music != null and bool(keeper.get("double", false)) and (fight_state != "movie" or bool(keeper.get("double_was", false))):
@@ -1132,6 +1137,9 @@ func _play_win(run: Dictionary, delta: float) -> void:
 	if String(run["place"]) == _PLACES.PRESSURE:
 		_STEAM_WIN.pose(_room, _win_props, camera, age, delta)
 		return
+	if String(run["place"]) == _PLACES.LOCKOUT:
+		_LOCK_WIN.pose(_room, _win_props, camera, age, delta)
+		return
 	if String(run["place"]) == _PLACES.SWEEP:
 		_SWEEP_WIN.pose(_room, _win_props, camera, age, delta)
 		return
@@ -1217,6 +1225,7 @@ func _credit_deep(run: Dictionary, tasks: ToonTasks) -> void:
 	var words := "You beat %s! Here are %d jellybeans.%s" % [String(run.get("title", "the Stronghold")), beans, "\n" + card if card != "" else ""]
 	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note", "fort")
 	(load("res://scenes/achievements/achievements.gd") as GDScript).call("note_once", "fort:" + id)
+	tasks.note_events([{"kind": "fort", "place": int(_DEEP.of(id)["zone"])}] as Array[Dictionary])
 	tasks.note_building(String(run.get("track", "")), _DEEP.FLOORS - 1, int(_DEEP.of(id)["zone"]), _victor_laff(run))
 	tasks.take_quest_gains()
 	# The banner comes down first.
@@ -2078,6 +2087,18 @@ func _show_attic(fight: Dictionary) -> void:
 		show.name = "DampShow"
 		_room.add_child(show)
 	show.call("watch", fight)
+
+
+## The Lockout's vault and padlocks. See lock_show.gd.
+func _show_vault(fight: Dictionary, delta: float) -> void:
+	if _room == null or String(_room.get_meta("kind", "")) != "office":
+		return
+	var show := _room.get_node_or_null("LockShow")
+	if show == null:
+		show = _LOCK_SHOW.new()
+		show.name = "LockShow"
+		_room.add_child(show)
+	show.call("watch", fight, delta)
 
 
 ## The Clean Sweep's brushes, buckets and dust. See dust_show.gd.

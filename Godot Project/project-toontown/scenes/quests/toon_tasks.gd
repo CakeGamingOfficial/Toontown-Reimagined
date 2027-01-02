@@ -106,11 +106,11 @@ const _NPC_WHERE := {
 ## What only the Cog HQ and Silly Meter tasklines pay: something to wear under a name, an outfit that is not
 ## for sale, and experience for every gag track this Toon has.
 const TITLES: Dictionary = {5001: "Factory Wrecker", 5002: "Mint Breaker", 5003: "Paper Shredder", 5004: "Hole in One", 5005: "Back to the Drawing Board",
-	5006: "Lab Assistant", 5007: "Certified Silly",
+	5006: "Lab Assistant", 5007: "Certified Silly", 5008: "Honorary Ranger",
 	5011: "Beta Tester", 5012: "Toon Pioneer", 5013: "Party Animal", 5014: "Lucky Duck", 5015: "Super Fan", 5016: "Contest Winner"}
 ## The ones only a code gives. See scenes/codes/code_prizes.gd.
 const CODE_TITLES: Array[int] = [5011, 5012, 5013, 5014, 5015, 5016]
-const OUTFITS: Dictionary = {5101: "Factory Outfit", 5102: "Mint Outfit", 5103: "Office Outfit", 5104: "Golf Outfit", 5105: "Lab Outfit", 5106: "Three Lab Coats"}
+const OUTFITS: Dictionary = {5101: "Factory Outfit", 5102: "Mint Outfit", 5103: "Office Outfit", 5104: "Golf Outfit", 5105: "Lab Outfit", 5106: "Three Lab Coats", 5107: "Ranger Uniform"}
 ## Notes for a trick, which give any Doodle this Toon has a head start at it.
 const TRICKS: Dictionary = {5301: [6, "Speak"]}
 const BOOSTS: Dictionary = {5201: 200, 5202: 500, 5203: 1000, 5204: 1500, 5205: 2000}
@@ -5009,6 +5009,19 @@ func closet_keys() -> int:
 	return clampi(int(line.get("closet_keys", 0)), 0, 3)
 
 
+## Whether the Rangers are still shut in, for a Toon who has not been in to see them yet. It stays
+## shut after the last lock is gone, until somebody opens it.
+func closet_shut() -> bool:
+	return lane_step("chair.closet") >= 0 and not bool(line.get("closet_open", false))
+
+
+## The door is open. The ToonTask that asked for it is done, too.
+func open_closet() -> void:
+	line["closet_open"] = true
+	note_events([{"kind": "open", "place": 20100}] as Array[Dictionary])
+	save()
+
+
 ## What this Toon found out by finishing a part of a task, until task_events.gd can show it.
 var news: PackedStringArray = []
 
@@ -5327,6 +5340,8 @@ func _line_finish(info: Dictionary) -> void:
 	_line_put("at", lane_id, at + 1)
 	if info.has("key"):
 		line["closet_keys"] = maxi(int(line.get("closet_keys", 0)), int(info["key"]))
+	if bool(info.get("opens", false)):
+		line["closet_open"] = true
 	if bool(info.get("hard", false)):
 		_line_put("hards", lane_id, int((line.get("hards", {}) as Dictionary).get(lane_id, 0)) + 1)
 	_line_put("last", lane_id, String(info["sort"]))

@@ -33,6 +33,10 @@ const _PAIL := "res://assets/cog_nation/sweep_pail.glb"
 const _SLIDES := "res://assets/cog_nation/sweep_slide.ogg"
 ## Where the bucket stops for the middle lock.
 const _UNDER := Vector3(0.0, 0.0, 4.2)
+## The Cog with the sore toes comes by again, with a bandage on that foot. This is about the other one.
+const _AGAIN: Array[String] = ["Nice and slow. Mind the foot...", "OW! Not the GOOD foot!"]
+const _FIRST: Array[String] = ["I only came for a broom...", "OW! My FOOT! I'll need a form for that!"]
+const _RESCUE := preload("res://scenes/cog_nation/closet_rescue.gd")
 const _SHUT := "The Broom Closet has three locks on it. That's a lot of locks for some brooms."
 
 var _voice: Node3D
@@ -114,12 +118,15 @@ func _unlock(toon: Node) -> void:
 		if index == 1:
 			await _roll_away(lock, toon)
 		else:
-			await _drop(lock, toon)
+			await _drop(lock, toon, index == 2)
 
 
-func _drop(lock: Node3D, toon: Node) -> void:
+func _drop(lock: Node3D, toon: Node, again := false) -> void:
 	var home := lock.position
 	var cog := _fetcher()
+	var says := _AGAIN if again else _FIRST
+	if again and cog != null:
+		_bandage(cog)
 	var from := Vector3(24.0, 0.0, 9.0)
 	var age := 0.0
 	var did: Dictionary[String, bool] = {}
@@ -144,9 +151,10 @@ func _drop(lock: Node3D, toon: Node) -> void:
 			var hop := absf(sin((age - _HITS) * 11.0)) * 1.1 if age > _HITS else 0.0
 			cog.hold_fight(true, to_global(spot + Vector3.UP * hop), turn)
 			cog.march(along < 1.0)
+			_follow_shoe(cog)
 			if age >= _COMES and not did.has("asks"):
 				did["asks"] = true
-				_say(cog, "I only came for a broom...", 1.5)
+				_say(cog, says[0], 1.5)
 			if age > _HITS:
 				cog.begin_react("pie-small", age - _HITS)
 		# It rattles, lets go, and comes down on his foot.
@@ -166,7 +174,7 @@ func _drop(lock: Node3D, toon: Node) -> void:
 				did["hit"] = true
 				_sound("res://assets/audio/battle/AA_drop_bigweight.ogg", 1.1)
 				if cog != null and is_instance_valid(cog):
-					_say(cog, "OW! My FOOT! I'll need a form for that!", 2.2)
+					_say(cog, says[1], 2.2)
 			var since := age - _HITS
 			lock.position = _TOES + Vector3(-0.6 - minf(since, 0.7) * 3.4, 0.9 + absf(sin(since * 8.0)) * 1.4 * exp(-since * 4.0), 1.2)
 			lock.rotation.z = 2.4 + minf(since, 0.7) * 1.2
@@ -266,6 +274,66 @@ func _roll_away(lock: Node3D, toon: Node) -> void:
 			(gone as Node).queue_free()
 
 
+## It is as big as a pillow. A Cog has no bones, only a new mesh for every pose, so it stays with the
+## points that make up his left shoe.
+func _bandage(cog: StreetCog) -> void:
+	var legs := cog.find_child("legs", true, false) as MeshInstance3D
+	if legs == null or legs.mesh == null:
+		return
+	var points: PackedVector3Array = legs.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var shoe := PackedInt32Array()
+	for index: int in points.size():
+		if points[index].x < -0.05 and points[index].z < 0.42:
+			shoe.append(index)
+	if shoe.is_empty():
+		return
+	var wrap := MeshInstance3D.new()
+	wrap.name = "Bandage"
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 10
+	ball.rings = 5
+	wrap.mesh = ball
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(1.0, 0.98, 0.93)
+	cloth.roughness = 1.0
+	wrap.material_override = cloth
+	wrap.scale = Vector3(0.95, 1.5, 0.85)
+	wrap.set_meta("shoe", shoe)
+	legs.add_child(wrap)
+	# A red cross on top of it.
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(0.84, 0.16, 0.18)
+	for size: Vector3 in [Vector3(0.5, 0.13, 0.08), Vector3(0.19, 0.34, 0.08)]:
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = size
+		bar.mesh = box
+		bar.material_override = paint
+		bar.position = Vector3(0.0, 0.0, 0.49)
+		wrap.add_child(bar)
+	_follow_shoe(cog)
+
+
+func _follow_shoe(cog: StreetCog) -> void:
+	var wrap := cog.find_child("Bandage", true, false) as MeshInstance3D
+	if wrap == null:
+		return
+	var mesh := (wrap.get_parent() as MeshInstance3D).mesh
+	if mesh == null:
+		return
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var middle := Vector3.ZERO
+	var many := 0
+	for index: int in wrap.get_meta("shoe") as PackedInt32Array:
+		if index < points.size():
+			middle += points[index]
+			many += 1
+	if many > 0:
+		wrap.position = middle / many + Vector3(0.0, 0.0, 0.1)
+
+
 func _say(cog: StreetCog, words: String, seconds: float) -> void:
 	cog.set_meta("chat_line", words)
 	cog.set_meta("chat_until", Time.get_ticks_msec() + int(seconds * 1000.0))
@@ -296,6 +364,14 @@ func _sound(path: String, pitch := 1.0) -> void:
 	sound.play()
 
 
+## The locks are gone, and Doug has asked for the door to be opened.
+func _let_them_out(toon: Node) -> void:
+	var place := get_parent() as Node3D
+	await _RESCUE.play(place, position, toon, _tasks)
+	if is_instance_valid(place) and is_inside_tree():
+		place.call("free_closet")
+
+
 func _knock(toon: Node) -> void:
 	if not _knows():
 		toon.call("show_notice", _SHUT)
@@ -313,6 +389,9 @@ func _knock(toon: Node) -> void:
 		await _unlock(toon)
 		if not ready_now or not is_inside_tree() or _tasks.offers_for(DOUG).is_empty():
 			break
+	if is_inside_tree() and is_instance_valid(toon) and not _tasks.open_parts(["open"]).is_empty():
+		await _let_them_out(toon)
+		return
 	if is_inside_tree() and is_instance_valid(toon) and not said:
 		for line: String in _LORE.next_talk([_THROUGH, _LATER, _LATEST][mini(_tasks.closet_keys(), 2)]):
 			if not await toon.call("chat_line", _voice, line, _LEAVE) or not is_inside_tree():

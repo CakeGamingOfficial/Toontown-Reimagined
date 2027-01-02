@@ -15,6 +15,7 @@ const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _LOCK := preload("res://scenes/battle/lockdown.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
@@ -107,6 +108,12 @@ static func of(suit: Dictionary) -> Array[Dictionary]:
 			found.append(_effect("spring_clean", "Spring Cleaning", "He has opened his vacuum, so %d piles of dust are enough for a new Cog." % _DUST.NEEDS_SPRING, _DUST.ALARM, 0, null))
 	if _DUST.is_dusty(suit):
 		found.append(_effect("swept_up", "Made of Dust", "It has half the health of other Cogs and leaves no dust.\nIt gives no gag experience and doesn't count for ToonTasks.", _DUST.DUST, 0, null))
+	if _LOCK.is_lockout(suit):
+		found.append(_effect("lock_up", "Lockdown", "At the end of a round he locks %s for every Toon, up to %d. Each padlock shows the track that opens it. Hit him with that one!\nWhen the last padlock comes off, he looks for his keys and misses his turn. He can't lock anything while he is lured." % ["one gag track" if _LOCK.at_once(suit) == 1 else "two gag tracks", _LOCK.MOST], _LOCK.BRASS, 0, null))
+		if bool(suit.get("bolted", false)):
+			found.append(_effect("dead_bolt", "Dead Bolt", "He has bolted the door, and closes two padlocks at a time.", _LOCK.ALARM, 0, null))
+		if _LOCK.searches(suit):
+			found.append(_effect("lost_keys", "Lost Keys", "He can't find his keys, and misses his turn.", _LOCK.FREE, 0, null))
 	if _HEAT.is_boiler(suit):
 		var steam := _HEAT.gauge(suit)
 		found.append(_effect("heat_up", "Under Pressure", "His gauge is at %d of %d. When it is full, steam hits every Toon.\nSquirt takes %d off it, and it stays where it is while he is lured. At %d or more, Squirt cracks him and he misses his turn." % [steam, _HEAT.FULL, _HEAT.COOLS, _HEAT.HOT], _HEAT.color_of(steam), steam, null))

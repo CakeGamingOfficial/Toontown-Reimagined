@@ -49,6 +49,8 @@ const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _LOCK := preload("res://scenes/battle/lockdown.gd")
+const _LOCK_KIT := preload("res://scenes/cogs/lock_kit.gd")
 const _KIT := preload("res://scenes/cogs/sweep_kit.gd")
 const _DRIP := preload("res://scenes/battle/damp_show.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
@@ -202,6 +204,7 @@ const _SHOTS: Dictionary = {
 	# Far enough back for the Club President, his ball and the Cog it lands on.
 	# The Clean Sweep is a long one, with a hat and a speech bubble on top of that.
 	"depot": {"rel": false, "x": 3.0, "y": -14.5, "z": 6.4, "look": 7.4, "along": 5.0},
+	"locks": {"rel": false, "x": 2.0, "y": -15.0, "z": 5.0, "look": 7.6, "along": 5.0},
 	"tee": {"rel": false, "x": -4.0, "y": -14.0, "z": 7.5, "look": 5.6, "along": 5.0},
 	# A Lab Warden is twice as tall as the Cogs he upgrades.
 	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
@@ -371,6 +374,12 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 			return _DUST.SPRING_SECONDS
 		"achoo":
 			return _DUST.ACHOO_SECONDS
+		"lock_up", "under_lock":
+			return _LOCK.LOCK_SECONDS
+		"lost_keys":
+			return _LOCK.LOST_SECONDS
+		"dead_bolt":
+			return _LOCK.BOLT_SECONDS
 		"heat_up":
 			return _HEAT.HEAT_SECONDS
 		"let_off":
@@ -2014,6 +2023,12 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _spring_clean(lead, _first_cog(marks), still, contact)
 	elif kind == "achoo":
 		await _achoo(lead, _first_cog(marks), still, contact)
+	elif kind in ["lock_up", "under_lock"]:
+		await _lock_up(lead, _first_cog(marks), still, contact)
+	elif kind == "lost_keys":
+		await _lost_keys(lead, _first_cog(marks), still, contact)
+	elif kind == "dead_bolt":
+		await _dead_bolt(lead, _first_cog(marks), still, contact)
 	elif kind == "heat_up":
 		await _heat_up(lead, _first_cog(marks), still, contact)
 	elif kind == "let_off":
@@ -3282,6 +3297,112 @@ func _washed_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callabl
 	if is_instance_valid(room):
 		room.call("put_away")
 		room.set("busy", false)
+
+
+func _vault() -> Node3D:
+	return get_tree().get_first_node_in_group("lock_show") as Node3D
+
+
+## He finds the right key for once, and something goes click.
+func _lock_up(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _vault()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.9)
+	var gate := {}
+	await _run(_LOCK.LOCK_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		_react_one(cog, "finger-wag", elapsed)
+		_LOCK_KIT.tell(cog, "shake", clampf(sin(elapsed * 2.2), 0.0, 1.0))
+		_once("lock-keys", elapsed, 0.2, room.JINGLE)
+		if elapsed >= _LOCK.LOCKS_AT and _latch(gate, "shut"):
+			contact.call()
+			room.call("shake_lock")
+	)
+	_LOCK_KIT.tell(cog if is_instance_valid(cog) else null, "shake", 0.0)
+
+
+## Left pocket. Right pocket. The pocket with the padlock on it. They were in his other hand.
+func _lost_keys(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _vault()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 2.9)
+	var gate := {}
+	var full := cog.scale
+	await _run(_LOCK.LOST_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room):
+			return
+		var found := elapsed >= _LOCK.FINDS_AT
+		_LOCK_KIT.tell(cog, "away", not found)
+		_LOCK_KIT.tell(cog, "open", 1.0 if elapsed > 0.15 and elapsed < _LOCK.FINDS_AT + 0.6 else 0.0)
+		_react_one(cog, "pickpocket" if not found else "glower", fmod(elapsed, 1.85) if not found else elapsed - _LOCK.FINDS_AT)
+		_once("lost-pop", elapsed, 0.15, room.POP)
+		for index: int in 6:
+			# Every pat shakes all of him.
+			if elapsed >= 0.5 + index * 0.5 and elapsed < _LOCK.FINDS_AT and _latch(gate, "pat%d" % index):
+				_sfx("res://assets/audio/sfx/GUI_knock_3.ogg").volume_db = -9.0
+				room.call("blast", cog.global_position + Vector3.UP * 4.2 + _forward(cog) * 1.4, 2, 0.5, _forward(cog) * 0.5)
+		var pat := exp(-fmod(elapsed, 0.5) * 9.0) * 0.045 if not found else 0.0
+		cog.scale = full * Vector3(1.0 + pat, 1.0 - pat, 1.0 + pat)
+		if found and _latch(gate, "found"):
+			contact.call()
+			_sfx(room.JINGLE)
+			_shout(cog, "Oh. They were in my other hand.", 1.8)
+			_LOCK_KIT.tell(cog, "shake", 1.0)
+	)
+	_LOCK_KIT.tell(cog if is_instance_valid(cog) else null, "away", false)
+	_LOCK_KIT.tell(cog if is_instance_valid(cog) else null, "open", 0.0)
+	_LOCK_KIT.tell(cog if is_instance_valid(cog) else null, "shake", 0.0)
+	if is_instance_valid(cog):
+		cog.scale = full
+
+
+## That's it. DEAD. BOLT.
+func _dead_bolt(lead: Dictionary, cog: Node3D, still: Callable, contact: Callable) -> void:
+	var room := _vault()
+	if not _live(cog) or room == null:
+		contact.call()
+		return
+	_shout(cog, String(lead.get("said", "")), 4.4)
+	var gate := {}
+	var full := cog.scale
+	var bolt := (load("res://assets/cog_nation/lock_bolt.glb") as PackedScene).instantiate() as Node3D
+	room.add_child(bolt)
+	bolt.visible = false
+	await _run(_LOCK.BOLT_SECONDS, still, func(elapsed: float) -> void:
+		if not _live(cog) or not is_instance_valid(room) or not is_instance_valid(bolt):
+			return
+		_react_one(cog, "finger-wag" if elapsed < _LOCK.BOLTS_AT - 0.4 else "magic1", elapsed if elapsed < _LOCK.BOLTS_AT - 0.4 else elapsed - _LOCK.BOLTS_AT + 0.4)
+		var angry := smoothstep(0.4, _LOCK.BOLTS_AT, elapsed) * (1.0 - smoothstep(_LOCK.BOLTS_AT, _LOCK.BOLTS_AT + 0.6, elapsed))
+		var shake := sin(elapsed * 53.0) * 0.035 * angry
+		cog.scale = full * Vector3(1.0 + shake, 1.0 - shake, 1.0 + shake)
+		_LOCK_KIT.tell(cog, "shake", angry)
+		_LOCK_KIT.tell(cog, "open", 1.0 if angry > 0.3 and fmod(elapsed, 0.24) < 0.12 else 0.0)
+		_once("bolt-keys", elapsed, 0.4, room.JINGLE)
+		_once("bolt-keys2", elapsed, 1.3, room.JINGLE)
+		# One bolt as wide as the whole battle slides shut over them.
+		var slide := clampf((elapsed - _LOCK.BOLTS_AT) / 0.28, 0.0, 1.0)
+		var gone := smoothstep(_LOCK.BOLT_SECONDS - 0.9, _LOCK.BOLT_SECONDS - 0.4, elapsed)
+		bolt.visible = elapsed >= _LOCK.BOLTS_AT - 0.1 and gone < 1.0
+		bolt.scale = Vector3.ONE * 2.5
+		bolt.position = Vector3(lerpf(-46.0, 0.0, slide * slide) + exp(-maxf(elapsed - _LOCK.BOLTS_AT - 0.28, 0.0) * 6.0) * sin(elapsed * 40.0) * 0.5 * slide, 18.5 + gone * 22.0, -13.6)
+		if slide >= 1.0 and _latch(gate, "shut"):
+			_sfx(room.SLAM)
+			room.call("shake_lock")
+			room.call("blast", room.to_global(bolt.position + Vector3.RIGHT * 9.0), 9, 1.3, Vector3.RIGHT * 0.6)
+		if elapsed >= _LOCK.BOLTS_AT + 0.75 and _latch(gate, "locks"):
+			contact.call()
+	)
+	if is_instance_valid(bolt):
+		bolt.queue_free()
+	_LOCK_KIT.tell(cog if is_instance_valid(cog) else null, "shake", 0.0)
+	_LOCK_KIT.tell(cog if is_instance_valid(cog) else null, "open", 0.0)
+	if is_instance_valid(cog):
+		cog.scale = full
 
 
 func _depot() -> Node3D:
@@ -7048,13 +7169,15 @@ func _cog_death(marks: Array, still: Callable) -> void:
 		var tall := 4.88
 		if body.get("height") != null:
 			tall = float(body.get("height"))
-		points.append(_GROUND.floor_of(body) + Vector3(0.0, tall - 0.2, 0.0))
-		grounds.append(_GROUND.floor_of(body).y)
+		# The Lockout is in his vault by the time that it goes off.
+		var ground := _FAREWELL.ends_at(str(body.get("_outfit")), _GROUND.floor_of(body), get_tree()) if star < 0 else _GROUND.floor_of(body)
+		points.append(ground + Vector3(0.0, tall - 0.2, 0.0))
+		grounds.append(ground.y)
 		depts.append(str(body.get("dept")))
 		var finale := _FINALE.new()
 		add_child(finale)
 		var whole := marks.any(func(other: Dictionary) -> bool: return bool(other.get("knockout", false)) and int(other["id"]) == int(row["id"]))
-		finale.setup(_GROUND.floor_of(body), tall, str(body.get("dept")), _forward(body), finales.is_empty() or whole, whole)
+		finale.setup(ground, tall, str(body.get("dept")), _forward(body), finales.is_empty() or whole, whole)
 		var outfit := str(body.get("_outfit"))
 		if star < 0 and _FAREWELL.has(outfit):
 			star = finales.size()
@@ -7828,6 +7951,12 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 		_assign_shot(false, "snowed" if kind == "clean_sweep" else ("depot" if kind == "achoo" else "tee"), "battle")
 		if kind == "clean_sweep":
 			_aim_open = _DUST.CLEANS_AT - 0.1
+		return
+	if kind in _LOCK.KINDS:
+		# First him, and then what hangs over everybody.
+		_assign_shot(true, "depot", "battle")
+		_assign_shot(false, "depot" if kind == "lost_keys" else "locks", "battle")
+		_aim_open = (_LOCK.BOLTS_AT if kind == "dead_bolt" else _LOCK.LOCKS_AT) - 0.25
 		return
 	if kind in _HEAT.KINDS:
 		_assign_shot(true, "cog_row" if kind in ["heat_up", "crack_up", "let_off"] else "tee", "battle")

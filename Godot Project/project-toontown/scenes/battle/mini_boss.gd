@@ -43,6 +43,7 @@ const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _LOCK := preload("res://scenes/battle/lockdown.gd")
 ## The coins, as a share of his full health, for one to four Toons.
 const SHARES: Array[float] = [0.4, 0.6, 0.8, 1.0]
 const ROUNDS := 2
@@ -393,6 +394,7 @@ static func end_round(fight: Dictionary, beats: Array, bags: Array) -> void:
 	_WET.end_round(fight, beats)
 	_HEAT.end_round(fight, beats)
 	_DUST.end_round(fight, beats)
+	_LOCK.end_round(fight, beats, bags)
 	for cog: Dictionary in fight.get("cogs", []):
 		if not is_saver(cog) or int(cog.get("hp", 0)) <= 0 or int(cog.get("saving", 0)) <= 0:
 			continue
@@ -449,6 +451,8 @@ static func notice(fight: Dictionary) -> String:
 		return _HEAT.notice(fight)
 	if not _DUST.sweeper(fight).is_empty():
 		return _DUST.notice(fight)
+	if not _LOCK.keeper(fight).is_empty():
+		return _LOCK.notice(fight)
 	if order_line(fight) != "" and not _foreman(fight).is_empty():
 		return "Stop the Cog with the clock!"
 	if bool(_foreman(fight).get("lured", false)):
@@ -513,6 +517,8 @@ static func notice_look(fight: Dictionary) -> Dictionary:
 		return _HEAT.notice_look(fight)
 	if not _DUST.sweeper(fight).is_empty():
 		return _DUST.notice_look(fight)
+	if not _LOCK.keeper(fight).is_empty():
+		return _LOCK.notice_look(fight)
 	if not _foreman(fight).is_empty():
 		return {"kind": "overtime"}
 	if not _clerk(fight).is_empty():
@@ -575,7 +581,7 @@ static func beat_look(beat: Dictionary) -> Dictionary:
 			return {"kind": "brainstorm"}
 		"short_out":
 			return {"kind": "short_out"}
-		"soak", "rain_check", "leak", "washed_up", "heat_up", "let_off", "crack_up", "pipe_burst", "dust_up", "swept_up", "clean_sweep", "spring_clean", "achoo":
+		"soak", "rain_check", "leak", "washed_up", "heat_up", "let_off", "crack_up", "pipe_burst", "dust_up", "swept_up", "clean_sweep", "spring_clean", "achoo", "lock_up", "under_lock", "lost_keys", "dead_bolt":
 			return {"kind": String(beat["kind"])}
 		"run_bath", "cold_shower":
 			return {"kind": "cold_shower"}

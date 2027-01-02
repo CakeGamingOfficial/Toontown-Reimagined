@@ -976,6 +976,8 @@ func _boss_cogs(run: Dictionary) -> Dictionary:
 		return _night_cogs(run, 11000000, "in_steam")
 	if String(run["place"]) == _PLACES.SWEEP:
 		return _night_cogs(run, 12000000, "in_dust")
+	if String(run["place"]) == _PLACES.LOCKOUT:
+		return _night_cogs(run, 13000000, "in_lock")
 	if String(run["place"]) == _PLACES.MASTERMIND:
 		return _night_cogs(run, 10000000, "")
 	var about := _PLACES.of(String(run["place"]))
@@ -1109,8 +1111,8 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 				# He doesn't take the lift. He is in his chair the whole time.
 				var stands := origin + _PLACES.CHAIR_STANDS
 				row["pos"] = [stands.x, stands.y, stands.z]
-			if String(run["place"]) == _PLACES.PRESSURE:
-				# He comes out of his own furnace, once the door lets go of him.
+			if String(run["place"]) in [_PLACES.PRESSURE, _PLACES.LOCKOUT]:
+				# He comes out of his own furnace, once the door lets go of him. The Lockout's is a vault.
 				var pops := origin + _PLACES.FURNACE_STANDS
 				row["pos"] = [pops.x, pops.y, pops.z]
 			if String(run["place"]) == _PLACES.SWEEP:
@@ -1139,7 +1141,7 @@ func _night_cogs(run: Dictionary, first_number := 8500000, waits := "in_dark") -
 		row["from_h"] = 180.0
 		if leads and String(run["place"]) == _PLACES.MANAGER:
 			row["from_h"] = _PLACES.CHAIR_FACES
-		if leads and String(run["place"]) == _PLACES.PRESSURE:
+		if leads and String(run["place"]) in [_PLACES.PRESSURE, _PLACES.LOCKOUT]:
 			row["from_h"] = _PLACES.FURNACE_FACES
 		if leads and String(run["place"]) == _PLACES.MASTERMIND:
 			row["from_h"] = _PLACES.CROW_FACES

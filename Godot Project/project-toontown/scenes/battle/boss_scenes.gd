@@ -255,6 +255,32 @@ const SCENES: Dictionary = {
 		"ready": ["Look at all this dust. What a waste.", "Stand still. I'm going to tidy up.", "I love this part."],
 		"waits": ["Somebody left a fingerprint. I WILL find out who.", "I alphabetize my buckets.", "Is that a crumb?", "Forty-one? Is that you?"],
 	},
+	_OUTFITS.LOCKOUT: {
+		"call": ["Boss! They're IN! How are they IN?", "Boss! You left the lift unlocked!", "Boss! They didn't even knock!"],
+		"entrance": 14.6,
+		"lines": [
+			[7.0, 9.6, "Who let you in? Nobody. Because nobody gets IN.", "finger-wag"],
+			[11.9, 14.3, "...I left the lunch in there.", "pickpocket"],
+		],
+		"shots": [
+			[0.0, Vector3(1.0, 6.4, 0.5), Vector3(-25.0, 9.0, -20.0), 62.0],
+			[3.5, Vector3(-9.6, 4.6, -8.2), Vector3(-25.6, 3.4, -20.4), 46.0],
+			[5.5, Vector3(-4.0, 5.0, -4.6), Vector3(-19.5, 5.4, -15.6), 58.0],
+			[7.0, Vector3(-8.0, 7.6, -5.0), "boss", 52.0, "", Vector3(-0.3, 0.1, -0.3)],
+			[9.6, Vector3(0.5, 7.5, -1.5), Vector3(-23.0, 8.0, -18.4), 60.0],
+			[11.8, Vector3(-6.4, 7.0, -7.4), "boss", 50.0, "", Vector3(-0.3, 0.1, -0.3)],
+		],
+		"attacks": [
+			"Access denied. Also entry. Also exit.", "I have a key for that. Somewhere.", "You're locked out. I'm locked in. I win.", "Is it this one? No. This one? No.",
+			"This one is for the front door. We don't have a front door.", "I changed the locks. Twice. Since breakfast.", "You can look, but you can't open.", "Key question: why are you still here?",
+		],
+		"locks": ["Click! Nobody gets THAT one.", "I locked it. I have no idea why. CLICK!", "That was open. I can't have that."],
+		"fulls": ["Ahh. Three clicks. I feel so much safer.", "Locked, locked and LOCKED!"],
+		"loses": ["Where are my KEYS? Not here. Not HERE...", "I had them a second ago! ALL ninety-nine!", "Nobody move. I heard a jingle."],
+		"bolts": ["That's it. DEAD. BOLT!"],
+		"ready": ["Three locks! Now nobody can do ANYTHING. Including me.", "Don't you touch those.", "Did I lock the stove?"],
+		"waits": ["Did I lock the lift?", "Ninety-nine keys. One of them has to fit something.", "I have a spare key. It's locked up.", "Shh. I'm counting clicks."],
+	},
 	_OUTFITS.PRESSURE: {
 		"call": ["Boss! There's a draft! It's wearing shorts!", "Boss! We've got Toons in the pipes!", "Boss! Somebody left the door open!"],
 		"entrance": 13.7,

@@ -79,6 +79,8 @@ const _KIND: Dictionary = {
 	"treat": preload("res://assets/gui/quests/icons/treat.png"),
 	"boat": preload("res://assets/gui/quests/icons/boat.png"),
 	"reach": preload("res://assets/gui/quests/icons/hole.png"),
+	"fort": preload("res://assets/gui/quests/icons/fort.png"),
+	"open": preload("res://assets/gui/quests/icons/closet.png"),
 	"joke": preload("res://assets/gui/quests/icons/friend.png"),
 	"escort": preload("res://assets/gui/quests/icons/friend.png"),
 }

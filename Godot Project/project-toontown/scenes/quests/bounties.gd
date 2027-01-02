@@ -51,6 +51,7 @@ const MINI: Dictionary = {
 	"blanket": {"lane": "silly.meter"},
 	"pressure": {"lane": "chair.closet", "keys": 1},
 	"sweep": {"lane": "chair.closet", "keys": 2},
+	"lockout": {"lane": "chair.closet", "keys": 3},
 }
 ## The mega-bosses, and the Cog suit each one asks for in the order of the Disguise page.
 const MEGAS: Dictionary = {"vp": 3, "cfo": 2, "cj": 1, "ceo": 0, "crd": 4}
@@ -82,6 +83,7 @@ const LIMITS: Dictionary = {
 	"blanket": [18, 15, 14, 12],
 	"pressure": [18, 15, 14, 12],
 	"sweep": [19, 16, 15, 13],
+	"lockout": [18, 15, 14, 12],
 	"foreman": [7, 7, 7, 6],
 	"supervisor": [10, 10, 8, 8],
 	"clerk": [9, 7, 7, 7],

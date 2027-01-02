@@ -21,6 +21,11 @@ var _book: GDScript
 
 
 func _initialize() -> void:
+	# It starts the first Toon over, so it never runs on the saves somebody plays with.
+	if OS.get_user_data_dir().replace("\\", "/").contains("/AppData/Roaming/"):
+		print("STOPPED: this resets the first Toon. Set APPDATA to an empty folder and run it again.")
+		quit(1)
+		return
 	# The game's own scripts need its autoloads, and those are there one frame later.
 	await process_frame
 	_book = load("res://scenes/toons/glove_book.gd")

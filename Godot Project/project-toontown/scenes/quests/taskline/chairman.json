@@ -259,6 +259,126 @@
 							"key": 2
 						}
 					]
+				},
+				{
+					"pay": 612,
+					"versions": [
+						{
+							"n": 8511,
+							"sort": "place",
+							"lines": [
+								"One lock left! It needs the Broom Key, and nobody out there has seen it. They've all seen the Cog who HAS it. He's a padlock. From the neck up.",
+								"He's called The Lockout. He lost his own door code, so he had it changed. Then he lost that one.",
+								"The Cogs in the Strongholds keep a copy. They're the big towers on this street. Beat ONE of them, any one, and bring me that code! And bring friends!"
+							],
+							"busy": [
+								"Any Cog Stronghold on Pipeline Pass will do. They're the towers with the name boards. They're hard to miss. Wanda missed two.",
+								"Somebody just tried to open us with a sandwich key. It was Cole. He was inside."
+							],
+							"after": [
+								"You beat a whole STRONGHOLD? We heard it through the door, and the walls, and the sandwiches.",
+								"Here's the code! Let me see. \"The code is: knock.\" That's it. That's the whole code.",
+								"His door says UNDERGROUND ASSETS. Go and knock on it!"
+							],
+							"parts": [
+								{
+									"kind": "fort",
+									"goal": 1,
+									"zone": 20100
+								}
+							],
+							"caption": "Defeat a Cog Stronghold",
+							"where": "Any tower on Pipeline Pass",
+							"speech": "I need to defeat a Cog Stronghold on Pipeline Pass."
+						}
+					]
+				},
+				{
+					"pay": 615,
+					"versions": [
+						{
+							"n": 8512,
+							"sort": "boss",
+							"lines": [
+								"The Lockout is behind the door that says UNDERGROUND ASSETS. He keeps ninety-nine keys on one ring, and he hasn't labeled any of them.",
+								"He'll put a padlock on your gags! Each padlock shows the gag track that opens it. Hit him with THAT one, and everybody gets the locked one back.",
+								"When all of them are open, he looks for his keys. That's when you let him have it! Good luck! We'll be here. Obviously."
+							],
+							"busy": [
+								"He's behind the door that says UNDERGROUND ASSETS. Look at the picture on each padlock. That's what opens it!",
+								"We're packed and ready to go. We've been packed since Tuesday. We don't know if it's Tuesday."
+							],
+							"after": [
+								"Is that... You have the BROOM KEY! It has a little broom on it! Mina is crying! Mina, get off the sandwiches!",
+								"Bottom lock! Turn it slowly. I want to remember this.",
+								"Cole says to watch out for toes."
+							],
+							"kind": "boss",
+							"boss": "lockout",
+							"caption": "The Lockout",
+							"where": "Underground Assets\nPipeline Pass",
+							"speech": "I need to defeat The Lockout.",
+							"key": 3
+						}
+					]
+				},
+				{
+					"pay": 5107,
+					"versions": [
+						{
+							"n": 8513,
+							"sort": "go",
+							"lines": [
+								"No more locks! Well? What are you waiting for? It's a door! Open it!"
+							],
+							"busy": [
+								"The door is open! I mean, it's shut. But you can open it! Just walk up to it!"
+							],
+							"after": [
+								"You did it! Three keys, three locks, and not one of us ever had to eat the map.",
+								"We talked about it, and we're staying. The Cogs think this closet is full of brooms. No Cog ever looks at a broom twice. It's the best hiding place in Cog Nation!",
+								"So this is our base now, and you can come in whenever you like. Mina has gags, and there are treats if you're hurt.",
+								"And this is for you. It's a real Ranger uniform! It has a badge, and only one of the pockets has a sandwich in it."
+							],
+							"parts": [
+								{
+									"kind": "open",
+									"goal": 1,
+									"zone": 20100
+								}
+							],
+							"opens": true,
+							"caption": "Open the Broom Closet",
+							"where": "Pipeline Pass",
+							"speech": "I need to open the Broom Closet on Pipeline Pass."
+						}
+					]
+				},
+				{
+					"pay": 5008,
+					"versions": [
+						{
+							"n": 8514,
+							"sort": "visit",
+							"lines": [
+								"One more thing. Somebody has to tell Lord Lowden Clear that we're all right. He's been listening for us this whole time.",
+								"We'd shout up to him, but, well. He'd shout back.",
+								"Oh! And tell him that we've heard things through this door. The Cogs keep whispering about somebody. The GRAND CHAIRMAN. They only ever whisper it."
+							],
+							"busy": [
+								"Lord Lowden Clear is at Toon Hall, in Toontown Central. Cover your ears."
+							],
+							"kind": "visit",
+							"npc": 90000,
+							"after": [
+								"You're back! Where are my Rangers? I've been listening for DAYS!",
+								"They were WHERE? THEY WERE IN A CLOSET?",
+								"HA! Right under their noses! In with the BROOMS! That's the best hiding place I've ever heard of, and I've heard of it LOUDLY!",
+								"And the Cogs whisper about a Grand Chairman? WHISPER? I don't trust anybody who whispers! We'll need to know who that is!",
+								"But first! For finding four Rangers, three keys and one closet, I name you an HONORARY RANGER! HOORAY!"
+							]
+						}
+					]
 				}
 			]
 		}

@@ -23,11 +23,19 @@ const BLANKET := "wet_blanket"
 const PRESSURE := "pressure_point"
 ## The second of them.
 const SWEEP := "clean_sweep"
+## And the last of them.
+const LOCKOUT := "lockout"
 ## A Cog he has swept together out of dust.
 const DUSTY := "dusty"
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 const _KIT := preload("res://scenes/cogs/sweep_kit.gd")
+const _LOCK_KIT := preload("res://scenes/cogs/lock_kit.gd")
 const _CLOTH: Dictionary = {
+	LOCKOUT: {
+		"torso": "res://assets/cogs/cloth/lockout_blazer.png",
+		"arms": "res://assets/cogs/cloth/lockout_sleeve.png",
+		"legs": "res://assets/cogs/cloth/lockout_leg.png",
+	},
 	SWEEP: {
 		"torso": "res://assets/cogs/cloth/clean_sweep_blazer.png",
 		"arms": "res://assets/cogs/cloth/clean_sweep_sleeve.png",
@@ -179,7 +187,7 @@ static func cloth(outfit: String, part: String, body: String = "") -> Texture2D:
 
 ## Which picture in the heads folder shows this Cog's face.
 static func face(outfit: String, code: String) -> String:
-	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET, PRESSURE, SWEEP] else code
+	return outfit if outfit in [GROUNDBREAKER, METRONOME, CRITIC, AUDITOR, LAWBOT, MANAGER, BLANKET, PRESSURE, SWEEP, LOCKOUT] else code
 
 
 ## Takes the Cog's own head off and puts another on the same joint, where +Y is forward
@@ -202,8 +210,8 @@ static func _swap_head(actor: Node3D, path: String, size: float) -> void:
 			var skin := piece.mesh.surface_get_material(index) as BaseMaterial3D
 			if skin != null:
 				var paint := _paint(Color.WHITE, skin.albedo_texture)
-				# The parts of these two without a picture are colored in the model.
-				if skin.vertex_color_use_as_albedo and (path.ends_with(PRESSURE + ".glb") or path.ends_with(SWEEP + ".glb")):
+				# The parts of these three without a picture are colored in the model.
+				if skin.vertex_color_use_as_albedo and (path.ends_with(PRESSURE + ".glb") or path.ends_with(SWEEP + ".glb") or path.ends_with(LOCKOUT + ".glb")):
 					paint.set_shader_parameter("use_vertex_color", 1.0)
 				piece.set_surface_override_material(index, paint)
 
@@ -276,6 +284,9 @@ static func add_pieces(actor: Node3D, outfit: String, code: String) -> void:
 		_swap_head(actor, "res://assets/cogs/heads/clean_sweep.glb", 1.3)
 		_add_rubber_gloves(actor, _KIT.RUBBER)
 		_KIT.fit(actor, actor.find_child("OutfitHead", true, false) as Node3D)
+	if outfit == LOCKOUT:
+		_swap_head(actor, "res://assets/cogs/heads/lockout.glb", 1.3)
+		_LOCK_KIT.fit(actor, actor.find_child("OutfitHead", true, false) as Node3D)
 	if outfit == DUSTY:
 		_add_dust(actor)
 	if outfit == CRITIC:

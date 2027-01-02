@@ -32,7 +32,7 @@ const SORTS: Array[String] = ["v3", "laser", "waiter"]
 ## Kinds that only need the event to have the same name and the right place.
 const _PLAIN: Array[String] = [
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
-	"office", "course", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart", "boat", "reach",
+	"office", "course", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart", "boat", "reach", "fort", "open",
 	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
 ]
 ## Things to do away from the Cogs. Any ToonTask can count these, not only the taskline.
@@ -47,7 +47,7 @@ const KINDS: Array[String] = [
 	"trolley", "phone", "catch", "race", "golf", "factory", "foreman", "mint", "supervisor",
 	"office", "course", "field", "hall", "vp", "cfo", "cj", "ceo", "crd", "miniboss", "megaboss", "rescue", "cogpart",
 	"find", "suit", "merits",
-	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "reach", "gags", "use", "boss", "exp",
+	"joke", "treat", "quiz", "follow", "listen", "wanted", "guard", "hold", "escort", "boat", "reach", "fort", "open", "gags", "use", "boss", "exp",
 	"plant", "water", "flower", "trick", "doodle", "mazeflower", "geyser",
 ]
 ## Things that task_events.gd makes happen: jokes, treats, riddles, and Cogs who come only for

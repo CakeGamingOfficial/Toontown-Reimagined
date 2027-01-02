@@ -123,7 +123,8 @@ func setup(layer: CanvasLayer) -> void:
 
 
 func place(camera: Camera3D, host: Node, people: Array) -> void:
-	if camera == null or _layer == null:
+	# A scene behind a wall is on. Whoever is out there isn't pointed at.
+	if camera == null or _layer == null or is_instance_valid(preload("res://scenes/toons/nametags.gd").stage):
 		_hide_all()
 		return
 	var view := camera.get_viewport().get_visible_rect()

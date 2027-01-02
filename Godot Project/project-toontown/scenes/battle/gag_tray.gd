@@ -165,11 +165,12 @@ func layout(view: Vector2) -> void:
 			slot.z_index = 3
 			slot.modulate = Color.WHITE
 			slot.disabled = menu.shut(open) or not menu._loadout.gag_usable(open, level) or menu._loadout.count_of(open, level) <= 0
-			if open == menu.denied and menu._loadout.gag_usable(open, level):
-				menu._put_mark(level, slot.position, slot.size, -0.3)
-	if menu.denied >= 0 and open != menu.denied and tracks.has(menu.denied):
-		var stamped := menu._track_picks[menu.denied]
-		menu._put_mark(_LEVELS, stamped.position, Vector2(stamped.size.x, stamped.size.y * 0.8), -0.08)
+			if menu.blocked(open) and menu._loadout.gag_usable(open, level):
+				menu.mark_slot(open, level, slot.position, slot.size, -0.3)
+	for closed: int in tracks:
+		if menu.blocked(closed) and closed != open:
+			var stamped := menu._track_picks[closed]
+			menu.mark_slot(closed, _LEVELS, stamped.position, Vector2(stamped.size.x, stamped.size.y * 0.8), -0.08)
 	var over := _row if _row.size.x > 0.0 else _tray
 	# It ends before the boosts over the commands.
 	var span := minf(500.0 * _u, view.x - edge * 2.0)
@@ -229,8 +230,8 @@ func _layout_page(view: Vector2) -> void:
 			slot.z_index = 3
 			slot.modulate = Color.WHITE
 			slot.disabled = not has or menu.shut(track) or not menu._loadout.gag_usable(track, level) or menu._loadout.count_of(track, level) <= 0
-			if track == menu.denied and has and menu._loadout.gag_usable(track, level):
-				menu._put_mark(level, slot.position, slot.size, -0.12)
+			if menu.blocked(track) and has and menu._loadout.gag_usable(track, level):
+				menu.mark_slot(track, level, slot.position, slot.size, -0.12)
 	seat_info()
 	queue_redraw()
 
@@ -335,7 +336,7 @@ func _looks() -> int:
 	if bag == null:
 		return 0
 	var words := [menu._detail_name.visible, menu._detail_name.text, menu._detail_icon.visible, menu._detail_icon.texture, menu._detail_amount.visible, menu._detail_amount.text, menu._detail_credit.visible, menu._detail_credit.text, menu._total.text, menu._no_credit]
-	var round_now := [menu._draft, menu._preview_choices, menu.heard, menu.denied, menu._bonus_track, menu._credit_level, menu.coming, menu._hover, menu._tutorial, open, _u]
+	var round_now := [menu._draft, menu._preview_choices, menu.heard, menu.denied, menu.locks, menu._bonus_track, menu._credit_level, menu.coming, menu._hover, menu._tutorial, open, _u]
 	var buttons := []
 	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock, menu._rally]:
 		buttons.append_array([button.visible, button.disabled, (button.get_child(0) as Label).text])
@@ -360,18 +361,18 @@ func _draw_glide() -> void:
 				continue
 			for level: int in _LEVELS:
 				if track == menu._bonus_track or menu._draft == Vector2i(track, level):
-					_draw_cell(track, level, Color(0.55, 0.45, 0.45) if track == menu.denied else ToonLoadout.TRACK_COLORS[track])
+					_draw_cell(track, level, Color(0.55, 0.45, 0.45) if menu.blocked(track) else ToonLoadout.TRACK_COLORS[track])
 	else:
 		if menu._bonus_track >= 0 and menu._track_picks[menu._bonus_track].visible:
 			_draw_tab(menu._bonus_track)
-			if menu.heard == menu._bonus_track and menu.heard != menu.denied:
+			if menu.heard == menu._bonus_track and not menu.blocked(menu.heard):
 				var tab := menu._track_picks[menu.heard]
 				_heard_tag(tab.position + Vector2(tab.size.x * 0.5, 3.0 * _u))
 		if open >= 0 and _row.size.x > 0.0 and _age >= 0.16:
 			for level: int in _LEVELS:
 				if open == menu._bonus_track or menu._draft == Vector2i(open, level):
 					_draw_gag(level, ToonLoadout.TRACK_COLORS[open])
-			if open == menu.heard and open != menu.denied:
+			if open == menu.heard and not menu.blocked(open):
 				_heard_tag(_row.position + Vector2(38.0 * _u, 0.0))
 	_on = self
 
@@ -408,7 +409,7 @@ func _draw() -> void:
 			_draw_tab(track)
 	if open >= 0 and _row.size.x > 0.0:
 		_draw_row()
-	if menu.heard >= 0 and menu.heard != menu.denied and menu._track_picks[menu.heard].visible:
+	if menu.heard >= 0 and not menu.blocked(menu.heard) and menu._track_picks[menu.heard].visible:
 		var tab := menu._track_picks[menu.heard]
 		_heard_tag(tab.position + Vector2(tab.size.x * 0.5, 3.0 * _u))
 		if open == menu.heard and _row.size.x > 0.0:
@@ -600,7 +601,7 @@ func _draw_page_row(track: int) -> void:
 	var row := _row_of(track)
 	var color: Color = ToonLoadout.TRACK_COLORS[track]
 	var has := menu._loadout.track_open(track)
-	if track == menu.denied:
+	if menu.blocked(track):
 		color = Color(0.55, 0.45, 0.45)
 	_ART.blob(_on, row, 13.0 * _u, color.darkened(0.3), color.darkened(0.45))
 	_ART.blob(_on, row.grow(-2.0 * _u), 11.0 * _u, color.lightened(0.35), color)
@@ -615,7 +616,7 @@ func _draw_page_row(track: int) -> void:
 	_draw_points(track, tube, have, need, 10.5, Vector2(row.position.x + 87.0 * _u, row.position.y + 6.0 * _u))
 	for level: int in _LEVELS:
 		_draw_cell(track, level, color)
-	if track == menu.heard and track != menu.denied:
+	if track == menu.heard and not menu.blocked(track):
 		_heard_tag(row.position + Vector2(56.0 * _u, 3.0 * _u))
 
 
@@ -678,7 +679,7 @@ func _draw_tab(track: int) -> void:
 	var area := _area(pick, 0.08)
 	var shown := track == open
 	var color: Color = ToonLoadout.TRACK_COLORS[track]
-	if track == menu.denied:
+	if menu.blocked(track):
 		color = Color(0.55, 0.45, 0.45)
 	elif track == menu._bonus_track:
 		color = color.lerp(Color(1.0, 0.75, 0.2), 0.5 + 0.5 * sin(_age * 5.0))

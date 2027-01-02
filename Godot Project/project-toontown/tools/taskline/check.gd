@@ -41,6 +41,11 @@ var _rules: GDScript
 
 
 func _initialize() -> void:
+	# It starts the first Toon over, so it never runs on the saves somebody plays with.
+	if OS.get_user_data_dir().replace("\\", "/").contains("/AppData/Roaming/"):
+		print("STOPPED: this resets the first Toon. Set APPDATA to an empty folder and run it again.")
+		quit(1)
+		return
 	# The game's own scripts need its autoloads, and those are there one frame later.
 	await process_frame
 	_line = load("res://scenes/quests/taskline/line_tasks.gd")
@@ -951,8 +956,55 @@ func _play_chair(index: int) -> void:
 			print("chair %d: %s | %s | %s" % [step, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
 		tasks.turn_in(int(card["id"]), DOUG)
 	tasks = _again(tasks)
-	if not tasks.lane_done(LANE) or tasks.closet_locks() != 1 or tasks.closet_keys() != 2:
-		_fail("it does not end with two locks off the door")
+	if tasks.lane_done(LANE) or tasks.closet_locks() != 1 or tasks.closet_keys() != 2:
+		_fail("the Mop Key does not take two locks off the door")
+	for step: int in [11, 12, 13, 14]:
+		tasks = _again(tasks)
+		var next := _hq_cards(tasks, DOUG, LANE)
+		if next.size() != 1:
+			_fail("Doug Tunnels has %d tasks at step %d" % [next.size(), step])
+			return
+		tasks.assign(int(next[0]["id"]), DOUG, int(next[0]["pay"]))
+		if tasks.has_boss("lockout") != (step == 12):
+			_fail("the door of The Lockout is wrong at step %d" % step)
+		if tasks.closet_shut() != (step < 14):
+			_fail("the Broom Closet is wrong at step %d" % step)
+		var back := 90000 if step == 14 else DOUG
+		if step < 14 and bool(tasks.for_npc(back).get("ready", false)):
+			_fail("step %d is done before it starts" % step)
+		match step:
+			11:
+				tasks.note_building("m", 4, 20100, [100])
+				tasks.note_events([{"kind": "fort", "place": 20200}] as Array[Dictionary])
+				if bool(tasks.for_npc(back).get("ready", false)):
+					_fail("a building or a Stronghold on Red Tape Row will do for the code")
+				tasks.note_events([{"kind": "fort", "place": 20100}] as Array[Dictionary])
+			12:
+				tasks.note_mini_boss("clean_sweep", 20100)
+				if bool(tasks.for_npc(back).get("ready", false)):
+					_fail("any boss will do for the Broom Key")
+				tasks.note_mini_boss("lockout", 20100)
+			13:
+				if tasks.closet_locks() != 0:
+					_fail("there is a lock left when the closet can be opened")
+				tasks.open_closet()
+		tasks = _again(tasks)
+		var card := tasks.for_npc(back)
+		if not bool(card.get("ready", false)):
+			_fail("%d does not take back step %d" % [back, step])
+			return
+		var pay := tasks.reward_due(int(card["id"]))
+		if index == 0:
+			print("chair %d: %s | %s | %s" % [step, card["caption"], String(card["where"]).replace("\n", ", "), tasks._poster_reward(int(card["id"]), pay)])
+		tasks.turn_in(int(card["id"]), back)
+	tasks = _again(tasks)
+	if not tasks.lane_done(LANE) or tasks.closet_shut() or tasks.closet_keys() != 3:
+		_fail("it does not end with the Rangers out")
+	if not tasks.titles().has(5008):
+		_fail("nobody is an Honorary Ranger")
+	var closet: GDScript = load("res://scenes/catalog/catalog_closet.gd")
+	if (closet.call("prize_clothes", 5107) as Array).size() != 3:
+		_fail("the Ranger uniform is not three pieces")
 
 
 func _clue(tasks: ToonTasks, place: int, spot: String) -> void:

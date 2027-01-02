@@ -63,6 +63,8 @@ const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _LOCK := preload("res://scenes/battle/lockdown.gd")
+const _LOCK_KIT := preload("res://scenes/cogs/lock_kit.gd")
 const _KIT := preload("res://scenes/cogs/sweep_kit.gd")
 const _TIMBER := preload("res://scenes/battle/timber_show.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
@@ -807,6 +809,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	var building := int(fight.get("building", 0)) != 0
 	var credit := _SOURCES.product(_SOURCES.fight_parts(fight)) * preload("res://scenes/guilds/guild_boosts.gd").times("gags")
 	_menu.denied = _MINI.denied(fight)
+	_menu.locks = _LOCK.locks(fight)
 	_menu.heard = _BEAT.heard(_BEAT.keeper(fight), ToonNet.peer_id())
 	_menu.heard_by = "The Metronome remembers this track."
 	if not _THINK.mastermind(fight).is_empty():
@@ -1633,7 +1636,7 @@ func _show_movie(fight: Dictionary, token: int) -> void:
 		var after := String(lead.get("kind", "")) == "pet"
 		if banner != "" and not after and _mine(fight):
 			_banner.tell(banner, _MINI.beat_look(lead), true)
-		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS or String(lead.get("kind", "")) in _WET.KINDS or String(lead.get("kind", "")) in _HEAT.KINDS or String(lead.get("kind", "")) in _DUST.KINDS) and String(lead.get("attack", "")) != "" and _mine(fight):
+		if (String(lead.get("kind", "")) in ["cog", "dig", "ball_in", "wreck"] or String(lead.get("kind", "")) in _BEAT.KINDS or String(lead.get("kind", "")) in _CROWD.KINDS or String(lead.get("kind", "")) in _NIGHT.KINDS or String(lead.get("kind", "")) in _SNAP.KINDS or String(lead.get("kind", "")) in _MANAGE.KINDS or String(lead.get("kind", "")) in _THINK.KINDS or String(lead.get("kind", "")) in _WET.KINDS or String(lead.get("kind", "")) in _HEAT.KINDS or String(lead.get("kind", "")) in _DUST.KINDS or String(lead.get("kind", "")) in _LOCK.KINDS) and String(lead.get("attack", "")) != "" and _mine(fight):
 			Nametags.kept_clear = 0.19
 			_name_attack(String(lead["attack"]), token)
 		await _gags.play(group, Callable(self, "_actor_for"), Callable(self, "_cog_node"), func() -> bool:
@@ -1688,7 +1691,7 @@ func _log_beat(beat: Dictionary) -> void:
 	if words == "" or not _mine(_fight):
 		return
 	var kind := String(beat.get("kind", ""))
-	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck", "burst"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS or kind in _WET.KINDS or kind in _HEAT.KINDS or kind in _DUST.KINDS else _LOG_TOON
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck", "burst"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS or kind in _WET.KINDS or kind in _HEAT.KINDS or kind in _DUST.KINDS or kind in _LOCK.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1896,6 +1899,8 @@ func _apply_beat(beat: Dictionary) -> void:
 		get_tree().call_group("damp_show", "tell", beat)
 	if beat.has("dust"):
 		get_tree().call_group("dust_show", "tell", beat)
+	if beat.has("locks"):
+		get_tree().call_group("lock_show", "tell", beat)
 	if beat.has("steam"):
 		_shown["p:%d" % int(beat.get("cog", 0))] = int(beat["steam"])
 		get_tree().call_group("steam_show", "tell", beat, _cog_node(int(beat.get("cog", 0))))
@@ -1912,7 +1917,7 @@ func _apply_beat(beat: Dictionary) -> void:
 		_shown["i:%d" % int(beat.get("on", 0))] = 1
 	if String(beat.get("kind", "")) in ["lights_out", "lights_on"]:
 		_shown["n:%d" % int(beat.get("cog", 0))] = int(String(beat["kind"]) == "lights_out")
-	if String(beat.get("kind", "")) in ["ice_over", "cold_snap", "breath", "memo", "cuts", "saw", "trial_cut", "called", "harvest", "ripe", "plug_in", "mind_read", "short_out", "soak", "rain_check", "leak", "run_bath", "washed_up", "heat_up", "crack_up", "pipe_burst", "dust_up", "swept_up", "spring_clean", "achoo", "bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
+	if String(beat.get("kind", "")) in ["ice_over", "cold_snap", "breath", "memo", "cuts", "saw", "trial_cut", "called", "harvest", "ripe", "plug_in", "mind_read", "short_out", "soak", "rain_check", "leak", "run_bath", "washed_up", "heat_up", "crack_up", "pipe_burst", "dust_up", "swept_up", "spring_clean", "achoo", "lock_up", "under_lock", "lost_keys", "dead_bolt", "bill", "lights_out", "lights_on", "double", "count_in", "off_beat", "score", "review", "wind_up", "overruled"]:
 		return
 	if beat.has("upgrade") and int(beat["upgrade"]) == 0:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
@@ -2090,6 +2095,9 @@ func _show_number(beat: Dictionary) -> void:
 	if hit and beat.has("dust_gone"):
 		text += "\nDust Blown Away!" if String(beat["dust_gone"]) == "blown" else "\nDust Washed Away!"
 		color = _DUST.FRESH
+	if hit and beat.has("unlocked"):
+		text += "\n%s Unlocked!" % ToonLoadout.TRACK_NAMES[int(beat["unlocked"])]
+		color = _LOCK.BRASS.lightened(0.25)
 	if hit and bool(beat.get("chilled", false)):
 		text += "\nCold Shower!"
 		color = _HEAT.COLD
@@ -2944,6 +2952,8 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				_say_for_round(fight, cog as Node3D, _WET.line(fight, suit))
 			if _DUST.is_sweep(suit) and cog is Node3D:
 				_say_for_round(fight, cog as Node3D, _DUST.line(fight, suit))
+			if _LOCK.is_lockout(suit) and cog is Node3D:
+				_say_for_round(fight, cog as Node3D, _LOCK.line(fight, suit))
 			if _HEAT.is_boiler(suit) and cog is Node3D:
 				_say_for_round(fight, cog as Node3D, _HEAT.line(fight, suit))
 			cog.call("hold_fight", true, planted, deg_to_rad(_line_heading(suit, stand, toon_center)))
@@ -3286,6 +3296,11 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["RIPE IN %d" % int(_shown["g:%d" % cog_id]), _THINK.GLASS])
 			if _WET.pours(suit) and not _movie_playing():
 				words.append(["COLD SHOWER!", _WET.WATER.lightened(0.25)])
+			if _LOCK.is_lockout(suit):
+				# The padlocks in the room know how many have been shown.
+				var vault := get_tree().get_first_node_in_group("lock_show")
+				var shut := int(vault.call("count")) if vault != null else _LOCK.locks(fight).size()
+				words.append(["LOCKED %d/%d" % [shut, _LOCK.MOST], (_LOCK.ALARM if shut >= _LOCK.MOST else _LOCK.BRASS).lightened(0.2)])
 			if _DUST.is_sweep(suit):
 				# The floor knows how much has been shown of it.
 				var floor_ := get_tree().get_first_node_in_group("dust_show")
@@ -3932,6 +3947,22 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 		cog.call("march", false)
 		(cog as Node3D).scale = shape * StreetCog.full_size(suit)
 		return
+	# The Lockout is behind seven doors, and comes out by the smallest.
+	if _LOCK.is_lockout(suit) and String(fight.get("state", "")) == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
+		var vault := get_tree().get_first_node_in_group("lock_show")
+		var out: Array = vault.call("seat", elapsed, cog) if vault != null else []
+		var wide := StreetCog.full_size(suit)
+		(cog as Node3D).scale = Vector3.ONE * wide if out.is_empty() else (out[2] as Vector3) * wide
+		if not out.is_empty():
+			cog.call("hold_fight", true, out[0], float(out[1]))
+			cog.call("march", false)
+			if not bool(out[3]):
+				cog.call("_release_nametag")
+			elif not (cog as Node3D).has_meta("found"):
+				(cog as Node3D).set_meta("found", true)
+				cog.call("_add_nametag")
+			_play_entrance(suit, cog, elapsed)
+			return
 	# The Clean Sweep slides in over somebody's footprints, and wipes all of them away.
 	if _DUST.is_sweep(suit) and String(fight.get("state", "")) == "reserves" and _is_joining(fight, int(suit.get("id", 0))):
 		var depot := get_tree().get_first_node_in_group("dust_show")

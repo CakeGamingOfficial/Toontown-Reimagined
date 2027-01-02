@@ -23,6 +23,7 @@ const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _DUST := preload("res://scenes/battle/dust_up.gd")
+const _LOCK := preload("res://scenes/battle/lockdown.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -871,7 +872,7 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 		if bool(prior.get("locked", false)):
 			return
 		(fight["choices"] as Array).remove_at(existing)
-	if track >= 0 and track == _MINI.denied(fight):
+	if track >= 0 and (track == _MINI.denied(fight) or _LOCK.locked(fight, track)):
 		_mark_redo(fight, peer)
 		_mark(fight)
 		return
@@ -1604,6 +1605,9 @@ func _resolve(fight: Dictionary) -> void:
 		if _HEAT.blows(fight, fighter):
 			_let_off_steam(fight, fighter, beats)
 			continue
+		if _LOCK.searches(fighter):
+			beats.append(_LOCK.lost_keys(fighter))
+			continue
 		if _DUST.sneezes(fighter):
 			beats.append(_DUST.achoo(fighter))
 			continue
@@ -2057,6 +2061,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		beats.append(beat)
 	if hit:
 		_DUST.gag(fight, gag_track, beats)
+		_LOCK.gag(fight, gag_track, living.any(_LOCK.is_lockout), beats)
 
 
 func _living_ids(rows: Array, skip: int) -> Array:
@@ -2211,6 +2216,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 	_SUMMARY.note(fight, int(toon.get("id", 0)), who, harm, 0, 1)
 	if landed:
 		_DUST.gag(fight, track, beats)
+		_LOCK.gag(fight, track, living.any(func(cog: Dictionary) -> bool: return _LOCK.is_lockout(cog) and not (track == 6 and bool(cog.get("lured", false)))), beats)
 	if landed and track != 1 and _DUST.earns(living):
 		_grant(fight, int(toon.get("id", 0)), track, level)
 

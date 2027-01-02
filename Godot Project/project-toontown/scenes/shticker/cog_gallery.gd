@@ -155,6 +155,11 @@ const _BOSSES: Array[Dictionary] = [
 		"about": "Beaten Cogs leave dust, and he sweeps the dust into new Cogs. At half health he empties his vacuum.", "tip": "Squirt washes dust away. Sound blows it up his mustache, and he sneezes!",
 	},
 	{
+		"id": "boss_lockout", "dept": "l", "name": "The Lockout", "place": "Pipeline Pass", "outfit": _OUTFITS.LOCKOUT,
+		"codes": ["bw"], "levels": Vector2i(15, 15), "move": "Under Lock and Key!",
+		"about": "He padlocks your gag tracks, and they stay locked. At half health he closes two at a time.", "tip": "Every padlock shows the gag that opens it. Open all of them, and he loses his keys!",
+	},
+	{
 		"id": "boss_critic", "dept": "l", "name": "The Critic", "place": "Tenor Terrace", "outfit": _OUTFITS.CRITIC,
 		"codes": ["bw"], "levels": Vector2i(9, 9), "move": "Final Verdict!",
 		"about": "He judges six acts, then joins in. A bad review halves a Toon's damage.", "tip": "Put on a good show. Toon-Up cures a bad review.",

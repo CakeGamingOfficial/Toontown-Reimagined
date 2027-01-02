@@ -130,6 +130,10 @@ var others := -1:
 		if is_inside_tree() and _waiting:
 			_layout()
 var _denied_marks: Array[TextureRect] = []
+## The tracks The Lockout has a padlock on, each with the track that opens it.
+var locks: Dictionary[int, int] = {}
+var _lock_marks: Dictionary[int, _LOCK_MARK] = {}
+const _LOCK_MARK := preload("res://scenes/battle/lock_mark.gd")
 ## The track the Metronome remembers from this Toon. It does half damage to him.
 var heard := -1
 ## Who it is that knows about that track, for the words beside it.
@@ -243,6 +247,7 @@ func _clear() -> void:
 		child.queue_free()
 	for list: Array in [_rows, _names, _bars, _fills, _skills, _xp_hits, _slots, _icons, _counts, _track_picks, _track_icons, _track_faces, _popped, _denied_marks]:
 		list.clear()
+	_lock_marks.clear()
 	_run_dialog = null
 	_tray = null
 	_built = false
@@ -498,8 +503,7 @@ func _layout() -> void:
 		_slots[index].visible = false
 		_icons[index].visible = false
 		_counts[index].visible = false
-	for mark: TextureRect in _denied_marks:
-		mark.visible = false
+	_hide_marks()
 	_run.visible = _runnable and not _building
 	if _tray != null:
 		_layout_new()
@@ -625,12 +629,12 @@ func _layout() -> void:
 		title.z_index = 5
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.clip_text = true
-		if track == denied:
+		if blocked(track):
 			face.color = Color(0.36, 0.06, 0.06, 1.0)
 			if not opened:
 				# Over the track, so its name can still be read.
-				_put_mark(ToonLoadout.LEVEL_COUNT, pick.position - Vector2(0.0, pick.size.y + 4.0), pick.size, -0.08)
-		var ink := Color(0.08, 0.08, 0.1, 1.0) if opened and track != denied else Color.WHITE
+				mark_slot(track, ToonLoadout.LEVEL_COUNT, pick.position - Vector2(0.0, pick.size.y + 4.0), pick.size, -0.08)
+		var ink := Color(0.08, 0.08, 0.1, 1.0) if opened and not blocked(track) else Color.WHITE
 		ToonGui.style_label(title, ink, maxi(int(name_h * 0.42), 11), Color(0, 0, 0, 0), 0)
 		var back := _bars[track]
 		back.position = Vector2(cursor, strip_y + name_h)
@@ -761,8 +765,8 @@ func _layout_classic() -> void:
 			_count_px = _px_of(0.04 * FRAME)
 			ToonGui.style_label(_counts[index], Color.WHITE, _count_px, Color(0.05, 0.12, 0.28), 2)
 			_paint_slot(track, level)
-			if track == denied:
-				_put_mark(level, _slots[index].position, well, -0.3)
+			if blocked(track):
+				mark_slot(track, level, _slots[index].position, well, -0.3)
 	_seat_classic()
 	_boosts_beside(Rect2(_menu.position, _menu.size), Rect2(_menu.position + Vector2(0.0, _menu.size.y + 8.0), Vector2(_menu.size.x, 40.0)))
 	_paint_total()
@@ -773,8 +777,7 @@ func _layout_classic() -> void:
 	for track in ToonLoadout.TRACK_COUNT:
 		_track_picks[track].visible = false
 		_xp_hits[track].visible = false
-	for mark: TextureRect in _denied_marks:
-		mark.visible = false
+	_hide_marks()
 	_run.visible = _runnable and not _building
 	_layout_run()
 	_place(_run, 0.73 * FRAME, 0.1 + -0.398 * FRAME, button.x / _unit(), button.y / _unit())
@@ -939,8 +942,8 @@ func _seat_gag(track: int, level: int, at: Vector2, well: float) -> void:
 	_count_px = maxi(int(well * 0.22), 11)
 	ToonGui.style_label(_counts[index], Color.WHITE, _count_px, Color(0.05, 0.12, 0.28), 2)
 	_paint_slot(track, level)
-	if track == denied:
-		_put_mark(level, at, Vector2(well, well), -0.3)
+	if blocked(track):
+		mark_slot(track, level, at, Vector2(well, well), -0.3)
 
 
 ## One mark for each level of the stamped track, and the last one for its name.
@@ -1049,7 +1052,42 @@ func _xp_line(track: int) -> String:
 
 ## Whether nothing in this track can be used this round.
 func shut(track: int) -> bool:
-	return track == denied or (track == ToonLoadout.TOON_UP and others == 0)
+	return blocked(track) or (track == ToonLoadout.TOON_UP and others == 0)
+
+
+## Whether a Cog has closed this track.
+func blocked(track: int) -> bool:
+	return track == denied or locks.has(track)
+
+
+## Puts the right mark on one gag of a closed track. A padlock has its chain over the whole row.
+func mark_slot(track: int, level: int, at: Vector2, area: Vector2, turn: float) -> void:
+	if not locks.has(track):
+		_put_mark(level, at, area, turn)
+		return
+	var spot := Rect2(at, area)
+	var mark := _lock_marks.get(track) as _LOCK_MARK
+	if mark != null and mark.visible and level > 0 and level < ToonLoadout.LEVEL_COUNT:
+		spot = spot.merge(Rect2(mark.position, mark.size))
+	if mark == null:
+		mark = _LOCK_MARK.new()
+		_lock_marks[track] = mark
+		add_child(mark)
+	mark.show_on(spot, icon_for(locks[track], _best_level(locks[track])), ToonLoadout.TRACK_COLORS[locks[track]])
+
+
+func _best_level(track: int) -> int:
+	for level: int in range(ToonLoadout.LEVEL_COUNT - 1, -1, -1):
+		if _loadout != null and _loadout.gag_usable(track, level):
+			return level
+	return 0
+
+
+func _hide_marks() -> void:
+	for mark: TextureRect in _denied_marks:
+		mark.visible = false
+	for mark: _LOCK_MARK in _lock_marks.values():
+		mark.visible = false
 
 
 ## Whether a gag of this level earns nothing from the Cogs in this battle.
@@ -1085,7 +1123,7 @@ func _paint_slot(track: int, level: int) -> void:
 		slot.modulate = _NO_GAIN if no_gain(level) else _PRESSABLE
 	if (track == heard or soaked.has(track)) and not blocked:
 		slot.modulate = _HEARD_TINT
-	if track == denied:
+	if blocked(track):
 		slot.modulate = _DENIED_TINT
 	_icons[index].modulate = Color(0.55, 0.55, 0.55) if blocked else NO_GAIN_ICON if no_gain(level) else Color.WHITE
 
@@ -1149,19 +1187,25 @@ func _show_detail(track: int, level: int) -> void:
 	var more := base - ToonLoadout.gag_damage(track, level, the_exp)
 	_detail_name.text = _loadout.gag_name(track, level)
 	_detail_amount.text = "%d / %d" % [_loadout.count_of(track, level), _loadout.carry_limit(track, level)]
-	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base, more)
-	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
+	_detail_data.text = _shut_words(track) if blocked(track) else _hover_math(track, level, the_exp, buffed, base, more)
+	if _look <= _UI.LOOK_NEW_CLASSIC and not blocked(track):
 		_detail_data.text = "Accuracy: %s%s\n%s: %s\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), " (+%d%%)" % _SKILLS.RALLY_HIT if _rally_on and track != 1 else "", "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", _with_bonus(base, more), ToonLoadout.affects_label(track, level)]
 	if track == ToonLoadout.TOON_UP and others == 0:
 		_detail_data.text = "Toon-Up is for other Toons.\nYou are the only one here."
-	if soaked.has(track) and track != denied:
+	if soaked.has(track) and not blocked(track):
 		_detail_data.text += "\nSoaked: half damage!" if _look == _UI.LOOK_CLASSIC else "\nThe Wet Blanket soaked this track.\nHalf damage!"
-	if track == heard and track != denied:
+	if track == heard and not blocked(track):
 		_detail_data.text += "\nHeard: half damage to him!" if _look == _UI.LOOK_CLASSIC else "\n%s\nHalf damage to him!" % heard_by
 	_no_credit = no_gain(level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit * preload("res://scenes/quests/toon_boosts.gd").gags(track))
 	_seat_info()
+
+
+func _shut_words(track: int) -> String:
+	if locks.has(track):
+		return "The Lockout locked this track.\nHit him with %s to open it!" % ToonLoadout.TRACK_NAMES[locks[track]]
+	return "The Office Clerk denied this track.\nYou can't use it this round."
 
 
 ## Damage and hit chance for the gag under the cursor. Knockback is half of a

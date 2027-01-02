@@ -16,13 +16,15 @@ const LAWBOT := "abominable_lawbot"
 const MANAGER := "branch_manager"
 const MASTERMIND := "mastermind"
 ## What the Cog Gallery calls them, without its "boss_", where that is not the same.
-const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket", PRESSURE: "pressure", SWEEP: "sweep"}
+const _IN_GALLERY: Dictionary = {AUDITOR: "auditor", LAWBOT: "abominable", MANAGER: "branch", BLANKET: "blanket", PRESSURE: "pressure", SWEEP: "sweep", LOCKOUT: "lockout"}
 const BLANKET := "wet_blanket"
 ## The Pressure Point is in Cog Nation, behind a door of Pipeline Pass that says DRAIN & GAIN. See
 ## steam_door.gd.
 const PRESSURE := "pressure_point"
 ## The Clean Sweep is on the same street, behind the door that says SLUSH FUND. See dust_up.gd.
 const SWEEP := "clean_sweep"
+## The Lockout is on that street as well, behind the door that says UNDERGROUND ASSETS. See lockdown.gd.
+const LOCKOUT := "lockout"
 ## The Wet Blanket is not on a street. The way to him is a ladder in Toon Hall, and only for Toons
 ## who are at that ToonTask. See attic_hatch.gd.
 const HALL := "toon_hall"
@@ -287,6 +289,33 @@ const PLACES: Dictionary = {
 		"locked": "The door is locked. A sign says: \"Floor is wet. Go around. All the way around.\"",
 		"lost": "The Clean Sweep is still mopping up in there. You can try again.",
 	},
+	LOCKOUT: {
+		"slug": "pipeline_pass", "block": 34, "zone": 20100, "shop": -1, "hood_tier": 7, "lane": "chair.closet", "home": true,
+		"title": "Underground Assets", "street": "Pipeline Pass", "track": "l",
+		"boss": {"code": "bw", "name": "The Lockout", "level": 15, "outfit": "lockout", "size": 1.28, "more_hp": Vector2i(80, 180)},
+		"crew": Vector2i(11, 12), "waiting": 0,
+		"rooms": {
+			"lobby": "res://assets/cog_nation/lock_lobby.glb",
+			"office": "res://assets/cog_nation/lock_office.glb",
+		},
+		"lift": "res://assets/cog_nation/lock_lift.glb",
+		"ahead": [
+			"res://assets/cogs/heads/lockout.glb", "res://assets/cog_nation/lock_keyring.glb", "res://assets/cog_nation/lock_padlock.glb", "res://assets/cog_nation/lock_padlock_open.glb",
+			"res://assets/cog_nation/lock_chain.glb", "res://assets/cog_nation/lock_bolt.glb", "res://assets/cog_nation/lock_loop.glb",
+			"res://assets/cog_nation/lock_click.ogg", "res://assets/cog_nation/lock_slam.ogg", "res://assets/cog_nation/lock_jingle.ogg", "res://assets/cog_nation/lock_pop.ogg",
+			"res://assets/cog_nation/lock_creak.ogg", "res://assets/cog_nation/lock_swell.ogg", "res://assets/cog_nation/lock_late.ogg",
+		],
+		"front": "",
+		"win": [
+			"res://assets/cog_nation/lock_banner.glb", "res://assets/cog_nation/lock_key.glb", "res://assets/cog_nation/lock_mat.glb",
+			"res://assets/cog_nation/lock_robot_1.glb", "res://assets/cog_nation/lock_robot_2.glb", "res://assets/cog_nation/lock_robot_3.glb",
+			"res://assets/cog_nation/lock_pie.glb", "res://assets/cog_nation/lock_pie.glb", "res://assets/cog_nation/lock_pie.glb",
+			"res://assets/cog_nation/lock_teddy.glb", "res://assets/cog_nation/lock_duck.glb", "res://assets/cog_nation/lock_disco.glb",
+		],
+		"music": "res://assets/cog_nation/lock.ogg", "music_late": "res://assets/cog_nation/lock_late.ogg",
+		"locked": "The door has eleven padlocks. A note says: \"Back in 5 minutes. Lost key.\"",
+		"lost": "The Lockout has locked up behind you. Twice. You can try again.",
+	},
 }
 ## The Critic's theater has three rows of eight seats on the right, each a step higher. The places are
 ## from the middle of the room, and the headings are where a Cog looks.
@@ -312,6 +341,7 @@ const CROW := Vector3(10.0, 0.0, -25.0)
 const CROW_STANDS := Vector3(10.9, 0.0, -28.2)
 const CROW_FACES := 164.0
 ## The Pressure Point's furnace, the way it looks, and where he stands once he has popped out of it.
+## The Lockout's vault is in the same place.
 const FURNACE := Vector3(-25.0, 0.0, -20.0)
 const FURNACE_TURN := 52.0
 const FURNACE_STANDS := Vector3(-17.5, 0.0, -14.15)

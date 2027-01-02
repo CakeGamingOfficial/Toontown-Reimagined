@@ -242,7 +242,7 @@ static func _make(number: int, choice: Dictionary, hard: bool) -> Dictionary:
 	}
 	if bool(row.get("hq", from.get("hq", false))) and int(made["npc"]) != 0:
 		made["also_hq"] = true
-	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene", "knows", "told", "key"]:
+	for key: String in ["lines", "busy", "after", "choice", "tracks", "by_toon", "within", "headline", "caption", "where", "speech", "tally", "ride", "scene", "knows", "told", "key", "opens"]:
 		if row.has(key):
 			made[key] = row[key]
 	if made.has("within"):

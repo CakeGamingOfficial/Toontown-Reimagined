@@ -22,6 +22,7 @@ const _NEAR := 20.0
 const KEY_DOORS: Dictionary = {
 	_PLACES.PRESSURE: {"slug": "pipeline_pass", "at": [411.75, 0.0, -250.0, -90.0], "front": "res://assets/cog_nation/steam_front.glb", "keys": 1},
 	_PLACES.SWEEP: {"slug": "pipeline_pass", "at": [329.0, 0.0, -193.78, 18.95], "front": "res://assets/cog_nation/sweep_front.glb", "keys": 2},
+	_PLACES.LOCKOUT: {"slug": "pipeline_pass", "at": [105.0, 0.0, -127.72, 180.0], "front": "res://assets/cog_nation/lock_front.glb", "keys": 3},
 }
 
 ## As [block, x, y, z, turn], from the plan of the model.
