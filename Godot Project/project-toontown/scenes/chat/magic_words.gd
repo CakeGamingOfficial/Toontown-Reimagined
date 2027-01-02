@@ -288,7 +288,7 @@ const _USAGE := {
 	"endholiday": "~endholiday 3",
 	"holiday": "~holiday 7, or ~holiday Fish Bingo",
 	"code": "~code make TOONFEST 500 beans, ~code list, or ~code find hat",
-	"invasion": "~invasion start flunky 1000, ~invasion start sellbot 1000, ~invasion stop",
+	"invasion": "~invasion start flunky 1000, ~invasion start sellbot v3, ~invasion start level 9, ~invasion start all, ~invasion stop",
 	"deptinvasion": "~deptinvasion sellbot",
 	"invasionstatus": "~invasionstatus",
 	"inventory": "~gags, ~gags empty",
@@ -365,7 +365,7 @@ const _ABOUT := {
 	"endholiday": "Ends a holiday or event that is running, by number or name.",
 	"holiday": "Starts a holiday or event, or ends it if it is already running.",
 	"code": "Makes prize codes for the Codes page, when this game is the one hosting. On the server it is tt code.",
-	"invasion": "Starts an invasion of one Cog or a whole department, or stops the one that is going.",
+	"invasion": "Starts an invasion of one Cog, a whole department, every Cog of a level or all five departments, or stops the one that is going.",
 	"deptinvasion": "Starts an invasion of every Cog in one department.",
 	"invasionstatus": "Tells you about the invasion that is going on, if there is one.",
 	"inventory": "Refills your gag pouch, the same as ~restock. Adding empty throws all your gags away.",
@@ -2565,93 +2565,54 @@ static func _code_word(args: PackedStringArray) -> String:
 
 
 static func _invasion_word(args: PackedStringArray) -> String:
-	if args.is_empty():
+	var command := args[0].to_lower() if not args.is_empty() else ""
+	if command == "stop" or command == "end":
+		return _HOLIDAYS.end_invasion()
+	if command != "start":
 		return "You didn't enter a valid command! Commands are ~invasion start or stop."
-	var command := args[0].to_lower()
 	var amount := 1000
-	var skeleton := false
-	var revives := false
-	var laser := false
-	var waiter := false
+	var look := {}
+	var who := {}
 	var names := PackedStringArray()
 	for index in range(1, args.size()):
-		var token := args[index]
-		var key := token.to_lower()
+		var key := args[index].to_lower()
 		if _laser_word(key):
-			laser = true
-			skeleton = true
+			look["laser"] = true
 		elif _skeleton_word(key):
-			skeleton = true
+			look["skeleton"] = true
+		elif key in ["v3", "v3.0", "version3"]:
+			look["third"] = true
 		elif _revive_word(key):
-			revives = true
+			look["revives"] = true
 		elif _waiter_word(key):
-			waiter = true
+			look["waiter"] = true
 		elif key == "false" or key == "no":
-			skeleton = false
-			revives = false
-			laser = false
-			waiter = false
-		elif token.is_valid_int():
-			amount = int(token)
+			look.clear()
+		elif key == "all" or key == "everyone":
+			who["all"] = true
+		elif key == "level":
+			who["level"] = 0
+		elif key.is_valid_int():
+			if int(who.get("level", 1)) == 0:
+				who["level"] = int(key)
+			else:
+				amount = int(key)
 		else:
-			names.append(token)
-	var clash := _variant_clash(skeleton, revives, laser, waiter)
-	if clash != "":
-		return clash
-	if amount < 10 or amount > 25000:
-		return "Can't the invasion amount to %d! Specify a value between 10 and 25,000." % amount
-	if command == "start":
+			names.append(args[index])
+	if who.is_empty():
 		var query := "f" if names.is_empty() else " ".join(names)
 		var dept := "" if names.is_empty() else _HOLIDAYS.dept_named(query)
 		if dept != "" and not _exact_cog(query):
-			return _HOLIDAYS.begin_dept_invasion(dept, amount, skeleton, revives, laser, waiter)
-		var cog := _cog_named(query)
-		if cog.is_empty():
-			return "This cog does not exist!"
-		return _HOLIDAYS.begin_invasion(cog, amount, skeleton, revives, laser, waiter)
-	if command == "stop" or command == "end":
-		return _HOLIDAYS.end_invasion()
-	return "You didn't enter a valid command! Commands are ~invasion start or stop."
+			who["dept"] = dept
+		else:
+			who["code"] = String(_cog_named(query).get("code", ""))
+	return _HOLIDAYS.begin(who, amount, look)
 
 
 static func _dept_invasion_word(args: PackedStringArray) -> String:
 	if args.is_empty():
 		return "Use ~deptinvasion sellbot. Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
-	var amount := 1000
-	var skeleton := false
-	var revives := false
-	var laser := false
-	var waiter := false
-	var names := PackedStringArray()
-	for token in args:
-		var key := token.to_lower()
-		if _laser_word(key):
-			laser = true
-			skeleton = true
-		elif _skeleton_word(key):
-			skeleton = true
-		elif _revive_word(key):
-			revives = true
-		elif _waiter_word(key):
-			waiter = true
-		elif key == "false" or key == "no":
-			skeleton = false
-			revives = false
-			laser = false
-			waiter = false
-		elif token.is_valid_int():
-			amount = int(token)
-		else:
-			names.append(token)
-	var clash := _variant_clash(skeleton, revives, laser, waiter)
-	if clash != "":
-		return clash
-	if amount < 10 or amount > 25000:
-		return "Can't the invasion amount to %d! Specify a value between 10 and 25,000." % amount
-	var dept := _HOLIDAYS.dept_named(" ".join(names))
-	if dept == "":
-		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
-	return _HOLIDAYS.begin_dept_invasion(dept, amount, skeleton, revives, laser, waiter)
+	return _invasion_word(PackedStringArray(["start"]) + args)
 
 
 static func _skeleton_word(key: String) -> bool:
@@ -2668,14 +2629,6 @@ static func _laser_word(key: String) -> bool:
 
 static func _waiter_word(key: String) -> bool:
 	return key == "waiter" or key == "waiters"
-
-
-static func _variant_clash(skeleton: bool, revives: bool, laser: bool, waiter: bool) -> String:
-	if (skeleton or laser) and revives:
-		return "A v2.0 Cog can't be a Skelecog."
-	if waiter and (skeleton or laser):
-		return "A waiter Cog can't be a Skelecog."
-	return ""
 
 
 static func _exact_cog(query: String) -> bool:

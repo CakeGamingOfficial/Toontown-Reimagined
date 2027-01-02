@@ -75,6 +75,8 @@ static func note_npc(actor: Node, text: String) -> void:
 
 ## The name on their tag, since a node name cannot hold every character.
 static func _npc_name(tree: SceneTree, actor: Node) -> String:
+	if bool(actor.get_meta("mystery", false)):
+		return "???"
 	if actor.has_meta("called"):
 		return String(actor.get_meta("called"))
 	for board in tree.get_nodes_in_group("nametag_boards"):

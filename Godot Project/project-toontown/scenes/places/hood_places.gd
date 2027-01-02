@@ -231,13 +231,7 @@ const _ACORN_SHIFT := Vector3(60.0, 20.0, 0.0)
 ## HoodMgr.getDropPoint. Each row is panda (x, y, z, heading).
 static func random_drop(hood: int) -> Dictionary:
 	if _HQ_DROPS.has(hood_of(hood)):
-		var hq: Dictionary = _HQ_DROPS[hood_of(hood)]
-		var hq_rows: Array = hq["rows"]
-		var pick: Array = hq_rows[randi() % hq_rows.size()]
-		return {
-			"point": Vector3(float(pick[0]) + float(hq["dx"]), float(pick[2]) + 0.35, -float(pick[1]) + float(hq["dz"])),
-			"heading": float(pick[3]),
-		}
+		return _hq_drop(hood, randi())
 	var rows := _playground_drops(hood_of(hood))
 	if rows.is_empty():
 		return {"point": drop_for(hood), "heading": heading_for(hood)}
@@ -253,12 +247,26 @@ static func random_drop(hood: int) -> Dictionary:
 ## Each export parks its courtyard on the origin, so every hood carries its
 ## own shift: panda (x, y, z) becomes (x + dx, z + 0.35, -y + dz). The first
 ## row of each hood is the one drop_for keeps.
+## Most of the original's spots are beside a Cog's path or in the middle of a
+## battle spot. These are the nearest open ground at least 24 feet from any path
+## and 30 from the middle of any battle, so nobody arrives in a fight.
 const _HQ_DROPS: Dictionary = {
-	11000: {"dx": -5.0, "dz": -145.4, "rows": [[64.0, -128.0, 0.26, 36.0], [9.0, -140.0, 0.26, 0.0], [-82.0, -112.0, 0.26, -127.0], [-73.0, -213.0, 0.26, -23.0], [-20.0, -243.0, 0.26, -9.0], [79.0, -208.0, 0.26, 43.0]]},
-	12000: {"dx": -177.3, "dz": -103.4, "rows": [[102.0, -437.0, -23.439, 360.0], [124.0, -437.0, -23.439, 360.0], [110.0, -446.0, -23.439, 360.0], [132.0, -446.0, -23.439, 360.0]]},
-	13000: {"dx": 179.7, "dz": -190.1, "rows": [[77.5, 129.13, -68.4, -166.6], [-57.7, 80.75, -68.4, -139.2], [203.3, 46.36, -68.4, -213.37], [88.2, -336.52, -68.4, -720.4], [232.77, -305.33, -68.4, -651.0], [-20.16, -345.76, -68.4, -777.98]]},
-	14000: {"dx": 0.0, "dz": 0.0, "rows": [[0.0, -148.0, 0.0, 0.0], [-19.0, -112.0, 0.0, -12.0], [19.0, -112.0, 0.0, 12.0], [-60.0, 30.0, 0.0, -90.0], [58.0, 52.0, 0.0, 118.0], [-22.0, 112.0, 0.0, 180.0]]},
+	10000: {"dx": 0.0, "dz": 0.0, "rows": [[-3.0, -80.0, 0.0, 0.0], [-17.0, -70.0, 0.0, 0.0], [-3.0, -60.0, 0.0, 0.0]]},
+	11000: {"dx": -5.0, "dz": -145.4, "rows": [[115.0, -149.0, 0.26, 90.0], [115.0, -158.0, 0.26, 90.0], [-8.0, -282.0, 0.51, 0.0], [-2.0, -288.0, 0.72, 0.0], [124.0, -163.0, 0.26, 90.0]]},
+	12000: {"dx": -177.3, "dz": -103.4, "rows": [[139.0, -428.0, -23.439, 360.0], [60.0, -461.0, -23.439, 90.0], [51.0, -461.0, -23.439, 90.0], [178.0, -395.0, -23.439, 360.0]]},
+	13000: {"dx": 179.7, "dz": -190.1, "rows": [[77.5, 129.13, -68.4, -166.6], [-72.7, 71.8, -68.4, -139.2], [197.3, 61.4, -68.4, -213.37], [85.2, -342.5, -68.4, -720.4], [250.8, -287.3, -68.4, -651.0], [-5.2, -351.8, -68.4, -777.98]]},
+	14000: {"dx": 0.0, "dz": 0.0, "rows": [[0.0, -157.0, 0.0, 0.0], [-31.0, -103.0, 0.0, 0.0], [52.0, -124.0, 0.0, 45.0], [-54.0, 39.0, 0.0, -135.0], [58.0, 52.0, 0.0, 118.0], [-13.0, 124.0, 0.0, 270.0]]},
 }
+
+
+static func _hq_drop(hood: int, which: int) -> Dictionary:
+	var hq: Dictionary = _HQ_DROPS[hood_of(hood)]
+	var rows: Array = hq["rows"]
+	var pick: Array = rows[which % rows.size()]
+	return {
+		"point": Vector3(float(pick[0]) + float(hq["dx"]), float(pick[2]) + 0.35, -float(pick[1]) + float(hq["dz"])),
+		"heading": float(pick[3]),
+	}
 
 
 ## True where the toon should land on any of the hood's drop points, the way
@@ -277,6 +285,8 @@ static func has_drop(hood: int) -> bool:
 
 ## Godot feet position. Panda (x, y, z) becomes (x, z + 0.35, -y).
 static func drop_for(hood: int) -> Vector3:
+	if _HQ_DROPS.has(hood_of(hood)):
+		return _hq_drop(hood, 0)["point"]
 	match hood_of(hood):
 		1000:
 			return Vector3(-28.0, 6.15, 2.5)
@@ -297,14 +307,6 @@ static func drop_for(hood: int) -> Vector3:
 			return Vector3(-0.7, 0.43, -62.0)
 		9000:
 			return Vector3(77.0, 0.35, -91.0)
-		11000:
-			return Vector3(59.0, 0.61, -17.4)
-		12000:
-			return Vector3(-75.3, -23.089, 333.6)
-		13000:
-			return Vector3(257.2, -68.05, -319.23)
-		14000:
-			return Vector3(0.0, 0.35, 148.0)
 		17000:
 			return Vector3(-49.6, 0.35, -102.0)
 		18000:
@@ -319,6 +321,8 @@ static func drop_for(hood: int) -> Vector3:
 
 
 static func heading_for(hood: int) -> float:
+	if _HQ_DROPS.has(hood_of(hood)):
+		return _hq_drop(hood, 0)["heading"]
 	match hood_of(hood):
 		1000:
 			return 120.0
@@ -338,14 +342,6 @@ static func heading_for(hood: int) -> float:
 			return 182.0
 		9000:
 			return 124.4
-		11000:
-			return 36.0
-		12000:
-			return 0.0
-		13000:
-			return -166.6
-		14000:
-			return 0.0
 		17000:
 			return 162.0
 		18000:

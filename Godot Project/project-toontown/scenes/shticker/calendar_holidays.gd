@@ -5,6 +5,7 @@ extends RefCounted
 ## the first day, then the last day. ~startholiday adds one to today.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _NAMES := {
 	1: "Summer Fireworks",
 	2: "New Year Fireworks",
@@ -138,10 +139,12 @@ const _YEARLY: Array = [
 	[29, 3, 29, 0, 0, 4, 11, 23, 59],
 	[16, 5, 25, 0, 0, 5, 28, 23, 59],
 	[99, 6, 6, 0, 0, 6, 14, 23, 59],
+	[93, 4, 15, 0, 0, 4, 15, 23, 59],
 	[1, 6, 29, 0, 0, 7, 16, 23, 59],
 	[26, 10, 21, 0, 0, 11, 1, 23, 59],
 	[13, 10, 21, 0, 0, 11, 1, 23, 59],
 	[9, 10, 31, 0, 0, 10, 31, 23, 59],
+	[3, 10, 31, 0, 0, 10, 31, 23, 59],
 	[4, 12, 14, 0, 0, 1, 4, 23, 59],
 	[57, 12, 16, 0, 0, 1, 4, 23, 59],
 	[2, 12, 30, 0, 0, 1, 2, 23, 59],
@@ -479,17 +482,16 @@ static func invasion_scale(district: int) -> int:
 	return 2
 
 
-## Floor credit, then an invasion, then Double Gag Experience. Each one multiplies.
+## Floor credit, then an invasion or Double Gag Experience. Those two never add up, like
+## DistributedBattleBaseAI, where the event takes the invasion's place.
 static func gag_credit(district: int, building: bool, the_floor: int) -> float:
 	var mult := 1.0
 	if building:
 		mult = 1.0 + float(the_floor) * 0.5
-	mult *= float(invasion_scale(district))
-	return mult * float(exp_scale())
+	return mult * float(maxi(invasion_scale(district), exp_scale()))
 
 
-## ToontownBattleGlobals.getMoreXpHolidayMultiplier. This multiplies whatever
-## credit the fight already has, including a building floor and an invasion.
+## ToontownBattleGlobals.getMoreXpHolidayMultiplier.
 static func exp_scale() -> int:
 	if _on().has(25):
 		return 2
@@ -525,40 +527,46 @@ static func spawn_plan() -> Dictionary:
 ## Empty when the district is quiet. Changes when the invading cog changes.
 static func invasion_sig(district: int) -> String:
 	var plan := plan_for(district)
-	if plan.is_empty():
-		return ""
-	var skeleton := "1" if bool(plan.get("skeleton", false)) else "0"
-	var revives := "1" if bool(plan.get("revives", false)) else "0"
-	var laser := "1" if bool(plan.get("laser", false)) else "0"
-	var waiter := "1" if bool(plan.get("waiter", false)) else "0"
-	return "%s|%s|%s|%s|%s|%s" % [String(plan.get("code", "")), skeleton, String(plan.get("dept", "")), revives, laser, waiter]
+	return "" if plan.is_empty() else _plan_key(plan)
 
 
-## The department a Cog building shows and is taken as during this invasion.
-## Empty when the invasion does not force one, such as a Skelecog invasion.
+## Who an invasion brings and what they wear. Two with the same key are the same invasion.
+static func _plan_key(plan: Dictionary) -> String:
+	var parts := PackedStringArray([String(plan.get("code", "")), "1" if bool(plan.get("skeleton", false)) else "0", String(plan.get("dept", ""))])
+	for look: String in ["revives", "laser", "waiter", "third"]:
+		parts.append("1" if bool(plan.get(look, false)) else "0")
+	parts.append(str(int(plan.get("level", 0))))
+	parts.append("1" if bool(plan.get("all", false)) else "0")
+	return "|".join(parts)
+
+
+## The department that takes over shops during this invasion. Buildings that already stand keep
+## their own. Empty when the invasion does not force one, such as a Skelecog invasion, and in
+## a Cog County, where any department gets a building whoever is invading.
 static func building_track(district: int) -> String:
-	var plan := plan_for(district)
-	if plan.is_empty():
+	if is_county(district):
 		return ""
+	var plan := plan_for(district)
 	var dept := String(plan.get("dept", ""))
 	var code := String(plan.get("code", ""))
-	if dept == "" and code != "":
-		dept = _dept_of(code)
-	return dept
+	return _dept_of(code) if dept == "" and code != "" else dept
 
 
-const COUNTY := "Corporate County"
-## A new cog at each half hour on the host clock. Defeating them does not end it early.
-const _COUNTY_COUNT := 1000
-## 48 chances in a day. One in 32 starts an invasion, which is one or two a day.
+## How many Cogs an invasion has when nobody says. DistributedToonAI.doCogInvasion.
+const INVASION_COGS := 1000
+const _LOOKS: Array[String] = ["skeleton", "revives", "third", "laser", "waiter"]
+## 48 chances in a day. One in 32 starts an invasion in a Toon District, which is one or two a day.
 const _NATURAL_ODDS := 32
 
 static var _county: Dictionary = {}
 static var _cog_rows: Array = []
-## The half hour already rolled for each ordinary district. A stopped invasion stays quiet until the next :00 or :30.
+## Toontown Central, where new Toons start, has no v3.0 invaders and none above this level.
+const _CENTRAL := 2000
+const _CENTRAL_TOP := 8
+## The half hour already rolled for each district. A stopped invasion stays quiet until the next :00 or :30.
 static var _natural_given: Dictionary = {}
-static var _spawn_pool: Array = []
-static var _invasion_gen := -1
+## The last invasion seen in each Cog County, so the next one is never the same.
+static var _last_keys: Dictionary = {}
 ## The half-hour invasion has to survive a restart, or the street reads it as over and flies every cog away.
 const _INVASION_PATH := "user://invasion_state.json"
 static var _invasion_loaded := false
@@ -573,42 +581,57 @@ static func district_invasion(district: int) -> Dictionary:
 	if commanded.is_empty():
 		return {}
 	var dept := String(commanded.get("dept", ""))
-	if dept == "":
-		dept = _dept_of(String(commanded.get("code", "")))
-	var left := "%d left" % int(commanded.get("remaining", 0))
-	if bool(commanded.get("timed", false)):
-		var until := float(commanded.get("until", 0.0))
-		var seconds := maxi(int(ceil(until - ToonNet.now())), 0)
-		left = "%d:%02d" % [int(seconds / 60), seconds % 60]
+	var code := String(commanded.get("code", ""))
 	return {
-		"code": String(commanded.get("code", "")),
-		"dept": dept,
+		"code": code,
+		"dept": _dept_of(code) if dept == "" and code != "" else dept,
+		"level": int(commanded.get("level", 0)),
+		"all": bool(commanded.get("all", false)),
 		"name": String(commanded.get("name", "Cog")),
-		"left": left,
+		"left": _clock_left(commanded) if bool(commanded.get("timed", false)) else "%d left" % int(commanded.get("remaining", 0)),
 	}
 
 
-## A Cog District's name ends in County, like Corporate County. Welcome Valley does not.
+static func _seconds_left(row: Dictionary) -> int:
+	return maxi(ceili(float(row.get("until", 0.0)) - ToonNet.now()), 0)
+
+
+static func _clock_left(row: Dictionary) -> String:
+	var seconds := _seconds_left(row)
+	return "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+
+
+## A Cog County's name ends in County, like Corporate County. Welcome Valley does not.
 static func is_county(district: int) -> bool:
 	return district > 0 and _is_cog_county(ToonNet.name_of(district))
 
 
-## Every district, including a Cog District, reads the invasion row for that district.
+## Who is invading this district: one Cog ("code"), a department ("dept"), every Cog of a
+## "level" or "all" five departments, and what they wear. A holiday invasion is in every Toon
+## District. Cog Counties always have their own.
 static func plan_for(district: int) -> Dictionary:
 	var commanded := _command_for(district)
-	if not commanded.is_empty():
-		var plan := {
-			"code": String(commanded.get("code", "")),
-			"skeleton": bool(commanded.get("skeleton", false)),
-			"revives": bool(commanded.get("revives", false)),
-			"laser": bool(commanded.get("laser", false)),
-			"waiter": bool(commanded.get("waiter", false)),
-		}
-		var dept := String(commanded.get("dept", ""))
-		if dept != "":
-			plan["dept"] = dept
+	if commanded.is_empty():
+		return {} if is_county(district) else invasion()
+	var plan := {"code": String(commanded.get("code", ""))}
+	for look in _LOOKS:
+		plan[look] = bool(commanded.get(look, false))
+	for who: String in ["dept", "level", "all"]:
+		if commanded.has(who):
+			plan[who] = commanded[who]
+	return plan
+
+
+## The same for one street. Toontown Central never gets a v3.0 or a Cog above level 8.
+static func plan_at(district: int, zone: int) -> Dictionary:
+	var plan := plan_for(district)
+	if zone - posmod(zone, 1000) != _CENTRAL or plan.is_empty():
 		return plan
-	return invasion()
+	var milder := plan.duplicate()
+	milder["third"] = false
+	if int(plan.get("level", 0)) > _CENTRAL_TOP:
+		milder["level"] = _CENTRAL_TOP
+	return milder
 
 
 static func republish_county() -> void:
@@ -625,7 +648,7 @@ static func tick_county(_delta: float) -> void:
 	_tick_natural()
 
 
-## The next :00 or :30 on this machine. Corporate County follows the host clock.
+## The next :00 or :30 on this machine.
 static func _next_half_hour() -> float:
 	var now := Time.get_unix_time_from_system()
 	var clock := Time.get_datetime_dict_from_system()
@@ -637,72 +660,42 @@ static func _next_half_hour() -> float:
 	return now + float(left)
 
 
-## Welcome Valley never rolls. A Cog District always has one, and it changes at
-## :00 and :30. Every other district rolls on its own then. A miss stays quiet
-## until the next one. A department invasion is one eighth as likely as any one
-## Cog in that same suit. Each step down the suit scale is twice as rare as
-## the one above it.
+## Every random invasion lasts from one :00 or :30 to the next. A Cog County always has one, and
+## never the same twice in a row. Each Toon District rolls on its own, but not during a holiday
+## invasion. One that staff started has to be beaten, and nothing random starts before it is over.
+## Welcome Valley never has any.
 static func _tick_natural() -> void:
 	var slot := _half_slot()
-	var until := _next_half_hour()
-	var rows := _read_rows()
 	var next: Array = []
 	var have := {}
 	var changed := false
 	var noted := false
-	for item in rows:
-		if not item is Dictionary:
-			continue
-		var row: Dictionary = item
+	for row: Dictionary in _read_rows():
 		var id := int(row.get("district", 0))
-		if bool(row.get("timed", false)):
-			if String(_natural_given.get(id, "")) != slot:
-				changed = true
-				continue
-			next.append(row)
-			have[id] = true
+		_last_keys[id] = _plan_key(row)
+		if not bool(row.get("timed", false)):
+			_natural_given[id] = slot
+		elif String(_natural_given.get(id, "")) != slot:
+			changed = true
 			continue
 		next.append(row)
 		have[id] = true
-		_natural_given[id] = slot
 	for district in ToonNet.district_rows():
 		var id := int(district.get("id", 0))
-		var district_name := String(district.get("name", ""))
-		if id <= 0:
+		if id <= 0 or have.has(id):
 			continue
-		var cog_district := _is_cog_county(district_name)
-		if cog_district and have.has(id):
-			_natural_given[id] = slot
-			continue
-		if not cog_district and (String(_natural_given.get(id, "")) == slot or have.has(id)):
-			if have.has(id):
-				_natural_given[id] = slot
+		var county := _is_cog_county(String(district.get("name", "")))
+		var row := _pull_queue(id) if _can_promote(id) else {}
+		if row.is_empty() and not county:
+			if String(_natural_given.get(id, "")) == slot:
 				continue
-			if not _can_promote(id):
-				continue
-			var held := _pull_queue(id)
-			if held.is_empty():
-				continue
-			next.append(held)
-			changed = true
-			continue
-		if _can_promote(id):
-			var held_next := _pull_queue(id)
-			if not held_next.is_empty():
-				next.append(held_next)
-				_natural_given[id] = slot
-				changed = true
-				continue
-		if not cog_district and randi() % _NATURAL_ODDS != 0:
-			_natural_given[id] = slot
 			noted = true
-			continue
-		var rolled := _natural_row(id, until)
-		if rolled.is_empty():
-			continue
-		next.append(rolled)
 		_natural_given[id] = slot
-		changed = true
+		if row.is_empty() and (county or invasion().is_empty() and randi() % _NATURAL_ODDS == 0):
+			row = _natural_row(id, _next_half_hour(), String(_last_keys.get(id, "")) if county else "")
+		if not row.is_empty():
+			next.append(row)
+			changed = true
 	if changed:
 		_write_rows(next)
 	elif noted:
@@ -719,158 +712,72 @@ static func _is_cog_county(district_name: String) -> bool:
 	return district_name.to_lower().ends_with("county")
 
 
-## The screenshot pool. Six suits are legal for every department and every cog.
-## v2.0 with a Skelecog, and a waiter with a Skelecog, are not in the pool.
-## A named Cog's base is 8 and a department's base is 1. The suit multiplier
-## is applied to that base, and each step is half the weight of the step above it:
-## Common 16, Uncommon 8, Rare 4, Very Rare 2, Ultra Rare 1.
-const _DEPT_BASE := 1
-const _COG_BASE := 8
-static func _invasion_pool() -> Array:
-	CogRules.note_shared(ToonNet.latest("dev:rules"))
-	var tuned := CogRules.invasion()
-	if tuned.has("suits"):
-		_ensure_cogs()
-		if _invasion_gen != CogRules.generation() or _spawn_pool.is_empty():
-			_spawn_pool.clear()
-			_fill_tuned_pool(tuned)
-			_invasion_gen = CogRules.generation()
-		return _spawn_pool
-	if not _spawn_pool.is_empty():
-		return _spawn_pool
-	_ensure_cogs()
-	var suits: Array[Dictionary] = [
-		{"skeleton": false, "laser": false, "revives": false, "waiter": false, "rarity": 16},
-		{"skeleton": true, "laser": false, "revives": false, "waiter": false, "rarity": 8},
-		{"skeleton": true, "laser": true, "revives": false, "waiter": false, "rarity": 1},
-		{"skeleton": false, "laser": false, "revives": true, "waiter": false, "rarity": 4},
-		{"skeleton": false, "laser": false, "revives": false, "waiter": true, "rarity": 2},
-		{"skeleton": false, "laser": false, "revives": true, "waiter": true, "rarity": 1},
-	]
-	for dept in ["s", "m", "l", "c", "p"]:
-		_add_spawn_rows(dept, "", "", _DEPT_BASE, suits)
-	for item in _cog_rows:
-		if not item is Dictionary:
-			continue
-		var cog: Dictionary = item
-		if bool(cog.get("summon_only", false)):
-			continue
-		_add_spawn_rows(String(cog.get("dept", "")), String(cog.get("code", "")), String(cog.get("name", "Cog")), _COG_BASE, suits)
-	return _spawn_pool
-
-
-static func _add_spawn_rows(dept: String, code: String, cog_name: String, base: int, suits: Array[Dictionary]) -> void:
-	for suit in suits:
-		var entry := suit.duplicate()
-		entry["dept"] = dept
-		entry["code"] = code
-		entry["cog_name"] = cog_name
-		entry["weight"] = base * int(suit.get("rarity", 1))
-		_spawn_pool.append(entry)
-
-
-static func _fill_tuned_pool(tuned: Dictionary) -> void:
-	var dept_base := int(tuned.get("dept_base", _DEPT_BASE))
-	var cog_base := int(tuned.get("cog_base", _COG_BASE))
-	var suits: Array[Dictionary] = []
-	for item in tuned.get("suits", []):
-		if item is Dictionary:
-			var suit: Dictionary = item
-			suits.append(suit)
-	if suits.is_empty():
-		return
-	for dept in ["s", "m", "l", "c", "p"]:
-		_add_spawn_rows(dept, "", "", dept_base, suits)
-	var rows := CogCatalog.cog_rows()
-	if rows.is_empty():
-		rows = _cog_rows
-	for item in rows:
-		if not item is Dictionary:
-			continue
-		var cog: Dictionary = item
-		if bool(cog.get("summon_only", false)):
-			continue
-		_add_spawn_rows(String(cog.get("dept", "")), String(cog.get("code", "")), String(cog.get("name", "Cog")), cog_base, suits)
-
-
-static func _pick_spawn() -> Dictionary:
-	var pool := _invasion_pool()
+static func _pick_by(weights: Array) -> int:
 	var total := 0
-	for item in pool:
-		if item is Dictionary:
-			total += int((item as Dictionary).get("weight", 1))
-	if total <= 0:
-		return {}
-	var roll := randi() % total
-	for item in pool:
-		if not item is Dictionary:
-			continue
-		var row: Dictionary = item
-		roll -= int(row.get("weight", 1))
+	for weight: Variant in weights:
+		total += maxi(int(weight), 0)
+	var roll := randi() % maxi(total, 1)
+	for index in weights.size():
+		roll -= maxi(int(weights[index]), 0)
 		if roll < 0:
-			return row
-	return {}
+			return index
+	return -1
 
 
-static func _natural_row(district: int, until: float) -> Dictionary:
-	var pick := _pick_spawn()
-	if pick.is_empty():
+## A random invasion: who comes, then what they wear. The chances are in cog_rules.gd and on
+## the Developer page. Empty when they are all 0.
+static func _roll_row() -> Dictionary:
+	CogRules.note_shared(ToonNet.latest("dev:rules"))
+	var form := CogRules.invasion_form()
+	var odds: Dictionary = form["who"]
+	var kind := _pick_by(CogRules.WHO.map(func(row: Array) -> int: return int(odds.get(row[0], 0))))
+	var look := _pick_by(form["suits"])
+	if kind < 0 or look < 0:
 		return {}
-	var code := String(pick.get("code", ""))
-	var dept := String(pick.get("dept", ""))
-	var skeleton := bool(pick.get("skeleton", false))
-	var revives := bool(pick.get("revives", false))
-	var laser := bool(pick.get("laser", false))
-	var waiter := bool(pick.get("waiter", false))
-	var cog_name := String(pick.get("cog_name", ""))
-	var plural := ""
-	if code == "":
-		cog_name = String(_DEPT_NAME.get(dept, "Cog"))
-		plural = String(_DEPT_PLURAL.get(dept, "Cogs"))
-	else:
-		plural = _plural(cog_name)
-	var titled := _titled(cog_name, plural, skeleton, revives, laser, waiter)
-	var row := {
-		"district": district,
-		"code": code,
-		"name": String(titled["name"]),
-		"plural": String(titled["plural"]),
-		"skeleton": skeleton,
-		"revives": revives,
-		"laser": laser,
-		"waiter": waiter,
-		"timed": true,
-		"until": until,
-		"remaining": 1,
-		"total": 1,
-	}
-	if code == "":
-		row["dept"] = dept
+	var who := {}
+	match String(CogRules.WHO[kind][0]):
+		"cog":
+			var cogs := CogCatalog.cog_rows().filter(func(cog: Dictionary) -> bool: return not bool(cog.get("summon_only", false)))
+			if cogs.is_empty():
+				return {}
+			who["code"] = String((cogs.pick_random() as Dictionary)["code"])
+		"dept":
+			who["dept"] = _DEPT_NAME.keys().pick_random()
+		"level":
+			var band := _pick_by(form["levels"])
+			if band < 0:
+				return {}
+			who["level"] = randi_range(CogRules.INVASION_LEVELS[band][0], CogRules.INVASION_LEVELS[band][1])
+		"all":
+			who["all"] = true
+	return _row_for(who, CogRules.SUITS[look])
+
+
+static func _natural_row(district: int, until: float, avoid: String) -> Dictionary:
+	var row := {}
+	# The Developer page can leave only one invasion to pick from, so this doesn't try forever.
+	for attempt in 200:
+		row = _roll_row()
+		if row.is_empty() or _plan_key(row) != avoid:
+			break
+	if not row.is_empty():
+		row.merge({"district": district, "timed": true, "until": until})
 	return row
 
 
-static func _roll_county() -> void:
-	var cog := _random_cog()
-	if cog.is_empty():
-		return
-	var cog_name := String(cog.get("name", "Cog"))
-	var skeleton := randi() % 5 == 0
-	var shown := cog_name
-	var plural := _plural(cog_name)
-	if skeleton:
-		shown = "Skelecog %s" % cog_name
-		plural = "Skelecog %s" % plural
-	_county = {
-		"active": true,
-		"code": String(cog.get("code", "")),
-		"name": shown,
-		"plural": plural,
-		"skeleton": skeleton,
-		"remaining": _COUNTY_COUNT,
-		"total": _COUNTY_COUNT,
-		"until": _next_half_hour(),
-	}
-	ToonNet.share_county(_county)
+## An invasion without its district or how long it lasts. A laser Cog is a Skelecog too, and a
+## v3.0 comes back like a v2.0.
+static func _row_for(who: Dictionary, look: Dictionary) -> Dictionary:
+	var row := {"code": String(who.get("code", ""))}
+	for key: String in ["dept", "level", "all"]:
+		if who.has(key):
+			row[key] = who[key]
+	for key in _LOOKS:
+		row[key] = bool(look.get(key, false))
+	row["skeleton"] = row["skeleton"] or row["laser"]
+	row["revives"] = row["revives"] or row["third"]
+	row.merge(_named(row))
+	return row
 
 
 static func _dept_of(code: String) -> String:
@@ -879,19 +786,6 @@ static func _dept_of(code: String) -> String:
 		if item is Dictionary and String((item as Dictionary).get("code", "")) == code:
 			return String((item as Dictionary).get("dept", "c"))
 	return "c"
-
-
-static func _random_cog() -> Dictionary:
-	_ensure_cogs()
-	if _cog_rows.is_empty():
-		return {}
-	var rows: Array = _cog_rows.filter(func(row: Variant) -> bool: return row is Dictionary and not bool((row as Dictionary).get("summon_only", false)))
-	if rows.is_empty():
-		return {}
-	var item: Variant = rows[randi() % rows.size()]
-	if item is Dictionary:
-		return (item as Dictionary).duplicate()
-	return {}
 
 
 static func _ensure_cogs() -> void:
@@ -915,36 +809,27 @@ static func _county_live() -> Dictionary:
 	return _county
 
 
-static func begin_invasion(cog: Dictionary, amount: int, skeleton: bool, revives: bool = false, laser: bool = false, waiter: bool = false) -> String:
+## Starts one that ends when that many of its Cogs are beaten. who has a "code", a "dept", a
+## "level" or "all", and look is what they wear.
+static func begin(who: Dictionary, amount: int, look: Dictionary = {}) -> String:
 	if amount < 10 or amount > 25000:
 		return "Can't the invasion amount to %d! Specify a value between 10 and 25,000." % amount
-	if laser:
-		skeleton = true
-	if skeleton and revives:
-		return "A v2.0 Cog can't be a Skelecog."
-	if waiter and skeleton:
+	var row := _row_for(who, look)
+	if row["skeleton"] and row["revives"]:
+		return "A v2.0 or v3.0 Cog can't be a Skelecog."
+	if row["waiter"] and row["skeleton"]:
 		return "A waiter Cog can't be a Skelecog."
-	if waiter and String(cog.get("dept", "")) != "c":
-		return "Only Bossbots wear the waiter suit."
+	if row.has("dept") and not _DEPT_NAME.has(row["dept"]):
+		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
+	if row.has("level") and (int(row["level"]) < 1 or int(row["level"]) > _LEVELS.HIGH_TOP):
+		return "Cogs only go from level 1 to %d." % _LEVELS.HIGH_TOP
+	if row["code"] == "" and not (row.has("dept") or row.has("level") or row.has("all")) or row["code"] != "" and _cog_by_code(row["code"]).is_empty():
+		return "This cog does not exist!"
 	var district := ToonNet.district_id()
 	if district <= 0:
 		return "There is no invasion on the current AI!"
-	if cog.is_empty() or String(cog.get("code", "")) == "":
-		return "This cog does not exist!"
-	var cog_name := String(cog.get("name", "Cog"))
-	var titled := _titled(cog_name, _plural(cog_name), skeleton, revives, laser, waiter)
-	return _hold_or_start(district, {
-		"district": district,
-		"code": String(cog.get("code", "")),
-		"name": String(titled["name"]),
-		"plural": String(titled["plural"]),
-		"skeleton": skeleton,
-		"revives": revives,
-		"laser": laser,
-		"waiter": waiter,
-		"remaining": amount,
-		"total": amount,
-	})
+	row.merge({"district": district, "remaining": amount, "total": amount})
+	return _hold_or_start(district, row)
 
 
 static func dept_named(query: String) -> String:
@@ -984,49 +869,19 @@ static func dept_named(query: String) -> String:
 	return String(aliases.get(key, ""))
 
 
-static func begin_dept_invasion(dept: String, amount: int, skeleton: bool, revives: bool = false, laser: bool = false, waiter: bool = false) -> String:
-	if amount < 10 or amount > 25000:
-		return "Can't the invasion amount to %d! Specify a value between 10 and 25,000." % amount
-	if laser:
-		skeleton = true
-	if skeleton and revives:
-		return "A v2.0 Cog can't be a Skelecog."
-	if waiter and skeleton:
-		return "A waiter Cog can't be a Skelecog."
-	if waiter and dept != "c":
-		return "Only Bossbots wear the waiter suit."
-	if not _DEPT_NAME.has(dept):
-		return "That department does not exist! Departments are Bossbot, Lawbot, Cashbot, Sellbot, and Protobot."
-	var district := ToonNet.district_id()
-	if district <= 0:
-		return "There is no invasion on the current AI!"
-	var cog_name := String(_DEPT_NAME[dept])
-	var titled := _titled(cog_name, String(_DEPT_PLURAL[dept]), skeleton, revives, laser, waiter)
-	return _hold_or_start(district, {
-		"district": district,
-		"code": "",
-		"dept": dept,
-		"name": String(titled["name"]),
-		"plural": String(titled["plural"]),
-		"skeleton": skeleton,
-		"revives": revives,
-		"laser": laser,
-		"waiter": waiter,
-		"remaining": amount,
-		"total": amount,
-	})
-
-
 static func end_invasion() -> String:
 	var district := ToonNet.district_id()
-	if is_county(district):
-		return "This Cog District's invasion keeps cycling. It can't be stopped."
 	var commanded := _command_for(district)
+	if is_county(district) and bool(commanded.get("timed", true)):
+		return "A Cog County is always being invaded. The next invasion comes at :00 or :30."
 	if commanded.is_empty():
 		if district > 0 and not invasion().is_empty():
 			return "The current invasion is a mega invasion, you must stop the holiday to stop the invasion."
 		return "There is no invasion on the current AI!"
-	var shown := String(commanded.get("name", "Cog"))
+	var shown := String(commanded["name"])
+	if not ToonNet.is_authority():
+		ToonNet.ask_invasion(district, {"stop": true})
+		return _ENDED_WORDS % shown
 	var kept: Array = []
 	for item in _read_rows():
 		if item is Dictionary and int((item as Dictionary).get("district", 0)) != district:
@@ -1036,11 +891,11 @@ static func end_invasion() -> String:
 		var waiting := _pull_queue(district)
 		if not waiting.is_empty():
 			kept.append(waiting)
-			started = String(waiting.get("plural", "Cogs"))
+			started = String(waiting["plural"])
 	_write_rows(kept)
 	if started != "":
-		return "Toon HQ: The %s Invasion has ended!\nToon HQ: %s have taken over Toontown!" % [shown, started]
-	return "Toon HQ: The %s Invasion has ended!\nToon HQ: The Toons have saved the day once again!" % shown
+		return "Toon HQ: The %s Invasion has ended!!!\nToon HQ: %s have taken over Toontown!!!" % [shown, started]
+	return _ENDED_WORDS % shown
 
 
 static func snapshot() -> Dictionary:
@@ -1073,6 +928,8 @@ static var _alerts_ready := false
 static var _seen_holidays: Dictionary = {}
 static var _seen_events: Dictionary = {}
 static var _seen_street: Dictionary = {}
+## Invasion lines waiting for their turn: when, in milliseconds, and the words.
+static var _coming: Array[Array] = []
 static var _seen_county: Dictionary = {}
 
 
@@ -1084,6 +941,8 @@ static func take_alerts() -> PackedStringArray:
 	if _between_districts():
 		return PackedStringArray()
 	var the_lines: Array[String] = []
+	while not _coming.is_empty() and Time.get_ticks_msec() >= int(_coming[0][0]):
+		the_lines.append(String(_coming.pop_front()[1]))
 	var holidays := _holiday_ids()
 	var events := _events_on()
 	var street := _street_face()
@@ -1100,6 +959,7 @@ static func take_alerts() -> PackedStringArray:
 				the_lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
 		_seen_street = street
 		_seen_county = county
+		_tell_bulletin(street)
 		_alerts_ready = true
 		return PackedStringArray(the_lines)
 	var street_changed := _face_key(street) != _face_key(_seen_street)
@@ -1120,9 +980,8 @@ static func take_alerts() -> PackedStringArray:
 	_seen_holidays = holidays
 	the_lines.append_array(_event_lines(_seen_events, events))
 	_seen_events = events
-	if street_changed:
-		_append_invasion(the_lines, _seen_street, street)
-		_seen_street = street
+	_tell_invasion(_seen_street, street)
+	_seen_street = street
 	_seen_county = county
 	return PackedStringArray(the_lines)
 
@@ -1149,79 +1008,45 @@ static func invasion_status() -> String:
 	var commanded := _command_for(ToonNet.district_id())
 	if commanded.is_empty():
 		if ToonNet.district_id() > 0 and not invasion().is_empty():
-			return "Toon HQ: There is a Cog Invasion in progress!"
+			return "Toon HQ: There is a Cog Invasion in progress!!!"
 		return "There is no invasion in progress!"
-	if bool(commanded.get("timed", false)):
-		var until := float(commanded.get("until", 0.0))
-		var seconds := maxi(int(ceil(until - ToonNet.now())), 0)
-		return "Toon HQ: The Cog Invasion is now at %d:%02d!\nToon HQ: We must defeat those %s!" % [int(seconds / 60), seconds % 60, String(commanded.get("plural", "Cogs"))]
-	return "Toon HQ: The Cog Invasion is now at %s Cogs!\nToon HQ: We must defeat those %s!" % [str(int(commanded.get("remaining", 0))), String(commanded.get("plural", "Cogs"))]
+	var at := _clock_left(commanded) if bool(commanded.get("timed", false)) else "%d Cogs" % int(commanded.get("remaining", 0))
+	return "Toon HQ: The Cog Invasion is now at %s!!!\nToon HQ: We must defeat those %s!!!" % [at, _foes(commanded)]
 
 
-## One defeated street cog of the invading type. Buildings do not count.
-static func note_cog(district: int, code: String, skeleton: bool) -> void:
+## One defeated street cog of the invading type. Buildings do not count, and only an invasion
+## that staff started is counted. A v2.0 is a Skelecog by the time it is beaten, so the fight
+## says which it was.
+static func note_cog(district: int, code: String, skeleton: bool, level: int) -> void:
 	if not ToonNet.is_authority():
 		return
-	var rows := _read_rows()
 	var next: Array = []
 	var changed := false
-	var ended := {}
-	for item in rows:
-		if not item is Dictionary:
-			continue
-		var row: Dictionary = item
-		if int(row.get("district", 0)) != district:
+	for row: Dictionary in _read_rows():
+		if int(row.get("district", 0)) == district and not bool(row.get("timed", false)) and _row_matches(row, code, skeleton, level):
+			changed = true
+			row["remaining"] = int(row.get("remaining", 0)) - 1
+			if int(row["remaining"]) <= 0:
+				row = _pull_queue(district) if _can_promote(district) else {}
+		if not row.is_empty():
 			next.append(row)
-			continue
-		if bool(row.get("timed", false)):
-			next.append(row)
-			continue
-		if not _row_matches(row, code, skeleton):
-			next.append(row)
-			continue
-		var left := int(row.get("remaining", 0)) - 1
-		changed = true
-		if left <= 0:
-			ended[district] = true
-			continue
-		row["remaining"] = left
-		next.append(row)
-	for district_id in ended.keys():
-		var ended_id := int(district_id)
-		if _active_for(next, ended_id) or not _can_promote(ended_id):
-			continue
-		var waiting := _pull_queue(ended_id)
-		if waiting.is_empty():
-			continue
-		next.append(waiting)
 	if changed:
 		_write_rows(next)
 
 
-static func _row_matches(row: Dictionary, code: String, skeleton: bool) -> bool:
+static func _row_matches(row: Dictionary, code: String, skeleton: bool, level: int) -> bool:
 	if bool(row.get("skeleton", false)) != skeleton:
 		return false
+	if bool(row.get("all", false)):
+		return true
+	var asked := int(row.get("level", 0))
+	if asked > 0:
+		return level == asked or level == mini(asked, _CENTRAL_TOP)
 	var wanted := String(row.get("code", ""))
 	if wanted != "":
 		return wanted == code
 	var dept := String(row.get("dept", ""))
 	return dept != "" and _dept_of(code) == dept
-
-
-static func _note_county(code: String, skeleton: bool) -> void:
-	var county := _county_live()
-	if county.is_empty():
-		return
-	if String(county.get("code", "")) != code:
-		return
-	if bool(county.get("skeleton", false)) != skeleton:
-		return
-	var left := int(county.get("remaining", 0)) - 1
-	if left < 0:
-		return
-	county["remaining"] = left
-	_county = county
-	ToonNet.share_county(county)
 
 
 static func _command_for(district: int) -> Dictionary:
@@ -1322,17 +1147,41 @@ static func _save_invasion() -> void:
 	}))
 
 
+const _ENDED_WORDS := "Toon HQ: The %s Invasion has ended!!!\nToon HQ: The Toons have saved the day once again!!!"
+const _BEGUN_WORDS := "Toon HQ: A Cog Invasion has begun!!!\nToon HQ: %s have taken over Toontown!!!"
+
+
+## What a player's game asked the server for. Only what it asked is read, and the server makes
+## the invasion itself, so nobody can send a made-up one or change the count.
+static func grant(wish: Dictionary) -> void:
+	if bool(wish.get("stop", false)):
+		end_invasion()
+		return
+	var who := {}
+	for key: String in ["dept", "level", "all"]:
+		if wish.has(key):
+			who[key] = int(wish[key]) if key == "level" else String(wish[key]) if key == "dept" else true
+	if String(wish.get("code", "")) != "":
+		who = {"code": String(wish["code"])}
+	begin(who, int(wish.get("total", INVASION_COGS)), wish)
+
+
 ## A start while one is already running waits. The next one begins when that one ends.
-static func _hold_or_start(_district: int, row: Dictionary) -> String:
-	var shown := String(row.get("plural", "Cogs"))
+static func _hold_or_start(district: int, row: Dictionary) -> String:
+	var shown := String(row["plural"])
 	var rows := _read_rows()
-	if invading():
+	if not ToonNet.is_authority():
+		ToonNet.ask_invasion(district, row)
+	elif invading():
 		_queue.append(row)
 		_write_rows(rows)
+	else:
+		rows.append(row)
+		_write_rows(rows)
+		return _BEGUN_WORDS % shown
+	if invading():
 		return "Toon HQ: %s will invade after the current Cog Invasion ends!" % shown
-	rows.append(row)
-	_write_rows(rows)
-	return "Toon HQ: A Cog Invasion has begun!\nToon HQ: %s have taken over Toontown!" % shown
+	return _BEGUN_WORDS % shown
 
 
 static func _pull_queue(district: int) -> Dictionary:
@@ -1356,7 +1205,7 @@ static func _active_for(rows: Array, district: int) -> bool:
 
 
 ## A holiday invasion is still the current one, so a queued start waits for it too.
-## A Cog District's own invasion is the one that has to finish.
+## A Cog County's own invasion is the one that has to finish.
 static func _can_promote(district: int) -> bool:
 	if is_county(district):
 		return true
@@ -1404,13 +1253,19 @@ static func _street_face() -> Dictionary:
 	var commanded := _command_for(district)
 	if not commanded.is_empty():
 		return {
+			"district": district,
 			"code": String(commanded.get("code", "")),
 			"name": String(commanded.get("name", "Cog")),
 			"plural": String(commanded.get("plural", "Cogs")),
-			"skeleton": bool(commanded.get("skeleton", false)),
+			"foes": _foes(commanded),
 			"until": float(commanded.get("until", 0.0)),
+			"seconds": _seconds_left(commanded),
+			"remaining": int(commanded.get("remaining", 0)),
+			"total": int(commanded.get("total", 0)),
 		}
-	return _face_from_plan(invasion())
+	var face := _face_from_plan(invasion())
+	face["district"] = district
+	return face
 
 
 static func _county_face() -> Dictionary:
@@ -1429,30 +1284,9 @@ static func _county_face() -> Dictionary:
 static func _face_from_plan(plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
-	var code := String(plan.get("code", ""))
-	var skeleton := bool(plan.get("skeleton", false))
-	var revives := bool(plan.get("revives", false))
-	var laser := bool(plan.get("laser", false))
-	var waiter := bool(plan.get("waiter", false))
-	var dept := String(plan.get("dept", ""))
-	if code != "":
-		var cog := _cog_by_code(code)
-		var cog_name := String(cog.get("name", "Cog"))
-		var titled := _titled(cog_name, _plural(cog_name), skeleton, revives, laser, waiter)
-		return {"code": code, "name": String(titled["name"]), "plural": String(titled["plural"]), "skeleton": skeleton}
-	if laser:
-		return {"code": "", "name": "Laser Skelecog", "plural": "Laser Skelecogs", "skeleton": true}
-	if skeleton:
-		return {"code": "", "name": "Skelecog", "plural": "Skelecogs", "skeleton": true}
-	if _DEPT_NAME.has(dept):
-		var titled := _titled(String(_DEPT_NAME[dept]), String(_DEPT_PLURAL[dept]), false, revives, false, waiter)
-		return {
-			"code": "",
-			"name": String(titled["name"]),
-			"plural": String(titled["plural"]),
-			"skeleton": false,
-		}
-	return {}
+	var face := _named(plan)
+	face["code"] = String(plan.get("code", ""))
+	return face
 
 
 static func _cog_by_code(code: String) -> Dictionary:
@@ -1464,20 +1298,69 @@ static func _cog_by_code(code: String) -> Dictionary:
 
 
 static func _face_key(face: Dictionary) -> String:
-	if face.is_empty():
+	if String(face.get("name", "")) == "":
 		return ""
-	var skeleton := "1" if bool(face.get("skeleton", false)) else "0"
-	return "%s|%s|%s|%s" % [str(face.get("code", "")), skeleton, str(face.get("name", "")), str(face.get("until", ""))]
+	return "%s|%s|%s" % [str(face.get("code", "")), str(face.get("name", "")), str(face.get("until", ""))]
 
 
-static func _append_invasion(the_lines: Array[String], before: Dictionary, after: Dictionary) -> void:
-	if not before.is_empty():
-		the_lines.append("Toon HQ: The %s Invasion has ended! The Toons have saved the day once again!" % String(before.get("name", "Cog")))
-	if not after.is_empty():
-		the_lines.append("Toon HQ: A Cog Invasion has begun! %s have taken over Toontown!" % String(after.get("plural", "Cogs")))
+## A random invasion says how much time is left at these minutes.
+const _TIME_NEWS: Array[int] = [5, 15]
+
+
+## NewsManager.setInvasionStatus. Another district's invasion is no news: a Toon who arrives
+## during one only hears that it is on.
+static func _tell_invasion(before: Dictionary, after: Dictionary) -> void:
+	if int(before.get("district", 0)) != int(after.get("district", 0)):
+		_coming.clear()
+		_tell_bulletin(after)
+		return
+	if _face_key(before) != _face_key(after):
+		_coming.clear()
+		if String(before.get("name", "")) != "":
+			_tell("The %s Invasion has ended!!!" % String(before["name"]), "The Toons have saved the day once again!!!")
+		if String(after.get("name", "")) != "":
+			_tell("A Cog Invasion has begun!!!", "%s have taken over Toontown!!!" % String(after["plural"]))
+		return
+	if float(after.get("until", 0.0)) > 0.0:
+		for minutes: int in _TIME_NEWS:
+			if int(after["seconds"]) <= minutes * 60 and int(before.get("seconds", 0)) > minutes * 60:
+				_tell("The Cog Invasion will be over in %d minutes!!!" % minutes, "We must defeat those %s!!!" % _foes(after))
+				return
+		return
+	# The original has this news but not when it came. This is at three quarters, half and a quarter.
+	var total := int(after.get("total", 0))
+	var left := int(after.get("remaining", 0))
+	if total <= 0 or left <= 0 or ceili(left * 4.0 / total) >= ceili(int(before.get("remaining", 0)) * 4.0 / total):
+		return
+	_tell("The Cog Invasion is now at %d Cogs!!!" % left, "We must defeat those %s!!!" % _foes(after))
+
+
+static func _tell_bulletin(face: Dictionary) -> void:
+	if String(face.get("name", "")) != "":
+		_tell("There is a Cog Invasion in progress!!!", "%s have taken over Toontown!!!" % String(face["plural"]))
+
+
+## The first line comes after one second and the second five seconds later. News that is
+## still waiting goes first.
+static func _tell(first: String, second: String) -> void:
+	var at := Time.get_ticks_msec() + 1000
+	if not _coming.is_empty():
+		at = maxi(at, int(_coming[-1][0]) + 5000)
+	_coming.append([at, "Toon HQ: " + first])
+	_coming.append([at + 5000, "Toon HQ: " + second])
+
+
+## What to call them in "We must defeat those".
+static func _foes(face: Dictionary) -> String:
+	return String(face.get("foes", face.get("plural", "Cogs")))
 
 
 static func _plural(cog_name: String) -> String:
+	# TTLocalizer spells these two their own way.
+	if cog_name == "Money Bags":
+		return cog_name
+	if cog_name == "Mover & Shaker":
+		return "Movers & Shakers"
 	if cog_name.ends_with("man"):
 		return cog_name.substr(0, cog_name.length() - 3) + "men"
 	if cog_name.ends_with("y") and cog_name.length() > 1:
@@ -1489,25 +1372,35 @@ static func _plural(cog_name: String) -> String:
 	return cog_name + "s"
 
 
-static func _titled(cog_name: String, plural: String, skeleton: bool, revives: bool, laser: bool, waiter: bool) -> Dictionary:
-	var shown := cog_name
-	var many := plural
-	if laser:
-		shown = "Laser Skelecog %s" % cog_name
-		many = "Laser Skelecog %s" % plural
-	elif waiter and revives:
-		shown = "Waiter v2.0 %s" % cog_name
-		many = "Waiter v2.0 %s" % plural
-	elif waiter:
-		shown = "Waiter %s" % cog_name
-		many = "Waiter %s" % plural
-	elif revives:
-		shown = "v2.0 %s" % cog_name
-		many = "v2.0 %s" % plural
-	elif skeleton:
-		shown = "Skelecog %s" % cog_name
-		many = "Skelecog %s" % plural
-	return {"name": shown, "plural": many}
+## What an invasion is called: "name" for one of them, "plural" for who has taken over Toontown,
+## and "foes" where that doesn't fit into a sentence.
+static func _named(plan: Dictionary) -> Dictionary:
+	var suit := ""
+	if bool(plan.get("laser", false)):
+		suit = "Laser Skelecog"
+	elif bool(plan.get("skeleton", false)):
+		suit = "Skelecog"
+	else:
+		suit = ("Waiter " if bool(plan.get("waiter", false)) else "") + ("v3.0" if bool(plan.get("third", false)) else "v2.0" if bool(plan.get("revives", false)) else "")
+		suit = suit.strip_edges()
+	var front := suit + " " if suit != "" else ""
+	var code := String(plan.get("code", ""))
+	var dept := String(plan.get("dept", ""))
+	if code != "":
+		var cog_name := String(_cog_by_code(code).get("name", "Cog"))
+		return {"name": front + cog_name, "plural": front + _plural(cog_name)}
+	if _DEPT_NAME.has(dept):
+		return {"name": front + String(_DEPT_NAME[dept]), "plural": front + String(_DEPT_PLURAL[dept])}
+	var cog := suit if suit.ends_with("Skelecog") else front + "Cog"
+	if bool(plan.get("all", false)):
+		return {
+			"name": ("All-Department " + suit).strip_edges(),
+			"plural": "All five Cog departments" if suit == "" else "%ss from all five departments" % cog,
+			"foes": cog + "s",
+		}
+	if int(plan.get("level", 0)) > 0:
+		cog = "Level %d %s" % [int(plan["level"]), cog]
+	return {"name": cog, "plural": cog + "s"}
 
 
 ## A host sends what is already running, so toons who join have the same holidays.
@@ -1539,6 +1432,10 @@ static func _adopt_net() -> void:
 		var holiday_id := int(item)
 		if _NAMES.has(holiday_id):
 			_running[holiday_id] = true
+
+
+static func known(holiday_id: int) -> bool:
+	return _NAMES.has(holiday_id)
 
 
 static func running(holiday_id: int) -> bool:

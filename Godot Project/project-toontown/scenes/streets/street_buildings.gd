@@ -355,9 +355,9 @@ static func office_level(levels: Array) -> int:
 	return top + 1
 
 
-## How many departments the next ordinary Cog building has.
-static func shared_size() -> int:
-	if randf() >= SHARED_ODDS:
+## How many departments the next ordinary Cog building has. always is for one that has to be shared.
+static func shared_size(always := false) -> int:
+	if not always and randf() >= SHARED_ODDS:
 		return 1
 	var roll := randi() % 100
 	for count: int in _SHARED_SIZES:
@@ -498,7 +498,7 @@ func _signature(rows: Array) -> String:
 			continue
 		var row: Dictionary = item
 		parts.append("%s:%s:%s:%s:%s%s:%s:%s" % [row.get("block", 0), row.get("state", ""), row.get("since", 0), row.get("floors", 0), row.get("track", ""), row.get("mix", ""), row.get("cogdo", false), row.get("office_stars", 0)])
-	return "|".join(parts) + "#" + _HOLIDAYS.invasion_sig(district_id)
+	return "|".join(parts)
 
 
 func _load() -> bool:
@@ -797,9 +797,6 @@ func _settle(landmark: Node3D, row: Dictionary) -> void:
 
 
 func _face_track(row: Dictionary) -> String:
-	var forced := _HOLIDAYS.building_track(district_id)
-	if forced != "":
-		return forced
 	return String(row.get("track", "c"))
 
 

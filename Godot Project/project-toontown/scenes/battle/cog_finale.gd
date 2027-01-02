@@ -194,7 +194,7 @@ var _next_spark := 0.0
 
 ## ground is where the Cog stands, and toward is the side the Toons are on. loud is for the
 ## one Cog that gets a word, when several go at once.
-func setup(ground: Vector3, tall: float, dept: String, toward: Vector3, loud := true) -> void:
+func setup(ground: Vector3, tall: float, dept: String, toward: Vector3, loud := true, whole := false) -> void:
 	_ground = ground
 	_tall = tall
 	_dept = dept
@@ -235,7 +235,8 @@ func setup(ground: Vector3, tall: float, dept: String, toward: Vector3, loud := 
 	_coin.visible = false
 	add_child(_coin)
 	if loud:
-		_spell(_WORDS.pick_random())
+		# Every phase of a v2.0 or v3.0 in one turn has a word of its own.
+		_spell("KABLAMMO!" if whole else _WORDS.pick_random())
 	var side := toward.cross(Vector3.UP)
 	_coin_to = toward * 2.6 + side * randf_range(-1.4, 1.4)
 

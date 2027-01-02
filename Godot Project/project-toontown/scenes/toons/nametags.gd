@@ -178,6 +178,9 @@ func cards() -> Array:
 		var hidden: Variant = item.get("actor")
 		if is_instance_valid(hidden) and (bool((hidden as Node).get_meta("office_hidden", false)) or bool((hidden as Node).get_meta("name_away", false)) or bool((hidden as Node).get_meta("undercover", false))):
 			continue
+		# Nor does a Toon whose name is still a secret.
+		if is_instance_valid(hidden) and bool((hidden as Node).get_meta("mystery", false)):
+			continue
 		# The Toons who live here would fill the edges of the screen all day long.
 		if is_instance_valid(hidden) and bool((hidden as Node).get_meta("at_home", false)):
 			continue
@@ -354,13 +357,16 @@ func place() -> void:
 		if String(item.get("kind", "")) == "cog" and _too_tall(actor, point):
 			_say_from_top(item, label, actor, point)
 			continue
-		if bool(actor.get_meta("hush", false)) or bool(actor.get_meta("name_away", false)):
-			# The Toontorial's speech bubble stands where this card would be.
+		if bool(actor.get_meta("hush", false)) or bool(actor.get_meta("name_away", false)) or Engine.get_process_frames() - int(actor.get_meta("starred", -9)) < 3:
+			# The Toontorial's speech bubble stands where this card would be, and so
+			# does the star for a skipped phase.
 			label.visible = false
 			_hide_icon(item)
 			_hide_chat(item)
 			continue
-		if absf(point.y - camera.global_position.y) > _LEVEL or (occlude.is_valid() and bool(occlude.call(actor, point))):
+		# The Toon in the V.P.'s cage shouts from high above, and is meant to be heard.
+		var far_shout := bool(actor.get_meta("mystery", false)) and String(actor.get_meta("chat_line", "")) != ""
+		if not far_shout and (absf(point.y - camera.global_position.y) > _LEVEL or (occlude.is_valid() and bool(occlude.call(actor, point)))):
 			label.visible = false
 			_hide_icon(item)
 			_hide_chat(item)
@@ -386,6 +392,10 @@ func place() -> void:
 		_place_icon(item, label)
 		_arm_friend(item, label)
 		_place_chat(item, label, actor)
+		if bool(actor.get_meta("mystery", false)):
+			# What they say still shows, only not who they are.
+			label.visible = false
+			_hide_icon(item)
 	_tags = kept
 
 

@@ -25,6 +25,7 @@ const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
+const _TELL := preload("res://scenes/battle/phase_tell.gd")
 const _ODDS := preload("res://scenes/quests/taskline/street_odds.gd")
 const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 ## The top Cog of each department. The boss of a facility never hits softer than this one would.
@@ -187,6 +188,11 @@ func _process(delta: float) -> void:
 	_dirty.clear()
 
 
+## How high a Cog that flies in or away may be to still be met. Toons only reach the last bit of
+## this, but what they see is a moment behind.
+const _MEET_HIGH := 14.0
+
+
 func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: String, hp: int, max_hp: int) -> void:
 	if not ToonNet.is_authority() or cog_id == 0 or peer < 0 or hp <= 0:
 		return
@@ -195,8 +201,11 @@ func open_fight(district: int, slug: String, cog_id: int, peer: int, toon_name: 
 		_sign_up(existing, peer, toon_name, hp, max_hp)
 		return
 	var cog := _find_cog(district, slug, cog_id)
-	if cog.is_empty() or int(cog.get("phase", -1)) != 1:
+	if cog.is_empty() or not int(cog.get("phase", -1)) in [0, 1, 2, 3] or float(cog.get("above", 0.0)) > _MEET_HIGH:
 		return
+	if int(cog["phase"]) != 1:
+		get_parent().call("stop_cog", district, slug, cog_id, cog["pos"])
+		cog["phase"] = 1
 	var fight := {
 		"id": _next,
 		"district": district,
@@ -265,10 +274,9 @@ func _shares_spot(district: int, slug: String, origin: Vector3, cog: Dictionary,
 		if int(other.get("building", 0)) != 0 or _flat(_point(other.get("origin", [])), origin) > BATTLE_CELL:
 			continue
 		# A Toon who can not join is only walking by, and brings nobody into it.
-		if state in ["faceoff", "input"] and _JOIN.is_open(other):
-			if (other["cogs"] as Array).size() < MAX_COGS and not bool(other.get("closed", false)):
-				_add_cog(other, cog)
-				_place(other)
+		if state in ["faceoff", "input", "movie"] and _JOIN.is_open(other):
+			if (other["cogs"] as Array).size() + (other.get("coming", []) as Array).size() < MAX_COGS and not bool(other.get("closed", false)):
+				_queue_up(other, cog)
 				_mark(other)
 		_sign_up(other, peer, toon_name, hp, max_hp)
 		return true
@@ -334,6 +342,48 @@ func _age_joiners(fight: Dictionary, delta: float) -> void:
 				_mark(fight)
 	if String(fight.get("state", "")) == "input" and float(fight.get("adjust", 0.0)) <= 0.0:
 		_bring_in(fight)
+
+
+## makeSuitJoin. A Cog from the street walks round the battle to a place behind the line, and
+## queues up there. It is part of nothing until it stands in the line itself.
+func _queue_up(fight: Dictionary, cog: Dictionary) -> void:
+	if not fight.has("coming"):
+		fight["coming"] = []
+	var coming: Array = fight["coming"]
+	var forward := _battle_forward(float(fight.get("yaw", 180.0)))
+	var start := _point(cog.get("pos", []))
+	var plan := _JOIN.clear_plan(_point(fight.get("origin", [])), forward, Vector3.UP.cross(forward).normalized(), start, coming)
+	cog["place"] = int(plan["place"])
+	cog["start"] = [start.x, start.y, start.z]
+	cog["path"] = plan["path"]
+	cog["walk"] = float(plan["walk"])
+	# It stands still until this is over 0.
+	cog["walked"] = -float(plan["wait"])
+	coming.append(cog)
+
+
+## makeSuitPending, and then __adjust: while gags are picked, every Cog that waits behind the
+## line steps into it. One that comes during the attacks waits there until they are over.
+func _age_coming(fight: Dictionary, delta: float) -> void:
+	var coming: Array = fight.get("coming", [])
+	if coming.is_empty():
+		return
+	for row: Dictionary in coming:
+		row["walked"] = minf(float(row["walked"]) + delta, float(row["walk"]))
+	if String(fight.get("state", "")) != "input" or float(fight.get("adjust", 0.0)) > 0.0:
+		return
+	var ready := coming.filter(func(row: Dictionary) -> bool: return float(row["walked"]) >= float(row["walk"]))
+	for row: Dictionary in ready:
+		coming.erase(row)
+		_step_in(fight, row)
+	if not ready.is_empty():
+		_mark(fight)
+
+
+## Where a Cog in the queue is by now.
+func _queue_spot(row: Dictionary) -> Array:
+	var at := _JOIN.along(_point(row["start"]), row["path"], maxf(float(row["walked"]), 0.0) * _JOIN.COG_SPEED)[0]
+	return [at.x, at.y, at.z]
 
 
 ## __adjustDone. Everyone moves over for the ones who are waiting. The clock stops for that,
@@ -486,9 +536,22 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 		fight["wave"] = true
 	_next += 1
 	_fights.append(fight)
+	# LevelSuitPlannerAI.requestBattle: the Cog that was met starts the battle, and the others of
+	# its group walk round to queue up behind it while it talks.
+	var queues := _facility_slug(slug) and waiting.is_empty()
+	var behind: Array[Dictionary] = []
+	var starts: Array[Vector3] = []
 	for cog in cogs:
 		if cog is Dictionary:
-			_add_cog(fight, cog)
+			if queues and not (fight["cogs"] as Array).is_empty():
+				behind.append(cog)
+				starts.append(_point(cog.get("pos", [])))
+			else:
+				_add_cog(fight, cog)
+	if not behind.is_empty():
+		var forward := _battle_forward(yaw)
+		for index: int in _JOIN.clear_order(origin, forward, Vector3.UP.cross(forward).normalized(), starts):
+			_queue_up(fight, behind[index])
 	_add_toon(fight, peer, toon_name, hp, max_hp)
 	_start_facts(fight)
 	_place(fight)
@@ -502,7 +565,7 @@ func open_group(district: int, slug: String, cogs: Array, peer: int, toon_name: 
 func _start_facts(fight: Dictionary) -> void:
 	if fight.has("boss_round") or String(fight["slug"]).begins_with("boss_"):
 		return
-	if ((fight["cogs"] as Array) + (fight.get("reserves", []) as Array)).any(_is_mini_boss):
+	if ((fight["cogs"] as Array) + (fight.get("reserves", []) as Array) + (fight.get("coming", []) as Array)).any(_is_mini_boss):
 		fight["facts"] = {"rounds": 0, "sad": false, "tracks": [], "sos": 0, "unites": 0, "finish": -1, "toons": (fight["toons"] as Array).size()}
 
 
@@ -975,7 +1038,8 @@ func _lineup(fight: Dictionary) -> void:
 		var slot := _point(body.get("slot", []))
 		var origin := slot
 		if body.has("from"):
-			origin = _point(body.get("from")).lerp(slot, along)
+			var start := _point(body.get("from"))
+			origin = start.move_toward(slot, along * total * SUIT_SPEED)
 		starts[int(body.get("id", 0))] = origin
 	_place(fight)
 	var longest := 0.0
@@ -994,7 +1058,8 @@ func _lineup(fight: Dictionary) -> void:
 			body.erase("from")
 			continue
 		body["from"] = [origin.x, origin.y, origin.z]
-		longest = maxf(longest, dist / TOON_SPEED)
+		# createAdjustInterval: they walk into the line, and only run on the way to it.
+		longest = maxf(longest, dist / SUIT_SPEED)
 	fight["adjust"] = longest
 	fight["adjust_for"] = longest
 	fight["adjust_id"] = int(fight.get("adjust_id", 0)) + 1
@@ -1017,6 +1082,10 @@ func _finish_adjust(fight: Dictionary) -> void:
 	_mark(fight)
 
 
+func _stepping_in(fight: Dictionary) -> bool:
+	return (fight["cogs"] as Array).any(func(cog: Dictionary) -> bool: return cog.has("queued") and cog.has("away"))
+
+
 func _any_running(fight: Dictionary) -> bool:
 	for item in fight.get("toons", []):
 		if item is Dictionary and bool((item as Dictionary).get("running", false)):
@@ -1032,6 +1101,7 @@ func _tick(fight: Dictionary, delta: float) -> void:
 	if String(fight.get("state", "")) == "gone":
 		return
 	_age_joiners(fight, delta)
+	_age_coming(fight, delta)
 	# exitAdjusting restarts the choice clock once the lineup has arrived.
 	# __serverRunDone waits out the hole before the next movie can start.
 	if float(fight.get("adjust", 0.0)) > 0.0:
@@ -1045,7 +1115,8 @@ func _tick(fight: Dictionary, delta: float) -> void:
 	if state == "input":
 		if _LATE.walk(fight, _LATE.SPEED * delta):
 			_mark(fight)
-		if late:
+		# enterAdjusting stops the clock and exitAdjusting starts it again, for a Cog as well.
+		if late or _stepping_in(fight):
 			fight["left"] = INPUT_TIME
 	elif state == "movie":
 		_LATE.walk(fight, _LATE.SPEED * delta)
@@ -1084,6 +1155,9 @@ func _tick(fight: Dictionary, delta: float) -> void:
 		if late:
 			return
 		if float(fight["left"]) <= 0.0 or _all_chosen(fight):
+			# __requestMovie waits for a Cog that is just stepping into the line.
+			if _stepping_in(fight):
+				return
 			# Nobody waits for the Cogs still walking up while there is another one to fight.
 			if not _LATE.someone_there(fight) and (fight["cogs"] as Array).any(func(cog: Dictionary) -> bool: return _LATE.on_its_way(fight, cog)):
 				return
@@ -1243,6 +1317,9 @@ func _begin_faceoff(fight: Dictionary) -> void:
 		for item in fight.get("cogs", []):
 			if item is Dictionary:
 				(item as Dictionary)["from"] = (item as Dictionary).get("slot", [])
+	if slug.begins_with("boss_vp") or slug.begins_with("boss_cfo") or slug.begins_with("boss_cj"):
+		# DistributedBattleFinalAI.startBattle: the first ones join like all the others.
+		_queue_behind(fight, (fight["cogs"] as Array).map(func(row: Dictionary) -> int: return int(row["id"])))
 	var walk := _face_walk(fight)
 	if slug.begins_with("boss_vp") or slug.begins_with("boss_crd"):
 		var last_delay := 0.0
@@ -1291,7 +1368,7 @@ func _face_walk(fight: Dictionary) -> float:
 		if not (item is Dictionary):
 			continue
 		var cog: Dictionary = item
-		var dist := _flat(_point(cog.get("from", [])), _point(cog.get("slot", [])))
+		var dist := _flat(_point(cog.get("from", [])), _point(cog.get("queue", cog.get("slot", []))))
 		longest = maxf(longest, _BOSS_PLACES.leave_seconds(_point((cog["perch"] as Array).slice(0, 3)), _point(cog.get("slot", []))) if cog.has("perch") else dist / SUIT_SPEED)
 	# DistributedBattleBldgAI waits out the run from elevatorPos (0, -30, 0).
 	if int(fight.get("building", 0)) != 0:
@@ -1336,6 +1413,11 @@ func _begin_input(fight: Dictionary) -> void:
 		_mark(fight)
 		return
 	fight["state"] = "input"
+	for row: Dictionary in fight["cogs"]:
+		if row.has("queue"):
+			row["away"] = _flat(_point(row["queue"]), _point(row["slot"]))
+			row["queued"] = true
+			row.erase("queue")
 	fight["left"] = INPUT_TIME
 	fight["choices"] = []
 	fight["redo"] = []
@@ -1382,6 +1464,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["mulligan_was"] = bool(body.get("mulligan", false))
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
+		body["lives_was"] = int(body.get("revives", 0))
 		body.erase("killed_track")
 	if fight.has("facts"):
 		fight["facts"]["rounds"] = int(fight["facts"]["rounds"]) + 1
@@ -1447,6 +1530,7 @@ func _resolve(fight: Dictionary) -> void:
 			# MovieTrap. Two trap gags in one round collide and neither one stays.
 			_settle_traps(fight, beats)
 	_apply_combos(fight, beats)
+	_tell_phases(suits, beats)
 	for fighter_index in suits.size():
 		var fighter: Dictionary = suits[fighter_index]
 		if int(fighter.get("hp", 0)) <= 0:
@@ -1884,9 +1968,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 			beat["popped"] = true
 		npc_hp = full_hp
 		if revived:
-			beat["cog_hp"] = 0
-			beat["revived"] = true
-			beat["lasered"] = bool(suit.get("laser", false))
+			_note_rise(beat, suit)
 		beats.append(beat)
 
 
@@ -2005,8 +2087,8 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		if woke:
 			_clear_lure(suit)
 		var revived := _revive_suit(suit)
-		if revived:
-			removed = 0
+		if int(suit.get("lives", 0)) > 0:
+			removed = int(suit["carried"])
 		harm += removed
 		var line := "%s used a %s on the %s for %d damage." % [who, gag, cog_name, dealt]
 		if not revived and int(suit.get("hp", 0)) <= 0:
@@ -2025,9 +2107,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		if woke:
 			beat["lured"] = true
 		if revived:
-			beat["cog_hp"] = 0
-			beat["revived"] = true
-			beat["lasered"] = bool(suit.get("laser", false))
+			_note_rise(beat, suit)
 		_tag_surge(fight, beat, track)
 		beats.append(beat)
 		if not _CROWD.judging(suit):
@@ -2122,8 +2202,8 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	_hurt_cog(suit, damage, 1, bool(laid.get("card", false)))
 	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
 	var revived := _revive_suit(suit)
-	if revived:
-		removed = 0
+	if int(suit.get("lives", 0)) > 0:
+		removed = int(suit["carried"])
 	_SUMMARY.note(fight, int(laid.get("owner", 0)), String(laid.get("by", "")), removed, 0, 0)
 	var line := "The %s hit the %s for %d damage." % [String(laid.get("gag", "trap")), cog_name, damage]
 	if not revived and int(suit.get("hp", 0)) <= 0:
@@ -2135,9 +2215,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	_THINK.mark(beat, knew)
 	_WET.mark(beat, soggy)
 	if revived:
-		beat["cog_hp"] = 0
-		beat["revived"] = true
-		beat["lasered"] = bool(suit.get("laser", false))
+		_note_rise(beat, suit)
 	beats.append(beat)
 	if bool(laid.get("credit", false)):
 		_grant(fight, int(laid.get("owner", 0)), 1, int(laid.get("level", 0)), true)
@@ -2846,8 +2924,8 @@ func _finish_movie(fight: Dictionary) -> void:
 					"virtual": bool(cog.get("virtual", false)),
 				})
 				fight["spoils"] = spoils
-			if int(fight.get("building", 0)) == 0:
-				_HOLIDAYS.note_cog(int(fight.get("district", 0)), String(cog.get("code", "")), bool(cog.get("skeleton", false)))
+			if int(fight.get("building", 0)) == 0 and not _facility_slug(String(fight.get("slug", ""))) and not fight.has("boss_round"):
+				_HOLIDAYS.note_cog(int(fight.get("district", 0)), String(cog.get("code", "")), bool(cog.get("skeleton", false)) and not _cog_v2(cog), int(cog.get("level", 1)))
 			if _pays_promotion(String(fight.get("slug", ""))):
 				var pile: Array = fight.get("merits", [])
 				pile.append({
@@ -2864,10 +2942,12 @@ func _finish_movie(fight: Dictionary) -> void:
 		if traffic != null and traffic.has_method("park_cog"):
 			traffic.call("park_cog", int(fight.get("district", 0)), String(fight.get("slug", "")), int(cog.get("id", 0)), cog.get("slot", []))
 	fight["cogs"] = kept
-	# The ones that walked up during the round step into the line now.
-	for late: Dictionary in fight.get("coming", []):
-		_step_in(fight, late)
-	fight.erase("coming")
+	# The queue behind the line steps in when the gags come up. With nobody else left, all of it
+	# is brought in right now, and the round waits until they are here.
+	if kept.is_empty():
+		for late: Dictionary in fight.get("coming", []):
+			_step_in(fight, late)
+		fight.erase("coming")
 	fight["boss_down"] = boss_down
 	var toons: Array = []
 	for member in fight["toons"]:
@@ -2973,6 +3053,9 @@ func _cogs_dance(fight: Dictionary) -> void:
 		var cog: Dictionary = item
 		if int(cog.get("hp", 0)) > 0:
 			traffic.call("dance_cog", int(fight.get("district", 0)), String(fight.get("slug", "")), int(cog.get("id", 0)), cog.get("slot", []))
+	for cog: Dictionary in fight.get("coming", []):
+		traffic.call("dance_cog", int(fight.get("district", 0)), String(fight.get("slug", "")), int(cog.get("id", 0)), _queue_spot(cog))
+	fight.erase("coming")
 
 
 ## Two streets can both have a building with this number, and so can two districts.
@@ -3138,24 +3221,32 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 			# A mini-boss has a scene of its own before it walks out.
 			hold = float(_SCENES.of(star)["entrance"])
 		var walk := 0.1
+		var starts := _queue_route(fight, ids)
 		for item in fight.get("cogs", []):
 			if not (item is Dictionary):
 				continue
 			var row: Dictionary = item
-			walk = maxf(walk, _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
+			if row.has("route"):
+				walk = maxf(walk, float(row["route_long"]) / SUIT_SPEED)
+				continue
+			row["starts"] = starts
+			walk = maxf(walk, starts + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
 		span = hold + maxf(walk, 4.0)
 		if bool(fight.get("growing", false)):
 			span = _THINK.GROW_SECONDS
 	elif wave:
+		_queue_behind(fight, ids)
 		# They walk out of the tubes one second apart.
 		for item in fight.get("cogs", []):
 			var row: Dictionary = item
 			var place := ids.find(int(row.get("id", 0)))
 			if place >= 0:
-				span = maxf(span, float(row.get("spawn_delay", float(place) + 1.0)) + _flat(_point(row.get("from", [])), _point(row.get("slot", []))) / SUIT_SPEED)
+				span = maxf(span, float(row.get("spawn_delay", float(place) + 1.0)) + _flat(_point(row.get("from", [])), _point(row.get("queue", row.get("slot", [])))) / SUIT_SPEED)
 	elif slug.begins_with("boss_ceo") or waves:
+		_queue_behind(fight, ids)
 		span = 6.5 + float(maxi(ids.size() - 1, 0))
 	elif slug.begins_with("boss_vp"):
+		_queue_behind(fight, ids)
 		# showSuitsJoining staggers each suit one second apart, then they scale up.
 		span = 1.5 + float(maxi(ids.size(), 1)) + 2.0
 	fight["reserve_hold"] = hold
@@ -3166,6 +3257,51 @@ func _join_reserves(fight: Dictionary, kept: Array) -> bool:
 	fight["seq"] = int(fight.get("seq", 0)) + 1
 	_mark(fight)
 	return true
+
+
+## suitPendingPoints for the Cogs a boss sends. They come to a place behind the line first, and
+## step into it when the gags come up.
+func _queue_behind(fight: Dictionary, ids: Array) -> void:
+	var slug := String(fight.get("slug", ""))
+	if not (slug.begins_with("boss_vp") or slug.begins_with("boss_cfo") or slug.begins_with("boss_cj") or slug.begins_with("boss_ceo")):
+		return
+	for row: Dictionary in _queue_order(fight, ids):
+		row["queue"] = (_queue_plan(fight, row)["path"] as Array).back()
+
+
+## The same for the ones out of an elevator: the way they walk, past that place and into the
+## line. Returns when the first one is there, which is when the others start to move over.
+func _queue_route(fight: Dictionary, ids: Array) -> float:
+	for row: Dictionary in fight.get("cogs", []):
+		row.erase("route")
+		row.erase("starts")
+	if bool(fight.get("growing", false)):
+		return 0.0
+	var first := INF
+	for row: Dictionary in _queue_order(fight, ids):
+		if row.has("in_tube") or row.has("seat") or row.has("perch"):
+			continue
+		var plan := _queue_plan(fight, row)
+		row["route"] = plan["path"]
+		first = minf(first, float(plan["walk"]))
+		row["route_long"] = float(plan["walk"]) * _JOIN.COG_SPEED + _flat(_point((plan["path"] as Array).back()), _point(row["slot"]))
+	return 0.0 if first == INF else first
+
+
+## Which of them waits where: in the order they will stand in, so that nobody walks through
+## anybody.
+func _queue_order(fight: Dictionary, ids: Array) -> Array:
+	var right := Vector3.UP.cross(_battle_forward(float(fight.get("yaw", 180.0)))).normalized()
+	var rows: Array = (fight["cogs"] as Array).filter(func(row: Dictionary) -> bool: return int(row.get("id", 0)) in ids)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _point(a["slot"]).dot(right) < _point(b["slot"]).dot(right))
+	for index in rows.size():
+		rows[index]["place"] = index
+	return rows
+
+
+func _queue_plan(fight: Dictionary, row: Dictionary) -> Dictionary:
+	var forward := _battle_forward(float(fight.get("yaw", 180.0)))
+	return _JOIN.cog_plan(_point(fight.get("origin", [])), forward, Vector3.UP.cross(forward).normalized(), _point(row.get("from", row["slot"])), int(row["place"]))
 
 
 ## Lengths match GagMovie. One track overlaps, so the round waits for the
@@ -3200,7 +3336,7 @@ func _time_beats(beats: Array) -> float:
 			# track covers the group, so the extra time is added once.
 			if killed and not _gag_killed(lead):
 				dur += GagMovie.lose_seconds(slice)
-		if slice.any(func(beat: Dictionary) -> bool: return bool(beat.get("lasered", false))):
+		if GagMovie.draws_laser(slice):
 			dur += GagMovie.LASER_SECONDS
 		# The dust cloud plays after the throw. The movie stays up until it finishes.
 		if _vanished_trap(slice):
@@ -3416,11 +3552,14 @@ func _apply_combos(fight: Dictionary, beats: Array) -> void:
 		if suit.has("coins"):
 			beat["coins"] = int(suit["coins"])
 		if revived:
-			beat["cog_hp"] = 0
-			beat["revived"] = true
-			beat["lasered"] = bool(suit.get("laser", false))
+			_note_rise(beat, suit)
+		elif bool(beat.get("revived", false)) and int(suit.get("hp", 0)) > 0:
+			# That gag already knocked it into its next life, and the bonus came off that one.
+			beat["risen_hp"] = int(suit["hp"])
 		else:
 			beat["cog_hp"] = int(suit.get("hp", 0))
+			beat.erase("revived")
+			beat.erase("lasered")
 		beats[beat_index] = beat
 
 
@@ -3436,17 +3575,74 @@ func _hurt_cog(suit: Dictionary, damage: int, track := -1, by_card := false) -> 
 	if _CROWD.judging(suit):
 		return
 	var before := int(suit.get("hp", 0))
-	suit["hp"] = maxi(before - maxi(_MINI.soak(suit, damage), 0), 0)
+	var dealt := maxi(_MINI.soak(suit, damage), 0)
+	suit["hp"] = maxi(before - dealt, 0)
+	# What is left over goes on into the next life of a v2.0 or v3.0. See _revive_suit.
+	suit["spill"] = maxi(dealt - before, 0) if before > 0 else 0
 	if before > 0 and int(suit.get("hp", 0)) <= 0 and track >= 0:
 		suit["killed_track"] = track
 		if by_card:
 			suit["by_card"] = true
 
 
+## A hit that is bigger than what a v2.0 or v3.0 has left carries over into its next life, and
+## then into the one after that. True when it gets back up with something left. One that runs
+## out of lives on the same hit is down for good, and falls apart just once.
+func _revive_suit(suit: Dictionary) -> bool:
+	var spill := int(suit.get("spill", 0))
+	var track := int(suit.get("killed_track", -1))
+	var by_card := bool(suit.get("by_card", false))
+	suit.erase("spill")
+	suit["lives"] = 0
+	suit["carried"] = 0
+	while int(suit.get("hp", 1)) <= 0 and _stand_up(suit):
+		var more := mini(spill, int(suit["hp"]))
+		spill -= more
+		suit["hp"] = int(suit["hp"]) - more
+		suit["lives"] = int(suit["lives"]) + 1
+		suit["carried"] = int(suit["carried"]) + more
+	if int(suit["lives"]) == 0:
+		return false
+	if int(suit["hp"]) > 0:
+		return true
+	if track >= 0:
+		suit["killed_track"] = track
+	if by_card:
+		suit["by_card"] = true
+	return false
+
+
+## Which hit went right through a phase this turn, or through all that were left. See phase_tell.gd.
+func _tell_phases(suits: Array, beats: Array) -> void:
+	for suit: Dictionary in suits:
+		var was := int(suit.get("lives_was", 0))
+		if was < 1 or bool(suit.get("fired", false)):
+			continue
+		var down := int(suit.get("hp", 0)) <= 0
+		if not down and was - int(suit.get("revives", 0)) < 2:
+			continue
+		for index in range(beats.size() - 1, -1, -1):
+			var beat: Dictionary = beats[index]
+			if String(beat.get("kind", "")) != "gag" or int(beat.get("cog", 0)) != int(suit.get("id", 0)) or not bool(beat.get("hit", false)):
+				continue
+			if int(beat.get("cog_hp", 1)) <= 0 and bool(beat.get("revived", false)) != down:
+				beat["tell"] = _TELL.KNOCKOUT if down else _TELL.SKIP
+				break
+
+
+## For the movie: how many lives that gag went through, and what is left of the one it is on.
+func _note_rise(beat: Dictionary, suit: Dictionary) -> void:
+	beat["cog_hp"] = 0
+	beat["revived"] = true
+	beat["lasered"] = bool(suit.get("laser", false))
+	beat["lives"] = int(beat.get("lives", 0)) + int(suit["lives"])
+	beat["risen_hp"] = int(suit["hp"])
+
+
 ## useSkeleRevive. The killing hit plays the lose, then the suit stands back
 ## up as a Skelecog with full health. A cog that is already a Skelecog stays down,
 ## unless it is a v3.0, which comes back once more as a laser Skelecog.
-func _revive_suit(suit: Dictionary) -> bool:
+func _stand_up(suit: Dictionary) -> bool:
 	var again := bool(suit.get("skeleton", false))
 	if int(suit.get("hp", 1)) > 0 or (again and int(suit.get("version", 0)) < 3):
 		return false
@@ -3454,6 +3650,7 @@ func _revive_suit(suit: Dictionary) -> bool:
 		return false
 	if again:
 		suit["laser"] = true
+		suit["life_hp"] = int(suit.get("max_hp", 1))
 		suit["max_hp"] = _laser_hp(int(suit.get("max_hp", 1)))
 	suit["revives"] = int(suit.get("revives", 0)) - 1
 	suit["had_revives"] = true
@@ -4029,11 +4226,6 @@ func _nearby(district: int, slug: String, origin: Vector3, skip: int) -> Array:
 	return found
 
 
-## A Cog standing at the edge of a battle until the attacks are over.
-func cog_waiting(cog_id: int) -> bool:
-	return _fights.any(func(fight: Dictionary) -> bool: return (fight.get("coming", []) as Array).any(func(cog: Dictionary) -> bool: return int(cog.get("id", 0)) == cog_id))
-
-
 func cog_paused(cog_id: int) -> bool:
 	return _cog_busy(cog_id)
 
@@ -4058,14 +4250,16 @@ func _lets_in(fight: Dictionary) -> bool:
 	return at >= JOIN_CHANCE.size() or randi_range(0, 99) < JOIN_CHANCE[at]
 
 
-## A Cog from the street takes its place in the line, and walks there while the Toons pick.
+## A Cog from the queue takes its place in the line, and walks there while the Toons pick.
 func _step_in(fight: Dictionary, cog: Dictionary) -> void:
+	cog["pos"] = _queue_spot(cog)
 	_add_cog(fight, cog)
 	_place(fight)
 	var row: Dictionary = (fight["cogs"] as Array).back()
 	var walk := _flat(_point(row.get("from", [])), _point(row.get("slot", [])))
 	if walk < _LATE.FARTHEST:
 		row["away"] = walk
+		row["queued"] = true
 
 
 func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> String:
@@ -4084,13 +4278,7 @@ func walk_into_battle(district: int, slug: String, cog_id: int, at: Vector3) -> 
 		if state in ["faceoff", "input", "movie"] and _lets_in(fight):
 			var cog := _find_cog(district, slug, cog_id)
 			if not cog.is_empty() and int(cog.get("phase", -1)) == 1:
-				if state == "movie":
-					# It waits where it is until the attacks are over.
-					if not fight.has("coming"):
-						fight["coming"] = []
-					(fight["coming"] as Array).append(cog)
-				else:
-					_step_in(fight, cog)
+				_queue_up(fight, cog)
 				_mark(fight)
 				return "joined"
 		return "leave"
@@ -4126,6 +4314,13 @@ func _cog_info(row: Variant) -> Dictionary:
 	if not (cog is Dictionary):
 		return {}
 	var body: Dictionary = cog
+	# A battle is on the ground, also for a Cog in the air.
+	var at := _point(source.get("position", []))
+	var above := 0.0
+	if int(source.get("phase", -1)) in [0, 2] and not bool(source.get("from_building", false)) and source.has("ground"):
+		var ground := _point(source["ground"])
+		above = at.y - ground.y
+		at.y = ground.y
 	return {
 		"id": int(source.get("do_id", 0)),
 		"code": String(body.get("code", "")),
@@ -4140,7 +4335,8 @@ func _cog_info(row: Variant) -> Dictionary:
 		"body": String(body.get("body", "c")),
 		"height": float(body.get("height", 4.0)),
 		"phase": int(source.get("phase", -1)),
-		"pos": _array_point(source.get("position", [])),
+		"pos": [at.x, at.y, at.z],
+		"above": above,
 	}
 
 

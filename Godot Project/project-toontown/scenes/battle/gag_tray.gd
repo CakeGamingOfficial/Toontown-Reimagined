@@ -68,6 +68,15 @@ func roof() -> float:
 	return (_row if _row.size.x > 0.0 else _tray).position.y - 29.0 * _u
 
 
+func card() -> Rect2:
+	return _page
+
+
+## The top of an open row of gags, with the number of gags over it.
+func ceiling() -> float:
+	return _tray.position.y - 130.0 * _u
+
+
 func pick_track(track: int) -> void:
 	open = -1 if open == track else track
 	_age = 0.0
@@ -175,7 +184,9 @@ func _push(id: String, area: Rect2, view: Vector2) -> Vector2:
 func _layout_page(view: Vector2) -> void:
 	_u = minf(_u, view.x / 790.0)
 	var size_of := Vector2(760.0, 364.0) * _u
-	_page = Rect2(Vector2(view.x * 0.5, view.y * 0.5 - 36.0 * _u) - size_of * 0.5, size_of)
+	# As low as the picks under it allow, for the Cogs over it.
+	var lift := 36.0 if menu._tutorial else 12.0
+	_page = Rect2(Vector2(view.x * 0.5, view.y * 0.5 - lift * _u) - size_of * 0.5, size_of)
 	_page.position += _push("gags", Rect2(_page.position, size_of + Vector2(0.0, 59.0 * _u)), view)
 	_note = Rect2(_page.end.x - 176.0 * _u, _page.position.y + 14.0 * _u, 162.0 * _u, 210.0 * _u)
 	var side := Vector2(78.0, 58.0) * _u

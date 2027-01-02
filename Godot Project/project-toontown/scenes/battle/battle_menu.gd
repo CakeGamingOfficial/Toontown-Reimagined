@@ -201,6 +201,21 @@ func setup(loadout: ToonLoadout, tutorial := false, building := false, credit :=
 	_layout()
 
 
+## Where the gags are on the screen. In the two looks with a card that is the card, and in the others
+## all of the bottom, up to the highest that an open row of gags comes.
+func area() -> Rect2:
+	var all := get_global_transform_with_canvas()
+	if is_card():
+		return all * (Rect2(_menu.position, _menu.size) if _tray == null else _tray.card())
+	var view := _view()
+	var top := _dock.position.y - 46.0 if _tray == null else _tray.ceiling()
+	return all * Rect2(0.0, top, view.x, maxf(view.y - top, 0.0))
+
+
+func is_card() -> bool:
+	return _look == _UI.LOOK_CLASSIC or _look == _UI.LOOK_NEW_CLASSIC
+
+
 func is_built() -> bool:
 	return _built and _look == _UI.battle_look()
 

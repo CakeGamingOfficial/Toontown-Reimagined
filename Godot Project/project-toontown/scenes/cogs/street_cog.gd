@@ -435,11 +435,10 @@ func worn() -> Dictionary:
 
 
 func capture() -> Dictionary:
-	var pos := Vector3.ZERO
-	var yaw := 0.0
-	if is_inside_tree():
-		pos = global_position
-		yaw = rotation.y
+	# A street that is being left has already let go of its Cogs. They are not inside anything
+	# that moves, so their own place is the same one.
+	var pos := global_position if is_inside_tree() else position
+	var yaw := rotation.y
 	return {
 		"cog": _source,
 		"slot": _slot,
@@ -465,6 +464,7 @@ func capture() -> Dictionary:
 		"return_block": _return_block,
 		"enter_from": [_enter_from.x, _enter_from.y, _enter_from.z],
 		"do_id": int(get_meta("do_id", 0)),
+		"route_id": int(get_meta("route_id", 0)),
 		"takeover": _take,
 		"take_stage": _take_stage,
 		"door_goal": _door_goal,
@@ -714,10 +714,22 @@ func _ensure_landing() -> void:
 	_prepare_landing()
 
 
+## How far above its spot a Cog still is that was met in the air, and how fast it drops.
+var _drop := 0.0
+const _DROP_SPEED := 16.0
+const _DROP_MOST := 8.0
+
+
 func hold_fight(held: bool, point: Vector3, yaw: float) -> void:
+	if held and not bool(get_meta("in_fight", false)):
+		_drop = 0.0
+		if _propeller != null and _propeller.visible and not bool(get_meta("factory", false)):
+			_drop = clampf(global_position.y - point.y, 0.0, _DROP_MOST)
+		stop_here()
 	set_meta("in_fight", held)
 	if not held:
 		_lured = false
+		set_meta("stand_by", false)
 		set_meta("fly_battle", false)
 		_fight_key = ""
 		_hide_health()
@@ -733,7 +745,8 @@ func hold_fight(held: bool, point: Vector3, yaw: float) -> void:
 		_set_alpha(1.0)
 		visible = true
 		_idle(0.0)
-	global_position = point
+	_drop = maxf(_drop - _DROP_SPEED * get_process_delta_time(), 0.0)
+	global_position = point + Vector3.UP * _drop
 	rotation.y = yaw
 
 
@@ -1197,6 +1210,12 @@ func finish_revive() -> void:
 	_pose_clip(_neutral, 0, 1 % frames, 0.0)
 
 
+## The hit that knocked it down was bigger than what it had left, so it gets up hurt.
+func rise_with(current: int) -> void:
+	set_battle_hp(mini(current, _max_hp), _max_hp)
+	set_meta("risen", mini(current, _max_hp))
+
+
 ## The blueprint is drawn from the feet up, and the Cog has something to say about it.
 func _draw_in() -> void:
 	var tween := create_tween()
@@ -1620,7 +1639,10 @@ func _process(delta: float) -> void:
 			_fly_in(delta)
 	elif _phase == 1:
 		_unshift_doorway()
+		if _floor_gap != 0.0 and is_equal_approx(global_position.y, _floor_high):
+			global_position.y -= _floor_gap
 		_roam(delta)
+		_follow_floor(delta)
 		_shift_doorway()
 		# Sellbot courtyard keeps the lobby crossing behind the factory doors.
 		# That span is above the yard, so the suit stays on the path but does not draw.
@@ -1757,6 +1779,99 @@ static func leads(left: float, id: int, other_left: float, other_id: int) -> boo
 	return left < other_left - 0.01 or absf(left - other_left) <= 0.01 and id < other_id
 
 
+## Two Cogs are never closer together than this, so either one can be picked.
+const APART := 4.5
+## A new Cog lands at least this far from where the others will be.
+const LAND_APART := 8.0
+const _LOOK_AHEAD := 3.0
+const _FAR_APART := 34.0
+## How long two Cogs may be in each other's way before one of them flies off, and how long one
+## may wait for a Cog that is landing or taking off.
+const STUCK := 4.0
+const PATIENCE := 12.0
+enum Room { WALKS, BUSY, STANDS }
+
+
+## Which Cogs have to wait so that no two end up on top of each other, where paths cross, meet or
+## lie side by side. Each row is [id, place, where it walks to, Room]. A 1 means a walking Cog is
+## in the way, and a 2 that it is one who stands still.
+static func who_waits(rows: Array) -> Dictionary:
+	var found := {}
+	var ways: Array[Vector2] = []
+	for row: Array in rows:
+		var toward := Vector2((row[2] as Vector3).x - (row[1] as Vector3).x, (row[2] as Vector3).z - (row[1] as Vector3).z)
+		ways.append(Vector2.ZERO if int(row[3]) == Room.STANDS else toward.normalized() * WALK_SPEED)
+	var close: Array[Vector2i] = []
+	for i in rows.size():
+		var a: Array = rows[i]
+		for j in range(i + 1, rows.size()):
+			var b: Array = rows[j]
+			if int(a[3]) != Room.WALKS and int(b[3]) != Room.WALKS:
+				continue
+			var between := (b[1] as Vector3) - (a[1] as Vector3)
+			if absf(between.x) > _FAR_APART or absf(between.z) > _FAR_APART or absf(between.y) > LANE_ROOM:
+				continue
+			close.append(Vector2i(i, j))
+			var gap := Vector2(between.x, between.z)
+			var drift := ways[j] - ways[i]
+			var when := 0.0
+			if drift.length_squared() > 0.01:
+				when = clampf(-gap.dot(drift) / drift.length_squared(), 0.0, _LOOK_AHEAD)
+				if when <= 0.0:
+					continue
+			if (gap + drift * when).length() >= APART:
+				continue
+			var a_faces := ways[i].dot(gap) > 0.0
+			var b_faces := ways[j].dot(gap) < 0.0
+			var a_waits := int(a[0]) > int(b[0])
+			if a_faces != b_faces:
+				a_waits = a_faces
+			elif a_faces:
+				# Where the paths cross, the one who stands clear of the other's path waits.
+				var a_blocks := _off_line(-gap, ways[j]) < APART
+				if a_blocks != (_off_line(gap, ways[i]) < APART):
+					a_waits = not a_blocks
+			if int(a[3]) != Room.WALKS:
+				a_waits = false
+			elif int(b[3]) != Room.WALKS:
+				a_waits = true
+			var still := int((b if a_waits else a)[3]) == Room.STANDS
+			var id := int((a if a_waits else b)[0])
+			found[id] = 1 if not still or int(found.get(id, 0)) == 1 else 2
+	# Somebody who waits is in the way of the others too.
+	for pair in close:
+		for turn: Vector2i in [pair, Vector2i(pair.y, pair.x)]:
+			var walker: Array = rows[turn.x]
+			var other: Array = rows[turn.y]
+			if int(walker[3]) != Room.WALKS or found.has(int(walker[0])) or int(found.get(int(other[0]), 0)) == 0:
+				continue
+			var gap := Vector2((other[1] as Vector3).x - (walker[1] as Vector3).x, (other[1] as Vector3).z - (walker[1] as Vector3).z)
+			if gap.length() < LANE_ROOM and ways[turn.x].dot(gap) > 0.0 and _off_line(gap, ways[turn.x]) < APART * 0.8:
+				found[int(walker[0])] = 2
+	return found
+
+
+## How far a spot is to the side of where somebody is walking.
+static func _off_line(spot: Vector2, way: Vector2) -> float:
+	return absf(spot.cross(way.normalized())) if way.length_squared() > 0.01 else spot.length()
+
+
+## This Cog for who_waits. Empty for one that is in a battle, or not on the street.
+func room_row() -> Array:
+	if bool(get_meta("in_fight", false)) or bool(get_meta("factory", false)) or _route.size() < 2 or not _phase in [0, 1, 2]:
+		return []
+	var id := int(get_meta("do_id", 0))
+	if _phase != 1:
+		return [id, _ground if _phase == 0 else global_position, Vector3.ZERO, Room.STANDS]
+	if _take_stage == "inside":
+		return []
+	if _take_stage == "door":
+		return [id, global_position, _door_goal, Room.BUSY]
+	if bool(get_meta("stand_by", false)) or bool(get_meta("edge_stop", false)):
+		return [id, global_position, Vector3.ZERO, Room.STANDS]
+	return [id, global_position, _points[_route[_slot if _joining else (_slot + 1) % _route.size()]], Room.WALKS]
+
+
 ## Where somebody walking this loop is after going that far.
 static func point_ahead(points: Array, route: PackedInt32Array, slot: int, pos: Vector3, far: float) -> Vector3:
 	for _step in route.size():
@@ -1784,6 +1899,33 @@ func lane_state() -> Dictionary:
 
 func keep_apart(pace: float) -> void:
 	_pace = pace
+
+
+## Whether a Toon who touches this Cog starts a battle. In the original only one on its walk
+## could be met. Here one that flies in or away, or uses a building's door, can be met too.
+func can_meet() -> bool:
+	if on_lane():
+		return _take_stage != "inside"
+	return _phase in [0, 2, 3] and not _lose_on and not _dismissed and not bool(get_meta("in_fight", false))
+
+
+## On its way over the sidewalk, to a door or from one.
+func off_road() -> bool:
+	return _phase == 3 or _phase == 0 and _from_building or _phase == 1 and (_joining or _take_stage == "door")
+
+
+## It stays for a battle, whatever it was doing.
+func stop_here() -> void:
+	if not _phase in [0, 2, 3] or bool(get_meta("factory", false)):
+		return
+	_phase = 1
+	_fly = 0.0
+	_from_building = false
+	_joining = true
+	_path_ready = true
+	_edges_left = maxi(_edges_left, 1)
+	remove_meta("flying")
+	set_meta("stand_by", true)
 
 
 func on_lane() -> bool:
@@ -1952,6 +2094,40 @@ func _unshift_doorway() -> void:
 		_door_shift = Vector3.ZERO
 
 
+## DistributedSuitBase.enableRaycast. A walking Cog stands on the floor below its path. The tracks
+## and stairs of the Trainyard dip between two points, where the path itself runs straight.
+const _FLOOR_REACH := 4.0
+const _FLOOR_SPEED := 14.0
+var _yard_check := -1
+## How far off its path the floor put it, and the height it was left at.
+var _floor_gap := 0.0
+var _floor_high := 0.0
+
+
+func _follow_floor(delta: float) -> void:
+	if _phase != 1 or _detail == 0 or not _in_trainyard():
+		return
+	var path := global_position
+	var look := PhysicsRayQueryParameters3D.create(path + Vector3.UP * _FLOOR_REACH, path + Vector3.DOWN * _FLOOR_REACH * 2.0, 1)
+	var found := get_world_3d().direct_space_state.intersect_ray(look)
+	# A Toon in the way is not a floor.
+	var wanted := _floor_gap
+	if found.is_empty():
+		wanted = 0.0
+	elif found["collider"] is StaticBody3D:
+		wanted = (found["position"] as Vector3).y - path.y
+	_floor_gap = move_toward(_floor_gap, wanted, _FLOOR_SPEED * delta)
+	global_position.y += _floor_gap
+	_floor_high = global_position.y
+
+
+func _in_trainyard() -> bool:
+	if _yard_check == -1:
+		var scene := get_tree().current_scene if is_inside_tree() else null
+		_yard_check = 1 if scene != null and scene.scene_file_path.ends_with("cashbot_trainyard.tscn") else 0
+	return _yard_check == 1
+
+
 func _in_sellbot_courtyard() -> bool:
 	if _courtyard_check == -1:
 		var scene := get_tree().current_scene if is_inside_tree() else null
@@ -1966,6 +2142,9 @@ func _lobby_point(point: Vector3) -> bool:
 ## DistributedSuit walks a Cog from the door it came out of to the lane. The
 ## door can be 40 feet away, so dropping it on the lane was a jump.
 func _join_lane(delta: float) -> void:
+	if _pace <= 0.0:
+		_idle(delta)
+		return
 	var lane := _points[_route[_slot]]
 	var flat := Vector2(global_position.x, global_position.z)
 	var target := Vector2(lane.x, lane.z)

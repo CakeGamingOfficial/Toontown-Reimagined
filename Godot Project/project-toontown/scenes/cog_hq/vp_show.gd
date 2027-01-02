@@ -70,6 +70,14 @@ var _pose_rate := 1.0
 var _down := false
 var _vp_neck_rest := Transform3D.IDENTITY
 var _vp_neck_saved := false
+## How fast he tips over the edge of a ramp as the pies push him, in radians a second.
+const _TIP_SPEED := 2.5
+## When the intro cuts to the cage and the Toon in it is shown.
+const _CAGE_CLOSE_UP := 27.0
+## The neck as it stands at the start of Fb_neutral. Every clip was made around
+## this one. The model was saved with its head turned half way round, and leaving
+## it like that sent the head forward whenever the body leaned back.
+const _NECK_BASIS := Basis(Vector3(-0.00500351, -0.0346684, 0.999386), Vector3(-0.995107, -0.0984385, -0.00839689), Vector3(0.0986692, -0.994539, -0.0340063))
 var _left_tread := 0.0
 var _right_tread := 0.0
 var _left_mat: BaseMaterial3D
@@ -175,6 +183,7 @@ func play(which: String) -> void:
 		_seat_toons()
 		_remember_exp()
 		_ramps_closed = false
+		_hide_caged_name()
 		if _boss != null and _boss.has_method("reset_vp_teams"):
 			_boss.call("reset_vp_teams")
 		pose("speech")
@@ -319,12 +328,14 @@ func place_damage(along: float) -> void:
 	var second := Vector3(0, -110, -6.5).distance_to(Vector3(0, -175, -6.5)) / _ROLL_SPEED
 	var duration := first + second
 	var goal := clampf(along, 0.0, 1.0) * duration
+	var eased := 0.0
 	if _damage_at < 0.0:
 		_damage_at = goal
 		_damage_left = _left_tread
 		_damage_right = _right_tread
 	else:
 		var delta := clampf(now - _damage_stamp, 0.0, 0.1)
+		eased = maxf(delta, 0.001)
 		if goal < _damage_at:
 			_damage_at = goal
 		else:
@@ -340,8 +351,11 @@ func place_damage(along: float) -> void:
 	_vp.position = spot
 	# SellbotBossBattleThreeHpr. He faces the cage and the toons, and every pie
 	# backs him down the ramp behind him.
+	var leaned := _vp.rotation.x
 	_face_h(180.0)
 	_stick_floor()
+	if eased > 0.0:
+		_vp.rotation.x = move_toward(leaned, _vp.rotation.x, _TIP_SPEED * eased)
 	# reverse=1. Both belts use the negative tread speed for the whole movie.
 	_left_tread = _damage_left - 3.5 * _damage_at
 	_right_tread = _damage_right - 3.5 * _damage_at
@@ -356,6 +370,7 @@ func _process(delta: float) -> void:
 	_tick_gears(delta)
 	_tick_flash(delta)
 	_tick_collisions(delta)
+	_tell_caged_name()
 	_capture_peer_exp()
 	if _reward_cam:
 		_aim_reward()
@@ -452,8 +467,10 @@ func _intro_beat() -> void:
 	elif speech >= 31.0:
 		_caged_say("")
 		_say("Huh?  Toons!  In disguise!", true)
-	elif speech >= 27.0:
+	elif speech >= _CAGE_CLOSE_UP:
 		_clear_boss_line()
+		# The name goes in the chat log with this line.
+		_tell_caged_name()
 		_caged_say("So, did you Toons come to rescue me?")
 	elif speech >= 25.0:
 		_clear_boss_line()
@@ -465,6 +482,8 @@ func _intro_beat() -> void:
 		_say("You are hereby promoted to full-fledged Sellbots.  Congratu--", true)
 	elif speech >= 18.0:
 		_say("Welcome, new Cogs!", true)
+	elif speech >= 16.0:
+		_say("")
 	elif speech >= 12.0:
 		_say("Go!  And make that sale!", true)
 	elif speech >= 10.0:
@@ -1131,7 +1150,7 @@ func _aim_camera() -> void:
 	elif clock < 25.0:
 		at = Vector3(-25, -99, 10)
 		hpr = Vector3(-14, 10, 0)
-	elif clock < 27.0:
+	elif clock < _CAGE_CLOSE_UP:
 		at = Vector3(-12, -15, 27)
 		hpr = Vector3(-151, -15, 0)
 	elif clock < 31.0:
@@ -1150,6 +1169,7 @@ func _aim_camera() -> void:
 		at = Vector3(-23.4, -145.6, 44.0)
 		hpr = Vector3(-10, -12.5, 0)
 	_place_camera(at, hpr)
+	_use_intro_fov()
 
 
 func _complete() -> void:
@@ -1159,6 +1179,7 @@ func _complete() -> void:
 	var which := _finish_as if _finish_as != "" else _movie
 	var wait_solid := false
 	if which == "intro":
+		_use_hq_fov()
 		# Suits must come off before we aim the toon. park left them sideways.
 		_remove_suits()
 		# The walk crosses the extended ramps. Put them on the open battle
@@ -1279,13 +1300,31 @@ func _summon_toon() -> void:
 		style = ToonStyle.random_body("m" if randi() % 2 == 0 else "f")
 	_toon = ToonActor.new()
 	_toon.name = "CagedToon"
+	# The playground puts a name over every Toon it finds, and may get to this one first.
+	_toon.set_meta("called", _toon_name)
 	_cage.add_child(_toon)
 	_toon.set("follows_ground", false)
 	_LOOKS.show(_toon as ToonActor, style, str(int(card.get("id", 0))))
+	_hide_caged_name()
 	_stand_in_cage()
 	var tags := _tags()
 	if tags != null and tags.has_method("add"):
 		tags.call("add", _toon, _toon_name, "npc")
+
+
+## Who is in the cage is a surprise until the intro's close-up of it. Before that the Toon is
+## heard and seen from far away, but the tag and the chat log do not say who it is.
+func _hide_caged_name() -> void:
+	if _toon != null:
+		_toon.set_meta("mystery", true)
+
+
+func _tell_caged_name() -> void:
+	if _toon == null or not _toon.has_meta("mystery"):
+		return
+	var early := _boss != null and _boss.has_method("phase") and String(_boss.call("phase")) in ["", "intro"]
+	if not early or (_movie == "intro" and _speech_time() >= _CAGE_CLOSE_UP):
+		_toon.remove_meta("mystery")
 
 
 func _stand_in_cage() -> void:
@@ -1592,12 +1631,11 @@ func _turn_torso(delta: float) -> void:
 
 
 func _apply_vp_head() -> void:
-	# The clips bake the neck motion into the meshes and leave this joint at
-	# its rest pose. Rebuilding that pose from a quaternion drops the turn the
-	# head is mounted on, so the head lifts off the collar.
+	# The clips bake the neck motion into the meshes, so this joint stays still.
+	# The gear spin is the one clip that reverseHead turns the other way.
 	var neck := _vp_neck()
 	if neck != null and _vp_neck_saved:
-		neck.transform = _vp_neck_rest
+		neck.transform = _vp_neck_rest if _pose == "Bb2Ff_spin" else Transform3D(_NECK_BASIS, _vp_neck_rest.origin)
 
 
 func _ensure_bank(clip: String) -> void:
@@ -1761,6 +1799,19 @@ func widen() -> void:
 func _use_hq_fov() -> void:
 	# CogHQCameraFov. The elevator, the speech, and the cog battles use this.
 	_set_fov(60.0)
+
+
+## The shots were framed for a 4:3 screen. A wide screen shows the same height of it and more at
+## the sides, or the cage that hangs high over the room is cut off at the top. This is set on
+## every frame, because the movie starts before the Toon's camera is there.
+func _use_intro_fov() -> void:
+	var camera := _camera()
+	if camera == null:
+		return
+	var screen := camera.get_viewport().get_visible_rect().size
+	var tall := tan(deg_to_rad(30.0)) * 0.75
+	var wide := maxf(tall * screen.x / maxf(screen.y, 1.0), tan(deg_to_rad(30.0)))
+	_set_fov(rad_to_deg(atan(wide)) * 2.0 if camera.keep_aspect == Camera3D.KEEP_WIDTH else rad_to_deg(atan(tall)) * 2.0)
 
 
 func _set_fov(fov: float) -> void:
@@ -3155,12 +3206,16 @@ func _stick_floor() -> void:
 		var average := (front + back) * 0.5
 		if average.y > middle.y:
 			center = average
+		# He stays level until his middle is over the edge, and then tips all the way
+		# onto the slope. Of his two halves, the steeper one decides how far.
 		if front.y > middle.y + 0.01 or back.y > middle.y + 0.01:
-			var span := Vector2(front.x - back.x, front.z - back.z).length()
-			tilt = atan2(front.y - back.y, maxf(span, 0.01))
+			if absf(back.y - center.y) < absf(front.y - center.y):
+				tilt = atan2(front.y - center.y, 10.0)
+			else:
+				tilt = atan2(center.y - back.y, 10.0)
 	_set_world_y(center.y)
-	var spin := _vp.rotation.z
-	_vp.rotation = Vector3(-tilt, 0.0, spin)
+	# A turn about X lifts his front, which is his own +Y.
+	_vp.rotation = Vector3(tilt, 0.0, _vp.rotation.z)
 
 
 func _floor_at(at: Vector3, ignore: RID = RID()) -> Variant:

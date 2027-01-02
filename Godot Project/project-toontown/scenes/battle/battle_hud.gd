@@ -35,6 +35,8 @@ const _CLASSIC_Z := -0.9
 const _PANEL_SCALE := 0.8
 const _STATUS_SIZE := Vector2(0.4292, 0.2708)
 const _INK := Color(0.05, 0.14, 0.4)
+## Keeps the words readable over a dark Toon behind the card.
+const _EDGE := Color(0.85, 1.0, 0.85, 0.75)
 
 var _host: Node
 var _cards: Array[Control] = []
@@ -390,8 +392,10 @@ func _take_look() -> void:
 		_meters[index] = fresh
 		_meter_kind[index] = ""
 		card.texture = _STATUS if _look == _UI.LOOK_CLASSIC else null
-		card.self_modulate = Color(0.5, 0.9, 0.5, 0.7) if _look == _UI.LOOK_CLASSIC else Color.WHITE
+		card.self_modulate = Color(0.5, 0.9, 0.5, 0.45) if _look == _UI.LOOK_CLASSIC else Color.WHITE
 		_shells[index].visible = _look != _UI.LOOK_CLASSIC
+		# The Toons stand behind these, so they can be seen through. What is written on them can't.
+		_shells[index].self_modulate.a = 0.5 if _look == _UI.LOOK_NEW_CLASSIC else 1.0
 		_shells[index].add_theme_stylebox_override("panel", _plain_shell)
 		_toon_names[index].visible = true
 		_positions[index].visible = true
@@ -448,8 +452,8 @@ func _fill_classic(index: int, toon: Dictionary, view: Vector2) -> void:
 	var maximum := maxi(int(toon.get("max_hp", hp)), 1)
 	_health[index].text = "%d/%d" % [hp, maximum]
 	_health[index].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place_on(card, _health[index], -0.048, -0.06, 0.16, 0.05, unit)
-	ToonGui.style_label(_health[index], _INK, _px(unit, 0.044), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(_health[index], _INK, _px(unit, 0.044), _EDGE, 4)
+	_write_on(card, _health[index], -0.048, -0.06, unit)
 	_toon_names[index].visible = false
 	_positions[index].visible = false
 	_dress_meter(index, int(toon.get("id", 0)), hp, maximum, card.size * 0.5 - Vector2(0.048, 0.04) * unit, unit * 0.12)
@@ -461,11 +465,11 @@ func _fill_classic(index: int, toon: Dictionary, view: Vector2) -> void:
 	var undecided := not toon.has("track") or (track < -1 and not gadget)
 	_marks[index].visible = not chosen_pass and (undecided or track == -2)
 	_marks[index].text = "Run" if track == -2 else "?"
-	_place_on(card, _marks[index], 0.08, 0.012, 0.14, 0.08, unit)
-	ToonGui.style_label(_marks[index], _INK, _px(unit, 0.08), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(_marks[index], _INK, _px(unit, 0.08 if track != -2 else 0.05), _EDGE, 4)
+	_write_on(card, _marks[index], 0.08, 0.012, unit)
 	_passes[index].visible = chosen_pass
 	_passes[index].z_index = 3
-	_place_on(card, _passes[index], 0.1, 0.05, 0.1, 0.1, unit)
+	_place_on(card, _passes[index], 0.08, 0.04, 0.1, 0.1, unit)
 	var chosen := track >= 0 or gadget
 	_plates[index].visible = chosen
 	_gags[index].visible = chosen
@@ -474,14 +478,15 @@ func _fill_classic(index: int, toon: Dictionary, view: Vector2) -> void:
 		var held := not bool(toon.get("locked", true))
 		_gags[index].modulate = Color(1, 1, 1, 0.55) if held else Color.WHITE
 		_plates[index].modulate = _gags[index].modulate
-	# TownBattleToonPanel.gagNode is (0.1, 0, 0.03), and the button sits at local z 0.02.
-	_place_on(card, _plates[index], 0.1, 0.05, 0.16, 0.16, unit)
-	_place_on(card, _gags[index], 0.1, 0.05, 0.11, 0.11, unit)
+	# TownBattleToonPanel.gagNode is (0.1, 0, 0.03), and the button sits at local z 0.02. Like all
+	# that is on the panel, it goes by the panel's own scale of 0.8.
+	_place_on(card, _plates[index], 0.08, 0.04, 0.15, 0.094, unit)
+	_place_on(card, _gags[index], 0.08, 0.04, 0.085, 0.085, unit)
 	var marks := String(toon.get("which", ""))
 	_which[index].visible = marks != ""
 	_which[index].text = marks
-	_place_on(card, _which[index], 0.08, -0.064, 0.16, 0.05, unit)
-	ToonGui.style_label(_which[index], _INK, _px(unit, 0.04), Color(0, 0, 0, 0), 0)
+	ToonGui.style_label(_which[index], _INK, _px(unit, 0.04), _EDGE, 4)
+	_write_on(card, _which[index], 0.08, -0.064, unit)
 
 
 ## The New Minimal card: the medal meter, the name, and a bubble with the chosen gag.
@@ -879,6 +884,13 @@ func _place_on(card: Control, node: Control, x: float, z: float, width: float, h
 	var box := Vector2(width, height) * unit
 	node.position = card.size * 0.5 + Vector2(x * unit, -z * unit) - box * 0.5
 	node.size = box
+
+
+## The original places words by the line that they stand on, and not by their middle.
+func _write_on(card: Control, label: Label, x: float, line: float, unit: float) -> void:
+	label.size = label.get_minimum_size()
+	var rise := label.get_theme_font("font").get_ascent(label.get_theme_font_size("font_size"))
+	label.position = card.size * 0.5 + Vector2(x * unit - label.size.x * 0.5, -line * unit - rise)
 
 
 func _px(unit: float, aspect: float) -> int:

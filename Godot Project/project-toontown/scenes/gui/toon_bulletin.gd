@@ -32,7 +32,7 @@ const _KINDS: Dictionary[String, Array] = {
 }
 const _CLUES: Array[Array] = [
 	["mega jackpot", "mega"], ["slot machine jackpot", "jackpot"],
-	["saved the day", "victory"], ["invasion", "invasion"], ["taken over", "invasion"], ["storm sellbot", "invasion"],
+	["saved the day", "victory"], ["invasion", "invasion"], ["taken over", "invasion"], ["must defeat", "invasion"], ["storm sellbot", "invasion"],
 	["firework", "fireworks"], ["the show", "fireworks"], ["jellybean", "beans"], ["bean day", "beans"],
 	["bingo", "fish"], ["fishing", "fish"], ["grand prix", "race"], ["gag exp", "gags"],
 	["party", "party"], ["parties", "party"], ["district", "district"], ["shut", "district"], ["restart", "district"],

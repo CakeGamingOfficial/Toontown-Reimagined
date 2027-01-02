@@ -10,6 +10,25 @@ const _TOUCH := preload("res://scenes/cogs/cog_touch.gd")
 const _SAFE := preload("res://scenes/streets/safe_spot.gd")
 const _JOIN := preload("res://scenes/battle/join_walk.gd")
 ## BattleBase.suitSpeed. createAdjustInterval times each suit by its own distance.
+const _TELL := preload("res://scenes/battle/phase_tell.gd")
+const _FRAME := preload("res://scenes/battle/battle_frame.gd")
+## A Toon with its ears.
+const _TOON_TALL := 4.6
+const _LEGS := 2.0
+const _PLATE_GAP := 16.0
+## How far from the top of the screen that row is. Over a gag card the Cogs need what is under it.
+const _ROW_TOP := 18.0
+const _ROW_TOP_OPEN := 28.0
+## How much of every Cog shows over a gag card, from the head down.
+const _COG_SHOWN := 0.36
+## And how far down the heads of the Toons may be, so that they can be seen through their cards.
+const _TOON_HEADS := 0.87
+## How high on the screen the highest head is with a gag card.
+const _HEADS_UP := -0.03
+## The least of the screen's height that the Cogs can still be seen in over the card.
+const _LEAST_ROOM := 0.12
+## The room under the row of health plates for what hangs on them.
+const _UNDER_PLATES := 0.02
 const SUIT_SPEED := 4.8
 # A lone Cog farther than this from its place in the line has the camera to itself.
 const _WALKER_NEAR := 2.0
@@ -144,6 +163,7 @@ var _ask_wait := 0.0
 var _stood := Vector3.ZERO
 var _stood_known := false
 var _saved_fov := -1.0
+var _saved_near := 0.05
 var _reward_key := ""
 var _reward_token := 0
 var _unsaid: Array = []
@@ -552,7 +572,6 @@ func _wait_for_answer(rows: Array, delta: float) -> void:
 
 func _release_idle(rows: Array) -> void:
 	var busy: Dictionary = {}
-	var coming: Dictionary = {}
 	for item in rows:
 		if not (item is Dictionary):
 			continue
@@ -560,7 +579,7 @@ func _release_idle(rows: Array) -> void:
 		if String(fight.get("state", "")) == "reward":
 			continue
 		for cog: Dictionary in fight.get("coming", []):
-			coming[int(cog.get("id", 0))] = true
+			busy[int(cog.get("id", 0))] = true
 		for cog in fight.get("cogs", []):
 			if cog is Dictionary:
 				busy[int((cog as Dictionary).get("id", 0))] = true
@@ -569,9 +588,6 @@ func _release_idle(rows: Array) -> void:
 		return
 	for child in suits.get_children():
 		var cog_id := int(child.get_meta("do_id", 0))
-		# The host does this itself, in street_suits.gd.
-		if not ToonNet.is_authority():
-			child.set_meta("stand_by", coming.has(cog_id))
 		if busy.has(cog_id):
 			continue
 		if child.has_method("hold_fight") and bool(child.get_meta("in_fight", false)):
@@ -1861,6 +1877,9 @@ func _show_number(beat: Dictionary) -> void:
 			color = Color(0.0, 0.0, 1.0, 1.0)
 	_float_hp(host, text, color)
 	var combo := int(beat.get("combo", 0))
+	if beat.has("tell"):
+		# The number is read first, and the combo's when there is one.
+		_TELL.over(host, _body_height(host), String(beat["tell"]), 1.1 if combo > 0 else 0.35, not _mine(_fight))
 	if combo <= 0:
 		return
 	# The combo number replaces the hit number 0.75s later, in yellow.
@@ -2536,6 +2555,27 @@ func _place_joiners(fight: Dictionary, toon: Node, delta: float) -> void:
 			actor.set_locomotion(9.0 if moving else 0.0, false, false, delta)
 
 
+## __createJoinInterval and __handleSuitJoinDone for a Cog: round the edge, and then it waits
+## behind the line with its health light on.
+func _place_queue(fight: Dictionary, toon_center: Vector3, delta: float) -> void:
+	for row: Dictionary in fight["coming"]:
+		var cog := _cog_node(int(row["id"])) as Node3D
+		if cog == null or not cog.has_method("hold_fight"):
+			continue
+		var key := "cog:%d:%d" % [int(fight.get("id", 0)), int(row["id"])]
+		if not _join_walks.has(key):
+			if _join_walks.size() > 40:
+				_join_walks.clear()
+			_join_walks[key] = {"far": float(row["walked"]) * _JOIN.COG_SPEED, "from": cog.global_position if float(row["walked"]) < 1.0 else _vec(row["start"])}
+			cog.call("set_battle_hp", 1, 1)
+		var walk: Dictionary = _join_walks[key]
+		walk["far"] = float(walk["far"]) + _JOIN.COG_SPEED * delta
+		var step := _JOIN.along(walk["from"], row["path"], maxf(float(walk["far"]), 0.0))
+		var moving := step[1] != Vector3.ZERO and float(walk["far"]) > 0.0
+		cog.call("hold_fight", true, step[0], deg_to_rad(_yaw(Vector3.ZERO, step[1]) if moving else _yaw(step[0], toon_center)))
+		cog.call("march", moving)
+
+
 func _place_bodies(fight: Dictionary, delta: float) -> void:
 	var state := String(fight.get("state", ""))
 	var faceoff := state == "faceoff"
@@ -2563,11 +2603,11 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 				start = _vec(row.get("from"))
 			var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
 			var span := maxf(float(fight.get("adjust_for", 0.0)), 0.1)
-			var spot := start.lerp(slot, _run_along(along * span, span))
-			var moving := along < 1.0 and travel > 0.08
+			var spot := start.move_toward(slot, along * span * SUIT_SPEED) if along < 1.0 else slot
+			var moving := along < 1.0 and travel > 0.08 and spot.distance_to(slot) > 0.02
 			var facing := _line_heading(row, slot, cog_center)
 			if moving:
-				facing = _turn_heading(_yaw(start, slot), _yaw(start, slot), facing, along)
+				facing = _yaw(start, slot)
 			var peer := int(row.get("id", 0))
 			var actor: ToonActor = null
 			if peer == ToonNet.peer_id():
@@ -2579,11 +2619,13 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			if actor == null:
 				continue
 			if moving:
-				actor.set_locomotion(9.0, false, false, delta)
+				actor.set_locomotion(SUIT_SPEED, false, false, delta)
 			elif row.has("from"):
 				actor.set_locomotion(0.0, false, false, delta)
 	if toon != null and not (fight.get("joiners", []) as Array).is_empty():
 		_place_joiners(fight, toon, delta)
+	if not (fight.get("coming", []) as Array).is_empty():
+		_place_queue(fight, toon_center, delta)
 	for suit_row in fight.get("cogs", []):
 		var suit: Dictionary = suit_row
 		var stand := _vec(suit.get("slot", []))
@@ -2602,7 +2644,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			elif String(fight.get("slug", "")).begins_with("boss_vp") or bool(fight.get("wave", false)):
 				_walk_cog_vp_reserve(fight, suit, cog, toon_center)
 			elif (fight.has("waves") or String(fight.get("slug", "")).begins_with("boss_ceo")) and cog.has_method("fly_into_battle"):
-				cog.call("fly_into_battle", stand, deg_to_rad(_line_heading(suit, stand, toon_center)), delta, float(_join_index(fight, int(suit.get("id", 0)))))
+				cog.call("fly_into_battle", _vec(suit.get("queue", suit.get("slot", []))), deg_to_rad(_line_heading(suit, stand, toon_center)), delta, float(_join_index(fight, int(suit.get("id", 0)))))
 			else:
 				var door := _vec(suit.get("from", suit.get("slot", [])))
 				var door_face := float(suit["from_h"]) if suit.has("from_h") else _yaw(door, toon_center)
@@ -2623,7 +2665,10 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			var shuffling := false
 			# One that came too late for these attacks keeps on walking.
 			var late := bool(suit.get("late", false))
-			if (state == "reserves" or state == "input" or late) and planted == stand and cog is Node3D:
+			if state == "reserves" and cog is Node3D and (fight.get("cogs", []) as Array).any(func(row: Dictionary) -> bool: return row.has("queue")):
+				# The line only opens up when the ones behind it step in.
+				planted = (cog as Node3D).global_position
+			elif (state == "reserves" or state == "input" or late) and planted == stand and cog is Node3D:
 				var now := (cog as Node3D).global_position
 				var gap := Vector2(stand.x - now.x, stand.z - now.z).length()
 				if gap > 0.05 and (gap < _LATE.FARTHEST or late):
@@ -2667,7 +2712,7 @@ func _place_bodies(fight: Dictionary, delta: float) -> void:
 			_clear_taunt(cog, fight)
 			if state != "movie" and not _movie_playing():
 				_show_prototypes(suit, cog)
-		_show_cog_health(suit, cog, faceoff or state == "reserves", _in_the_dark(fight))
+		_show_cog_health(suit, cog, faceoff or state == "reserves" or _new_to(fight, suit), _in_the_dark(fight), state == "movie")
 		_show_savings(fight, suit, cog as Node3D)
 		_show_overtime(fight, suit, cog as Node3D)
 		_show_upgrade(fight, suit, cog as Node3D)
@@ -2867,10 +2912,22 @@ func _on_overtime(fight: Dictionary, cog_id: int) -> bool:
 	return false
 
 
+## The first time that this Cog is seen in this battle. A boss battle can begin without a face-off,
+## with ids that Cogs of the one before it had.
+func _new_to(fight: Dictionary, suit: Dictionary) -> bool:
+	var key := "f:%d" % int(suit.get("id", 0))
+	# A boss's next group can have the ids of the last one in the same battle, so the Cog counts too.
+	var now := "%d %s" % [int(fight.get("id", 0)), suit.get("code", "")]
+	if str(_shown.get(key, "")) == now:
+		return false
+	_shown[key] = now
+	return true
+
+
 ## A cog building hands the same ids to the cogs on a floor every time. Until
 ## the round starts, the health kept for that id can be from a cog that was
 ## already defeated, which made a new one walk up blinking red.
-func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool, dark: bool) -> void:
+func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool, dark: bool, moving: bool) -> void:
 	if not cog.has_method("set_battle_hp"):
 		return
 	var cog_id := int(suit.get("id", 0))
@@ -2881,7 +2938,11 @@ func _show_cog_health(suit: Dictionary, cog: Node, arriving: bool, dark: bool) -
 		_shown["c:%d" % cog_id] = int(cog.get_meta("risen"))
 		cog.remove_meta("risen")
 	var hp := int(_shown.get("c:%d" % cog_id, suit.get("hp", 1)))
-	cog.call("set_battle_hp", hp, int(suit.get("max_hp", hp)))
+	var most := int(suit.get("max_hp", hp))
+	# The server already has the last life of a v3.0, which is half as big, while it is still to fall.
+	if int(suit.get("version", 0)) >= 3 and not arriving and (moving or _movie_playing()) and int(cog.get("_max_hp")) > 1:
+		most = int(cog.get("_max_hp"))
+	cog.call("set_battle_hp", hp, most)
 	if cog.has_method("hide_battle_hp"):
 		cog.call("hide_battle_hp", dark)
 
@@ -2901,6 +2962,8 @@ func _place_cog_cards(rows: Array) -> void:
 	var seen: Dictionary = {}
 	var hot: Dictionary = {}
 	var hot_icon := Rect2()
+	# How far to the right each Cog is, with its card.
+	var row: Array[Array] = []
 	var picking := _menu != null and _menu.visible
 	var aimed := _aimed_cog()
 	var numbers := preload("res://scenes/shticker/ui_settings.gd").cog_cards_on()
@@ -2924,21 +2987,14 @@ func _place_cog_cards(rows: Array) -> void:
 			var cog := _cog_node(cog_id)
 			if cog == null or not (cog is Node3D) or not (cog as Node3D).is_visible_in_tree():
 				continue
+			if _new_to(fight, suit):
+				_shown["c:%d" % cog_id] = int(suit.get("hp", 0))
 			var hp := int(_shown.get("c:%d" % cog_id, suit.get("hp", 0)))
 			var maximum := maxi(int(suit.get("max_hp", hp)), 1)
 			if hp <= 0:
 				continue
 			var body := cog as Node3D
-			# Right over the head. The camera leaves room for it there.
-			var lift := _head_height(cog_id)
-			var scale_y := body.global_transform.basis.get_scale().y
-			if scale_y > 0.05 and scale_y < 0.95:
-				lift *= scale_y
-			var point := body.global_position + Vector3(0.0, lift, 0.0)
 			var card := _cog_card(root, cog_id)
-			if camera.is_position_behind(point):
-				card.visible = false
-				continue
 			var level := int(suit.get("level", 1))
 			var title := "Level %d" % level
 			if int(suit.get("version", 0)) >= 3:
@@ -2983,7 +3039,7 @@ func _place_cog_cards(rows: Array) -> void:
 				words.append(["MULLIGAN", _MINI.GRASS])
 			var dept := String(suit.get("dept", "c"))
 			var unseen := _in_the_dark(fight)
-			card.show_cog(dept, title, hp, maximum, _DARK_BULB if unseen else _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words, String(suit.get("name", "")), unseen)
+			card.show_cog(dept, title, hp, maximum, _DARK_BULB if unseen else _cog_light_color(float(hp) / float(maximum)), numbers, cog_id == aimed, words, String(suit.get("name", "")), unseen, _phases_of(suit), _phases_of(suit) - 1 - int(suit.get("revives", 0)), _whole_health(suit, hp))
 			# The name is on the card now, so the tag over the head makes way for it.
 			body.set_meta("carded", Engine.get_process_frames())
 			var effects := card.get_node("Effects") as _EFFECTS
@@ -2994,24 +3050,13 @@ func _place_cog_cards(rows: Array) -> void:
 			effects.show_effects(icons, card.size)
 			_show_cog_face(card, _OUTFITS.face(String(suit.get("outfit", "")), String(suit.get("code", ""))))
 			card.visible = true
-			var screen := camera.unproject_position(point)
-			if effects.visible:
-				screen.y -= (effects.size.y + 3.0) * card.scale.y * big
-			# The card grows around its middle, so its extra size sticks out on every side.
-			card.scale *= big
-			var extra := card.size * (big - 1.0) * 0.5
-			card.position = screen - Vector2(card.size.x * 0.5, card.size.y + extra.y + 8.0)
-			var bounds := root.get_viewport().get_visible_rect().size
-			var margin := 8.0
-			var low := extra + Vector2(margin, margin + _COG_CARD.NAME_STRIP * card.scale.y)
-			card.position.x = clampf(card.position.x, low.x, maxf(bounds.x - card.size.x - low.x, low.x))
-			card.position.y = clampf(card.position.y, low.y, maxf(bounds.y - card.size.y - low.y, low.y))
+			row.append([camera.global_basis.x.dot(body.global_position), card])
 			seen[cog_id] = true
 			var over := effects.hovered()
 			if not over.is_empty():
 				hot = over
 				hot_icon = effects.spot()
-	_part_cards()
+	_line_up_cards(row)
 	if root != null:
 		var note := root.get_node_or_null("EffectNote") as PanelContainer
 		if note == null:
@@ -3040,27 +3085,126 @@ func _tasks_helped(cog_id: int, suit: Dictionary) -> Array[Dictionary]:
 	return kept["tasks"]
 
 
-## Side by side, and left of the clock when it is up there with them.
-func _part_cards() -> void:
-	var cards: Array[Control] = []
-	for card: Control in _cog_cards.values():
-		if is_instance_valid(card) and card.visible:
-			cards.append(card)
+## The strip along the top of the screen that the Cogs' health is in, as high as the plates are. It is
+## as far from the clock on the right as from the left, so that the row is in the middle.
+func _plate_row(view: Vector2) -> Rect2:
 	var clock := BattleHud.clock_area()
-	cards.sort_custom(func(one: Control, two: Control) -> bool: return one.position.x > two.position.x)
-	var limit := INF
-	var last := Rect2(INF, 0.0, 0.0, 0.0)
-	for card: Control in cards:
-		var area := Rect2(card.position - card.size * (card.scale - Vector2.ONE) * 0.5, card.size * card.scale)
-		if clock.size.x > 0.0 and area.position.y < clock.end.y and area.end.y > clock.position.y and area.end.x > clock.position.x and area.position.x < clock.end.x:
-			limit = minf(limit, clock.position.x - 4.0)
-		if last.position.x < INF and area.position.y < last.end.y and area.end.y > last.position.y:
-			limit = minf(limit, last.position.x - 4.0)
-		var over := area.end.x - limit
-		if over > 0.0 and area.position.x - over > 0.0:
-			card.position.x -= over
-			area.position.x -= over
-		last = area
+	var half := view.x * 0.43
+	if clock.size.x > 0.0 and clock.position.y < view.y * 0.25 and clock.get_center().x > view.x * 0.5:
+		half = minf(half, clock.position.x - view.x * 0.5 - 10.0)
+	# The same size for one Cog as for four, so that they don't change when one falls.
+	var big := minf(view.y / 720.0, half * 2.0 / (4.0 * (_COG_CARD.PLATE.x + _PLATE_GAP) - _PLATE_GAP))
+	return Rect2(view.x * 0.5 - half, (_ROW_TOP if _menu.is_card() else _ROW_TOP_OPEN) * view.y / 720.0, half * 2.0, _COG_CARD.PLATE.y * big)
+
+
+## The Cogs' health belongs to the battle screen: a row along the top, in the order the Cogs stand in
+## from the left to the right.
+func _line_up_cards(row: Array[Array]) -> void:
+	if row.is_empty():
+		return
+	row.sort_custom(func(one: Array, two: Array) -> bool: return float(one[0]) < float(two[0]))
+	var view := get_viewport().get_visible_rect().size
+	var plate := _COG_CARD.PLATE
+	var area := _plate_row(view)
+	var big := area.size.y / plate.y
+	var step := (plate.x + _PLATE_GAP) * big
+	var wide := row.size() * step - _PLATE_GAP * big
+	var start := view.x * 0.5 - wide * 0.5
+	for index in row.size():
+		var card := row[index][1] as _COG_CARD
+		card.pivot_offset = Vector2.ZERO
+		card.scale = Vector2.ONE * big
+		card.position = Vector2(start + index * step, area.position.y)
+
+
+var _shot_for: Array = []
+var _shot := {}
+
+
+func _view_blocked(bodies: Array, from: Vector3) -> bool:
+	var space := get_viewport().find_world_3d().direct_space_state
+	for body: Array in bodies:
+		var ray := PhysicsRayQueryParameters3D.create(from, (body[1] as Vector3) + Vector3.UP, 1)
+		ray.hit_back_faces = true
+		if not space.intersect_ray(ray).is_empty():
+			return true
+	return false
+
+
+## The place of the camera while gags are picked. See battle_frame.gd. Empty when nobody is there.
+func _shot_around_menu(camera: Camera3D, fight: Dictionary, origin: Vector3, forward: Vector3) -> Dictionary:
+	if _menu == null or not _menu.is_built():
+		return {}
+	var view := get_viewport().get_visible_rect().size
+	if view.y < 2.0:
+		return {}
+	var cogs: Array = []
+	for suit: Dictionary in fight.get("cogs", []):
+		if int(suit.get("hp", 0)) <= 0:
+			continue
+		var feet := _vec(suit.get("slot", []))
+		var body := _cog_node(int(suit.get("id", 0))) as Node3D
+		# A lured one walked up to the trap, and stays there.
+		if body != null and bool(suit.get("lured", false)):
+			feet = Vector3(snappedf(body.global_position.x, 0.5), feet.y, snappedf(body.global_position.z, 0.5))
+		cogs.append([feet - forward * 0.6, feet + forward * 0.4 + Vector3.UP * (snappedf(_head_height(int(suit.get("id", 0))), 0.1) + 0.2)])
+	var toons: Array = []
+	for member: Dictionary in fight.get("toons", []):
+		var feet := _vec(member.get("slot", []))
+		toons.append([feet - forward * 0.8, feet + forward * 0.5 + Vector3.UP * _TOON_TALL])
+	if cogs.is_empty() or toons.is_empty():
+		return {}
+	var area := _menu.area()
+	var over := Vector2.ZERO
+	if _menu.is_card():
+		# The heads may be behind the health and the Toons behind their cards: closer matters more.
+		over = Vector2(view.y * _HEADS_UP, area.position.y)
+		# Moved up so far that there is no room over it: then the Cogs are under it.
+		if over.y - over.x < view.y * _LEAST_ROOM:
+			over = Vector2(area.end.y, view.y * 0.97)
+	else:
+		# Up close: the legs of the Toons may be behind the gags.
+		over = Vector2(_plate_row(view).end.y + view.y * _UNDER_PLATES, minf(area.position.y + view.y * 0.1, view.y * 0.88))
+		for body: Array in toons:
+			body[0] = (body[0] as Vector3) + Vector3.UP * _LEGS
+	over = (over / view.y).snapped(Vector2.ONE * 0.005)
+	var now: Array = [cogs, toons, over, view, origin, forward]
+	if now != _shot_for:
+		_shot_for = now
+		var lens := _FRAME.BAR_SPREAD
+		if _menu.is_card():
+			# The original's angle, as close to the Cogs as the card lets it.
+			lens = _FRAME.OLD_SPREAD
+			_shot = _FRAME.close_up(origin, forward, cogs, toons, over, view.aspect(), lens, _COG_SHOWN, _TOON_HEADS)
+		else:
+			_shot = _FRAME.solve(origin, forward, cogs, toons, over, over, view.aspect(), lens, _FRAME.BEHIND)
+		var spread := lens * (view.aspect() if camera.keep_aspect == Camera3D.KEEP_WIDTH else 1.0)
+		_shot["fov"] = rad_to_deg(atan(spread)) * 2.0
+		# A ceiling, a tree or an upper floor in the way is cut off over everybody's heads.
+		_shot["near"] = maxf(float(_shot["clear"]), 0.05) if _view_blocked(cogs + toons, _shot["pos"]) else 0.0
+	return _shot
+
+
+## A v2.0 has two lives and a v3.0 has three, also once the first ones are gone.
+static func _phases_of(suit: Dictionary) -> int:
+	if int(suit.get("version", 0)) >= 3:
+		return 3
+	return 2 if int(suit.get("revives", 0)) > 0 or bool(suit.get("had_revives", false)) else 1
+
+
+## What is left in all the phases of a v2.0 or v3.0 together, and what they had at the start.
+static func _whole_health(suit: Dictionary, hp: int) -> Vector2i:
+	var most := maxi(int(suit.get("max_hp", hp)), 1)
+	# The last life of a v3.0 is half of the others, and then the row only has that half.
+	var life := int(suit.get("life_hp", most))
+	match _phases_of(suit):
+		2:
+			return Vector2i(hp + life * mini(int(suit.get("revives", 0)), 1), life * 2)
+		3:
+			var last := ceili(life * 0.5)
+			var still: Array[int] = [0, last, life + last]
+			return Vector2i(hp + still[clampi(int(suit.get("revives", 0)), 0, 2)], life * 2 + last)
+	return Vector2i(hp, most)
 
 
 func _cog_card(root: Control, cog_id: int) -> _COG_CARD:
@@ -3493,8 +3637,9 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
 	var walk := travel / SUIT_SPEED
 	var along := 0.0
-	if elapsed > hold:
-		along = 1.0 if walk < 0.05 else clampf((elapsed - hold) / walk, 0.0, 1.0)
+	var waits := hold + float(suit.get("starts", 0.0))
+	if elapsed > waits:
+		along = 1.0 if walk < 0.05 else clampf((elapsed - waits) / walk, 0.0, 1.0)
 	var spot := start.lerp(slot, along)
 	var from_h := float(suit["from_h"]) if suit.has("from_h") else _yaw(start, slot)
 	var facing := _turn_heading(from_h, _yaw(start, slot), _line_heading(suit, slot, toon_center), along)
@@ -3525,6 +3670,13 @@ func _walk_building_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon
 		_play_entrance(suit, cog, elapsed)
 		cog.call("begin_react", "sit", elapsed)
 		return
+	if suit.has("route") and _is_joining(fight, int(suit.get("id", 0))):
+		# Behind the line first, and then into it.
+		var step := _JOIN.along(start, (suit["route"] as Array) + [suit["slot"]], maxf(elapsed - hold, 0.0) * SUIT_SPEED)
+		along = 0.0 if elapsed <= hold else (1.0 if step[1] == Vector3.ZERO else 0.5)
+		spot = step[0]
+		if along > 0.0:
+			facing = _yaw(Vector3.ZERO, step[1]) if along < 1.0 else _line_heading(suit, slot, toon_center)
 	cog.call("hold_fight", true, spot, deg_to_rad(facing))
 	if cog.has_method("march"):
 		cog.call("march", along > 0.001 and along < 1.0)
@@ -3640,7 +3792,7 @@ func _walk_cog(fight: Dictionary, suit: Dictionary, cog: Node, toon_center: Vect
 	var vp := slug.begins_with("boss_vp")
 	var taunt_for := float(fight.get("taunt_for", 3.5))
 	var start := _vec(suit.get("from", suit.get("slot", [])))
-	var slot := _vec(suit.get("slot", []))
+	var slot := _vec(suit.get("queue", suit.get("slot", [])))
 	# One shared face-off clock would make a short walk creep. Each suit
 	# moves at suitSpeed, and the longest one is what ends the face-off.
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
@@ -4428,7 +4580,7 @@ func _touched_cog(from: Vector3, here: Vector3) -> Node:
 	var best: Node = null
 	var best_dist := INF
 	for child in suits.get_children():
-		if not child.has_method("on_lane") or not bool(child.call("on_lane")):
+		if not child.has_method("can_meet") or not bool(child.call("can_meet")):
 			continue
 		if bool(child.get_meta("office_hidden", false)):
 			continue
@@ -4443,7 +4595,8 @@ func _touched_cog(from: Vector3, here: Vector3) -> Node:
 		# must not start a fight with a suit on the sidewalk below.
 		if absf(cog.global_position.y - here.y) > 8.0:
 			continue
-		if _on_sidewalk(ground, cog.global_position.y):
+		# A Cog at a building's door is on the sidewalk itself, so it is met there.
+		if not bool(child.call("off_road")) and _on_sidewalk(ground, cog.global_position.y):
 			continue
 		var dist := Vector2(cog.global_position.x - here.x, cog.global_position.z - here.z).length()
 		if dist < best_dist and _TOUCH.touches(cog, from, here, tall):
@@ -4593,6 +4746,8 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 		return
 	if _saved_fov < 0.0:
 		_saved_fov = camera.fov
+		_saved_near = camera.near
+	camera.near = _saved_near
 	var basis := _battle_basis(fight)
 	var origin: Vector3 = basis["origin"]
 	var forward: Vector3 = basis["forward"]
@@ -4669,6 +4824,15 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 			flat = forward
 		else:
 			flat = flat.normalized()
+		if state == "input":
+			flat = line_pos - _center(fight.get("toons", []))
+			flat.y = 0.0
+			var shot := _shot_around_menu(camera, fight, origin, flat.normalized()) if flat.length_squared() > 0.25 else {}
+			if not shot.is_empty():
+				# The upper floor is right over the pit, whether anything can bump into it or not.
+				camera.near = maxf(float(shot["clear"]), 0.05)
+				_CAMERA.cut(camera, shot["pos"], shot["look"], shot["fov"])
+				return
 		var the_pos := toon_pos - flat * 9.0 + Vector3.UP * 4.2
 		var focus := line_pos + Vector3.UP * 6.0
 		_place_camera(camera, the_pos, focus, 58.0, delta)
@@ -4733,15 +4897,22 @@ func _aim_camera(fight: Dictionary, delta: float) -> void:
 						look = runner.global_position + ahead * 4.0 + Vector3.UP * 4.0
 						fov = 52.0
 	elif state == "input":
-		var view := _heads_in_view(camera, fight, pos, forward, 65.0)
+		var view := _shot_around_menu(camera, fight, origin, forward)
+		if view.is_empty():
+			view = _heads_in_view(camera, fight, pos, forward, 65.0)
+		pos = view.get("pos", pos)
 		look = view["look"]
 		fov = view["fov"]
+		if float(view.get("near", 0.0)) > 0.0:
+			camera.near = float(view["near"])
 		var walker := _lone_walker(fight)
 		if walker != null:
 			# The low shot stays on the Cog, and rises to the usual view as it gets here.
 			var row: Dictionary = (fight["cogs"] as Array)[0]
 			var gap := walker.global_position - _vec(row.get("slot", []))
 			var far := smoothstep(_WALKER_NEAR, _WALKER_FAR, Vector2(gap.x, gap.z).length())
+			if far > 0.0:
+				camera.near = _saved_near
 			pos = pos.lerp(origin - forward * 10.0 + Vector3.UP * 4.0, far)
 			look = look.lerp(walker.global_position + Vector3.UP * _cog_height(int(row.get("id", 0))) * 0.6, far)
 	_place_camera(camera, pos, look, fov, delta)
@@ -4839,6 +5010,7 @@ func _restore_camera() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
 		camera.fov = _saved_fov
+		camera.near = _saved_near
 	_saved_fov = -1.0
 
 
@@ -4887,7 +5059,7 @@ func _walk_cog_vp_reserve(fight: Dictionary, suit: Dictionary, cog: Node, toon_c
 	# "left" only changes twice a second. This is the time in between as well.
 	var elapsed := _reserve_elapsed(fight, get_process_delta_time())
 	var start := _vec(suit.get("from", suit.get("slot", [])))
-	var slot := _vec(suit.get("slot", []))
+	var slot := _vec(suit.get("queue", suit.get("slot", [])))
 	var travel := Vector2(slot.x - start.x, slot.z - start.z).length()
 	var walk := maxf(travel / SUIT_SPEED, 0.1)
 	var index := maxf(float(_join_index(fight, int(suit.get("id", 0)))), 0.0)

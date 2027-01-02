@@ -56,12 +56,14 @@ const HOOD := {
 	12000: Vector2i(10, 20),
 	13000: Vector2i(10, 20),
 	14000: Vector2i(10, 20),
+	10000: Vector2i(10, 20),
+	13200: Vector2i(10, 20),
 	20100: Vector2i(10, 18),
 	20200: Vector2i(10, 18),
 }
 ## Cog HQ zones and the one department that walks there, as its row in the Cog
-## list (see dept_row; Protobots are row 4). HQ suit planners only plan their own department, and invasions stay
-## on the streets.
+## list (see dept_row; Protobots are row 4). HQ suit planners only plan their own department, until an
+## invasion comes: it reaches the courtyards too.
 const HQ_DEPT := {
 	10000: 0,
 	11000: 3,
@@ -169,6 +171,9 @@ const STREETS := {
 	"cashbot_trainyard": "res://assets/cog_hq/cashbot_trainyard_suits.json",
 	"lawbot_courtyard": "res://assets/cog_hq/lawbot_courtyard_suits.json",
 	"protobot_yard": "res://assets/cog_hq/protobot/protobot_yard_suits.json",
+	# The original keeps these two empty.
+	"bossbot_country_club": "res://assets/cog_hq/bossbot_country_club_suits.json",
+	"lawbot_da_lobby": "res://assets/cog_hq/lawbot_da_lobby_suits.json",
 }
 
 var json_path := ""
@@ -179,10 +184,11 @@ var _points: Array[Vector3] = []
 var _cells: Array[Dictionary] = []
 var _links: Array[PackedInt32Array] = []
 var _route: PackedInt32Array = PackedInt32Array()
-## Cashbot HQ is several separate loops. A street is one. Extra loops are kept
-## only when a step climbs, so the far stairs get cogs and flat streets do not.
+## A Cog HQ yard is several separate loops, and Cogs walk all of them. A street is one. Extra
+## loops of a street are kept only when a step climbs, so flat streets do not get them.
 var _routes: Array[PackedInt32Array] = []
-var _route_pick := 0
+## The steps of a Cog HQ path, in the direction the original walks them.
+var _ways: Dictionary = {}
 var _starts: Array[int] = []
 var _nametags: Node
 var _rider: CollisionObject3D
@@ -307,12 +313,14 @@ func _process(delta: float) -> void:
 			return
 		_apply_net()
 		_wait_by_battles(delta)
+		_keep_room(delta)
 		_spread_out()
 		StreetCog.bake_one()
 		return
 	_watch_invasion()
 	_watch_dress(delta)
 	_meet_battles()
+	_keep_room(delta)
 	_spread_out()
 	if not _queue.is_empty():
 		var job: Dictionary = _queue.pop_front()
@@ -340,7 +348,7 @@ func _spread_out() -> void:
 			continue
 		var state: Dictionary = child.call("lane_state")
 		if state.is_empty():
-			child.call("keep_apart", 1.0)
+			child.call("keep_apart", 0.0 if _waiting.has(int(child.get_meta("do_id", 0))) else 1.0)
 			continue
 		var route_id := int(child.get_meta("route_id", 0))
 		var key := Vector2i(route_id, int(state["slot"]))
@@ -356,7 +364,43 @@ func _spread_out() -> void:
 				if other == mine or ahead == 0 and not StreetCog.leads(float(other["left"]), int(other["id"]), float(mine["left"]), int(mine["id"])):
 					continue
 				pace = minf(pace, StreetCog.pace_behind((mine["at"] as Vector3).distance_to(other["at"]), bool(other["waits"])))
-		(walker[0] as Node).call("keep_apart", pace)
+		(walker[0] as Node).call("keep_apart", 0.0 if _waiting.has(int(mine["id"])) else pace)
+
+
+const _ROOM_LOOK := 0.1
+var _room_left := 0.0
+## The Cogs who wait for another one now, and for how long each has. See StreetCog.who_waits.
+var _waiting: Dictionary = {}
+var _waited: Dictionary = {}
+
+
+func _keep_room(delta: float) -> void:
+	_room_left -= delta
+	if _room_left > 0.0:
+		return
+	var passed := _ROOM_LOOK - _room_left
+	_room_left = _ROOM_LOOK
+	var rows: Array = []
+	var by_id := {}
+	for child in get_children():
+		if child is StreetCog:
+			var row := (child as StreetCog).room_row()
+			if not row.is_empty():
+				rows.append(row)
+				by_id[row[0]] = child
+	_waiting = StreetCog.who_waits(rows)
+	var times := {}
+	for id: int in _waiting:
+		var time := float(_waited.get(id, 0.0)) + passed
+		times[id] = time
+		if time < (StreetCog.STUCK if int(_waiting[id]) == 1 else StreetCog.PATIENCE):
+			continue
+		# The server sends one of them off. Its word may take a moment to get here.
+		if ToonNet.is_authority():
+			(by_id[id] as StreetCog).fly_away()
+		elif time > StreetCog.PATIENCE * 1.5:
+			times.erase(id)
+	_waited = times
 
 
 ## Someone else's street: the server decides what a Cog does at a battle, and its word takes a
@@ -523,6 +567,7 @@ func _load_street() -> bool:
 		var b := int(edge[1])
 		if a < 0 or b < 0 or a >= _points.size() or b >= _points.size() or a == b:
 			continue
+		_ways[Vector2i(a, b)] = true
 		if not _links[a].has(b):
 			_links[a].append(b)
 		if not _links[b].has(a):
@@ -607,7 +652,7 @@ func _trace_loop(start: int) -> PackedInt32Array:
 		cur = nxt
 	if route.size() < 2:
 		return PackedInt32Array()
-	if _right_hand_score(route) < 0.0:
+	if _walks_backward(route):
 		var flipped := PackedInt32Array()
 		var index := route.size() - 1
 		while index >= 0:
@@ -615,6 +660,19 @@ func _trace_loop(start: int) -> PackedInt32Array:
 			index -= 1
 		route = flipped
 	return route
+
+
+## The loops of a Cog HQ go the way its file says. A street's file does not say.
+func _walks_backward(route: PackedInt32Array) -> bool:
+	if HQ_DEPT.has(_zone):
+		var ahead := 0
+		for index in route.size():
+			var a := int(route[index])
+			var b := int(route[(index + 1) % route.size()])
+			ahead += int(_ways.has(Vector2i(a, b))) - int(_ways.has(Vector2i(b, a)))
+		if ahead != 0:
+			return ahead < 0
+	return _right_hand_score(route) < 0.0
 
 
 ## A landing-to-landing step shorter than 80 is a staircase. The long drops
@@ -633,7 +691,7 @@ func _collect_stair_loops() -> void:
 				fresh = false
 				break
 			fresh = true
-		if not fresh or not _climbs(route):
+		if not fresh or not (HQ_DEPT.has(_zone) or _climbs(route)):
 			continue
 		for index in route:
 			used[int(index)] = true
@@ -652,11 +710,20 @@ func _climbs(route: PackedInt32Array) -> bool:
 
 
 func _pick_route() -> int:
-	if _routes.size() <= 1:
-		return 0
-	var picked := _route_pick % _routes.size()
-	_route_pick += 1
-	return picked
+	return pick_loop(_routes)
+
+
+## The original picks any point of the street to fly in to, so a longer loop gets more Cogs.
+static func pick_loop(loops: Array) -> int:
+	var many := 0
+	for loop: PackedInt32Array in loops:
+		many += loop.size()
+	var left := randi() % maxi(many, 1)
+	for index in loops.size():
+		left -= (loops[index] as PackedInt32Array).size()
+		if left < 0:
+			return index
+	return 0
 
 
 func _next_lane(prev: int, cur: int) -> int:
@@ -933,6 +1000,19 @@ static func map_of(slug: String) -> StreetSuits:
 	return map
 
 
+## The loops a Cog HQ has now, for a save from before they changed. Empty for a street.
+static func loops_of(slug: String) -> Dictionary:
+	var map := map_of(slug)
+	if map == null:
+		return {}
+	var found := {}
+	if HQ_DEPT.has(map._zone):
+		map._build_route()
+		found = {"points": map._points, "route": map._route, "routes": map._routes}
+	map.free()
+	return found
+
+
 func _between_sidewalks(cell: Vector3) -> Vector3:
 	if _points.size() < 2:
 		return Vector3.INF
@@ -1033,8 +1113,6 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 	var cog := _find_named(String(parsed["name"]))
 	if cog.is_empty():
 		return "Unknown cog \"%s\"." % String(parsed["name"])
-	if bool(parsed.get("waiter", false)) and String(cog.get("dept", "")) != "c":
-		return "Only Bossbots wear the waiter suit."
 	if _route.size() < 2 or _points.is_empty():
 		return "This street has no cog spawn points."
 	var cog_type := int(cog.get("type", 1))
@@ -1063,7 +1141,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 	_queue.push_front({
 		"cog": cog,
 		"do_id": net_id,
-		"slot": _closest_slot(near),
+		"slot": _roomy_slot(near),
 		"phase": -1,
 	})
 	return "A Level %d %s is flying in." % [int(cog["level"]), shown]
@@ -1164,6 +1242,8 @@ static func overdressed(cog: Dictionary, plan: Dictionary) -> bool:
 	if bool(cog.get("summoned", false)):
 		return false
 	var twice := bool(plan.get("revives", false))
+	if int(cog.get("version", 0)) == 3 and not bool(plan.get("third", false)):
+		return true
 	if int(cog.get("revives", 0)) > 0 and not twice:
 		return true
 	if bool(cog.get("skeleton", false)) and not (twice or bool(plan.get("skeleton", false)) or bool(plan.get("laser", false))):
@@ -1190,6 +1270,8 @@ static func dress_plan(cog: Dictionary, plan: Dictionary) -> void:
 		dress_laser(cog)
 	elif bool(plan.get("skeleton", false)):
 		dress_skeleton(cog)
+	elif bool(plan.get("third", false)):
+		dress_v3(cog)
 	elif bool(plan.get("revives", false)):
 		dress_v2(cog)
 	if bool(plan.get("waiter", false)):
@@ -1472,13 +1554,25 @@ func _park() -> void:
 	traffic.call("hold", district_id, street_slug, _record(cogs))
 
 
+## How many Cogs fly in when all five departments invade, next to the usual number.
+const ALL_CROWD := 1.5
+
+
+static func crowd_of(usual: int, district: int) -> int:
+	return ceili(usual * ALL_CROWD) if bool(_HOLIDAYS.plan_for(district).get("all", false)) else usual
+
+
 func _authorize() -> void:
 	# upkeepSuitPopulation counts the suits from the sky and the suits from cog
 	# buildings apart. A street with buildings is busier, not the same.
-	var target := mini(_desired, TOTAL_MAX_SUITS - _count_building_suits())
+	var crowd := crowd_of(_desired, district_id)
+	var target := mini(crowd, TOTAL_MAX_SUITS - _count_building_suits())
 	var burst := int((target - _fly_in_suits() + 3) / 4)
 	var county_take := 1 if _HOLIDAYS.is_county(district_id) else 0
 	while burst > 0 or county_take > 0:
+		# With no room to land, they come with the next group.
+		if _open_slot(_route, 0) < 0:
+			break
 		var traffic := get_node_or_null("/root/StreetTraffic")
 		var plan := {}
 		if traffic != null and traffic.has_method("claim_takeover"):
@@ -1489,6 +1583,15 @@ func _authorize() -> void:
 			county_take = 0
 		if plan.is_empty() and burst <= 0:
 			break
+		var route_id := _pick_route() if plan.is_empty() else 0
+		var route := _route if route_id >= _routes.size() else _routes[route_id]
+		var slot := _open_slot(route, route_id)
+		if slot < 0:
+			if not plan.is_empty():
+				slot = 0
+			else:
+				burst -= 1
+				continue
 		var cog := _pick_cog() if plan.is_empty() else _pick_planned(plan)
 		if cog.is_empty():
 			break
@@ -1496,12 +1599,10 @@ func _authorize() -> void:
 			traffic.call("settle_claim", district_id, plan, int(cog.get("level", 0)))
 		var net_id := ToonNet.next_id()
 		cog["do_id"] = net_id
-		var route_id := _pick_route()
-		var route := _route if route_id >= _routes.size() else _routes[route_id]
 		var job := {
 			"cog": cog,
 			"do_id": net_id,
-			"slot": _open_slot(route, route_id),
+			"slot": slot,
 			"route_id": route_id,
 			"phase": -1,
 		}
@@ -1511,7 +1612,7 @@ func _authorize() -> void:
 		_queue.append(job)
 		if burst > 0:
 			burst -= 1
-	if _fly_in_suits() >= _desired:
+	if _fly_in_suits() >= crowd:
 		_refilling = false
 	_queue_building_suits()
 
@@ -1547,7 +1648,7 @@ func _queue_building_suits() -> void:
 		var door: Dictionary = doors[randi() % doors.size()]
 		var track := row_track(row)
 		var dest := _return_door(track, door)
-		var cog := _apply_invasion(_pick_track(track))
+		var cog := invade(_pick_track(track), district_id, _catalog, _zone)
 		if cog.is_empty():
 			return
 		var exit := _as_vec(door.get("exit", []))
@@ -1772,7 +1873,11 @@ func _keep(traffic: Node, suit: Node) -> void:
 func _spots_in(seconds: float) -> Array[Vector3]:
 	var spots: Array[Vector3] = []
 	for child in get_children():
-		if not child.has_method("lane_slot") or not int(child.get("_phase")) in [0, 1] or bool(child.get_meta("in_fight", false)):
+		if not child.has_method("lane_slot"):
+			continue
+		# One that is leaving or in a battle stays where it is.
+		if not int(child.get("_phase")) in [0, 1] or bool(child.get_meta("in_fight", false)):
+			spots.append((child as Node3D).global_position)
 			continue
 		var route: PackedInt32Array = child.get("_route")
 		if route.size() < 2:
@@ -1783,18 +1888,22 @@ func _spots_in(seconds: float) -> Array[Vector3]:
 		if int(child.get("_phase")) == 0:
 			from = _points[route[slot]]
 			walked = float(child.get("_fly"))
+		else:
+			# It may have to wait right here, for the very Cog that comes down.
+			spots.append(from)
 		spots.append(StreetCog.point_ahead(_points, route, slot, from, walked * StreetCog.WALK_SPEED))
 	return spots
 
 
-func _open_slot(route: PackedInt32Array, route_id: int) -> int:
+func _open_slot(route: PackedInt32Array, _route_id: int) -> int:
 	var count := route.size()
 	if count < 1:
 		return 0
 	var taken := _spots_in(StreetCog.FROM_SKY)
 	for job in _queue:
-		if int(job.get("route_id", 0)) == route_id:
-			taken.append(_points[route[int(job.get("slot", 0)) % count]])
+		var other := int(job.get("route_id", 0))
+		var loop := _routes[other] if other < _routes.size() else route
+		taken.append(_points[loop[int(job.get("slot", 0)) % loop.size()]])
 	if taken.is_empty():
 		return randi() % count
 	var best := 0
@@ -1803,12 +1912,12 @@ func _open_slot(route: PackedInt32Array, route_id: int) -> int:
 	for _step in count:
 		var gap := INF
 		for at in taken:
-			gap = minf(gap, at.distance_squared_to(_points[route[slot]]))
+			gap = minf(gap, Vector2(at.x - _points[route[slot]].x, at.z - _points[route[slot]].z).length_squared())
 		if gap > best_gap:
 			best_gap = gap
 			best = slot
 		slot = (slot + 1) % count
-	return best
+	return best if best_gap >= StreetCog.LAND_APART * StreetCog.LAND_APART else -1
 
 
 func _watch_invasion() -> void:
@@ -1825,7 +1934,7 @@ func _watch_invasion() -> void:
 	if sig == _invasion_sig and not first:
 		return
 	_invasion_sig = sig
-	if first and not _stale_cogs(sig):
+	if first and not always_clears(sig) and not _stale_cogs(sig):
 		return
 	_clear_for_invasion()
 
@@ -1837,7 +1946,7 @@ func _watch_dress(delta: float) -> void:
 	if _dress_left > 0.0 or district_id < 0:
 		return
 	_dress_left = DRESS_CHECK
-	var plan: Dictionary = _HOLIDAYS.plan_for(district_id)
+	var plan: Dictionary = _HOLIDAYS.plan_at(district_id, _zone)
 	for index in range(_queue.size() - 1, -1, -1):
 		var waiting: Variant = _queue[index].get("cog", {})
 		if waiting is Dictionary and overdressed(waiting as Dictionary, plan):
@@ -1849,6 +1958,11 @@ func _watch_dress(delta: float) -> void:
 			continue
 		if overdressed(child.call("worn"), plan):
 			child.call("fly_away")
+
+
+## Every Cog of a level and all five departments don't only change who comes next.
+static func always_clears(sig: String) -> bool:
+	return sig.get_slice("|", 7).to_int() > 0 or sig.ends_with("|1")
 
 
 func _stale_cogs(sig: String) -> bool:
@@ -1910,7 +2024,7 @@ func _cog_in_battle(suit: Node) -> bool:
 
 func _on_departed(suit: Node) -> void:
 	_living = maxi(_living - 1, 0)
-	if _refilling and _fly_in_suits() < _desired:
+	if _refilling and _fly_in_suits() < crowd_of(_desired, district_id):
 		_upkeep = 0.0
 	if not is_instance_valid(suit) or bool(suit.get_meta("discard", false)):
 		return
@@ -1936,6 +2050,20 @@ func _pool_size() -> int:
 		var waiting: Array = _pool[code]
 		count += waiting.size()
 	return count
+
+
+## The nearest point where a Cog can land without landing on another.
+func _roomy_slot(near: Vector3) -> int:
+	var spots := _spots_in(StreetCog.FROM_SKY)
+	var best := -1
+	var best_far := INF
+	for index in _route.size():
+		var here := _points[_route[index]]
+		var far := Vector2(here.x - near.x, here.z - near.z).length()
+		if far < best_far and spots.all(func(spot: Vector3) -> bool: return Vector2(here.x - spot.x, here.z - spot.z).length() >= StreetCog.LAND_APART):
+			best_far = far
+			best = index
+	return best if best >= 0 else _closest_slot(near)
 
 
 func _closest_slot(near: Vector3) -> int:
@@ -1993,6 +2121,7 @@ func _record(cogs: Array) -> Dictionary:
 	return {
 		"points": _points,
 		"route": _route,
+		"routes": _routes,
 		"count": _desired,
 		"desired": _desired,
 		"base": _base,
@@ -2210,7 +2339,7 @@ func _pick_cog() -> Dictionary:
 	var source: Dictionary = _catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
-	return _apply_invasion(cog)
+	return invade(cog, district_id, _catalog, _zone)
 
 
 func _pick_planned(plan: Dictionary) -> Dictionary:
@@ -2225,59 +2354,41 @@ func _pick_planned(plan: Dictionary) -> Dictionary:
 	var source: Dictionary = _catalog[index]
 	var cog := source.duplicate() as Dictionary
 	cog["level"] = level
-	return _apply_invasion(cog)
+	return invade(cog, district_id, _catalog, _zone, true)
 
 
-## SuitInvasionManager. New street cogs are the invading cog. Cogs already
-## walking stay until they leave.
-func _apply_invasion(cog: Dictionary) -> Dictionary:
-	if cog.is_empty() or HQ_DEPT.has(_zone):
-		return cog
-	var plan: Dictionary = _HOLIDAYS.plan_for(district_id)
-	if plan.is_empty():
+const ALL_DEPTS: Array[String] = ["c", "l", "m", "s", "p"]
+
+
+## SuitInvasionManager. Every new Cog on a street is one of the invaders. keep is for a Cog on
+## its way to a shop, who stays with the department the building is for.
+static func invade(cog: Dictionary, district: int, catalog: Array, zone: int = 0, keep := false) -> Dictionary:
+	var plan: Dictionary = _HOLIDAYS.plan_at(district, zone)
+	if cog.is_empty() or plan.is_empty():
 		return cog
 	var code := String(plan.get("code", ""))
 	var dept := String(plan.get("dept", ""))
+	var level := int(plan.get("level", 0))
 	var forced := cog
 	if code != "":
-		forced = _cog_by_code(code)
+		forced = {}
+		for item in catalog:
+			if item is Dictionary and String((item as Dictionary).get("code", "")) == code:
+				forced = (item as Dictionary).duplicate()
+				break
 		if forced.is_empty():
 			return cog
 		var cog_type := int(forced.get("type", 1))
 		forced["level"] = _COG_LEVELS.fit(cog_type, int(cog.get("level", cog_type)))
-	elif dept != "":
-		forced = _from_dept(_catalog, cog, dept)
+	elif dept != "" or level > 0 or bool(plan.get("all", false)):
+		if dept == "":
+			dept = String(cog.get("dept", "c")) if keep else String(ALL_DEPTS.pick_random())
+		var wanted := {"type": cog.get("type", 1), "level": cog.get("level", 1)}
+		if level > 0:
+			wanted = {"type": _COG_LEVELS.pick_type(level), "level": level}
+		forced = _from_dept(catalog, wanted, dept)
 		if forced.is_empty():
 			return cog
-	dress_plan(forced, plan)
-	return forced
-
-
-## The invading cog for this district. Corporate County uses its own cycle.
-static func invade(cog: Dictionary, district: int, catalog: Array) -> Dictionary:
-	if cog.is_empty():
-		return cog
-	var plan: Dictionary = _HOLIDAYS.plan_for(district)
-	if plan.is_empty():
-		return cog
-	var code := String(plan.get("code", ""))
-	if code == "":
-		var dept := String(plan.get("dept", ""))
-		if dept != "":
-			var picked := _from_dept(catalog, cog, dept)
-			if not picked.is_empty():
-				cog = picked
-		dress_plan(cog, plan)
-		return cog
-	var forced := {}
-	for item in catalog:
-		if item is Dictionary and String((item as Dictionary).get("code", "")) == code:
-			forced = (item as Dictionary).duplicate()
-			break
-	if forced.is_empty():
-		return cog
-	var cog_type := int(forced.get("type", 1))
-	forced["level"] = _COG_LEVELS.fit(cog_type, int(cog.get("level", cog_type)))
 	dress_plan(forced, plan)
 	return forced
 

@@ -181,19 +181,11 @@ func _process(delta: float) -> void:
 	_card.visible = show
 	if not show:
 		return
-	var point := _flunky.global_position + Vector3(0, 3.0, 0)
-	if _camera.is_position_behind(point):
-		_card.visible = false
-		return
-	var screen := _camera.unproject_position(point)
-	var big := _UI.size_up()
-	_card.scale = Vector2.ONE * big
-	# The card grows around its middle, so its extra size sticks out on every side.
-	var extra := _card.size * (big - 1.0) * 0.5
+	# In the middle of the top, like in every other battle.
 	var bounds := _hud.get_viewport().get_visible_rect().size
-	var low := extra + Vector2(8.0, 8.0)
-	var spot := screen - Vector2(_card.size.x * 0.5, _card.size.y + extra.y + 8.0)
-	_card.position = spot.clamp(low, (bounds - _card.size - low).max(low))
+	var big := bounds.y / 720.0 * _UI.size_up()
+	_card.scale = Vector2.ONE * big
+	_card.position = Vector2((bounds.x - _card.size.x * big) * 0.5, 20.0 * big)
 
 
 func _run() -> void:
@@ -792,7 +784,7 @@ func _set_cog_bar() -> void:
 	if _card == null:
 		return
 	var light: Color = _FIGHT._cog_light_color(float(_cog_hp) / float(_cog_max_hp))
-	_card.show_cog("c", "Level %d" % _flunky.cog_level, _cog_hp, _cog_max_hp, light, _UI.cog_cards_on(), false, [])
+	_card.show_cog("c", "Level %d" % _flunky.cog_level, _cog_hp, _cog_max_hp, light, _UI.cog_cards_on(), false, [], _flunky.cog_name if not _flunky.cog_name.is_empty() else "Flunky")
 	_FIGHT._show_cog_face(_card, _flunky.cog_code)
 
 
