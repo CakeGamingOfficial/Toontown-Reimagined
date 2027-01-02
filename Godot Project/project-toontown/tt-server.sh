@@ -3,7 +3,7 @@
 #
 # Set it up once:   bash "$HOME/tt/tt-server.sh" setup
 # After that:       tt update | start | stop | restart | status | log | backup
-#                    players | say | kick | invasion | holiday | code
+#                    players | say | kick | invasion | holiday | code | reports
 #
 # Godot is found the same way start-server.sh finds it, and that script still
 # does the running. This one adds a service, backups and safe updates around it.
@@ -18,6 +18,8 @@ BACKUPS="${HOME}/toontown-backups"
 KEEP_BACKUPS=10
 ORDER="${SAVES}/server_command.txt"
 ANSWER="${SAVES}/server_reply.txt"
+# The private GitHub page for bug reports, and its key. Not with the saves, so no backup has it.
+REPORTS="${TT_REPORTS_FILE:-${HOME}/.config/toontown/reports.json}"
 # How long players get before a stop, unless the command says otherwise.
 DEFAULT_MINUTES=5
 MINUTE="${TT_MINUTE:-60}"
@@ -410,6 +412,31 @@ status() {
 	say "Newest backup: $(ls -1 "$BACKUPS" 2>/dev/null | tail -n 1)"
 }
 
+# Asks for the private page and its key, checks both with GitHub, and keeps them
+# where only this user can read them. The key is never shown or put in a command.
+reports_setup() {
+	command -v curl >/dev/null 2>&1 || die "This needs curl. Install it first with: sudo apt install curl"
+	local page key found
+	say "Which private GitHub page should the bug reports go to?"
+	read -r -p "Owner/name or its web address: " page || die "Nothing was changed."
+	page="${page#https://github.com/}"
+	page="${page%/}"
+	page="${page%.git}"
+	[[ "$page" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "That does not look like a GitHub page. For example: yourname/bug-reports"
+	say "Paste the key for that page and press Enter. It stays hidden while you paste."
+	read -rs -p "Key: " key || die "Nothing was changed."
+	say ""
+	[[ "$key" =~ ^[A-Za-z0-9_]+$ ]] || die "That does not look like a GitHub key. Nothing was changed."
+	found="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl -sS -m 30 -K - -A toontown-bug-reports "${TT_GITHUB_API:-https://api.github.com}/repos/${page}")" || die "Could not reach GitHub. Nothing was changed."
+	grep -q '"full_name"' <<<"$found" || die "GitHub did not find that page with that key. Nothing was changed."
+	# Reports have pictures of the game and players' words in them.
+	grep -Eq '"private": *true' <<<"$found" || die "That page is public, so anyone could read the reports. Make it private first. Nothing was changed."
+	mkdir -p "$(dirname "$REPORTS")" || die "Could not make the folder for the key."
+	(umask 077 && printf '{"repo": "%s", "key": "%s"}\n' "$page" "$key" >"${REPORTS}.new") && mv -f "${REPORTS}.new" "$REPORTS" || die "The key could not be saved."
+	say "Saved. Bug reports go to https://github.com/${page}/issues"
+	say "Try it with: tt reports test"
+}
+
 usage() {
 	say "  tt update    get the newest version and restart"
 	say "  tt start     start the server"
@@ -422,6 +449,7 @@ usage() {
 	say "  tt invasion flunky 500  start a Cog invasion (tt invasion stop ends it)"
 	say "  tt holiday double xp    start a holiday (type tt holiday alone to see how)"
 	say "  tt code      make prize codes for the Codes page (type it alone to see how)"
+	say "  tt reports   see how many bug reports there are (tt reports setup sends them to GitHub)"
 	say "  tt log       watch what it prints (Ctrl+C to leave; the server keeps going)"
 	say "  tt backup    back up everyone's toons now"
 	say ""
@@ -460,6 +488,14 @@ main() {
 		code)
 			shift
 			ask "code $*"
+			;;
+		reports)
+			case "${2:-}" in
+				setup) reports_setup ;;
+				off) rm -f "$REPORTS" && say "Bug reports stay on this server now, and the key is gone from it." ;;
+				"" | test) ask "reports ${2:-}" ;;
+				*) die "Use tt reports, tt reports setup, tt reports test or tt reports off." ;;
+			esac
 			;;
 		status) status ;;
 		log) tail -n 40 -F "$LOG" ;;

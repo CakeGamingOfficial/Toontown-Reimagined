@@ -959,6 +959,8 @@ func _follow_order(verb: String, rest: String) -> String:
 			return told
 		"code":
 			return ToonSocial.live().order_code(rest) if ToonSocial.live() != null else "The server is still starting."
+		"reports":
+			return ToonSocial.live().order_bugs(rest) if ToonSocial.live() != null else "The server is still starting."
 	return "The running server does not know that command. Try tt restart after an update."
 
 

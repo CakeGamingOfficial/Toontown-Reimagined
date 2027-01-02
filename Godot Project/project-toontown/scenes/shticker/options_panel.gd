@@ -13,6 +13,7 @@ const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _COLORS := preload("res://scenes/gui/color_help.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
+const _BUG_FORM := preload("res://scenes/bugs/bug_form.gd")
 const _TEST_SOUND := "res://assets/toons/audio/GUI_create_toon_fwd.mp3"
 const _TEXT := Color(0.16, 0.12, 0.3)
 
@@ -62,6 +63,7 @@ var _custom_which := ""
 var _ui_fill := false
 var _switch_button: Control
 var _quit_button: Control
+var _bug_button: Control
 var _close_button: Control
 var _on_switch: Callable = Callable()
 var _on_quit: Callable = Callable()
@@ -167,6 +169,7 @@ func _ensure() -> void:
 	if _on_switch.is_valid():
 		_switch_button = _button("Switch Toon", _FORM.YELLOW, _on_switch)
 		_quit_button = _button("Quit Game", _FORM.RED, _on_quit)
+		_bug_button = _button("Report a Bug", _FORM.BLUE, _report_bug)
 	if _popup:
 		_close_button = _button("Close", _FORM.YELLOW, _request_close)
 		(_close_button as BaseButton).button_down.connect(_guard_host)
@@ -178,6 +181,15 @@ func _button(text: String, tint: Color, the_call: Callable) -> Control:
 	button.pressed.connect(the_call)
 	_page.add_child(button)
 	return button
+
+
+## The form goes over the whole book, which steps out of its own picture.
+func _report_bug() -> void:
+	var book := get_parent()
+	while book != null and not (book is ShtickerBook):
+		book = book.get_parent()
+	if book != null and not book.has_node("BugForm"):
+		_BUG_FORM.open(book as Control)
 
 
 ## Entering the tree reports a new size too, and the page already fits that one.
@@ -231,10 +243,12 @@ func _layout_page(page_size: Vector2, body_px: int) -> void:
 	(_reset_button as _FORM.Push).put(Rect2(edge, foot_y, third, foot_h), body_px)
 	_reset_button.visible = not _locked
 	if _switch_button != null:
-		_switch_button.visible = not _locked
-		_quit_button.visible = not _locked
-		(_switch_button as _FORM.Push).put(Rect2(edge + third + spare, foot_y, third, foot_h), body_px)
-		(_quit_button as _FORM.Push).put(Rect2(edge + (third + spare) * 2.0, foot_y, third, foot_h), body_px)
+		var quarter := wide * 0.238
+		var between := (wide - quarter * 4.0) / 3.0
+		var row: Array[Control] = [_reset_button, _bug_button, _switch_button, _quit_button]
+		for index: int in row.size():
+			row[index].visible = not _locked
+			(row[index] as _FORM.Push).put(Rect2(edge + (quarter + between) * float(index), foot_y, quarter, foot_h), body_px)
 	if _close_button != null:
 		(_close_button as _FORM.Push).put(Rect2(edge + third + spare, foot_y, wide - third - spare, foot_h), body_px)
 	if _custom_menu != null and _custom_menu.visible:

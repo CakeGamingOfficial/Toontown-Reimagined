@@ -40,6 +40,8 @@ const _CODE_BOOK := "res://scenes/codes/code_book.gd"
 const _GIFT_BOOK := "res://scenes/gifts/gift_book.gd"
 const _POT := "res://scenes/slots/slot_pot.gd"
 const _SIGN := "res://scenes/slots/slot_sign.gd"
+const _BUG_BOX := "res://scenes/bugs/bug_box.gd"
+const _BUG_MAIL := "res://scenes/bugs/bug_mail.gd"
 
 ## Whether a game and a server can play together. Raise _VERSION when what they
 ## say to each other changes in a way an older game would get wrong, and raise
@@ -86,6 +88,7 @@ var _post := _POST.new(self)
 ## The Mega Jackpot.
 var _pot: Object = (load(_POT) as GDScript).new(self)
 var _vault_of_codes: Object
+var _box_of_bugs: Object
 var _bell: AudioStreamPlayer
 ## The small boxes at the side of the screen.
 var _side: CanvasLayer
@@ -323,10 +326,12 @@ func _process(delta: float) -> void:
 		_groups.tick(delta)
 		_post.tick(delta)
 		_pot.call("tick", delta)
+		_bugs().call("wake")
 	_PARTY_BOOK.look()
 	if DisplayServer.get_name() != "headless":
 		_GIFTS.run(delta)
 		(load(_GIFT_BOOK) as GDScript).call("look", delta)
+		(load(_BUG_MAIL) as GDScript).call("tick", delta)
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
 	var pending: Array = _later.keys()
@@ -415,6 +420,8 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 		_pot.call("handle", msg, from_peer)
 	elif kind == "code":
 		_vault().call("handle", msg, from_peer)
+	elif kind == "bug":
+		_bugs().call("handle", msg, from_peer)
 
 
 func _route_card(msg: Dictionary, from_peer: int) -> void:
@@ -717,6 +724,10 @@ func _show(msg: Dictionary) -> void:
 			_side_note(news, int(msg.get("av", 0)))
 	elif kind == "code":
 		(load(_CODE_BOOK) as GDScript).call("receive", msg)
+	elif kind == "bug":
+		var line := String((load(_BUG_MAIL) as GDScript).call("receive", msg))
+		if line != "":
+			_side_note(line, 0)
 	elif kind == "present":
 		_show_present(msg)
 	elif kind == "slots":
@@ -726,6 +737,17 @@ func _show(msg: Dictionary) -> void:
 ## Makes, lists and stops codes. Only the server has them.
 func order_code(words: String) -> String:
 	return String(_vault().call("order", words))
+
+
+## "tt reports".
+func order_bugs(words: String) -> String:
+	return String(_bugs().call("order", words))
+
+
+func _bugs() -> Object:
+	if _box_of_bugs == null:
+		_box_of_bugs = (load(_BUG_BOX) as GDScript).new(self)
+	return _box_of_bugs
 
 
 func _vault() -> Object:
