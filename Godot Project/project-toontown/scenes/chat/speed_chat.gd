@@ -26,6 +26,7 @@ const _EMOTE := preload("res://assets/gui/speedchat/emotionIcon.png")
 const _MENU := "res://assets/gui/speedchat/menu.json"
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _NEWS_OVER := preload("res://scenes/gui/news_over.gd")
 const _BULLETIN := preload("res://scenes/gui/toon_bulletin.gd")
 const _Style := preload("res://scenes/chat/speed_chat_style.gd")
 const _KEYS := preload("res://scenes/shticker/keybinds.gd")
@@ -1295,6 +1296,7 @@ func _restore_log() -> void:
 
 
 func _exit_tree() -> void:
+	_hand_back_notices()
 	if _keep_in > 0.0:
 		_keep_log()
 
@@ -1501,6 +1503,12 @@ func _poll_alerts(delta: float) -> void:
 		return
 	for line in _HOLIDAYS.take_alerts():
 		_queue_alert(String(line))
+	for line: String in _NEWS_OVER.take_told():
+		_append("system", "[color=#7a5a3a]%s[/color] %s" % [_clock(), _bb(line)], -1)
+	if not ToonLoading.busy() and not _NEWS_OVER.showing():
+		for line: String in ToonSocial.take_notices():
+			_from_server.append(line.replace("\n", " ").strip_edges())
+			_queue_alert(line, true)
 	if _alert_box == null or not _alert_box.visible:
 		return
 	_alert_left -= delta
@@ -1510,12 +1518,25 @@ func _poll_alerts(delta: float) -> void:
 	_present_alert()
 
 
-func _queue_alert(text: String) -> void:
+## A message from the server that a loading screen cut short comes up again in the next place.
+var _from_server: PackedStringArray = []
+
+
+func _hand_back_notices() -> void:
+	if _alert_box != null and _alert_box.visible and _from_server.has(_alert_last) and Time.get_ticks_msec() - _alert_at < 2500:
+		ToonSocial.hold_notice(_alert_last)
+	for line: String in _alert_queue:
+		if _from_server.has(line):
+			ToonSocial.hold_notice(line)
+
+
+## The server may say the same thing again on purpose.
+func _queue_alert(text: String, again := false) -> void:
 	var clean := text.replace("\n", " ").strip_edges()
-	if clean == "" or _alert_queue.has(clean):
+	if clean == "" or (_alert_queue.has(clean) and not again):
 		return
 	# A holiday and its first firework show can both say the same thing at once.
-	if clean == _alert_last and Time.get_ticks_msec() - _alert_at < 20000:
+	if not again and clean == _alert_last and Time.get_ticks_msec() - _alert_at < 20000:
 		return
 	var line := "[color=#7a5a3a]%s[/color] %s" % [_clock(), _bb(clean)]
 	_append("system", line, -1)

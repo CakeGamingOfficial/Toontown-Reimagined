@@ -524,6 +524,7 @@ const _ZONE_NAMES: Dictionary = {
 	17000: "Chip 'n Dale's Minigolf",
 	18000: "the Party Grounds",
 	19000: "Acorn Acres",
+	20000: "the Hideout",
 }
 
 ## The streets and Cog HQ lobbies past each playground or courtyard, by zone. The

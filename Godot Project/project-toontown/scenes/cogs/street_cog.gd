@@ -1579,6 +1579,8 @@ func play_step(moving: bool, delta: float) -> void:
 func _process(delta: float) -> void:
 	if bool(get_meta("disguise", false)):
 		return
+	if far_rests:
+		_mind_distance()
 	# The death actor is posed by the battle movie. Idle would put the suit back.
 	if _lose_on:
 		_lose_age += delta
@@ -1671,8 +1673,22 @@ func _process(delta: float) -> void:
 ## only every few frames, and longer ones, so they get on just as fast.
 const FAR_OFF := 420.0
 const FAR_TURN := 6
+## This far off a Cog is only a few dots on the screen. It is not drawn, and has no name over it.
+const FAR_GONE := 800.0
 var far_rests := false
+var _far_gone := false
 var _rested := 0.0
+
+
+func _mind_distance() -> void:
+	if Engine.get_process_frames() % FAR_TURN != int(get_meta("do_id", 0)) % FAR_TURN:
+		return
+	var camera := get_viewport().get_camera_3d()
+	var gone := camera != null and global_position.distance_squared_to(camera.global_position) > FAR_GONE * FAR_GONE
+	if gone == _far_gone:
+		return
+	_far_gone = gone
+	visible = not gone
 
 
 func _far_off() -> bool:
@@ -3088,6 +3104,9 @@ func _camera_detail() -> int:
 
 ## A suit on a stashed block stays on its path, but it does not draw or animate.
 func _block_hidden() -> bool:
+	if _far_gone:
+		visible = false
+		return true
 	# A facility hides its own Cogs, and this must not bring them back.
 	# One waiting behind glass cannot be touched, but everyone can see it.
 	if bool(get_meta("office_hidden", false)):

@@ -314,6 +314,7 @@ const _GIFTS := preload("res://scenes/gifts/daily_gift.gd")
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		add_child((load("res://scenes/toons/away_watch.gd") as GDScript).new() as Node)
+		add_child((load("res://scenes/gui/news_over.gd") as GDScript).new() as Node)
 
 
 func _process(delta: float) -> void:
@@ -452,13 +453,28 @@ func announce(text: String) -> void:
 		})
 
 
+## Messages from the server wait here until speed_chat.gd shows them, or news_over.gd where there is
+## no chat. Later than this it is old news.
+const _NOTICE_KEEPS := 120000
+static var _notices: Array[Array] = []
+
+
 func _show_notice(text: String) -> void:
-	var tree := get_tree()
-	if tree == null or tree.root == null:
-		return
-	var chat := tree.root.find_child("SpeedChat", true, false)
-	if chat != null and chat.has_method("alert"):
-		chat.call("alert", text)
+	if not ToonNet.is_dedicated():
+		hold_notice(text)
+
+
+static func hold_notice(text: String) -> void:
+	_notices.append([Time.get_ticks_msec(), text])
+
+
+static func take_notices() -> PackedStringArray:
+	var found: PackedStringArray = []
+	for row: Array in _notices:
+		if Time.get_ticks_msec() - int(row[0]) < _NOTICE_KEEPS:
+			found.append(String(row[1]))
+	_notices.clear()
+	return found
 
 
 func _answer_card(asker: int) -> void:

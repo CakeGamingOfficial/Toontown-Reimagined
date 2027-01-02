@@ -393,6 +393,19 @@ func _offer() -> void:
 		return
 
 
+## The platform where somebody in this seat gets off next, for a friend who teleports to them.
+func platform_for(ride: String) -> Vector3:
+	var words := ride.split("-")
+	if words.size() != 3 or not words[1].is_valid_int() or _stops.is_empty():
+		return Vector3.INF
+	var state := _where(clampi(int(words[1]), 0, TRAINS - 1))
+	var number := int(state["stop"])
+	if bool(state["moving"]):
+		number = (number + 1) % _stops.size()
+	var angle := deg_to_rad(float(_stops[number]["at"]))
+	return Vector3(cos(angle), 0.0, sin(angle)) * (_edge + _LAND) + Vector3.UP * (_plat + 0.1)
+
+
 ## The nearest seat that nobody else sits in, or -1.
 func _free_seat(train: int, feet: Vector3) -> int:
 	var taken := {}

@@ -1369,7 +1369,49 @@ func party() -> Array:
 	return _party
 
 
+## A player can leave in the middle of a move. Their Toon stays until that move is over.
+static var _now: GagMovie
+var _cast: Dictionary = {}
+var _kept: Array[Node3D] = []
+
+
+static func holds(actor: Node3D) -> bool:
+	return is_instance_valid(_now) and _now.is_inside_tree() and _now._cast.has(actor.get_instance_id())
+
+
+## Takes a Toon whose player is gone, and frees it after the move.
+static func keep(actor: Node3D) -> void:
+	var movie := _now
+	var stand := actor.get_parent()
+	if stand != movie:
+		var at := actor.transform
+		if stand is Node3D:
+			at = (stand as Node3D).transform * at
+		if stand != null:
+			stand.remove_child(actor)
+		movie.add_child(actor)
+		actor.global_transform = at
+	if not movie._kept.has(actor):
+		movie._kept.append(actor)
+
+
 func play(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, contact: Callable) -> void:
+	_now = self
+	_cast.clear()
+	var seen := func(peer: int) -> ToonActor:
+		var actor: ToonActor = actor_of.call(peer)
+		if actor != null:
+			_cast[actor.get_instance_id()] = true
+		return actor
+	await _play_beats(beats, seen, cog_of, still, contact)
+	_cast.clear()
+	for actor: Node3D in _kept:
+		if is_instance_valid(actor):
+			actor.queue_free()
+	_kept.clear()
+
+
+func _play_beats(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, contact: Callable) -> void:
 	_fired.clear()
 	_party = beats
 	if beats.is_empty():
@@ -1394,7 +1436,8 @@ func play(beats: Array, actor_of: Callable, cog_of: Callable, still: Callable, c
 	if kind == "gag" or kind == "wreck":
 		await _cog_death(marks, still)
 		_finish_revives(marks)
-	_rest(actor, marks)
+	# Gone by now if that player left during the move.
+	_rest(actor if is_instance_valid(actor) else null, marks)
 	await _watch_laser(beats, cog_of, still)
 
 
@@ -1436,7 +1479,7 @@ func _play_sos_gag(beats: Array, actor_of: Callable, cog_of: Callable, still: Ca
 			return guests[index]
 		return actor_of.call(peer)
 	if still.call():
-		await play(beats, wrapped, cog_of, still, contact)
+		await _play_beats(beats, wrapped, cog_of, still, contact)
 	for guest in guests:
 		if guest is ToonActor and is_instance_valid(guest) and still.call():
 			await _sos_leave(guest, still)
@@ -5924,8 +5967,9 @@ func _toon_anchor(fx: Dictionary, toon: Node3D) -> Node3D:
 
 func _toon_middle(toons: Array) -> Vector3:
 	var middle := Vector3.ZERO
-	for actor: ToonActor in toons:
-		middle += actor.global_position / float(toons.size())
+	var here := toons.filter(func(who: Variant) -> bool: return is_instance_valid(who))
+	for actor: ToonActor in here:
+		middle += actor.global_position / float(here.size())
 	return middle
 
 
@@ -6033,16 +6077,19 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 			camera.v_offset = sin(elapsed * 61.0) * force
 			camera.h_offset = sin(elapsed * 47.0) * force * 0.5
 	if move.has("cross") and elapsed >= float(move["cross"][0]) and elapsed < float(move["cross"][1]):
-		for actor: ToonActor in struck:
-			if is_instance_valid(actor):
-				actor.cross_eyes()
+		for who: Variant in struck:
+			if is_instance_valid(who):
+				(who as ToonActor).cross_eyes()
 	for item in fx["stage"]:
 		var row: Dictionary = item
 		var spot: Dictionary = row["spot"]
+		# A Toon whose player left is gone by now. Looked at first, like the Cog above.
+		if not is_instance_valid(row["node"]) or (typeof(row["toon"]) == TYPE_OBJECT and not is_instance_valid(row["toon"])):
+			if is_instance_valid(row["node"]):
+				(row["node"] as Node3D).visible = false
+			continue
 		var node: Node3D = row["node"]
 		var toon: ToonActor = row["toon"]
-		if not is_instance_valid(node) or (toon != null and not is_instance_valid(toon)):
-			continue
 		var grow: Array = spot.get("grow", [])
 		var begin := float(spot.get("from", grow[0][0] if not grow.is_empty() else 0.0))
 		var until := float(spot["until"])
@@ -6136,7 +6183,7 @@ func _step_proto_fx(fx: Dictionary, elapsed: float, _victims: Array, _actor_of: 
 			"path":
 				var middle := cog.global_position + ahead * 10.0
 				var everyone: Array = fx["everyone"]
-				if not everyone.is_empty():
+				if everyone.any(func(who: Variant) -> bool: return is_instance_valid(who)):
 					middle = _toon_middle(everyone)
 				node.global_position = cog.global_position.lerp(middle, _ramp(elapsed, spot["along"], float(spot["along"][0][1]))) + Vector3.UP * float(spot["rise"])
 				_face_along(node, ahead, 0.0)
@@ -6285,25 +6332,26 @@ func _end_suit_fx(fx: Dictionary) -> void:
 		(shaken as Camera3D).h_offset = 0.0
 	for item in fx.get("actors", []):
 		var row: Dictionary = item
-		var actor := row.get("actor") as Node3D
-		if actor != null and is_instance_valid(actor):
+		# A player can leave in the middle of an attack, and their Toon goes with them.
+		var actor := _node3d(row.get("actor"))
+		if actor != null:
 			actor.scale = row.get("scale", actor.scale)
 			actor.global_basis = row.get("basis", actor.global_basis)
 			if actor.has_method("set_look_enabled"):
 				actor.set_look_enabled(true)
 		for head_item in row.get("heads", []):
 			var head: Dictionary = head_item
-			var look := head.get("node") as Node3D
-			if look != null and is_instance_valid(look):
+			var look := _node3d(head.get("node"))
+			if look != null:
 				look.scale = head.get("scale", look.scale)
 				look.position = head.get("pos", look.position)
 				look.rotation = head.get("rot", look.rotation)
 			for part_item in head.get("parts", []):
 				var part: Dictionary = part_item
-				var mesh := part.get("node") as Node3D
-				if mesh != null and is_instance_valid(mesh):
+				var mesh := _node3d(part.get("node"))
+				if mesh != null:
 					mesh.scale = part.get("scale", mesh.scale)
-		if actor is ToonActor and is_instance_valid(actor):
+		if actor is ToonActor:
 			(actor as ToonActor).wear_effect_again()
 	for node in fx.get("free", []):
 		if is_instance_valid(node) and node is Node:

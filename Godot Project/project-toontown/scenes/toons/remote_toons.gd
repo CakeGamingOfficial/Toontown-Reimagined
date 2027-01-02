@@ -809,6 +809,13 @@ func _move_puppets(delta: float) -> void:
 		if actor == null or not is_instance_valid(actor):
 			continue
 		if bool(puppet.get("departing", false)):
+			# In the middle of a battle move, the hole waits until the move is over.
+			if GagMovie.holds(actor):
+				puppet["depart_late"] = true
+				continue
+			if bool(puppet.get("depart_late", false)):
+				_drop(int(peer))
+				continue
 			actor.visible = true
 			_play_portal(actor, puppet, "teleport")
 			if _elapsed_pose(puppet) >= _OUT_TIME:
@@ -1317,7 +1324,7 @@ func _hide(peer: int) -> void:
 		(pet as Node3D).visible = false
 
 
-func _drop(peer: int) -> void:
+func _drop(peer: int, closing := false) -> void:
 	var puppet: Dictionary = _puppets.get(peer, {})
 	if puppet.is_empty():
 		return
@@ -1327,7 +1334,10 @@ func _drop(peer: int) -> void:
 	_drop_pole(puppet)
 	_undress(puppet)
 	if actor != null and is_instance_valid(actor):
-		actor.queue_free()
+		if not closing and GagMovie.holds(actor):
+			GagMovie.keep(actor)
+		else:
+			actor.queue_free()
 	_free_pet(puppet)
 	_puppets.erase(peer)
 	_pins.erase(peer)
@@ -1335,7 +1345,7 @@ func _drop(peer: int) -> void:
 
 func _exit_tree() -> void:
 	for peer in _puppets.keys():
-		_drop(int(peer))
+		_drop(int(peer), true)
 	_sweep()
 
 

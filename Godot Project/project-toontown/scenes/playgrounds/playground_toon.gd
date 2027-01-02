@@ -6420,6 +6420,12 @@ func _friend_now(point: Vector3) -> Vector3:
 		return point
 	if String(there.get("place", "")) != _VISIT.place_key(_scene_path()):
 		return point
+	# A friend on the Cog Nation train may be high up in the air. Wait for them on the next platform.
+	var train := get_parent().get_node_or_null("CogTrain")
+	if train != null and String(there.get("anim", "")).begins_with("ride-"):
+		var platform: Vector3 = train.call("platform_for", String(there["anim"]))
+		if platform != Vector3.INF:
+			return platform
 	var now := Vector3(float(there.get("x", 0.0)), float(there.get("y", 0.0)), float(there.get("z", 0.0)))
 	return point if is_nan(_ground_under(now, 2.5, 30.0)) else now
 

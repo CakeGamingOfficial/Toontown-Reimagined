@@ -444,7 +444,7 @@ usage() {
 	say "  tt restart   stop it and start it again"
 	say "  tt status    see if it is running, and which version"
 	say "  tt players   see who is online and where"
-	say "  tt say ...   show everyone online a message"
+	say "  tt say ...   show everyone online a message (type tt say alone if it has a ' in it)"
 	say "  tt kick NAME            take someone off the server"
 	say "  tt invasion flunky 500  start a Cog invasion (tt invasion stop ends it)"
 	say "  tt holiday double xp    start a holiday (type tt holiday alone to see how)"
@@ -467,8 +467,15 @@ main() {
 		restart) halt "${2:-}" "restart" && start_server ;;
 		say)
 			shift
-			[ -n "$*" ] || die "Type a message too. For example: tt say Trolley party at 8"
-			ask "say $*"
+			local words="$*"
+			# On the command line a ' or & means something else. Here anything can be typed.
+			if [ -z "$words" ] && [ -t 0 ]; then
+				need_setup
+				is_running || die "The server is stopped."
+				read -r -p "  Message for everyone online: " words
+			fi
+			[ -n "$words" ] || die "Type a message too. For example: tt say Trolley party at 8"
+			ask "say $words"
 			;;
 		players) ask "players" ;;
 		kick)

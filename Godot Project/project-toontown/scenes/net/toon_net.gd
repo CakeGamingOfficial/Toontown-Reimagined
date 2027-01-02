@@ -102,6 +102,8 @@ var _stop_wait := 0.0
 ## second once the first is gone.
 const _ORDER := "user://server_command.txt"
 const _ANSWER := "user://server_reply.txt"
+## The longest message tt say shows.
+const _SAY_MOST := 200
 ## Not one of the original boot codes. An older game shows its lost-connection text.
 const _BOOT_KICKED := 1001
 const BOOT_OUTDATED := 1002
@@ -383,6 +385,7 @@ static func share_holidays(ids: Array) -> void:
 	var state := {"ids": clean}
 	if is_authority():
 		net._store("holidays", state)
+		_HOLIDAYS.save_holidays()
 		return
 	net._states["holidays"] = state
 	net.state_changed.emit("holidays")
@@ -938,9 +941,14 @@ func _follow_order(verb: String, rest: String) -> String:
 			var social := ToonSocial.live()
 			if social == null or rest == "":
 				return "There was nothing to say."
-			social.announce(rest.left(200))
+			if rest.length() > _SAY_MOST:
+				return "That is too long, so nobody was told. It has %d letters, and %d is the most." % [rest.length(), _SAY_MOST]
+			var on := multiplayer.get_peers().size()
+			if on == 0:
+				return "Nobody is online, so nobody saw it."
+			social.announce(rest)
 			print("Told everyone: %s" % rest)
-			return "Everyone online was told."
+			return "Told %d %s: %s" % [on, "player" if on == 1 else "players", rest]
 		"players":
 			return _roll_call()
 		"kick":
@@ -3865,6 +3873,7 @@ func _set_holidays(ids: Array) -> void:
 		if (item is int or item is float) and _HOLIDAYS.known(int(item)) and not clean.has(int(item)):
 			clean.append(int(item))
 	_store("holidays", {"ids": clean})
+	_HOLIDAYS.save_holidays()
 
 
 @rpc("any_peer", "unreliable_ordered")

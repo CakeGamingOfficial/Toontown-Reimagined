@@ -222,7 +222,44 @@ static func _follow_dates() -> void:
 		_turn_to(today)
 
 
+## The server keeps its holidays in a file, so a restart does not end them.
+const _HOLIDAY_PATH := "user://holidays_on.json"
+static var _holidays_loaded := false
+
+
+static func _load_holidays() -> void:
+	if _holidays_loaded or not ToonNet.is_dedicated():
+		return
+	_holidays_loaded = true
+	if not _SAFE.has(_HOLIDAY_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(_SAFE.read(_HOLIDAY_PATH))
+	if not (parsed is Dictionary):
+		return
+	_running = _saved_ids((parsed as Dictionary).get("on"))
+	# The yearly ones its date has already started. One that was ended by hand stays ended.
+	_dated = _saved_ids((parsed as Dictionary).get("dated"))
+	_dates_seen = 0
+
+
+static func _saved_ids(raw: Variant) -> Dictionary:
+	var found := {}
+	if raw is Array:
+		for item: Variant in raw as Array:
+			if (item is int or item is float) and _NAMES.has(int(item)):
+				found[int(item)] = true
+	return found
+
+
+## Called by the server whenever its list of holidays changes.
+static func save_holidays() -> void:
+	if not _holidays_loaded or not ToonNet.is_dedicated():
+		return
+	_SAFE.write(_HOLIDAY_PATH, JSON.stringify({"on": _on().keys(), "dated": _dated.keys()}))
+
+
 static func _turn_to(today: int) -> void:
+	_load_holidays()
 	_adopt_net()
 	var due := {}
 	var changed := false
@@ -239,9 +276,12 @@ static func _turn_to(today: int) -> void:
 		if not due.has(holiday_id) and _running.erase(holiday_id):
 			_begun.erase(holiday_id)
 			changed = true
+	var moved := _dated.keys() != due.keys()
 	_dated = due
 	if changed:
 		_publish()
+	elif moved:
+		save_holidays()
 
 
 ## Whether a day, written as month * 100 + day, is inside a yearly holiday's dates.
@@ -437,7 +477,7 @@ static func order(text: String) -> String:
 	if _on().has(holiday_id):
 		return "%s is already on." % called
 	start(holiday_id)
-	return "%s has started. It stays on until you type tt holiday stop %d, or the server restarts." % [called, holiday_id]
+	return "%s has started. It stays on, even through a restart, until you type tt holiday stop %d." % [called, holiday_id]
 
 
 static func resolve(text: String) -> int:
@@ -957,6 +997,9 @@ static func take_alerts() -> PackedStringArray:
 				the_lines.append("Welcome! It's Silly Saturday, and %s is in progress. %s" % [_event_name(event), _silly_rest()])
 			else:
 				the_lines.append("Welcome! %s is currently in progress." % _EVENTS[event][0])
+		# TTLocalizer.MoreXpHolidayOngoing.
+		if holidays.has(25):
+			the_lines.append("Welcome! Double gag experience time is currently ongoing.")
 		_seen_street = street
 		_seen_county = county
 		_tell_bulletin(street)
@@ -1405,6 +1448,7 @@ static func _named(plan: Dictionary) -> Dictionary:
 
 ## A host sends what is already running, so toons who join have the same holidays.
 static func republish() -> void:
+	_load_holidays()
 	_publish()
 
 
