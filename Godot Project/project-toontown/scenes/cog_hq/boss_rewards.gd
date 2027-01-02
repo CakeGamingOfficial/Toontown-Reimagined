@@ -527,11 +527,13 @@ static func meet_ranger(dept: String) -> void:
 
 static func sos_cards() -> Array:
 	var cards: Array = (_read().get("sos", []) as Array).duplicate(true)
-	# A card filed long ago has the name the Toon had then.
+	# A card filed long ago has the name and the power the Toon had then.
 	for card: Variant in cards:
 		if card is Dictionary:
 			(card as Dictionary)["calls"] = mini(int((card as Dictionary).get("calls", 1)), CAP)
-			(card as Dictionary)["name"] = String(sos_by_id(int((card as Dictionary).get("id", 0))).get("name", (card as Dictionary).get("name", "")))
+			var listed := sos_by_id(int((card as Dictionary).get("id", 0)))
+			for field: String in ["name", "hp"]:
+				(card as Dictionary)[field] = listed.get(field, (card as Dictionary).get(field, "" if field == "name" else 0))
 	return cards
 
 

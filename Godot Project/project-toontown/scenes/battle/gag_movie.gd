@@ -230,6 +230,8 @@ var _make_owner := 0
 var _toon_moves: _TOON_MOVES
 var _chording := false
 var _sos_busy := false
+## Finds the Toons themselves while an SOS Toon stands in for the one who called.
+var _sos_real: Callable
 var _sos_dna: Dictionary = {}
 ## The chosen SOS Toons whose movements are still being read.
 var _sos_moving: Array[ToonStyle] = []
@@ -571,23 +573,28 @@ static func same_chorus(lead: Dictionary, nxt: Dictionary) -> bool:
 	return joins_chorus(lead) and joins_chorus(nxt) and int(lead.get("track", -1)) == int(nxt.get("track", -2))
 
 
-## One party is one toon's gag, including every cog a group gag hits.
+## One party is one toon's gag, including every cog a group gag hits. Two different traps that go
+## off together are two parties, so each keeps its own time.
 static func split_parties(beats: Array) -> Array:
 	var parties: Array = []
 	var current: Array = []
 	var toon := -999999
+	var trap := -1
 	for item in beats:
 		if not (item is Dictionary):
 			continue
 		var beat: Dictionary = item
 		var who := int(beat.get("toon", 0))
-		if current.is_empty() or who == toon:
+		var sprung := int(beat.get("level", 0)) if String(beat.get("attack", "")) == "spring" else -1
+		if current.is_empty() or (who == toon and sprung == trap):
 			current.append(beat)
 			toon = who
+			trap = sprung
 		else:
 			parties.append(current)
 			current = [beat]
 			toon = who
+			trap = sprung
 	if not current.is_empty():
 		parties.append(current)
 	return parties
@@ -1471,11 +1478,18 @@ func _play_sos_gag(beats: Array, actor_of: Callable, cog_of: Callable, still: Ca
 		order.append(who)
 	var guests: Array = []
 	_sos_busy = true
+	_sos_real = actor_of
+	var facings := {}
 	for who in order:
 		var caller: ToonActor = actor_of.call(who)
 		_sos_neutral(caller)
+		_sos_view(caller)
 		var guest := _sos_summon(int(cards[who]), caller)
 		guests.append(guest)
+		if guest != null:
+			# Says hello to the Toons, and turns to the Cogs for the gag.
+			facings[guest] = guest.global_basis
+			_sos_turn_about(guest)
 		if guest != null and still.call():
 			await _sos_arrive(guest, "Hi %s! Glad to help!" % _sos_caller(beats, who), still)
 	var wrapped := func(peer: int) -> ToonActor:
@@ -1483,10 +1497,15 @@ func _play_sos_gag(beats: Array, actor_of: Callable, cog_of: Callable, still: Ca
 		if index >= 0 and index < guests.size() and guests[index] is ToonActor:
 			return guests[index]
 		return actor_of.call(peer)
+	for guest: Variant in facings:
+		if is_instance_valid(guest):
+			(guest as ToonActor).global_basis = facings[guest]
 	if still.call():
 		await _play_beats(beats, wrapped, cog_of, still, contact)
 	for guest in guests:
 		if guest is ToonActor and is_instance_valid(guest) and still.call():
+			_sos_view(guest)
+			_sos_turn_about(guest)
 			await _sos_leave(guest, still)
 		_sos_free(guest)
 	_sos_busy = false
@@ -1497,7 +1516,13 @@ func _play_sos_special(lead: Dictionary, actor_of: Callable, cog_of: Callable, s
 	var who := int(lead.get("toon", 0))
 	var caller: ToonActor = actor_of.call(who)
 	_sos_neutral(caller)
+	_sos_view(caller)
 	var guest := _sos_summon(int(lead.get("npc", 0)), caller)
+	if guest != null:
+		if pet_stage != Vector3.INF and Vector2(pet_stage.x - caller.global_position.x, pet_stage.z - caller.global_position.z).length() < 14.0:
+			# These three stand in the middle of the battle.
+			guest.global_position = Vector3(pet_stage.x, caller.global_position.y, pet_stage.z)
+		_sos_turn_about(guest)
 	if guest == null:
 		await _wait(sos_seconds(int(lead.get("track", 7)), int(lead.get("count", 0))), still)
 		return
@@ -1527,6 +1552,22 @@ func _play_sos_special(lead: Dictionary, actor_of: Callable, cog_of: Callable, s
 	if still.call():
 		await _sos_leave(guest, still)
 	_sos_free(guest)
+
+
+## MovieCamera.chooseNPCEnterShot and chooseNPCExitShot.
+func _sos_view(actor: ToonActor) -> void:
+	_aiming = true
+	_aim_time = 0.0
+	_aim_actor = actor
+	_aim_cog = null
+	_scoring = false
+	_reviewing = false
+	_assign_shot(true, "toon_group", "battle")
+	_assign_shot(false, "toon_group", "battle")
+
+
+func _sos_turn_about(guest: ToonActor) -> void:
+	guest.global_basis = guest.global_basis.rotated(Vector3.UP, PI)
 
 
 func _sos_caller(beats: Array, who: int) -> String:
@@ -1634,13 +1675,8 @@ func _sos_summon(npc_id: int, caller: ToonActor) -> ToonActor:
 	var npc := ToonActor.new()
 	npc.name = "SosToon%d" % npc_id
 	host.add_child(npc)
-	var ahead := -caller.global_transform.basis.z
-	ahead.y = 0.0
-	if ahead.length_squared() < 0.0001:
-		ahead = Vector3(0.0, 0.0, -1.0)
-	else:
-		ahead = ahead.normalized()
-	npc.global_position = caller.global_position + ahead * 4.0
+	# MovieNPCSOS.offset. In front of the Toon who called, on the side of the Cogs.
+	npc.global_position = caller.global_position + _forward(caller) * 4.0
 	npc.global_basis = caller.global_basis
 	npc.follows_ground = false
 	# These stay in memory until the Toon has them on.
@@ -1817,30 +1853,21 @@ func _sos_sprinkle(npc: ToonActor, target: Node3D, still: Callable) -> void:
 		await _wait(_SOS_SPRINKLE, still)
 		return
 	if target != null:
-		var look := target.global_position
-		look.y = npc.global_position.y
-		if npc.global_position.distance_squared_to(look) > 0.25:
-			npc.look_at(look, Vector3.UP)
-	var gate := {"dust": null}
+		_face_toon(npc, target.global_position)
+	# The same pixie dust as the Toon-Up.
+	var show := _begin_show(npc, 0, 4, [])
+	var friends: Array = [target] if target != null else []
 	await _run(_SOS_SPRINKLE, still, func(elapsed: float) -> void:
 		if not is_instance_valid(npc):
 			return
 		npc.pose_action("sprinkle-dust", elapsed)
-		if elapsed < 1.5 or target == null or not is_instance_valid(target):
+		if target == null or not is_instance_valid(target):
 			return
-		var dust: Node3D = gate["dust"]
-		if dust == null or not is_instance_valid(dust):
-			dust = _make("splat")
-			_tint(dust, Color(0.65, 1.0, 0.75, 0.85))
-			gate["dust"] = dust
-		var flown := clampf((elapsed - 1.5) / 1.9, 0.0, 1.0)
-		var end := target.global_position + Vector3(0.0, 2.2, 0.0)
-		dust.global_position = npc.global_position.lerp(end, flown) + Vector3(0.0, sin(flown * PI) * 1.2, 0.0)
-		dust.scale = Vector3.ONE * lerpf(0.12, 0.5, flown)
-		_face_camera(dust)
+		_toon_moves.step(show, elapsed, null, [], friends)
 		_once("sos-pixie", elapsed, 2.0, "AA_heal_pixiedust.ogg", npc.get_instance_id())
 	)
 	if is_instance_valid(npc):
+		_toon_moves.finish(show)
 		npc.end_action("sprinkle-dust")
 
 
@@ -2013,10 +2040,7 @@ func _prototype(lead: Dictionary, actor: ToonActor, cog: Node3D, actor_of: Calla
 	beam.visible = false
 	var face := actor.global_basis if actor != null else Basis()
 	if ray and actor != null and cog != null:
-		var look := cog.global_position
-		look.y = actor.global_position.y
-		if actor.global_position.distance_squared_to(look) > 0.25:
-			actor.look_at(look, Vector3.UP)
+		_face_toon(actor, cog.global_position)
 	var home := cog.scale if cog != null else Vector3.ONE
 	var tall := 6.0
 	if cog != null and cog.get("height") is float:
@@ -3673,12 +3697,7 @@ func _pet_spawn(caller: ToonActor, look: Dictionary) -> Node3D:
 	var dna: Array = look.get("dna", [])
 	pet.call("show_pet", dna, String(look.get("name", "")))
 	# MoviePetSOS stands it in the middle of the battle, facing the Toons.
-	var ahead := caller.global_transform.basis.z
-	ahead.y = 0.0
-	if ahead.length_squared() < 0.0001:
-		ahead = Vector3(0.0, 0.0, 1.0)
-	else:
-		ahead = ahead.normalized()
+	var ahead := _forward(caller)
 	var middle := pet_stage
 	middle.y = caller.global_position.y
 	if pet_stage == Vector3.INF or middle.distance_to(caller.global_position) > 14.0:
@@ -3840,11 +3859,8 @@ func _fire(actor: ToonActor, marks: Array, still: Callable, contact: Callable) -
 	if actor != null:
 		face = actor.global_basis
 		if cog != null:
-			var look := cog.global_position
-			look.y = actor.global_position.y
-			if actor.global_position.distance_squared_to(look) > 0.25:
-				actor.look_at(look, Vector3.UP)
-				faced = true
+			_face_toon(actor, cog.global_position)
+			faced = true
 		button = _make("button")
 		_hand(button, actor, "def_joint_left_hold")
 	var state := {"face": faced, "rig": {}}
@@ -5317,7 +5333,8 @@ func _heal(actor: ToonActor, prop_name: String, level: int, beats: Array, actor_
 	var patients: Array = []
 	for item in beats:
 		if item is Dictionary and bool((item as Dictionary).get("hit", false)):
-			var patient: ToonActor = actor_of.call(int((item as Dictionary).get("toon_id", (item as Dictionary).get("toon", 0))))
+			var who_of := _sos_real if _sos_busy else actor_of
+			var patient: ToonActor = who_of.call(int((item as Dictionary).get("toon_id", (item as Dictionary).get("toon", 0))))
 			if patient != null and not patients.has(patient):
 				patients.append(patient)
 	await _run(dur, still, func(elapsed: float) -> void:
@@ -7066,11 +7083,20 @@ func _drop_hop(age: float) -> float:
 
 
 func _forward(cog: Node3D) -> Vector3:
-	var forward := -cog.global_transform.basis.z
+	# A Toon's model is still Panda's Z-up, so its Y points ahead.
+	var forward := cog.global_transform.basis.y if cog is ToonActor else -cog.global_transform.basis.z
 	forward.y = 0.0
 	if forward.length_squared() < 0.01:
 		return Vector3(0.0, 0.0, -1.0)
 	return forward.normalized()
+
+
+## look_at would lay a Toon flat on the ground. See _forward.
+func _face_toon(actor: ToonActor, spot: Vector3) -> void:
+	var way := spot - actor.global_position
+	way.y = 0.0
+	if way.length_squared() > 0.25:
+		actor.global_basis = actor.global_basis.rotated(Vector3.UP, _forward(actor).signed_angle_to(way, Vector3.UP))
 
 
 ## A street cog's basis is Y-up. Gag meshes are Panda Z-up, so local Z has to

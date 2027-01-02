@@ -24,6 +24,10 @@ const _WET := preload("res://scenes/battle/wet_blanket.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
+## The cards that are not a gag. NPC_RESTOCK_GAGS, NPC_TOONS_HIT and NPC_COGS_MISS.
+const _RESTOCK := 7
+const _TOONS_HIT := 8
+const _COGS_MISS := 9
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
@@ -1504,6 +1508,10 @@ func _resolve(fight: Dictionary) -> void:
 	fight.erase("sos_miss")
 	fight.erase("overclock")
 	fight.erase("pet_help")
+	# A friend who makes the Cogs miss is there before even the quickest Cog.
+	for special: Dictionary in picks:
+		if _sos_track(special) == _COGS_MISS:
+			_apply_reward(fight, special, beats)
 	var first: Array[Dictionary] = []
 	for fighter: Dictionary in suits:
 		if _SPOT.goes_first(fighter):
@@ -1513,7 +1521,7 @@ func _resolve(fight: Dictionary) -> void:
 	for attack_index in picks.size():
 		var special: Dictionary = picks[attack_index]
 		var special_track := int(special.get("track", -1))
-		if special_track == -4 or special_track == -5:
+		if special_track == -5 or _sos_track(special) in [_RESTOCK, _TOONS_HIT]:
 			_apply_reward(fight, special, beats)
 		elif special_track == -6:
 			_apply_pet(fight, special, beats)
@@ -1522,6 +1530,11 @@ func _resolve(fight: Dictionary) -> void:
 		elif special_track == ToonLoadout.CALL_FRIEND:
 			_apply_call(fight, special, beats)
 	for track in order:
+		# BattleCalculatorAI.__initRound. An SOS Toon's gag waits for its own track. It is the first
+		# one there, but a trap is set after everyone else's.
+		var opening := beats.size()
+		if track != 1:
+			_sos_turn(fight, track, beats)
 		for attack_index in picks.size():
 			var attack: Dictionary = picks[attack_index]
 			if int(attack.get("track", -1)) != track:
@@ -1537,6 +1550,9 @@ func _resolve(fight: Dictionary) -> void:
 		if track == 1:
 			# MovieTrap. Two trap gags in one round collide and neither one stays.
 			_settle_traps(fight, beats)
+			_sos_turn(fight, track, beats)
+		elif track == 2:
+			_spring_last(beats, opening)
 	_apply_combos(fight, beats)
 	_tell_phases(suits, beats)
 	_burst_fuses(fight, suits, beats)
@@ -1783,6 +1799,30 @@ func _pet_facts(peer: int) -> Dictionary:
 	return {"skill": skill if skill is Array else [], "happy": bool(state.get("pet_happy", true))}
 
 
+## What kind of card a Toon has called with, or -1. 0 to 6 are the gag tracks.
+func _sos_track(choice: Dictionary) -> int:
+	return int(_REWARDS.sos_by_id(int(choice.get("level", 0))).get("track", -1)) if int(choice.get("track", -1)) == -4 else -1
+
+
+## MovieLure. One lure brings every Cog along, and then the traps go off together. With a trap between
+## two Cogs, the same lure would play again for the second one.
+func _spring_last(beats: Array, from: int) -> void:
+	var lures := beats.slice(from)
+	var springs := lures.filter(func(beat: Dictionary) -> bool: return beat.get("attack", "") == "spring")
+	lures = lures.filter(func(beat: Dictionary) -> bool: return beat.get("attack", "") != "spring")
+	# The same kind side by side. See GagMovie.split_parties.
+	springs.sort_custom(func(one: Dictionary, two: Dictionary) -> bool: return int(one["toon"]) * 10 + int(one["level"]) < int(two["toon"]) * 10 + int(two["level"]))
+	beats.resize(from)
+	beats.append_array(lures)
+	beats.append_array(springs)
+
+
+func _sos_turn(fight: Dictionary, track: int, beats: Array) -> void:
+	for choice: Dictionary in fight["choices"]:
+		if _sos_track(choice) == track:
+			_apply_reward(fight, choice, beats)
+
+
 func _apply_reward(fight: Dictionary, choice: Dictionary, beats: Array) -> void:
 	var toon := _toon(fight, int(choice.get("id", 0)))
 	if toon.is_empty() or int(toon.get("hp", 0)) <= 0:
@@ -1938,7 +1978,9 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 			continue
 		if gag_track == 2:
 			if not _THINK.in_tube(suit):
+				var lure_at := beats.size()
 				_lure(fight, toon, suit, gag, hit, acc, beats, gag_track, gag_level)
+				beats[lure_at]["text"] = "%s called %s, who used %s and lured the %s." % [who, npc_name, gag, cog_name]
 			continue
 		if not hit:
 			beats.append(_beat("%s called %s, but the %s missed the %s." % [who, npc_name, gag, cog_name], gag_track, gag_level, toon, suit, false, 0))

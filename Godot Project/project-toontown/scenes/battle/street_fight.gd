@@ -1264,9 +1264,16 @@ func _spend(fight: Dictionary) -> void:
 	if _spent_seq == seq or String(fight.get("state", "")) != "movie":
 		return
 	_spent_seq = seq
-	_spend_choice(_my_choice(fight))
+	var mine := _my_choice(fight)
+	# A card stays when nobody came: its Toon went sad first, or there was nothing left to do.
+	if int(mine.get("track", -1)) != -4 or _sos_came(fight, int(mine.get("level", 0))):
+		_spend_choice(mine)
 	# A Toon who passed is restocked too.
 	_apply_restock(fight)
+
+
+func _sos_came(fight: Dictionary, npc_id: int) -> bool:
+	return (fight.get("beats", []) as Array).any(func(beat: Dictionary) -> bool: return int(beat.get("npc", 0)) == npc_id and int(beat.get("toon", 0)) == ToonNet.peer_id())
 
 
 func _spend_choice(choice: Dictionary) -> void:
@@ -1308,7 +1315,7 @@ func _apply_restock(fight: Dictionary) -> void:
 		if int(choice.get("track", -1)) != -4:
 			continue
 		var card := _REWARDS.sos_by_id(int(choice.get("level", 0)))
-		if int(card.get("track", -1)) != 7:
+		if int(card.get("track", -1)) != 7 or not (fight.get("beats", []) as Array).any(func(beat: Dictionary) -> bool: return int(beat.get("npc", 0)) == int(card["id"])):
 			continue
 		_REWARDS.restock_track(pockets, int(card.get("level", -1)))
 

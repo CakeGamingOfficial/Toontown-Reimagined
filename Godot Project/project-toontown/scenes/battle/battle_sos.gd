@@ -272,6 +272,7 @@ func _leaves() -> int:
 func _turn(by: int) -> void:
 	_leaf = posmod(_leaf + by, _leaves())
 	_picked[_TOONS] = _leaf * _SLOTS
+	_leaf_note.queue_redraw()
 	fill()
 
 
