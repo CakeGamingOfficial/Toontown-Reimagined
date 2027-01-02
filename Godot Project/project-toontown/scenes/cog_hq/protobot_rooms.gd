@@ -10,6 +10,7 @@ const MAKER := preload("res://scenes/cog_hq/protobot_maker.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
+const _RESTOCK := preload("res://scenes/cog_hq/restock.gd")
 const _TANK := preload("res://assets/cogs/bosses/gag_tank.glb")
 const _PALE := Color(0.8, 0.92, 1.0)
 const _HIGH := 11.7
@@ -31,7 +32,7 @@ var safe := false
 var lead: Node3D
 
 var _stock: Array[Dictionary] = []
-var _barrels: Array[Node3D] = []
+var _barrels: Array[Dictionary] = []
 # What only the first room keeps: the run, its rooms, and the solid in each doorway.
 var _run: Array = []
 var _rooms: Array[Node3D] = []
@@ -78,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	_run_room(delta, toon, body, here, free and _inside(here))
 	if not free:
 		return
-	_check_barrels(toon, body.global_position)
+	_RESTOCK.poll(_barrels, toon, body.global_position)
 	if lead == self and _door_at(_FRONT) == 0:
 		_go_through("Gate0", _HIGH, _WAYS[building] + " out")
 
@@ -137,6 +138,10 @@ func _bring_rooms() -> void:
 		_rooms.append(model)
 		_bodies.append(_wall(Vector3(14, 12, 2), Vector3(0, 6, -float(spot["door"]))))
 		_add_help(help, index)
+	var all: Array[Dictionary] = []
+	for room: Node3D in _rooms:
+		all.append_array(room.get("_barrels"))
+	_RESTOCK.share(all, "protobot", building)
 
 
 ## An arch and a button by the way out of a room with traps in it.
@@ -364,25 +369,10 @@ func _place_barrels() -> void:
 		tank.position = spec["at"]
 		tank.rotation.z = -PI * 0.5
 		tank.scale = Vector3.ONE * 0.5
-		tank.set_meta("spec", spec)
-		_LABEL.dress(tank, String(spec["kind"]), int(spec["track"]), int(spec["level"]))
-		_barrels.append(tank)
-
-
-## Every toon in the group can empty each barrel once, like in the other places.
-func _check_barrels(toon: Node, here: Vector3) -> void:
-	for tank: Node3D in _barrels:
-		if not tank.visible or tank.global_position.distance_to(here) > 3.0:
-			continue
-		tank.visible = false
-		var spec: Dictionary = tank.get_meta("spec")
-		if String(spec["kind"]) == "healBarrel":
-			toon.call("heal", int(spec["grab"]))
-			continue
-		var loadout: ToonLoadout = toon.call("battle_loadout")
-		for _grab: int in int(spec["grab"]):
-			if loadout == null or int(loadout.purchase(int(spec["track"]), int(spec["level"]))) <= 0:
-				break
+		var track := _RESTOCK.track_for(hash(spec["at"]), spec["track"], int(lead.get("dice_seed")))
+		_LABEL.dress(tank, String(spec["kind"]), track, _RESTOCK.GAG_LEVEL)
+		# How much is in them waits until the whole run is there.
+		_barrels.append({"root": tank, "kind": spec["kind"], "grab": 0, "track": track, "level": _RESTOCK.GAG_LEVEL})
 
 
 func _own_paint(piece: MeshInstance3D) -> StandardMaterial3D:

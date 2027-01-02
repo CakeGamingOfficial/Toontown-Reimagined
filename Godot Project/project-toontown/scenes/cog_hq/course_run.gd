@@ -66,6 +66,10 @@ static func has_next() -> bool:
 	return not plan(course, layout, floor + 1).is_empty()
 
 
+static func stops() -> int:
+	return _MAKER.floors(course, layout).size()
+
+
 static func advance() -> void:
 	floor += 1
 	trip = "in"

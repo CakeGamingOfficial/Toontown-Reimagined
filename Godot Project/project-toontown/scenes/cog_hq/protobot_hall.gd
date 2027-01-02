@@ -33,9 +33,10 @@ var _down: Array[bool] = [false, false, false, false, false, false]
 func _init() -> void:
 	building = MAKER.HALL
 	_stock = [
-		{"kind": "healBarrel", "at": Vector3(24.5, 186.5, 0), "grab": 25, "track": 0, "level": 0},
-		{"kind": "gagBarrel", "at": Vector3(24.5, 193.5, 0), "grab": 5, "track": 4, "level": 3},
-		{"kind": "gagBarrel", "at": Vector3(18.5, 193.5, 0), "grab": 5, "track": 5, "level": 3},
+		{"kind": "healBarrel", "at": Vector3(24.5, 186.5, 0), "track": 0},
+		{"kind": "gagBarrel", "at": Vector3(24.5, 193.5, 0), "track": 4},
+		{"kind": "gagBarrel", "at": Vector3(18.5, 193.5, 0), "track": 5},
+		{"kind": "beanBarrel", "at": Vector3(18.5, 186.5, 0), "track": 0},
 	]
 
 

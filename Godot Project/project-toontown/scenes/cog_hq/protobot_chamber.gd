@@ -70,11 +70,12 @@ var maze_body: StaticBody3D
 func _init() -> void:
 	building = MAKER.CHAMBER
 	_stock = [
-		{"kind": "healBarrel", "at": Vector3(-20, 409, 0), "grab": 30, "track": 0, "level": 0},
-		{"kind": "healBarrel", "at": Vector3(20, 424, 0), "grab": 30, "track": 0, "level": 0},
-		{"kind": "gagBarrel", "at": Vector3(-20, 420, 0), "grab": 5, "track": 4, "level": 5},
-		{"kind": "gagBarrel", "at": Vector3(-8, 440, 0), "grab": 5, "track": 5, "level": 5},
-		{"kind": "gagBarrel", "at": Vector3(20, 441, 0), "grab": 3, "track": 3, "level": 5},
+		{"kind": "healBarrel", "at": Vector3(-20, 409, 0), "track": 0},
+		{"kind": "healBarrel", "at": Vector3(20, 424, 0), "track": 0},
+		{"kind": "gagBarrel", "at": Vector3(-20, 420, 0), "track": 4},
+		{"kind": "gagBarrel", "at": Vector3(-8, 440, 0), "track": 5},
+		{"kind": "gagBarrel", "at": Vector3(20, 441, 0), "track": 3},
+		{"kind": "beanBarrel", "at": Vector3(-20, 431, 0), "track": 0},
 	]
 
 

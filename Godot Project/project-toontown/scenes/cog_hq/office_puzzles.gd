@@ -18,8 +18,8 @@ const _LASER_ON := "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg"
 const _LASER_OFF := "res://assets/cog_hq/audio/LB_laser_beam_off_2.ogg"
 const _SHUTTER := "res://assets/cog_hq/audio/LB_camera_shutter_2.ogg"
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
-const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _RESTOCK := preload("res://scenes/cog_hq/restock.gd")
+const _REDESIGN := preload("res://scenes/cog_hq/mint_redesign.gd")
 const _TOON_WIDE := 0.8
 const _MAKER := preload("res://scenes/cog_hq/office_maker.gd")
 const _VERSIONS := preload("res://scenes/cog_hq/office_versions.gd")
@@ -147,9 +147,11 @@ func _ready() -> void:
 			if own.has_method("entities"):
 				for item: Dictionary in own.call("entities", int(own.get("version"))):
 					_add(piece, piece_index, item)
+			_barrels.append_array(_RESTOCK.furnish(own, room_id, _TRIPS.floor_seed("lawbot_office.tscn")))
 		_lights_barrel(piece, room_id)
 	randomize()
 	_take_cages(host)
+	_RESTOCK.share(_barrels, "office", _RUN.office, _whole_run())
 	_help_buttons(host)
 
 
@@ -172,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	_poll_movers(delta)
 	_poll_cameras(toon, here, delta)
 	_poll_goons(toon, body, delta)
-	_poll_barrels(toon, here)
+	_RESTOCK.poll(_barrels, toon, here, _locks.is_clear if _locks != null else Callable())
 	_poll_blockers(here)
 
 
@@ -244,17 +246,43 @@ func _slump(goon: Dictionary) -> void:
 	voice.play()
 
 
+## How much barrel all floors of this run have together, so each floor gives its part.
+func _whole_run() -> Dictionary:
+	var sums := {"healBarrel": 0.0, "gagBarrel": 0.0, "beanBarrel": 0.0}
+	var rooms: Dictionary = _RUN.book().get("rooms", {})
+	for index: int in 9:
+		var plan := _RUN.plan(_RUN.office, _RUN.layout, index)
+		if plan.is_empty():
+			break
+		for piece: Dictionary in plan["pieces"]:
+			if String(piece.get("kind", "")) != "room":
+				continue
+			var id := int(piece["room"])
+			for item: Dictionary in (rooms.get(str(id), {}) as Dictionary).get("entities", []):
+				if sums.has(item.get("type", "")):
+					sums[item["type"]] += 1.0
+			for kind: String in _RESTOCK.in_room(id):
+				sums[kind] += 1.0
+			# The Lights room's own.
+			if id == 12:
+				sums["beanBarrel"] += 1.0
+		for lock: Dictionary in plan.get("locks", []):
+			for cage: Array in _REDESIGN.cages(str(int(lock["id"])), int(lock.get("version", 0))):
+				sums[String(cage[0])] += _RESTOCK.GUARDED
+	return sums
+
+
 ## The barrels that a row of Cogs is guarding.
 func _take_cages(host: Node) -> void:
 	_locks = host.get_node_or_null("OfficeFloor/OfficeLocks")
 	if _locks == null:
 		return
 	for row: Dictionary in _locks.get("barrels"):
-		var track := _LABEL.track_for(int(row["id"]), row["track"])
+		var track := _RESTOCK.track_for(int(row["id"]), row["track"], _TRIPS.floor_seed("lawbot_office.tscn"))
 		_LABEL.dress(row["root"], String(row["kind"]), track, int(row["level"]))
 		_barrels.append({
-			"node": row["root"], "kind": row["kind"], "used": false, "track": track, "cell": row["cell"],
-			"spec": {"rewardPerGrab": row["grab"], "gagLevel": row["level"]},
+			"root": row["root"], "kind": row["kind"], "track": track, "cell": row["cell"],
+			"grab": row["grab"], "level": row["level"],
 		})
 
 
@@ -297,10 +325,10 @@ func _add(piece: Node3D, piece_index: int, spec: Dictionary) -> void:
 			_goons.append(_make_goon(piece, node, spec))
 			_goons[-1]["room"] = int(piece.get_meta("room", 0))
 		"gagBarrel", "healBarrel":
-			var track := _LABEL.track_for(ent_id, spec.get("gagTrack", "random"))
+			var track := _RESTOCK.track_for(hash([ent_id, piece_index]), spec.get("gagTrack", "random"), _TRIPS.floor_seed("lawbot_office.tscn"))
 			if node != null:
 				_LABEL.dress(node, kind, track, int(spec.get("gagLevel", 0)))
-			_barrels.append({"node": node, "kind": kind, "spec": spec, "used": false, "track": track})
+			_barrels.append({"root": node, "kind": kind, "grab": int(spec.get("rewardPerGrab", 1)), "track": track, "level": int(spec.get("gagLevel", 0))})
 		"battleBlocker":
 			if not _made_room:
 				_blockers.append({"node": node, "piece": piece_index, "cell": int(spec.get("cellId", 0)), "radius": float(spec.get("radius", 10.0)), "open": false})
@@ -954,43 +982,7 @@ func _lights_barrel(piece: Node3D, room_id: int) -> void:
 			return
 		node.add_child(copy)
 	_LABEL.dress(node, "beanBarrel", 0, 0)
-	_barrels.append({
-		"node": node,
-		"kind": "beanBarrel",
-		"spec": {"rewardPerGrab": 42},
-		"used": false,
-		"track": 0,
-	})
-
-
-func _poll_barrels(toon: Node, here: Vector3) -> void:
-	for barrel in _barrels:
-		if bool(barrel["used"]):
-			continue
-		var node: Node3D = barrel["node"]
-		if node.global_position.distance_to(here) > 2.4:
-			continue
-		if barrel.has("cell") and not bool(_locks.call("is_clear", int(barrel["cell"]))):
-			continue
-		barrel["used"] = true
-		node.visible = false
-		var spec: Dictionary = barrel["spec"]
-		var reward := int(spec.get("rewardPerGrab", 1))
-		if str(barrel["kind"]) == "healBarrel":
-			if toon.has_method("heal"):
-				toon.call("heal", reward)
-			continue
-		if str(barrel["kind"]) == "beanBarrel":
-			_BEANS.earn(reward * int(_HOLIDAYS.bean_scale("barrel")))
-			continue
-		var loadout: Variant = toon.call("battle_loadout") if toon.has_method("battle_loadout") else null
-		if loadout == null or not loadout.has_method("purchase"):
-			continue
-		var level := int(spec.get("gagLevel", 0))
-		var track := int(barrel.get("track", 0))
-		for _grab in maxi(reward, 1):
-			if track < 0 or int(loadout.call("purchase", track, level)) <= 0:
-				break
+	_barrels.append({"root": node, "kind": "beanBarrel", "grab": 42, "track": 0, "level": 0})
 
 
 ## BattleBlocker's sphere is not a wall. Walking into it starts that row's battle.

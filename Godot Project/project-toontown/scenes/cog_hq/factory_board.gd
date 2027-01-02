@@ -120,8 +120,6 @@ func act(peer: int, action: String, payload: Dictionary) -> void:
 		_leave(peer)
 	elif action == "claim":
 		_claim(peer, payload)
-	elif action == "barrel":
-		_barrel(peer, int(payload.get("id", 0)))
 	elif action == "crate":
 		_crate(peer, payload)
 	elif action == "goons":
@@ -265,19 +263,6 @@ func _leave(peer: int) -> void:
 	car["trip"] = trip
 	_publish_exit(trip)
 	_release_riders(trip, info.get("peers", []))
-
-
-func _barrel(peer: int, ent_id: int) -> void:
-	var info := _owned(peer)
-	if info.is_empty() or ent_id <= 0:
-		return
-	var taken: Array = info.get("barrels", [])
-	for id in taken:
-		if int(id) == ent_id:
-			return
-	taken.append(ent_id)
-	info["barrels"] = taken
-	_publish_world(int(_peer.get(peer, 0)))
 
 
 func _crate(peer: int, payload: Dictionary) -> void:
@@ -437,7 +422,6 @@ func _open_trip(district: int, entrance: int, peers: Array, asked: int = -1) -> 
 		"peers": riders,
 		"layout": layout,
 		"rows": _roll_factory(trip, riders.size(), layout),
-		"barrels": [],
 		"crates": {},
 		"goons": [],
 		"dead": [],
@@ -627,7 +611,6 @@ func _publish_world(trip: int) -> void:
 		return
 	ToonNet.publish("factory:%d" % trip, {
 		"peers": info.get("peers", []),
-		"barrels": info.get("barrels", []),
 		"crates": info.get("crates", {}),
 		"goons": info.get("goons", []),
 		"dead": info.get("dead", []),

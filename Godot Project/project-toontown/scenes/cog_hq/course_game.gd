@@ -9,6 +9,11 @@ extends Node3D
 signal beaten(won: bool)
 
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
+## TTLocalizer.BattleGlobalAvPropStringsSingular, where it is not just "a".
+const _ARTICLES: Dictionary[String, String] = {
+	"Juggling Balls": "a set of", "Marbles": "a set of", "Quicksand": "a patch of", "Hypno-goggles": "a pair of",
+	"Aoogah": "an", "Elephant Trunk": "an", "Anvil": "an", "TNT": "some", "Pixie Dust": "some",
+}
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
 
 var piece := -1
@@ -27,6 +32,8 @@ var _count: Label
 var _clock_face: TextureRect
 var _clock_number: Label
 var _title_left := 0.0
+var _prize: Control
+var _prize_left := 0.0
 var _sounds: Dictionary = {}
 
 
@@ -94,23 +101,27 @@ func hurt(amount: int) -> void:
 	ToonSpeech.speak(toon.call("battle_actor"), "Ouch!")
 
 
-## A gag of a track this toon can use, as big as fits in the pouch.
+## DistributedGolfGreenGameAI.addGag: one gag of a random track, the biggest that fits. The
+## original tried one track only, so a full one gave nothing. This goes on to the next.
 func reward_gag() -> void:
 	if toon == null or not toon.has_method("battle_loadout"):
 		return
-	var loadout: Object = toon.call("battle_loadout")
+	var loadout: ToonLoadout = toon.call("battle_loadout")
 	if loadout == null:
 		return
-	var tracks: Array[int] = []
-	for track in 7:
-		if loadout.has_method("gag_usable") and bool(loadout.call("gag_usable", track, 0)):
-			tracks.append(track)
-	if tracks.is_empty():
+	if loadout.pouch_full():
+		_show_prize("Your gag pouch is full!", null)
 		return
-	var track := tracks[randi() % tracks.size()]
-	for level in range(6, -1, -1):
-		if int(loadout.call("purchase", track, level)) > 0:
-			return
+	var tracks: Array[int] = []
+	for track: int in 7:
+		if loadout.gag_usable(track, 0):
+			tracks.append(track)
+	tracks.shuffle()
+	for track: int in tracks:
+		for level: int in range(ToonLoadout.LAST_REGULAR, -1, -1):
+			if loadout.purchase(track, level) > 0:
+				_show_prize("You won %s %s!" % [_ARTICLES.get(loadout.gag_name(track, level), "a"), loadout.gag_name(track, level)], BattleMenu.icon_for(track, level))
+				return
 
 
 func sound(path: String, volume := 0.0) -> void:
@@ -152,6 +163,7 @@ func _close_signs() -> void:
 	if _layer != null:
 		_layer.queue_free()
 	_layer = null
+	_prize = null
 
 
 func _sign(top: float) -> Label:
@@ -177,6 +189,41 @@ func _show_title(text: String, seconds: float, color := Color(1.0, 0.85, 0.2)) -
 	_title_left = seconds
 
 
+## The prize, for four seconds as in the original. It is beside the board, off the balls.
+func _show_prize(text: String, icon: Texture2D) -> void:
+	if _layer == null:
+		return
+	if _prize != null:
+		_prize.queue_free()
+	var side := _tall() * 0.13
+	_prize = Control.new()
+	_prize.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_prize)
+	_prize.position = Vector2(_tall() * 0.02, _tall() * 0.3)
+	_prize.size = Vector2(get_viewport().get_visible_rect().size.x * 0.24, _tall() * 0.3)
+	if icon != null:
+		var face := TextureRect.new()
+		face.texture = icon
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		face.offset_left = -side * 0.5
+		face.offset_right = side * 0.5
+		face.offset_bottom = side
+		_prize.add_child(face)
+	var words := Label.new()
+	words.text = text
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ToonGui.style_title(words, Color.WHITE, int(_tall() * 0.045))
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD
+	words.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	words.offset_top = side if icon != null else 0.0
+	_prize.add_child(words)
+	_prize_left = 4.0
+
+
 func _show_count(text: String) -> void:
 	if _layer == null or _count.text == text:
 		return
@@ -198,7 +245,14 @@ func _show_clock(seconds: float) -> void:
 
 
 func _run_signs(delta: float) -> void:
-	if _layer == null or _title_left <= 0.0:
+	if _layer == null:
+		return
+	if _prize != null:
+		_prize_left -= delta
+		if _prize_left <= 0.0:
+			_prize.queue_free()
+			_prize = null
+	if _title_left <= 0.0:
 		return
 	_title_left -= delta
 	if _title_left <= 0.0:

@@ -11,9 +11,8 @@ const _GOON := "res://assets/cog_hq/goon.glb"
 const _SMALL := "res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg"
 const _MED := "res://assets/cog_hq/audio/CHQ_FACT_stomper_med.ogg"
 const _LARGE := "res://assets/cog_hq/audio/CHQ_FACT_stomper_large.ogg"
-const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
+const _RESTOCK := preload("res://scenes/cog_hq/restock.gd")
 const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _GUARD := preload("res://scenes/cog_hq/goon_guard.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
@@ -86,7 +85,6 @@ const _CRATE_MARK := "crate:"
 var _time := 0.0
 var _leaving := false
 var _hurt_until: Dictionary = {}
-var _taken: Dictionary = {}
 var _stompers: Array[Dictionary] = []
 var _gears: Array[Dictionary] = []
 var _barrels: Array[Dictionary] = []
@@ -152,7 +150,7 @@ func _physics_process(delta: float) -> void:
 	if body != null and not busy:
 		_ride_belts(body, delta)
 		_push_crates(body, delta)
-		_grab_barrels(body)
+		_RESTOCK.poll(_barrels, _toon(), body.global_position, _locks.is_clear if _locks != null else Callable())
 		_move_goons(body, delta)
 	else:
 		_move_goons(null, delta)
@@ -342,6 +340,10 @@ func _read(host: Node) -> void:
 		if seen.has(room_id):
 			continue
 		seen[room_id] = true
+		if _NEW.is_new(room_id.to_int()):
+			var own := host.get_node_or_null("MintFloor/Mintroom%s" % room_id) as Node3D
+			if own != null:
+				_barrels.append_array(_RESTOCK.furnish(own, room_id.to_int(), _TRIPS.floor_seed("cashbot_mint.tscn")))
 		var info: Variant = rooms.get(room_id, {})
 		if not (info is Dictionary):
 			continue
@@ -368,6 +370,7 @@ func _read(host: Node) -> void:
 			for row: Dictionary in (lists[which] as Array).slice(before[which]):
 				row["room"] = room_id
 	_take_cages()
+	_RESTOCK.share(_barrels, "mint", int((preload("res://scenes/cog_hq/mint_elevator.gd").mint_id - 12500) / 100.0))
 
 
 func _raise_stompers(room: Node3D, found: Dictionary, rows: Array) -> void:
@@ -397,7 +400,7 @@ func _take_cages() -> void:
 	if _locks == null:
 		return
 	for row: Dictionary in _locks.get("barrels"):
-		var track := _LABEL.track_for(int(row["id"]), row["track"])
+		var track := _RESTOCK.track_for(int(row["id"]), row["track"], _TRIPS.floor_seed("cashbot_mint.tscn"))
 		row["track"] = track
 		_LABEL.dress(row["root"], String(row["kind"]), track, int(row["level"]))
 		_barrels.append(row)
@@ -474,7 +477,7 @@ func _take_named(found: Dictionary, rows: Variant, into: Array[Dictionary]) -> v
 		var row := spec.duplicate()
 		row["root"] = root
 		if String(spec.get("name", "")).begins_with("barrel-"):
-			var track := _LABEL.track_for(int(spec.get("id", 0)), spec.get("track", "random"))
+			var track := _RESTOCK.track_for(int(spec.get("id", 0)), spec.get("track", "random"), _TRIPS.floor_seed("cashbot_mint.tscn"))
 			row["track"] = track
 			_LABEL.dress(root, String(spec.get("kind", "")), track, int(spec.get("level", 0)))
 		into.append(row)
@@ -880,82 +883,6 @@ func _follow_crates(delta: float) -> void:
 		if told is Array and (told as Array).size() == 2:
 			var goal := Vector3(float(told[0]), 0.0, float(told[1])).clamp(_CRATE_LOW, _CRATE_HIGH)
 			root.global_position = room.to_global(spot.move_toward(goal, _CRATE_SPEED * 2.0 * delta))
-
-
-func _grab_barrels(body: CharacterBody3D) -> void:
-	for item in _barrels:
-		var root: Node3D = item["root"]
-		if root == null or not root.visible:
-			continue
-		var key := "%s:%d" % [item.get("room", ""), int(item.get("id", 0))]
-		if bool(_taken.get(key, false)):
-			continue
-		if item.has("cell") and not bool(_locks.call("is_clear", int(item["cell"]))):
-			continue
-		if body.global_position.distance_to(root.global_position) > 2.2:
-			continue
-		var kind := String(item.get("kind", ""))
-		var grab := int(item.get("grab", 0))
-		if kind == "healBarrel":
-			var toon := _toon()
-			if toon == null or not toon.has_method("battle_loadout"):
-				continue
-			var loadout := toon.call("battle_loadout") as ToonLoadout
-			if loadout == null:
-				continue
-			loadout.set_hp(mini(loadout.hp + grab, loadout.max_hp), loadout.max_hp)
-			loadout.save()
-		elif kind == "beanBarrel":
-			_BEANS.earn(grab * int(_HOLIDAYS.bean_scale("barrel")))
-		elif kind == "gagBarrel":
-			# The copy the Toon is using. Gags put in another one would be lost.
-			var pockets := ToonLoadout.in_play()
-			if pockets == null:
-				continue
-			var track := _gag_track(pockets, item.get("track", "random"))
-			var level := _gag_level(pockets, track, int(item.get("level", 0)))
-			if track < 0 or level < 0:
-				continue
-			var got := 0
-			for _n in grab:
-				if pockets.purchase(track, level) <= 0:
-					break
-				got += 1
-			if got <= 0:
-				continue
-		else:
-			continue
-		_taken[key] = true
-		root.visible = false
-
-
-func _gag_track(loadout: ToonLoadout, raw: Variant) -> int:
-	if raw is String and (String(raw) == "random" or String(raw) == ""):
-		var choices: Array[int] = []
-		for track in ToonLoadout.TRACK_COUNT:
-			if loadout.unlocked(track, 0):
-				choices.append(track)
-		if choices.is_empty():
-			return -1
-		return choices[randi() % choices.size()]
-	var track := int(raw)
-	if track < 0 or track >= ToonLoadout.TRACK_COUNT:
-		return -1
-	return track
-
-
-func _gag_level(loadout: ToonLoadout, track: int, level: int) -> int:
-	if track < 0:
-		return -1
-	if level > 0 and loadout.unlocked(track, level):
-		return level
-	var top := -1
-	for step in ToonLoadout.LEVEL_COUNT:
-		if loadout.unlocked(track, step):
-			top = step
-	if top < 0:
-		return -1
-	return randi() % (top + 1)
 
 
 func _move_goons(body: Node3D, delta: float) -> void:

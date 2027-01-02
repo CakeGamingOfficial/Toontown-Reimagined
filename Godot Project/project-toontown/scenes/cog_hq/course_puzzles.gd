@@ -10,6 +10,7 @@ const _NEW := preload("res://scenes/cog_hq/new_rooms.gd")
 const _HELP := preload("res://scenes/cog_hq/help_buttons.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _DOOR := preload("res://scenes/cog_hq/cog_door.gd")
+const _RESTOCK := preload("res://scenes/cog_hq/restock.gd")
 const _GAME := preload("res://scenes/cog_hq/course_game.gd")
 const _MOLES := preload("res://scenes/cog_hq/mole_field.gd")
 const _GREEN := preload("res://scenes/cog_hq/putting_green.gd")
@@ -21,6 +22,7 @@ var _blockers: Array[Dictionary] = []
 ## One for each mole field and green: the room it is in, and the game itself.
 var _games: Array[Dictionary] = []
 var _mazes: Array[Dictionary] = []
+var _barrels: Array[Dictionary] = []
 var _layer: CanvasLayer
 var _clock: TextureRect
 var _clock_number: Label
@@ -54,6 +56,7 @@ func _ready() -> void:
 	if host == null:
 		return
 	var plan := _RUN.floor_plan()
+	var trip := _TRIPS.floor_seed("bossbot_course.tscn")
 	_hazard = int(plan.get("hazard", _hazard))
 	for child in host.get_children():
 		if not str(child.name).begins_with("Piece"):
@@ -65,11 +68,19 @@ func _ready() -> void:
 		if not (spec is Dictionary):
 			continue
 		var piece_index := int(piece.get_meta("piece", 0))
+		var room_id := int(piece.get_meta("room", -1))
+		if _NEW.is_new(room_id):
+			_barrels.append_array(_RESTOCK.furnish(piece.get_node("Room%d" % room_id), room_id, trip))
+		elif piece_index == 0 and _RUN.floor > 0:
+			_barrels.append_array(_RESTOCK.tee(piece, trip))
 		for item in (spec as Dictionary).get("entities", []):
 			if item is Dictionary:
 				_add(piece, piece_index, item)
 		if bool(plan["pieces"][piece_index].get("guarded", false)):
 			_guard(piece_index)
+	# Every stop but the first has one of each by its entrance, and one room has one more.
+	var stops := float(_RUN.stops())
+	_RESTOCK.share(_barrels, "course", _RUN.course, {"healBarrel": stops, "gagBarrel": stops, "beanBarrel": 1.0})
 	_help_buttons(host)
 	# Everyone on the course gets the same hedges. A course is made from its number.
 	seed(hash([_RUN.course, _RUN.layout, _RUN.floor]))
@@ -123,6 +134,7 @@ func _physics_process(delta: float) -> void:
 	_poll_doors(here)
 	_poll_blockers(here)
 	_poll_mazes(toon, here, delta)
+	_RESTOCK.poll(_barrels, toon, here)
 	for item: Dictionary in _games:
 		(item["game"] as _GAME).toon = toon
 

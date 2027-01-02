@@ -50,10 +50,11 @@ var _spray: CPUParticles3D
 func _init() -> void:
 	building = MAKER.WORKS
 	_stock = [
-		{"kind": "healBarrel", "at": Vector3(-19.5, 312, 0), "grab": 30, "track": 0, "level": 0},
-		{"kind": "gagBarrel", "at": Vector3(-19.5, 328, 0), "grab": 5, "track": 4, "level": 4},
-		{"kind": "gagBarrel", "at": Vector3(19.5, 312, 0), "grab": 5, "track": 5, "level": 4},
-		{"kind": "gagBarrel", "at": Vector3(19.5, 328, 0), "grab": 3, "track": 3, "level": 4},
+		{"kind": "healBarrel", "at": Vector3(-19.5, 312, 0), "track": 0},
+		{"kind": "gagBarrel", "at": Vector3(-19.5, 328, 0), "track": 4},
+		{"kind": "gagBarrel", "at": Vector3(19.5, 312, 0), "track": 5},
+		{"kind": "gagBarrel", "at": Vector3(19.5, 328, 0), "track": 3},
+		{"kind": "beanBarrel", "at": Vector3(19.5, 320, 0), "track": 0},
 	]
 
 

@@ -788,7 +788,7 @@ func _finish(won: bool) -> void:
 			hurt(hazard)
 			_show_title("Time's Up!", 3.0, Color(1.0, 0.45, 0.3))
 			sound("res://assets/audio/sfx/MG_neg_buzzer.ogg")
-		get_tree().create_timer(3.0).timeout.connect(_close_signs)
+		get_tree().create_timer(4.0).timeout.connect(_close_signs)
 	beaten.emit(won)
 
 

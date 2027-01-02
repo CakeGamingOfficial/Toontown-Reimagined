@@ -41,9 +41,10 @@ var _order: Label3D
 func _init() -> void:
 	building = MAKER.CONCEPT
 	_stock = [
-		{"kind": "healBarrel", "at": Vector3(-24.5, 236.5, 0), "grab": 20, "track": 0, "level": 0},
-		{"kind": "gagBarrel", "at": Vector3(24.5, 236.5, 0), "grab": 5, "track": 4, "level": 3},
-		{"kind": "gagBarrel", "at": Vector3(24.5, 256.0, 0), "grab": 5, "track": 5, "level": 3},
+		{"kind": "healBarrel", "at": Vector3(-24.5, 236.5, 0), "track": 0},
+		{"kind": "gagBarrel", "at": Vector3(24.5, 236.5, 0), "track": 4},
+		{"kind": "gagBarrel", "at": Vector3(24.5, 256.0, 0), "track": 5},
+		{"kind": "beanBarrel", "at": Vector3(-24.5, 263.5, 0), "track": 0},
 	]
 
 

@@ -13,9 +13,10 @@ const _GOON := "res://assets/cog_hq/goon.glb"
 const _SMALL := "res://assets/cog_hq/audio/CHQ_FACT_stomper_small.ogg"
 const _MED := "res://assets/cog_hq/audio/CHQ_FACT_stomper_med.ogg"
 const _LARGE := "res://assets/cog_hq/audio/CHQ_FACT_stomper_large.ogg"
-const _BEANS := preload("res://scenes/toons/jellybeans.gd")
-const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _LABEL := preload("res://scenes/cog_hq/barrel_label.gd")
+const _RESTOCK := preload("res://scenes/cog_hq/restock.gd")
+## The smallest gag in a barrel, by Factory: Oil, Gear, Wire, Body.
+const _LEAST_GAG: Array[int] = [2, 3, 4, 5]
 const _LOOK := preload("res://scenes/cog_hq/goon_look.gd")
 const _GUARD := preload("res://scenes/cog_hq/goon_guard.gd")
 const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
@@ -44,7 +45,6 @@ static var _levels: Array[Dictionary] = []
 var _time := 0.0
 var _leaving := false
 var _hurt_until: Dictionary = {}
-var _taken: Dictionary = {}
 var _stompers: Array[Dictionary] = []
 var _gears: Array[Dictionary] = []
 var _barrels: Array[Dictionary] = []
@@ -131,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		_ride_belts(body, delta)
 		_push_crates(body, delta)
 		_burn(body)
-		_grab_barrels(body)
+		_RESTOCK.poll(_barrels, _toon(), body.global_position)
 		_move_goons(body, delta)
 	else:
 		_move_goons(null, delta)
@@ -213,8 +213,9 @@ func _read(found: Dictionary) -> void:
 		var root := _node(found, "%s-%d" % [kind, int(spec.get("id", 0))])
 		if root == null:
 			continue
-		var track := _LABEL.track_for(int(spec.get("id", 0)), spec.get("track", 0))
-		var level := int(spec.get("level", 0))
+		var track := _RESTOCK.track_for(int(spec.get("id", 0)), spec.get("track", 0), int(_ELEVATOR.trip_id))
+		# Small gags are no use against the Cogs of a harder Factory.
+		var level := maxi(int(spec.get("level", 0)), _LEAST_GAG[_ELEVATOR.kind()])
 		_LABEL.dress(root, kind, track, level)
 		_make_solid(root)
 		_barrels.append({
@@ -225,6 +226,9 @@ func _read(found: Dictionary) -> void:
 			"track": track,
 			"level": level,
 		})
+	for own: Node in get_parent().find_children("NewRoom*", "Node3D", true, false):
+		_barrels.append_array(_RESTOCK.furnish(own as Node3D, String(own.name).trim_prefix("NewRoom").to_int(), 0))
+	_RESTOCK.share(_barrels, "factory", _ELEVATOR.kind())
 	for item in data.get("lifts", []):
 		if not (item is Dictionary):
 			continue
@@ -375,14 +379,6 @@ func _stood_on(thing: Node3D, foot: AABB, body: Node3D) -> bool:
 func _is_under(head: Node3D, foot: AABB, body: Node3D, edge: float) -> bool:
 	var from := body.global_position - head.global_position - foot.position
 	return from.x > -edge and from.x < foot.size.x + edge and from.z > -edge and from.z < foot.size.z + edge and from.y > -6.0 and from.y < foot.size.y
-
-
-func _take_away(root: Node3D) -> void:
-	root.visible = false
-	for child in root.find_children("Solid*", "StaticBody3D", true, false):
-		child.set_meta("gone", true)
-		for shape in child.get_children():
-			(shape as CollisionShape3D).set_deferred("disabled", true)
 
 
 ## A helper button: nothing in that room can hurt a Toon again on this trip. Quiet is
@@ -963,49 +959,6 @@ func _blocked(item: Dictionary, way: Vector3) -> bool:
 	return not _body().get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-func _grab_barrels(body: CharacterBody3D) -> void:
-	for item in _barrels:
-		var root: Node3D = item["root"]
-		if root == null or not root.visible:
-			continue
-		var key := int(item["id"])
-		if bool(_taken.get(key, false)):
-			continue
-		var near := body.global_position - root.global_position
-		if Vector2(near.x, near.z).length() > 4.0 or absf(near.y) > 4.0:
-			continue
-		var kind := String(item["kind"])
-		var grab := int(item["grab"])
-		if kind == "healBarrel":
-			var toon := _toon()
-			if toon == null or not toon.has_method("battle_loadout"):
-				continue
-			var loadout := toon.call("battle_loadout") as ToonLoadout
-			if loadout == null:
-				continue
-			loadout.set_hp(mini(loadout.hp + grab, loadout.max_hp), loadout.max_hp)
-			loadout.save()
-		elif kind == "beanBarrel":
-			_BEANS.earn(grab * int(_HOLIDAYS.bean_scale("barrel")))
-		elif kind == "gagBarrel":
-			# The copy the Toon is using. Gags put in another one would be lost.
-			var loadout := ToonLoadout.in_play()
-			if loadout == null:
-				continue
-			var got := 0
-			for _n in grab:
-				if loadout.purchase(int(item["track"]), int(item["level"])) <= 0:
-					break
-				got += 1
-			if got <= 0:
-				continue
-		else:
-			continue
-		_taken[key] = true
-		_take_away(root)
-		ToonNet.factory_act("barrel", {"id": key, "district": ToonNet.district_id()})
-
-
 func _move_goons(body: Node3D, delta: float) -> void:
 	if not _driving():
 		_show_remote_goons(body, delta)
@@ -1058,14 +1011,6 @@ func _shared() -> void:
 	if trip <= 0:
 		return
 	var snap := ToonNet.latest("factory:%d" % trip)
-	for id in snap.get("barrels", []):
-		_taken[int(id)] = true
-	for item in _barrels:
-		if not bool(_taken.get(int(item.get("id", 0)), false)):
-			continue
-		var barrel: Node3D = item.get("root")
-		if barrel != null and barrel.visible:
-			_take_away(barrel)
 	_apply_crates(snap)
 	var dead := {}
 	for id in snap.get("dead", []):
