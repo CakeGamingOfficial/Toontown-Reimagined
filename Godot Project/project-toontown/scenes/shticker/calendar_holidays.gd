@@ -5,6 +5,7 @@ extends RefCounted
 ## the first day, then the last day. ~startholiday adds one to today.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 const _NAMES := {
 	1: "Summer Fireworks",
@@ -564,9 +565,10 @@ static func spawn_plan() -> Dictionary:
 	return plan_for(ToonNet.district_id())
 
 
-## Empty when the district is quiet. Changes when the invading cog changes.
-static func invasion_sig(district: int) -> String:
-	var plan := plan_for(district)
+## Empty when the district is quiet, and in Cog Nation, where nobody invades. Changes when the
+## invading cog changes.
+static func invasion_sig(district: int, zone: int = 0) -> String:
+	var plan := plan_at(district, zone)
 	return "" if plan.is_empty() else _plan_key(plan)
 
 
@@ -576,6 +578,7 @@ static func _plan_key(plan: Dictionary) -> String:
 	for look: String in ["revives", "laser", "waiter", "third"]:
 		parts.append("1" if bool(plan.get(look, false)) else "0")
 	parts.append(str(int(plan.get("level", 0))))
+	parts.append("1" if bool(plan.get("henchmen", false)) else "0")
 	parts.append("1" if bool(plan.get("all", false)) else "0")
 	return "|".join(parts)
 
@@ -656,14 +659,17 @@ static func plan_for(district: int) -> Dictionary:
 	var plan := {"code": String(commanded.get("code", ""))}
 	for look in _LOOKS:
 		plan[look] = bool(commanded.get(look, false))
-	for who: String in ["dept", "level", "all"]:
+	for who: String in ["dept", "level", "all", "henchmen"]:
 		if commanded.has(who):
 			plan[who] = commanded[who]
 	return plan
 
 
-## The same for one street. Toontown Central never gets a v3.0 or a Cog above level 8.
+## The same for one street. Toontown Central never gets a v3.0 or a Cog above level 8, and
+## nobody invades Cog Nation.
 static func plan_at(district: int, zone: int) -> Dictionary:
+	if _HENCHMEN.at_home(zone):
+		return {}
 	var plan := plan_for(district)
 	if zone - posmod(zone, 1000) != _CENTRAL or plan.is_empty():
 		return plan
@@ -777,10 +783,7 @@ static func _roll_row() -> Dictionary:
 	var who := {}
 	match String(CogRules.WHO[kind][0]):
 		"cog":
-			var cogs := CogCatalog.cog_rows().filter(func(cog: Dictionary) -> bool: return not bool(cog.get("summon_only", false)))
-			if cogs.is_empty():
-				return {}
-			who["code"] = String((cogs.pick_random() as Dictionary)["code"])
+			who["code"] = _any_cog()
 		"dept":
 			who["dept"] = _DEPT_NAME.keys().pick_random()
 		"level":
@@ -790,7 +793,18 @@ static func _roll_row() -> Dictionary:
 			who["level"] = randi_range(CogRules.INVASION_LEVELS[band][0], CogRules.INVASION_LEVELS[band][1])
 		"all":
 			who["all"] = true
+		"henchmen":
+			who["henchmen"] = true
+			if randi() % 4 == 0:
+				who["dept"] = _DEPT_NAME.keys().pick_random()
+			else:
+				who["code"] = _any_cog()
 	return _row_for(who, CogRules.SUITS[look])
+
+
+static func _any_cog() -> String:
+	var cogs := CogCatalog.cog_rows().filter(func(cog: Dictionary) -> bool: return not bool(cog.get("summon_only", false)))
+	return String((cogs.pick_random() as Dictionary)["code"])
 
 
 static func _natural_row(district: int, until: float, avoid: String) -> Dictionary:
@@ -809,7 +823,7 @@ static func _natural_row(district: int, until: float, avoid: String) -> Dictiona
 ## v3.0 comes back like a v2.0.
 static func _row_for(who: Dictionary, look: Dictionary) -> Dictionary:
 	var row := {"code": String(who.get("code", ""))}
-	for key: String in ["dept", "level", "all"]:
+	for key: String in ["dept", "level", "all", "henchmen"]:
 		if who.has(key):
 			row[key] = who[key]
 	for key in _LOOKS:
@@ -1060,13 +1074,13 @@ static func invasion_status() -> String:
 ## One defeated street cog of the invading type. Buildings do not count, and only an invasion
 ## that staff started is counted. A v2.0 is a Skelecog by the time it is beaten, so the fight
 ## says which it was.
-static func note_cog(district: int, code: String, skeleton: bool, level: int) -> void:
+static func note_cog(district: int, code: String, skeleton: bool, level: int, henchman: bool) -> void:
 	if not ToonNet.is_authority():
 		return
 	var next: Array = []
 	var changed := false
 	for row: Dictionary in _read_rows():
-		if int(row.get("district", 0)) == district and not bool(row.get("timed", false)) and _row_matches(row, code, skeleton, level):
+		if int(row.get("district", 0)) == district and not bool(row.get("timed", false)) and bool(row.get("henchmen", false)) == henchman and _row_matches(row, code, skeleton, level):
 			changed = true
 			row["remaining"] = int(row.get("remaining", 0)) - 1
 			if int(row["remaining"]) <= 0:
@@ -1206,6 +1220,8 @@ static func grant(wish: Dictionary) -> void:
 			who[key] = int(wish[key]) if key == "level" else String(wish[key]) if key == "dept" else true
 	if String(wish.get("code", "")) != "":
 		who = {"code": String(wish["code"])}
+	if bool(wish.get("henchmen", false)):
+		who["henchmen"] = true
 	begin(who, int(wish.get("total", INVASION_COGS)), wish)
 
 
@@ -1431,7 +1447,11 @@ static func _named(plan: Dictionary) -> Dictionary:
 	var dept := String(plan.get("dept", ""))
 	if code != "":
 		var cog_name := String(_cog_by_code(code).get("name", "Cog"))
+		if bool(plan.get("henchmen", false)):
+			cog_name += " Henchman"
 		return {"name": front + cog_name, "plural": front + _plural(cog_name)}
+	if _DEPT_NAME.has(dept) and bool(plan.get("henchmen", false)):
+		return {"name": front + "%s Henchman" % _DEPT_NAME[dept], "plural": front + "%s Henchmen" % _DEPT_NAME[dept]}
 	if _DEPT_NAME.has(dept):
 		return {"name": front + String(_DEPT_NAME[dept]), "plural": front + String(_DEPT_PLURAL[dept])}
 	var cog := suit if suit.ends_with("Skelecog") else front + "Cog"

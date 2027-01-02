@@ -110,6 +110,10 @@ const _PUFF_LIFE := 0.5
 var _layer: CanvasLayer
 var _gift_token := ""
 var _banner: _NOTICE
+## The Cogs on their way to this battle, and the ones the Toon does not want to be told about.
+var _on_the_way := {}
+var _waved := {}
+var _waved_fight := -1
 ## PlayByPlayText. The name of the attack a Cog is using.
 var _attack_note: Label
 var _saver_spoke := ""
@@ -249,6 +253,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(root)
 	_banner = _NOTICE.new()
+	_banner.waved_off.connect(_wave_off)
 	root.add_child(_banner)
 	# The attack's name is part of the scene, so the screen UI is drawn over it.
 	var under := CanvasLayer.new()
@@ -341,6 +346,8 @@ func _process(delta: float) -> void:
 	_release_idle(rows)
 	_keep_flee_pins(delta)
 	if not mine:
+		if _banner.is_coming():
+			_banner.text = ""
 		_stop_win()
 		_watch(rows, delta)
 		return
@@ -372,7 +379,7 @@ func _process(delta: float) -> void:
 	_stop_win()
 	if battle_state == "faceoff" or battle_state == "reserves":
 		_hide_gag_gui()
-		_banner.text = ""
+		_tell_coming(fight, delta)
 		return
 	# TownBattle and the which-toon / which-cog panel exist only while a gag
 	# is being chosen. The movie, the reward, and a joined round leave them down.
@@ -391,6 +398,64 @@ func _process(delta: float) -> void:
 	_play(fight, delta)
 	if battle_state == "movie":
 		_aim_camera(fight, delta)
+	_tell_coming(fight, delta)
+
+
+## Tells the Toons in this battle that more Cogs are about to join, and from which side. What a
+## mini-boss or an attack has to say goes first.
+func _tell_coming(fight: Dictionary, delta: float) -> void:
+	if _banner.text != "" and not _banner.is_coming():
+		return
+	var fight_id := int(fight.get("id", 0))
+	if _waved_fight != fight_id:
+		_waved_fight = fight_id
+		_waved.clear()
+	_on_the_way = _coming_cogs(fight, delta) if _mine(fight) else {}
+	var spots := PackedVector3Array()
+	for cog_id: int in _on_the_way:
+		if not _waved.has(cog_id):
+			spots.append(_on_the_way[cog_id])
+	if spots.is_empty():
+		_banner.text = ""
+		return
+	# Under the Cogs' health and the icons that hang from it.
+	var view := get_viewport().get_visible_rect().size
+	_banner.say_coming("Another Cog is on its way!" if spots.size() == 1 else "More Cogs are on their way!", spots, _plate_row(view).end.y + 20.0 * view.y / 720.0)
+
+
+## A click on the message hides it for these Cogs. It is back when others are on their way.
+func _wave_off() -> void:
+	for cog_id: int in _on_the_way:
+		_waved[cog_id] = true
+
+
+## The Cogs that still have to reach the line, and where each one is.
+func _coming_cogs(fight: Dictionary, delta: float) -> Dictionary:
+	var spots := {}
+	var state := String(fight.get("state", ""))
+	if not state in ["input", "movie", "reserves"]:
+		return spots
+	if state == "reserves":
+		# A boss who makes an entrance has the screen to himself.
+		var star := _SCENES.arriving(fight)
+		if not star.is_empty() and _reserve_elapsed(fight, delta) < float(fight.get("reserve_hold", 0.0)):
+			return spots
+	for row: Dictionary in fight.get("coming", []):
+		var walker := _cog_node(int(row["id"])) as Node3D
+		if walker != null and not (row["path"] as Array).is_empty() and _still_far(walker, _vec((row["path"] as Array).back())):
+			spots[int(row["id"])] = walker.global_position
+	for suit: Dictionary in fight.get("cogs", []):
+		var joins := state == "reserves" and _is_joining(fight, int(suit.get("id", 0))) and not _CROWD.is_critic(suit)
+		if int(suit.get("hp", 0)) <= 0 or not (joins or bool(suit.get("late", false)) or _LATE.on_its_way(fight, suit)):
+			continue
+		var cog := _cog_node(int(suit.get("id", 0))) as Node3D
+		if cog != null and (bool(fight.get("growing", false)) or _still_far(cog, _vec(suit.get("slot", [])))):
+			spots[int(suit.get("id", 0))] = cog.global_position
+	return spots
+
+
+func _still_far(cog: Node3D, spot: Vector3) -> bool:
+	return cog.global_position.distance_to(spot) > _WALKER_NEAR
 
 
 func _rows() -> Array:
@@ -1297,7 +1362,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_movie_seq = -1
 		if state != "reward":
 			# Wiping the message on every frame while a gag is picked made it pop in over and over.
-			if state != "input":
+			if state != "input" and not _banner.is_coming():
 				_banner.text = ""
 			_pose_local("", 0.0)
 		if state == "input":
@@ -1305,7 +1370,9 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_take_gifts(fight)
 			_banner.roof = minf(_menu.roof(), _hud.roof())
 			# A Cog still walking up has the middle of the screen, health card and all.
-			_banner.tell(_MINI.notice(fight) if _mine(fight) and _lone_walker(fight) == null else "", _MINI.notice_look(fight))
+			var notice := _MINI.notice(fight) if _mine(fight) and _lone_walker(fight) == null else ""
+			if notice != "" or not _banner.is_coming():
+				_banner.tell(notice, _MINI.notice_look(fight))
 	if state == "reward":
 		_banner.text = ""
 		# Each floor starts its seq over. The top floor's card is a different battle.
@@ -2082,6 +2149,7 @@ func _sort_of(cog: Dictionary) -> Dictionary:
 	var outside := (place < 10000 or place >= 15000) and not bool(cog.get("boss", false))
 	return {
 		"version": int(cog.get("version", 0)), "light": bool(cog.get("light", false)), "serves": bool(cog.get("serves", false)),
+		"henchman": bool(cog.get("henchman", false)),
 		"inside": _sorts_inside(),
 		"office_stars": int(_fight.get("office_stars", 0)),
 		"invasion": outside and _HOLIDAYS.invasion_sig(_street_district()) != "",

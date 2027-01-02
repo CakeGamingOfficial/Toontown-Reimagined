@@ -7,6 +7,7 @@ extends RefCounted
 
 const _SUITS := preload("res://scenes/streets/street_suits.gd")
 const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _CATALOG := "res://assets/cogs/catalog.json"
 ## A street's list of shares is Bossbot, Lawbot, Cashbot, Sellbot, Protobot.
 const _ORDER: Array[String] = ["c", "l", "m", "s", "p"]
@@ -60,7 +61,7 @@ static func odds(zone: int, part: Dictionary) -> float:
 	for level in spread:
 		if level < least or level > most:
 			continue
-		var chances := _COG_LEVELS.odds(level, int(row["max_type"]))
+		var chances := _HENCHMEN.odds(level) if _HENCHMEN.at_home(zone) else _COG_LEVELS.odds(level, int(row["max_type"]))
 		for type: int in chances:
 			for dept: String in ["c", "l", "m", "s", "p"]:
 				if depts != "" and not depts.contains(dept):

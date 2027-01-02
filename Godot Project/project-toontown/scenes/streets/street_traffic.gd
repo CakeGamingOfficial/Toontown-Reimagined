@@ -197,7 +197,7 @@ func summon(district: int, slug: String, query: String, level: int, near: Vector
 	var cog := StreetSuits.match_cog(record.get("catalog", []), String(parsed["name"]))
 	if cog.is_empty():
 		return
-	StreetSuits.dress_summon(cog, parsed)
+	StreetSuits.dress_summon(cog, parsed, _zone_of(slug))
 	var cog_type := int(cog.get("type", 1))
 	var rolled := cog_type
 	var levels: Array = record.get("levels", [])
@@ -1650,7 +1650,7 @@ func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: fl
 	# upkeepSuitPopulation counts the suits from the sky and the suits from cog
 	# buildings apart, and each street has its own limit.
 	var from_buildings := _building_suits(cogs)
-	var target := mini(StreetSuits.crowd_of(desired, district), TOTAL_MAX_SUITS - from_buildings)
+	var target := mini(StreetSuits.crowd_of(desired, district, _zone_of(slug)), TOTAL_MAX_SUITS - from_buildings)
 	var burst := int((target - (cogs.size() - from_buildings) + 3) / 4)
 	var county_take := 1 if _HOLIDAYS.is_county(district) else 0
 	while burst > 0 or county_take > 0:
@@ -1690,7 +1690,7 @@ func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: fl
 func _retire_invasion(record: Dictionary) -> void:
 	var district := int(record.get("district", 1))
 	var key := _key(district, String(record.get("slug", "")))
-	var sig := _HOLIDAYS.invasion_sig(district)
+	var sig := _HOLIDAYS.invasion_sig(district, _zone_of(String(record.get("slug", ""))))
 	var previous := String(record.get("invasion", ""))
 	if not bool(_invasion_adopted.get(key, false)):
 		# Saved walkers include the ordinary street cogs. The first look
@@ -1734,7 +1734,7 @@ func _retire_dress(record: Dictionary, delta: float) -> void:
 		if phase == 2 or phase == 3:
 			continue
 		var worn: Variant = job.get("cog", {})
-		if not (worn is Dictionary) or not StreetSuits.overdressed(worn as Dictionary, plan):
+		if not (worn is Dictionary) or not StreetSuits.overdressed(worn as Dictionary, plan, _zone_of(slug)):
 			continue
 		if fights != null and bool(fights.call("cog_paused", int(job.get("do_id", 0)))):
 			continue
@@ -2165,7 +2165,7 @@ func snapshot_spawns() -> Dictionary:
 		var the_name := String(key)
 		var raw: Dictionary = _streets[key]
 		var record := raw.duplicate(true)
-		record["invasion"] = _HOLIDAYS.invasion_sig(int(record.get("district", _district_of(the_name))))
+		record["invasion"] = _HOLIDAYS.invasion_sig(int(record.get("district", _district_of(the_name))), _zone_of(the_name.get_slice(":", 1)))
 		streets[the_name] = record
 	var suits := _live_suits()
 	if suits != null and suits.has_method("capture_record"):
@@ -2175,7 +2175,7 @@ func snapshot_spawns() -> Dictionary:
 			var district := int(record.get("district", suits.get("district_id")))
 			var slug := String(record.get("slug", suits.get("street_slug")))
 			if not slug.is_empty():
-				record["invasion"] = _HOLIDAYS.invasion_sig(district)
+				record["invasion"] = _HOLIDAYS.invasion_sig(district, _zone_of(slug))
 				streets[_key(district, slug)] = record
 	return {
 		"streets": streets,

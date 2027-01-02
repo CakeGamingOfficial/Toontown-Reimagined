@@ -1022,7 +1022,7 @@ func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int =
 	# The five big ones are told about when the whole fight is won. See _note_kind.
 	if department_boss or _BIG_BOSS.has(code):
 		return
-	CogGallery.note(code)
+	CogGallery.note(code, bool(how.get("henchman", false)))
 	_count_cog(code, hood, dept, level, skeleton, revives, helpers, how)
 
 

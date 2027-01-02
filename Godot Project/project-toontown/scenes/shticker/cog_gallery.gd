@@ -9,6 +9,8 @@ extends Control
 ## at the second. The leaked CogPageManagerAI.toonKilledCogs is a stub, so the unlock
 ## follows those gallery tiers. A click counts the street the toon is standing on.
 ## A summons mark sits on a cog you have already met when you hold a summons for it.
+## The last tab is for the Chairman's Henchmen: all forty in black suits, with counts, goals and
+## Laff points of their own.
 ## Under its eight cogs, each department has a row for its mini-bosses and the big boss they work for.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
@@ -21,6 +23,7 @@ const _FORM := preload("res://scenes/shticker/toon_form.gd")
 const _PARTS := preload("res://scenes/shticker/dev_parts.gd")
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
 const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _DEPTS: PackedStringArray = ["c", "l", "m", "s", "p"]
 const _DEPT_NAMES: PackedStringArray = ["Bossbots", "Lawbots", "Cashbots", "Sellbots", "Protobots"]
 const _DEPT_ONE: PackedStringArray = ["Bossbot", "Lawbot", "Cashbot", "Sellbot", "Protobot"]
@@ -29,6 +32,12 @@ const _OLIVE := Color(0.62, 0.72, 0.3)
 const _SILVER := Color(0.82, 0.86, 0.92)
 ## The tab that shows all forty cogs.
 const _ALL := -1
+## The tab of the Chairman's Henchmen, after the departments.
+const _HENCH := 5
+const _HENCH_TINT := Color(0.46, 0.4, 0.3)
+## Goes before a Cog's code to count it as a Henchman.
+const _HENCH_KEY := "hm_"
+const _HENCH_ICON := preload("res://assets/gui/achievements/tophat.svg")
 ## SuitPage.RADAR_DELAY. Each cog in the row appears 0.2 seconds after the last.
 const _RADAR_DELAY := 0.2
 
@@ -53,8 +62,11 @@ const _NAMES: PackedStringArray = [
 ]
 const _QUOTA_0: PackedInt32Array = [30, 25, 20, 15, 10, 5, 2, 1]
 const _QUOTA_1: PackedInt32Array = [45, 40, 35, 30, 25, 20, 15, 10]
+## For a Henchman, who turns up in fewer places: the four small Cogs, then the four big ones.
+const _HENCH_QUOTAS: Array[Vector2i] = [Vector2i(3, 5), Vector2i(5, 10)]
 ## Saved beside the counts: the departments whose Laff point was given.
 const _LAFF_KEY := "laff_given"
+const _HENCH_LAFF_KEY := "hm_laff_given"
 
 ## Every boss, the big one of each department first. "id" is its count in the save file, and never the code of a Cog. "levels"
 ## is from the lowest one Toon can meet to the highest four can, as the boards in cog_hq roll
@@ -156,10 +168,13 @@ static var _tab := _ALL
 
 var _page := Vector2.ZERO
 var _px := 14
-var _chosen: Array[int] = [0, 8, 16, 24, 32]
+var _chosen: Array[int] = [0, 8, 16, 24, 32, 0]
 var _tabs: Array[Control] = []
 var _back := Control.new()
 var _cards: Array[CogCard] = []
+var _hench_cards: Array[CogCard] = []
+var _hench_waiting: Array[int] = []
+var _posing := false
 var _facts := Facts.new()
 var _foot := Foot.new()
 var _radar := _FORM.Push.new("Cog Radar", _FORM.GREEN)
@@ -169,7 +184,7 @@ var _heads: Dictionary = {}
 var _waiting: Array[int] = []
 var _boss_cards: Array[BossCard] = []
 ## Which of _BOSSES the facts are about on each tab, or -1 for a regular cog.
-var _boss_chosen: Array[int] = [-1, -1, -1, -1, -1]
+var _boss_chosen: Array[int] = [-1, -1, -1, -1, -1, -1]
 var _boss_title := Control.new()
 var _boss_waiting: Array[int] = []
 var _summon_dialog: Control
@@ -203,14 +218,22 @@ static func _round(on: CanvasItem, picture: Texture2D, hub: Vector2, by: float, 
 
 
 ## 0 before the first quota, 1 after it, and 2 after the second.
-static func _tier(index: int, count: int) -> int:
-	if count >= _QUOTA_1[index % 8]:
+static func _tier(index: int, count: int, henchman := false) -> int:
+	var goals := _goals(index, henchman)
+	if count >= goals.y:
 		return 2
-	return 1 if count >= _QUOTA_0[index % 8] else 0
+	return 1 if count >= goals.x else 0
 
 
-static func _goal(index: int, count: int) -> int:
-	return _QUOTA_0[index % 8] if _tier(index, count) == 0 else _QUOTA_1[index % 8]
+static func _goal(index: int, count: int, henchman := false) -> int:
+	var goals := _goals(index, henchman)
+	return goals.x if _tier(index, count, henchman) == 0 else goals.y
+
+
+static func _goals(index: int, henchman: bool) -> Vector2i:
+	if henchman:
+		return _HENCH_QUOTAS[0 if index % 8 < _COG_LEVELS.LOW_TIERS else 1]
+	return Vector2i(_QUOTA_0[index % 8], _QUOTA_1[index % 8])
 
 
 ## One cog. A small one is a picture and a count, and a big one has a bar too.
@@ -223,12 +246,13 @@ class CogCard extends _FORM.Press:
 	var chosen := false
 	## How many are on this street, or -1 while the radar is off.
 	var present := -1
+	var henchman := false
 
 	func _draw() -> void:
 		if size.y < 8.0:
 			return
 		var seen := count > 0
-		var tier := CogGallery._tier(index, count)
+		var tier := CogGallery._tier(index, count, henchman)
 		var edge := tint
 		if tier == 2:
 			edge = _ART.GOLD
@@ -265,14 +289,15 @@ class CogCard extends _FORM.Press:
 			draw_circle(mark, star * 1.35, _FORM.INK, true, -1.0, true)
 			draw_circle(mark, star * 1.1, _FORM.RED, true, -1.0, true)
 			_ART.write(self, "!", mark, int(star * 1.9), star * 2.0, Color.WHITE)
-		var words := "%d of %d" % [count, CogGallery._goal(index, count)]
+		var goal := CogGallery._goal(index, count, henchman)
+		var words := "%d of %d" % [count, goal]
 		var ink := _FORM.INK
 		if present >= 0:
 			words = "%d present" % present
 			ink = _FORM.RED.darkened(0.35)
 		if big:
 			var tube := Rect2(area.position.x + 9.0, size.y * 0.77, area.size.x - 18.0, size.y * 0.055)
-			_ART.bar(self, tube, float(count) / float(CogGallery._goal(index, count)), 0.0, _FORM.GREEN if tier < 2 else _ART.GOLD)
+			_ART.bar(self, tube, float(count) / float(goal), 0.0, _FORM.GREEN if tier < 2 else _ART.GOLD)
 		_ART.write(self, words, Vector2(middle, size.y * 0.89), letters, room, ink, Color.TRANSPARENT, 0, 0.5, face)
 
 
@@ -330,6 +355,7 @@ class Facts extends Control:
 	var foot := 0.0
 	## Which of _BOSSES this is about, or -1 for a regular cog.
 	var boss := -1
+	var henchman := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -404,7 +430,9 @@ class Facts extends Control:
 		var seen := count > 0
 		@warning_ignore("integer_division")
 		var dept := index / 8
-		_ART.medal(self, Vector2(middle, by + 12.0), by, tint, head if seen else null, 0.1)
+		_ART.medal(self, Vector2(middle, by + 12.0), by, tint, head if seen and not henchman else null, 0.1)
+		if seen and henchman and head != null:
+			CogGallery._round(self, head, Vector2(middle, by + 11.0), by * 0.81, Color.WHITE)
 		if not seen:
 			_ART.write(self, "?", Vector2(middle, by + 12.0), int(by * 1.2), room, Color.WHITE, _FORM.INK, int(by * 0.16))
 		var y := by * 2.0 + 12.0 + px * 1.1
@@ -413,19 +441,28 @@ class Facts extends Control:
 		if not seen:
 			_ART.fit(self, "Mystery %s" % _DEPT_ONE[dept], Vector2(middle, y), px, room, Color(_FORM.INK, 0.75))
 			y += px * 2.4
+			if henchman:
+				_ART.fit(self, _HENCHMEN.TITLE, Vector2(middle, y - px * 1.1), px, room, tint.darkened(0.45))
+				y += px * 0.5
 			for line: String in ["Defeat this Cog once", "to find out who it is,", "how strong it is and", "how it attacks."]:
 				_ART.fit(self, line, Vector2(middle, y), px, room, _FORM.INK)
 				y += px * 1.4
 			return
+		if henchman:
+			_ART.fit(self, _HENCHMEN.TITLE, Vector2(middle, y), px, room, tint.darkened(0.45))
+			y += px * 1.3
 		var table := _RULES.attack_table(_CODES[index])
 		var least := int(table.get("base", index % 8)) + 1
 		var most := _COG_LEVELS.top_level(index % 8 + 1)
 		_ART.fit(self, "%s, Levels %d to %d" % [_DEPT_ONE[dept], least, most], Vector2(middle, y), px, room, _FORM.INK)
 		y += px * 1.3
-		_ART.fit(self, "%d to %d health" % [Cog.hp_for_level(least), Cog.hp_for_level(most)], Vector2(middle, y), px, room, _FORM.INK)
+		var health := Vector2i(Cog.hp_for_level(least), Cog.hp_for_level(most))
+		if henchman:
+			health = Vector2i(_HENCHMEN.health(health.x), _HENCHMEN.health(health.y))
+		_ART.fit(self, "%d to %d health" % [health.x, health.y], Vector2(middle, y), px, room, _FORM.INK)
 		y += px * 1.35
-		var tier := CogGallery._tier(index, count)
-		var goal := CogGallery._goal(index, count)
+		var tier := CogGallery._tier(index, count, henchman)
+		var goal := CogGallery._goal(index, count, henchman)
 		_ART.bar(self, Rect2(16.0, y - px * 0.3, size.x - 34.0, px * 0.6), float(count) / float(goal), 0.0, _FORM.GREEN if tier < 2 else _ART.GOLD)
 		y += px * 1.35
 		var words := "Both stars earned!"
@@ -478,8 +515,12 @@ class Foot extends Control:
 		_ART.fit(self, note, Vector2(4.0, size.y * 0.84), int(px * 0.92), size.x - 8.0, Color(_FORM.INK, 0.8), 0.0)
 
 
-static func note(cog: String) -> void:
-	_add_one(_resolve(cog))
+## A Henchman counts here as the Cog it is, and on the Henchmen's own tab.
+static func note(cog: String, henchman := false) -> void:
+	var code := _resolve(cog)
+	if henchman and code != "":
+		_raise([_HENCH_KEY + code], 1, ToonRoster.selected_index())
+	_add_one(code)
 
 
 ## Counts a beaten mini-boss, from the outfit it wears and the Cog under it. The regular Cog
@@ -533,6 +574,8 @@ static func note_boss(kind: String) -> void:
 ## For ~max: every Cog, mini-boss and boss is met. Anything beaten already keeps its count.
 static func discover_all(slot: int = ToonRoster.selected_index()) -> void:
 	var ids := Array(_CODES)
+	for code: String in _CODES:
+		ids.append(_HENCH_KEY + code)
 	for about: Dictionary in _BOSSES:
 		ids.append(String(about["id"]))
 	_raise(ids, 0, slot)
@@ -552,31 +595,36 @@ static func _add_one(code: String) -> void:
 
 ## True when all eight regular Cogs of a department have both stars. The big boss and the
 ## mini-bosses do not matter.
-static func _finished(dept: int, counts: Dictionary) -> bool:
+static func _finished(dept: int, counts: Dictionary, henchman := false) -> bool:
 	for index: int in range(dept * 8, dept * 8 + 8):
-		if _tier(index, int(counts.get(_CODES[index], 0))) < 2:
+		if _tier(index, int(counts.get((_HENCH_KEY if henchman else "") + _CODES[index], 0)), henchman) < 2:
 			return false
 	return true
 
 
 ## The departments that already gave their Laff point.
-static func _paid(counts: Dictionary) -> Array:
-	return counts.get(_LAFF_KEY, [])
+static func _paid(counts: Dictionary, henchman := false) -> Array:
+	return counts.get(_HENCH_LAFF_KEY if henchman else _LAFF_KEY, [])
 
 
-## Finishing a department is worth one Laff point, once.
+## Finishing a department is worth one Laff point, once. So is finishing its Henchmen.
 static func _pay_laff() -> void:
+	_pay_for(false)
+	_pay_for(true)
+
+
+static func _pay_for(henchman: bool) -> void:
 	var slot := ToonRoster.selected_index()
 	var counts := _counts()
 	for dept: int in _DEPTS.size():
-		if _paid(counts).has(_DEPTS[dept]) or not _finished(dept, counts):
+		if _paid(counts, henchman).has(_DEPTS[dept]) or not _finished(dept, counts, henchman):
 			continue
-		var paid := _paid(counts).duplicate()
+		var paid := _paid(counts, henchman).duplicate()
 		paid.append(_DEPTS[dept])
-		counts[_LAFF_KEY] = paid
+		counts[_HENCH_LAFF_KEY if henchman else _LAFF_KEY] = paid
 		_keep(slot, counts)
 		var loadout := ToonLoadout.in_play()
-		var words := "You finished the %s in your Cog Gallery!" % _DEPT_NAMES[dept]
+		var words := "You finished the %s in your Cog Gallery!" % (_DEPT_ONE[dept] + " Henchmen" if henchman else _DEPT_NAMES[dept])
 		if loadout.max_hp < loadout.most_laff():
 			_REWARDS.give_laff(loadout, 1, 1)
 			words += " You earned a Laff point."
@@ -648,9 +696,9 @@ func _init() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(title)
-	for dept in range(_ALL, _DEPTS.size()):
-		var tab := _FORM.Tab.new("All Cogs" if dept == _ALL else _DEPT_NAMES[dept], _tint_of(dept))
-		tab.picture = _FORM.icon("cogs") if dept == _ALL else _PARTS.DEPT_ICONS[_DEPTS[dept]]
+	for dept in range(_ALL, _HENCH + 1):
+		var tab := _FORM.Tab.new("All Cogs" if dept == _ALL else "Chairman's Henchmen" if dept == _HENCH else _DEPT_NAMES[dept], _tint_of(dept))
+		tab.picture = _FORM.icon("cogs") if dept == _ALL else _HENCH_ICON if dept == _HENCH else _PARTS.DEPT_ICONS[_DEPTS[dept]]
 		tab.pressed.connect(_open_tab.bind(dept))
 		add_child(tab)
 		_tabs.append(tab)
@@ -664,6 +712,14 @@ func _init() -> void:
 		card.pressed.connect(_choose.bind(index))
 		add_child(card)
 		_cards.append(card)
+	for index in _CODES.size():
+		var card := CogCard.new()
+		card.index = index
+		card.henchman = true
+		card.recolor(_tint_of(int(index / 8.0)))
+		card.pressed.connect(_choose_henchman.bind(index))
+		add_child(card)
+		_hench_cards.append(card)
 	_boss_title.mouse_filter = MOUSE_FILTER_IGNORE
 	_boss_title.draw.connect(_draw_boss_title)
 	add_child(_boss_title)
@@ -688,7 +744,7 @@ static func _boss_dept(at: int) -> int:
 
 
 static func _tint_of(dept: int) -> Color:
-	return _ALL_TINT if dept == _ALL else _PARTS.DEPT_TINTS[_DEPTS[dept]]
+	return _ALL_TINT if dept == _ALL else _HENCH_TINT if dept == _HENCH else _PARTS.DEPT_TINTS[_DEPTS[dept]]
 
 
 func layout(page_size: Vector2) -> void:
@@ -720,11 +776,25 @@ func _place() -> void:
 	_foot.px = _px
 	_foot.tint = _FORM.GREEN if _tab == _ALL else tint
 	_facts.visible = _tab != _ALL
-	_radar.visible = _tab != _ALL
-	_boss_title.visible = _tab != _ALL
+	_radar.visible = _tab != _ALL and _tab != _HENCH
+	_boss_title.visible = _radar.visible
 	for card: BossCard in _boss_cards:
 		card.visible = _tab != _ALL and _boss_dept(card.boss) == _tab
-	if _tab == _ALL:
+	for card: CogCard in _hench_cards:
+		card.visible = _tab == _HENCH
+	if _tab == _HENCH:
+		for card: CogCard in _cards:
+			card.visible = false
+		# A department on every row, and the facts about one of them beside it.
+		var left := room.size.x * 0.74
+		var cell := Vector2(left / 8.0, (room.size.y - foot_h) / 5.0)
+		for index in _hench_cards.size():
+			var spot := Vector2(float(index % 8), floorf(index / 8.0))
+			_hench_cards[index].put(Rect2(room.position + spot * cell, cell - Vector2(4.0, 4.0)), _px)
+		_facts.position = room.position + Vector2(left + 2.0, 0.0)
+		_facts.size = Vector2(room.size.x - left - 2.0, room.size.y)
+		_facts.px = _px
+	elif _tab == _ALL:
 		var cell := Vector2(room.size.x / 8.0, (room.size.y - foot_h) / 5.0)
 		for index in _cards.size():
 			var spot := Vector2(float(index % 8), floorf(index / 8.0))
@@ -755,7 +825,7 @@ func _place() -> void:
 		_summon.put(Rect2(_facts.position + Vector2(14.0, _facts.size.y - button_h - 14.0), Vector2(_facts.size.x - 30.0, button_h)), _px)
 		_radar.put(Rect2(room.position.x + left * 0.7, room.end.y - foot_h * 0.84, left * 0.29, button_h), _px)
 	_foot.position = Vector2(room.position.x, room.end.y - foot_h + 4.0)
-	_foot.size = Vector2(room.size.x if _tab == _ALL else room.size.x * 0.665 * 0.68, foot_h - 4.0)
+	_foot.size = Vector2(room.size.x if _tab == _ALL else room.size.x * (0.73 if _tab == _HENCH else 0.665 * 0.68), foot_h - 4.0)
 	_show()
 	_layout_summon()
 
@@ -817,6 +887,11 @@ func _choose(index: int) -> void:
 		_show()
 
 
+func _choose_henchman(index: int) -> void:
+	_chosen[_HENCH] = index
+	_show()
+
+
 func refresh() -> void:
 	_cancel_radar()
 	# For a Toon who finished a department before it was worth a Laff point.
@@ -838,7 +913,10 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	if _waiting.is_empty():
-		_pose_next_boss()
+		if _tab == _HENCH:
+			_pose_next_henchman()
+		else:
+			_pose_next_boss()
 		return
 	var index: int = _waiting.pop_front()
 	_cards[index].head = _mount_head(index)
@@ -854,6 +932,11 @@ func _apply_counts() -> void:
 		_bldg_ready[dept] = _stars(dept, 2) == 8
 	_waiting.clear()
 	_boss_waiting.clear()
+	_hench_waiting.clear()
+	for index in _CODES.size():
+		_hench_cards[index].count = int(_defeats.get(_HENCH_KEY + _CODES[index], 0))
+		if _hench_cards[index].count > 0 and _hench_cards[index].head == null:
+			_hench_waiting.append(index)
 	for card: BossCard in _boss_cards:
 		card.count = int(_defeats.get(String(_BOSSES[card.boss]["id"]), 0))
 		if card.head == null:
@@ -896,6 +979,10 @@ func _met(dept: int) -> int:
 
 ## Puts the newest numbers on the tab that is open.
 func _show() -> void:
+	_facts.henchman = _tab == _HENCH
+	if _tab == _HENCH:
+		_show_henchmen()
+		return
 	for index in _cards.size():
 		_cards[index].chosen = _tab != _ALL and _boss_chosen[_tab] < 0 and _chosen[_tab] == index
 		_cards[index].tooltip_text = _NAMES[index] if _tab == _ALL and _cards[index].count > 0 else ""
@@ -939,6 +1026,36 @@ func _show() -> void:
 		_radar.recolor(_FORM.RED if _radar_on[_tab] else _FORM.GREEN)
 		_radar.tooltip_text = "Counts the %s on this street." % _DEPT_NAMES[_tab] if _cog_ready[_tab] else "Earn a star on every %s to wake the radar." % _DEPT_ONE[_tab]
 		_radar.queue_redraw()
+	_foot.queue_redraw()
+
+
+func _show_henchmen() -> void:
+	var met := 0
+	var stars := 0
+	var beaten := 0
+	for card: CogCard in _hench_cards:
+		card.chosen = card.index == _chosen[_HENCH]
+		card.tooltip_text = _NAMES[card.index] if card.count > 0 else ""
+		card.queue_redraw()
+		met += int(card.count > 0)
+		stars += _tier(card.index, card.count, true)
+		beaten += card.count
+	var many := _CODES.size()
+	_foot.words = "Met %d of %d      Stars %d of %d" % [met, many, stars, many * 2]
+	_foot.full = float(met + stars) / float(many * 3)
+	var given := _paid(_defeats, true).size()
+	_foot.won = given == _DEPTS.size()
+	_foot.prize = "Laff points %d of %d" % [given, _DEPTS.size()]
+	_foot.note = "%s defeated. All 16 stars in a row: +1 Laff" % ("1 Henchman" if beaten == 1 else "%d Henchmen" % beaten)
+	var card := _hench_cards[_chosen[_HENCH]]
+	_facts.index = card.index
+	_facts.count = card.count
+	_facts.head = card.head
+	_facts.tint = _tint_of(int(card.index / 8.0))
+	_facts.boss = -1
+	_facts.foot = 0.0
+	_facts.queue_redraw()
+	_summon.visible = false
 	_foot.queue_redraw()
 
 
@@ -1296,6 +1413,30 @@ func _pose_next_boss() -> void:
 		return
 
 
+## One Henchman at a time in its black suit. The picture is kept and its little room is not,
+## because forty rooms with a whole Cog in each would be a lot.
+func _pose_next_henchman() -> void:
+	if _posing or _hench_waiting.is_empty():
+		return
+	_posing = true
+	var index: int = _hench_waiting.pop_front()
+	var about := {"codes": [_CODES[index]], "name": _NAMES[index], "dept": _DEPTS[int(index / 8.0)], "outfit": "", "henchman": true}
+	var picture := boss_picture(self, about)
+	var port := get_child(-1) as SubViewport
+	await RenderingServer.frame_post_draw
+	if picture != null and port != null:
+		var still := picture.get_image()
+		if still != null and not still.is_empty():
+			_hench_cards[index].head = ImageTexture.create_from_image(still)
+	if port != null:
+		port.queue_free()
+	_posing = false
+	if _tab == _HENCH:
+		_hench_cards[index].queue_redraw()
+		if _chosen[_HENCH] == index:
+			_show()
+
+
 ## The head and shoulders of a boss, in what it wears to a battle.
 ## close leaves out the body, for icons too small to show one.
 static func boss_picture(host: Node, about: Dictionary, close := false) -> Texture2D:
@@ -1367,6 +1508,7 @@ static func _boss_row(about: Dictionary) -> Dictionary:
 	row["name"] = String(about["name"])
 	row["dept"] = String(about["dept"])
 	row["outfit"] = String(about["outfit"])
+	row["henchman"] = bool(about.get("henchman", false))
 	return row
 
 

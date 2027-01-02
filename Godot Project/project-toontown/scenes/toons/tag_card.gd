@@ -5,6 +5,7 @@ extends StyleBox
 ## with an edge in the Toon's own color. It stands in for the panel of the original.
 
 const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 
 enum Look { READY, OVER, DOWN }
 
@@ -27,6 +28,10 @@ const _DEPARTMENTS: Dictionary = {"Bossbot": "c", "Lawbot": "l", "Cashbot": "m",
 const _INK := Color(0.07, 0.07, 0.1)
 const _STEEL := Color(0.6, 0.63, 0.68)
 const _GOLD := Color(1.0, 0.8, 0.16)
+## The line that says who a Henchman works for.
+const HENCH_WORDS := Color(1.0, 0.824, 0.29)
+const _HENCH_EDGE := Color(0.86, 0.64, 0.2)
+const _HENCH_CLOTH := Color(0.1, 0.1, 0.12)
 const COG_WORDS := Color(1.0, 1.0, 1.0)
 const COG_WORDS_OVER := Color(1.0, 0.9, 0.45)
 
@@ -39,6 +44,8 @@ var look := Look.READY
 var px := 16
 ## How many lines are written on it. The last of a Cog's three is its level.
 var lines := 1
+## One of the Chairman's Henchmen, whose card is black and gold.
+var henchman := false
 
 
 ## The department is written on the card of a Cog and of a Toon in disguise.
@@ -47,6 +54,26 @@ static func dept_in(words: String) -> String:
 		if words.contains(department):
 			return _DEPARTMENTS[department]
 	return ""
+
+
+## The gold line under a Henchman's name. It is a second label over the first, which keeps an
+## empty line for it, because one label has one color.
+static func add_title(panel: Control, label: Label) -> void:
+	var old := panel.get_node_or_null("Title")
+	if old != null:
+		panel.remove_child(old)
+		old.queue_free()
+	var lines_in := label.text.split("\n")
+	var at := lines_in.find(_HENCHMEN.TITLE)
+	if at < 0:
+		return
+	var title := label.duplicate() as Label
+	title.name = "Title"
+	title.text = " \n".repeat(at) + _HENCHMEN.TITLE + "\n ".repeat(lines_in.size() - at - 1)
+	title.add_theme_color_override("font_color", HENCH_WORDS)
+	lines_in[at] = " "
+	label.text = "\n".join(lines_in)
+	panel.add_child(title)
 
 
 func fit(size: int) -> void:
@@ -81,24 +108,24 @@ func _draw(canvas: RID, rect: Rect2) -> void:
 func _draw_plate(canvas: RID, rect: Rect2) -> void:
 	var edge := maxf(px * 0.12, 1.5)
 	var cut := px * 0.42
-	var steel := _GOLD if look == Look.OVER else _STEEL
+	var steel := _GOLD if look == Look.OVER else _HENCH_EDGE if henchman else _STEEL
 	_flat(canvas, _corners(rect.grow(edge * 0.6), cut + edge * 0.6), Color(_INK, 0.85))
 	_shaded(canvas, _corners(rect, cut), steel.lightened(0.35), steel.darkened(0.3))
 	var inside := rect.grow(-edge)
-	var cloth: Color = _CLOTH.get(dept, _CLOTH[""])
+	var cloth: Color = _HENCH_CLOTH if henchman else _CLOTH.get(dept, _CLOTH[""])
 	if look == Look.DOWN:
 		cloth = cloth.darkened(0.45)
 	_shaded(canvas, _corners(inside, cut * 0.8), cloth.lightened(0.06), cloth.darkened(0.45))
 	var stripe := inside.position.x + px * 0.45
 	while stripe < inside.end.x - px * 0.3:
-		RenderingServer.canvas_item_add_line(canvas, Vector2(stripe, inside.position.y + edge), Vector2(stripe, inside.end.y - edge), Color(1.0, 1.0, 1.0, 0.07), 1.0)
+		RenderingServer.canvas_item_add_line(canvas, Vector2(stripe, inside.position.y + edge), Vector2(stripe, inside.end.y - edge), Color(1.0, 0.8, 0.3, 0.1) if henchman else Color(1.0, 1.0, 1.0, 0.07), 1.0)
 		stripe += px * 0.45
 	if not _BADGES.has(dept) or lines < 2:
 		return
 	var hub := Vector2(rect.position.x + px * 1.5, rect.get_center().y)
 	RenderingServer.canvas_item_add_circle(canvas, hub, px * 1.16, _INK, true)
 	RenderingServer.canvas_item_add_circle(canvas, hub, px * 1.05, steel.lightened(0.15), true)
-	RenderingServer.canvas_item_add_circle(canvas, hub, px * 0.9, cloth.darkened(0.35), true)
+	RenderingServer.canvas_item_add_circle(canvas, hub, px * 0.9, _CLOTH[dept] if henchman else cloth.darkened(0.35), true)
 	var badge: Texture2D = _BADGES[dept]
 	RenderingServer.canvas_item_add_texture_rect(canvas, Rect2(hub - Vector2.ONE * px * 0.9, Vector2.ONE * px * 1.8), badge.get_rid())
 

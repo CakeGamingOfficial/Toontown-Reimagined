@@ -31,7 +31,7 @@ const _FLY_FAST := 90.0
 ## A shorter left press is a click. A longer one is a hold.
 const _FLY_CLICK := 0.25
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
-const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 168\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100   ~sprockets 10   ~boost throw\n~badges 10   ~bounty daily critic   ~bounty win daily   ~bounty clear daily   ~resets 1   ~newday   ~newweek\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~spawnbuilding fieldoffice sellbot 3   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1   ~effect big head 30   ~effect off\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
+const _HELP := "~help   ~tp ttc   ~hp 15   ~maxhp 173\n~run   ~oobe   ~getpos   ~setpos x y z   ~showpaths\n~immortal   ~godmode   ~ghost   ~collisions off   ~restock   ~max   ~beans 100   ~sprockets 10   ~boost throw\n~badges 10   ~bounty daily critic   ~bounty win daily   ~bounty clear daily   ~resets 1   ~newday   ~newweek\n~mg maze   ~mg random   ~suit flunky   ~suit pp 5 skelecog   ~suit flunky v2   ~suit flunky laser   ~suit flunky waiter\n~spawnbuilding sellbot 1   ~spawnbuilding flunky   ~spawnbuilding fieldoffice   ~spawnbuilding fieldoffice sellbot 3   ~freebldg\n~spawnbuilding sellbot cashbot 3   ~spawnbuilding all 5\n~togglegm   ~setgm 1   ~effect big head 30   ~effect off\n~quest finish 164   ~quest finish 1   ~quest set 164   ~quest set 2 175\n~taskcredit 5   ~autotask   ~taskdrops   ~taskline\n~holiday 7   ~holiday Fish Bingo   ~startholiday 3   ~endholiday 3
 ~invasion start flunky 1000   ~invasion start flunky v2   ~invasion start flunky laser   ~invasion start flunky waiter   ~invasion start sellbot 1000   ~invasion start f 1000 true   ~invasion stop   ~invasionstatus\n~acc hbb1   ~hat 0   ~glasses   ~backpack   ~shoes   ~gloves cowpoke   ~gloves list\n~districts   ~district host   ~district join 127.0.0.1\n~gags empty   ~pinkslips 255   ~unite   ~unite all   ~unite toonup 80   ~sos   ~sos all   ~summon   ~summon building flunky   ~gagpouch 80   ~instantkill   ~sleep\n~factory   ~boss vp   ~boss kill   ~globaltp   ~exitgame   ~skipgolfhole   ~abortgolf   ~fireworks newyear\n~where   ~reload   ~showzones   ~timescale 0.2   ~settime 18\n~win   ~tp 2100   ~mark   ~back   ~gag squirt 4"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _GM_NAMES: PackedStringArray = ["TOON COUNCIL", "TOON TROOPER", "RESISTANCE RANGER", "GC"]
@@ -247,9 +247,9 @@ const _WORDS: Dictionary = {
 
 const _USAGE := {
 	"help": "~help",
-	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, a name such as Silly Street or Courthouse Lobby, or a zone such as 2100",
+	"tp": "~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, a HQ, Cog Nation, a name such as Silly Street or Courthouse Lobby, or a zone such as 2100",
 	"hp": "~hp 15",
-	"maxhp": "~maxhp 168",
+	"maxhp": "~maxhp 173",
 	"run": "~run",
 	"oobe": "~oobe",
 	"getpos": "~getpos",
@@ -326,7 +326,7 @@ const _ABOUT := {
 	"help": "Lists examples of the magic words.",
 	"tp": "Teleports you to a playground, street, Cog HQ, Cog HQ lobby or your estate.",
 	"hp": "Sets your laff. With no number, it tells you what your laff is.",
-	"maxhp": "Sets your laff limit, from 15 to 168, and fills your laff up to it.",
+	"maxhp": "Sets your laff limit, from 15 to 200, and fills your laff up to it.",
 	"run": "Makes your toon run four times as fast. Say it again to turn it off. The game remembers it.",
 	"oobe": "Frees the camera from your toon so you can fly it around. Say it again to go back.",
 	"getpos": "Tells you your toon's exact X, Y and Z position, and which district you are in.",
@@ -458,6 +458,9 @@ const _TROLLEY_NAMES: Dictionary = {
 }
 
 const _ZONES: Dictionary = {
+	"cn": 20000,
+	"cognation": 20000,
+	"hideout": 20000,
 	"dd": 1000,
 	"dock": 1000,
 	"donaldsdock": 1000,
@@ -546,6 +549,17 @@ const _AREAS: Dictionary = {
 	20000: [20100, 20200, 20300, 20400],
 }
 
+## The districts of the Cog Nation city, and where a Toon lands in each: at the foot of its train
+## station's escalator.
+const _CITY_SPOTS: Dictionary[String, Vector3] = {
+	"Hard Sell Heights": Vector3(-1017.2, 0.5, -324.2),
+	"Penny Pincher Place": Vector3(-539.0, 0.5, -921.5),
+	"Objection Junction": Vector3(462.6, 0.5, -962.1),
+	"Corner Office Commons": Vector3(987.6, 0.5, -405.5),
+	"Beta Block": Vector3(962.1, 0.5, 462.6),
+}
+const _CITY := 20400
+
 ## The most ~taskcredit takes. The longest task asks for far less than this.
 const _CREDIT_MOST := 10000.0
 
@@ -594,9 +608,9 @@ static func action_of(text: String) -> String:
 	return String(_WORDS.get(word, ""))
 
 
-## Every place ~tp can reach, by zone.
+## Every area ~tp can reach, by zone. The ones in Cog Nation are listed under its own name.
 static func places() -> Dictionary:
-	return _ZONE_NAMES
+	return _ZONE_NAMES.merged({20000: "Cog Nation"}, true)
 
 
 ## Everywhere inside one of those places. Each row is a name and the word that goes there.
@@ -607,6 +621,9 @@ static func areas(hood: int) -> Array:
 	var rows: Array = [[front, "~tp %d" % hood]]
 	for zone: int in _AREAS.get(hood, []):
 		rows.append([area_name(zone), "~tp %d" % zone])
+		if zone == _CITY:
+			for district: String in _CITY_SPOTS:
+				rows.append([district, "~tp " + district.to_lower()])
 	return rows
 
 
@@ -968,7 +985,13 @@ static func _toggle_oobe(scene: Node) -> String:
 static func _teleport(scene: Node, args: PackedStringArray) -> String:
 	if args.is_empty():
 		return "Teleport where? Try ~tp ttc, dd, dg, mml, tb, ddl, aa, gs, estate, or a HQ."
+	for district: String in _CITY_SPOTS:
+		if _zone_key(district) == _zone_key("".join(args)):
+			return _teleport_district(scene, district)
 	var key := _zone_key(args[0])
+	# These are two words, and the first one alone is nowhere.
+	if _zone_key("".join(args)) == "cognation":
+		key = "cognation"
 	var hood := 0
 	if _ZONES.has(key):
 		hood = int(_ZONES[key])
@@ -1044,6 +1067,32 @@ static func _area_scene(zone: int) -> String:
 	return _LINKS.scene_for_zone(zone)
 
 
+## Somewhere in the Cog Nation city, looking away from the plaza.
+static func _teleport_district(scene: Node, district: String) -> String:
+	var path := _area_scene(_CITY)
+	if not BoardingParty.allow_scene(path):
+		BoardingParty.warn_leave()
+		return "Your Boarding Group has to stay together."
+	var spot := _CITY_SPOTS[district]
+	var heading := atan2(spot.x, spot.z)
+	var hood := _PLACES.hood_of(_CITY)
+	var arrival := scene.get_node_or_null("PlaygroundToon")
+	if arrival != null and arrival.has_method("teleport_to_scene"):
+		arrival.call("teleport_to_scene", path, spot, heading, hood)
+		return "Throwing a hole to %s." % district
+	ToonSocial.visit_on = true
+	ToonSocial.visit_scene = path
+	ToonSocial.visit_point = spot
+	ToonSocial.visit_heading = heading
+	var tasks := ToonTasks.for_selected()
+	if tasks != null:
+		tasks.note_hood(hood)
+	_ARRIVAL.teleport_in = true
+	_ARRIVAL.portal_in = true
+	ToonLoading.change_to(path)
+	return "Teleporting to %s." % district
+
+
 ## Says how the toon comes in, the same way the real door or tunnel would.
 static func _open_area(zone: int) -> void:
 	match zone:
@@ -1109,8 +1158,8 @@ static func _set_hp(scene: Node, args: PackedStringArray, maximum: bool) -> Stri
 		return "That laff value isn't a number."
 	var value := int(args[0])
 	if maximum:
-		if value < 15 or value > ToonLoadout.MAX_LAFF:
-			return "Max laff has to be from 15 to %d." % ToonLoadout.MAX_LAFF
+		if value < 15 or value > ToonLoadout.TOP_LAFF:
+			return "Max laff has to be from 15 to %d." % ToonLoadout.TOP_LAFF
 		if loadout.laff_cap > 0 and value > loadout.laff_cap:
 			return "This Uber Toon can have %d laff at most." % loadout.laff_cap
 		loadout.set_hp(value, value)
@@ -1164,7 +1213,7 @@ static func _restock(scene: Node, everything: bool) -> String:
 	if filled <= 0:
 		return "No gags are unlocked yet. ~max unlocks them."
 	if everything:
-		return "Maxed laff to 168, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, maxed every Cog suit, Protobot too, and discovered everyone in the Cog Gallery. %s" % [loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
+		return "Maxed laff to %d, gag pouch to %d, jellybean jar to %d, bank to %d, and vault to %d, filled %d gags, opened teleport to every playground, Funny Farm and Cog HQ, Protobot HQ too, opened all %d ToonTask slots, maxed every Cog suit, Protobot too, and discovered everyone in the Cog Gallery. %s" % [loadout.max_hp, loadout.max_carry, _BEANS.pouch_limit(), _BEANS.bank(), _BEANS.vault_limit(), filled, ToonTasks.SLOT_MAX, rewards]
 	return "Restocked %d gags." % filled
 
 
@@ -2574,6 +2623,7 @@ static func _invasion_word(args: PackedStringArray) -> String:
 	var amount := 1000
 	var look := {}
 	var who := {}
+	var henchmen := false
 	var names := PackedStringArray()
 	for index in range(1, args.size()):
 		var key := args[index].to_lower()
@@ -2589,6 +2639,8 @@ static func _invasion_word(args: PackedStringArray) -> String:
 			look["waiter"] = true
 		elif key == "false" or key == "no":
 			look.clear()
+		elif key == "henchmen" or key == "henchman":
+			henchmen = true
 		elif key == "all" or key == "everyone":
 			who["all"] = true
 		elif key == "level":
@@ -2607,6 +2659,10 @@ static func _invasion_word(args: PackedStringArray) -> String:
 			who["dept"] = dept
 		else:
 			who["code"] = String(_cog_named(query).get("code", ""))
+	if henchmen:
+		if who.has("all") or who.has("level"):
+			return "Henchmen invade as one Cog or one department. Try ~invasion start flunky henchmen, or sellbot henchmen."
+		who["henchmen"] = true
 	return _HOLIDAYS.begin(who, amount, look)
 
 

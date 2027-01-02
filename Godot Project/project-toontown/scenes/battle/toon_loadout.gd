@@ -18,8 +18,10 @@ const POCKET := 10
 ## A new toon holds 20 gags. ~max raises the pouch to the game limit.
 const CARRY := 20
 const MAX_CARRY := 120
-## The most Laff a Toon can have.
-const MAX_LAFF := 168
+## The most Laff a Toon can earn. It goes up when there is a new way to earn some.
+const MAX_LAFF := 173
+## The most Laff any Toon can ever have. Only the testing words go past MAX_LAFF.
+const TOP_LAFF := 200
 ## A battle choice with this track calls an online friend. Its level is that friend's number.
 const CALL_FRIEND := -8
 const SKILL_CREDIT := 1

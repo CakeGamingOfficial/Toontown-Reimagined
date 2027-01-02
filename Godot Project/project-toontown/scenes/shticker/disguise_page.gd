@@ -42,6 +42,7 @@ const _MERIT: PackedInt32Array = [100, 60, 40, 20, 40]
 ## reads the battle scripts, so neither can wait for the other.
 const _DEV_PARTS := "res://scenes/shticker/dev_parts.gd"
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _CURRENCY: PackedStringArray = [
 	"You got %d Stock Options.",
 	"You earned %d jury notices.",
@@ -637,6 +638,8 @@ static func count_merits(cogs: Array, multiplier: float, extra: Array, parts: Ar
 		if dept < 0 or not _wearing(parts, dept):
 			continue
 		var points := _py_round(float(cog.get("level", 1)) * 0.5)
+		if bool(cog.get("henchman", false)):
+			points = _HENCHMEN.merits(points)
 		if _was_v2(cog):
 			points *= 2
 		gained[dept] += _py_round(float(points) * the_scale)

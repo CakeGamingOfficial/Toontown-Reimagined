@@ -6,6 +6,7 @@ extends Node
 ## before choosing. The clock is BBbattleInputTimeout, not a delay before the fight.
 
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _KENNEL := preload("res://scenes/pets/doodle_kennel.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
@@ -2980,17 +2981,19 @@ func _finish_movie(fight: Dictionary) -> void:
 					boss_down = true
 				var spoils: Array = fight.get("spoils", [])
 				spoils.append({
+					"henchman": bool(cog.get("henchman", false)),
 					"dept": String(cog.get("dept", "")),
 					"level": int(cog.get("level", 1)),
 					"v2": _cog_v2(cog),
 					"virtual": bool(cog.get("virtual", false)),
 				})
 				fight["spoils"] = spoils
-			if int(fight.get("building", 0)) == 0 and not _facility_slug(String(fight.get("slug", ""))) and not fight.has("boss_round"):
-				_HOLIDAYS.note_cog(int(fight.get("district", 0)), String(cog.get("code", "")), bool(cog.get("skeleton", false)) and not _cog_v2(cog), int(cog.get("level", 1)))
+			if int(fight.get("building", 0)) == 0 and not _facility_slug(String(fight.get("slug", ""))) and not fight.has("boss_round") and not String(fight.get("slug", "")) in _HENCHMEN.HOME_STREETS:
+				_HOLIDAYS.note_cog(int(fight.get("district", 0)), String(cog.get("code", "")), bool(cog.get("skeleton", false)) and not _cog_v2(cog), int(cog.get("level", 1)), bool(cog.get("henchman", false)))
 			if _pays_promotion(String(fight.get("slug", ""))):
 				var pile: Array = fight.get("merits", [])
 				pile.append({
+					"henchman": bool(cog.get("henchman", false)),
 					"dept": String(cog.get("dept", "")),
 					"level": int(cog.get("level", 1)),
 					"v2": _cog_v2(cog),
@@ -3912,6 +3915,8 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 	var hp := Cog.hp_for_level(level) + int(cog.get("more_hp", 0))
 	if bool(cog.get("harder", false)):
 		hp = roundi(float(hp) * _HARD_HEALTH)
+	if bool(cog.get("henchman", false)):
+		hp = _HENCHMEN.health(hp)
 	var laser := bool(cog.get("laser", false)) and int(cog.get("version", 0)) >= 3
 	if laser:
 		hp = _laser_hp(hp)
@@ -3930,6 +3935,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"boss": bool(cog.get("boss", false)),
 		"made": bool(cog.get("made", false)),
 		"harder": bool(cog.get("harder", false)),
+		"henchman": bool(cog.get("henchman", false)),
 		"outfit": String(cog.get("outfit", "")),
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),
@@ -4402,6 +4408,7 @@ func _cog_info(row: Variant) -> Dictionary:
 		"laser": bool(body.get("laser", false)),
 		"beam": int(body.get("beam", 0)),
 		"waiter": bool(body.get("waiter", false)),
+		"henchman": bool(body.get("henchman", false)),
 		"body": String(body.get("body", "c")),
 		"height": float(body.get("height", 4.0)),
 		"phase": int(source.get("phase", -1)),
