@@ -95,6 +95,13 @@ const TALKS: Dictionary = {
 		["The city of Cog Nation is behind the gates at the end. The Cogs say it's in a meeting.", "We don't know how to get in yet. We're working on it."],
 		["The Strongholds here are worse than the ones on Pipeline Pass. Everybody inside got promoted.", "Bring three friends. Bring all of your gags. Bring a pen."],
 	],
+	"Miss Placed": [
+		["You found us! Miss Placed, Toon Resistance. I run the Lost and Found.", "The Cogs never come in here. They would have to admit that they lost something.", "Everything on these shelves is theirs. The bear is theirs too. Nobody will say whose."],
+		["Grab some treats, and take a nap if you need one. Finn has gags, and the desk has ToonTasks.", "There's a board by the door if you want company out there. You will."],
+		["Now that you've been here, you can teleport back. Look for the suitcase on your map.", "If the city ever gets the better of you, this is where you'll wake up."],
+		["One of our leaders comes by every day. They take turns.", "They used to come all at once. We ran out of chairs, so now we have hats."],
+		["A Big Cheese once stood outside that door for an hour. His umbrella is right over your head.", "He looked at the sign. He looked at the sky. Then he went to buy a new one."],
+	],
 	"Tess Tube": [
 		["Oh, hello! Tess Tube, inventor. Everything I make works!", "It just never does the thing I made it for.", "That toaster makes excellent weather."],
 		["This crate was marked \"Defective\", so nobody ever opened it.", "I put a workshop inside. Then I put too much workshop inside."],

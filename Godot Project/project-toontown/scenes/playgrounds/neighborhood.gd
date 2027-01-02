@@ -121,6 +121,8 @@ func _ready_playground_treasures() -> void:
 	elif file == "red_tape_row.tscn":
 		# In the one behind the supply closet.
 		playground = "cn2"
+	elif file == "hideout.tscn":
+		playground = "cn3"
 	if playground == "":
 		return
 	preload("res://scenes/playgrounds/playground_treasures.gd").attach(self, playground)

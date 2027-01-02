@@ -37,6 +37,8 @@ const _ARRIVE := {
 	"nation up": ["res://scenes/cog_nation/dig_room.tscn", Vector3(0.0, 0.35, -26.0), 180.0],
 	"row in": ["res://scenes/cog_nation/red_tape_row.tscn", Vector3(0.0, 0.35, 24.0), 0.0],
 	"city back": ["res://scenes/cog_nation/red_tape_row.tscn", Vector3(-380.0, 0.35, -338.0), 180.0],
+	"hideout in": ["res://scenes/cog_nation/hideout.tscn", Vector3(0.0, 0.35, 54.0), 0.0],
+	"hideout out": ["res://scenes/cog_nation/cog_city.tscn", Vector3(-1158.4, 0.35, 615.9), -62.0],
 	"row back": ["res://scenes/cog_nation/pipeline_pass.tscn", Vector3(380.0, 0.35, -344.0), 180.0],
 }
 

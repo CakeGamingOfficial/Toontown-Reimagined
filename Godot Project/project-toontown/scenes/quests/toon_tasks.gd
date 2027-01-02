@@ -395,6 +395,8 @@ const _TELEPORT_ZONE: Dictionary = {
 	311: 7000,
 }
 ## Going to Funny Farm, Goofy Speedway or Acorn Acres once is enough to teleport there.
+## The playground of Cog Nation. hideout.gd gives it to a Toon who walks in, and until then it is a secret.
+const HIDEOUT := 20000
 const _VISIT_ACCESS: Array[int] = [7000, 8000, 19000]
 ## On the new taskline a ToonTask pays for these. Toons who had been there before keep it.
 const _TASK_ACCESS: Array[int] = [19000, 7000]
@@ -3703,6 +3705,9 @@ func note_hood(hood: int) -> void:
 		preload("res://scenes/achievements/achievements.gd").note("home" if canonical == 16000 else "party")
 	if canonical < 1000 or canonical == 16000 or canonical == 18000:
 		return
+	# The rest of Cog Nation has no playground to go back to until the Hideout is found.
+	if canonical == HIDEOUT and not teleport.has(HIDEOUT):
+		return
 	if int(line.get("ride", 0)) == canonical:
 		line.erase("ride")
 		save()
@@ -3742,11 +3747,11 @@ func playground_hood() -> int:
 
 
 func _playground(hood: int) -> bool:
-	return (hood >= 1000 and hood < 10000) or hood == 19000
+	return (hood >= 1000 and hood < 10000) or hood == 19000 or (hood == HIDEOUT and teleport.has(HIDEOUT))
 
 
 func _returnable(hood: int) -> bool:
-	return hood >= 1000 and hood != 16000 and hood != 18000
+	return hood >= 1000 and hood != 16000 and hood != 18000 and (hood != HIDEOUT or teleport.has(HIDEOUT))
 
 
 func has_visited(hood: int) -> bool:

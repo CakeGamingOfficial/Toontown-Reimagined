@@ -38,7 +38,7 @@ static func plan(card: Dictionary, scene_path: String, tasks: ToonTasks) -> Dict
 	var turn := String(card.get("turn_in", ""))
 	var trip := {}
 	if turn == "hq":
-		if _PLACES.is_toon_hq(scene_path):
+		if _PLACES.has_officers(scene_path):
 			return {}
 		trip = {"kind": "hq", "zone": _hq_branch(here, tasks), "place": "the nearest Toon HQ"}
 	elif turn.is_valid_int():
@@ -79,7 +79,9 @@ static func _hq_branch(here: int, tasks: ToonTasks) -> int:
 	if here > 0:
 		if _LINKS.has_toon_hq(here):
 			return _LINKS.branch_of(here)
-		if _LINKS.has_toon_hq(_LINKS.hood_of(here)):
+		# The Hideout only for a Toon who has found it.
+		var near := _LINKS.hood_of(here)
+		if _LINKS.has_toon_hq(near) and (near != 20000 or (tasks != null and tasks.has_teleport(near))):
 			return _LINKS.hood_of(here)
 	var last := tasks.return_hood() if tasks != null else 0
 	return last if last > 0 and _LINKS.has_toon_hq(last) else 2000

@@ -202,6 +202,7 @@ static func _build_nation() -> void:
 	_add("fort_25", NATION, "School of Hard Knocks", "Beat 25 Cog Strongholds", 25, "did:fort", _FUNNY % "nation_fort", _GOLD, "", true)
 	if _CITY_OPEN or OS.has_feature("editor"):
 		_add("nation_20400", NATION, "City Slicker", "Reach the Cog Nation city", 1, "did:in:20400", _FUNNY % "nation_city", _PURPLE)
+		_add("nation_20000", NATION, "Finders Keepers", "Find the Hideout in the Lost and Found", 1, "did:in:20000", _FUNNY % "nation_hide", _GOLD, "The Cogs say they never lose anything...")
 		_add("train_1", NATION, "Crazy Train", "Ride the Nine-to-Five", 1, "did:train", _FUNNY % "nation_train", _BLUE)
 		_add("train_stops", NATION, "Whistle Stop Tour", "Hop off at every station in the city", 8, "stops", _FUNNY % "nation_map", _GREEN)
 		_add("train_round", NATION, "What Goes Around", "Ride all the way around the city without hopping off", 1, "did:train_round", _FUNNY % "nation_loop", _PINK, "", true)

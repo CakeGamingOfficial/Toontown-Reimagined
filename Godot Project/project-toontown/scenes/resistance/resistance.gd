@@ -148,7 +148,23 @@ const _SITES: Dictionary = {
 		"stand_sign": ["GAG SHOP", Vector3(0.0, 11.6, -0.05), Vector3(0.0, 0.0, 3.0), 74, _CREAM, _INK],
 		"gags": [["creampie", Vector3(-3.0, 3.7, 1.9), 1.5], ["squirting-flower", Vector3(-1.0, 3.7, 1.9), 1.5], ["whistle", Vector3(0.7, 3.7, 1.9), 1.3], ["fruitpie", Vector3(2.9, 3.7, 1.9), 1.5], ["bikehorn", Vector3(-4.3, 6.8, -0.4), 1.8], ["flowerpot", Vector3(4.3, 6.8, -0.4), 2.0], ["megaphone", Vector3(4.3, 3.7, -0.4), 2.0], ["magnet", Vector3(-4.3, 3.7, -0.4), 2.0]],
 	},
+	"hideout.tscn": {
+		# Inside the Lost and Found. The leaders of the HQs take turns here.
+		"model": "", "at": Vector3.ZERO, "yaw": 0.0,
+		"crew": [
+			[Vector3(15.0, 0.02, 44.0), 24.0, "Miss Placed", "dll", "md", "l", "f", 23, "boss", "khaki_skirt", {"hat": 134, "backpack": 305}],
+		],
+		"signs": [],
+		"leader": [Vector3(0.0, 0.32, -24.0), 0.0],
+		"stand": "", "stand_at": Vector3(66.0, 0.0, -10.0), "stand_yaw": -90.0,
+		"seller": [Vector3(-7.0, 0.1, 10.4), 0.0, "Clerk Finn Ders", "sls", "ls", "m", "m", 16, "bossC", "bossC_shorts", {"glasses": 201}],
+		"stand_sign": ["FRESH PIES DAILY", Vector3(0.0, 20.2, -2.1), Vector3.ZERO, 120, _CREAM, _INK],
+		"gags": [["creampie", Vector3(-11.0, 3.15, 4.6), 2.0], ["bikehorn", Vector3(-7.2, 3.15, 4.4), 2.2], ["glass", Vector3(-3.6, 3.15, 4.6), 1.8], ["flowerpot", Vector3(0.0, 3.15, 4.0), 2.2], ["fruitpie", Vector3(3.6, 3.15, 4.6), 2.0], ["bugle", Vector3(7.4, 3.15, 4.4), 2.0], ["tart", Vector3(11.2, 3.15, 4.6), 1.6], ["birthday-cake", Vector3(-8.0, 11.1, -1.0), 3.4], ["megaphone", Vector3(0.0, 11.1, -1.0), 3.2], ["magnet", Vector3(8.0, 11.1, -1.0), 3.4]],
+	},
 }
+## The leaders who take turns in the Hideout, by where the rest of their crew is.
+const _TAKE_TURNS: Array[String] = ["sellbot_courtyard.tscn", "cashbot_trainyard.tscn", "lawbot_courtyard.tscn", "bossbot_country_club.tscn", "protobot_yard.tscn"]
+const _A_DAY := 86400.0
 ## The stairs down into the Sellbot pit, from the edge nearest the HQ.
 const _STAIRS_AT := Vector3(-17.0, 0.04, 5.2)
 
@@ -156,6 +172,11 @@ const _STAIRS_AT := Vector3(-17.0, 0.04, 5.2)
 ## Who stands at one HQ's outpost: the leader first, then the Rangers.
 static func crew(yard: String) -> Array:
 	return (_SITES[yard] as Dictionary)["crew"]
+
+
+## Whose turn it is in the Hideout. It goes by the server's day, so everybody meets the same one.
+static func leader_today() -> Array:
+	return crew(_TAKE_TURNS[int(ToonNet.now() / _A_DAY) % _TAKE_TURNS.size()])[0]
 
 
 static func place(host: Node) -> void:
@@ -175,6 +196,8 @@ static func place(host: Node) -> void:
 		_sign(outpost, sign_row)
 	for row: Array in site["crew"]:
 		_stand(host, root, outpost, row, false)
+	if site.has("leader"):
+		_stand(host, root, outpost, (site["leader"] as Array) + leader_today().slice(2), false)
 	if String(site["model"]) == "booth":
 		_ribbon(outpost, "TOON RESISTANCE")
 	if String(site["model"]) == "sellbot":

@@ -397,7 +397,7 @@ func _turn_in_point(card: Dictionary, scene: Node, here: int) -> Vector3:
 		return npc.global_position
 	var turn := String(card.get("turn_in", ""))
 	if turn == "hq" or npc_id == 0 or npc_id == 1000:
-		if _PLACES.is_toon_hq(scene.scene_file_path):
+		if _PLACES.has_officers(scene.scene_file_path):
 			var officer := _nearest_officer(scene)
 			if officer == null:
 				return _MISS
@@ -549,6 +549,10 @@ func _tunnel_toward(scene: Node, here: int, dest: int) -> Vector3:
 	var chosen := exact if exact != null else hood_hit
 	if chosen == null:
 		chosen = _raw_shaft(scene, dest_branch)
+	if chosen == null and dest_branch == 20000:
+		var gate := scene.find_child("Gate_hideout_in", true, false) as Node3D
+		if gate != null:
+			return gate.global_position
 	if chosen == null:
 		# It is farther than the next tunnel, so the arrow leads there one tunnel at a time.
 		var step := _LINKS.step_toward(here, dest) if here != 0 else 0

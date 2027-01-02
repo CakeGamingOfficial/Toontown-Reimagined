@@ -10,6 +10,7 @@ const _LAND := preload("res://assets/gui/worldmap/land.webp")
 const _GLOW := preload("res://scenes/shticker/map_glow.gdshader")
 const _WIDE_CLOUDS: Array[Texture2D] = [preload("res://assets/gui/worldmap/cloud_wide_a.png"), preload("res://assets/gui/worldmap/cloud_wide_b.png")]
 const _TALL_CLOUDS: Array[Texture2D] = [preload("res://assets/gui/worldmap/cloud_tall_a.png"), preload("res://assets/gui/worldmap/cloud_tall_b.png")]
+const _CASE := preload("res://assets/gui/worldmap/hideout.svg")
 const _PIN := preload("res://assets/gui/worldmap/pin.png")
 const _WORD := preload("res://scenes/shticker/map_word.gd")
 const _GOING := Color(1.0, 0.88, 0.25)
@@ -29,6 +30,11 @@ var _seen: Array[bool] = []
 var _open: Array[bool] = []
 var _gates := PackedVector2Array()
 var _street := _WORD.new()
+## The Hideout: its case in the grass, the words over it, whether it shows, and whether the mouse is on it.
+var _case := TextureRect.new()
+var _case_word := _WORD.new()
+var _case_grown := 0.0
+var _at_case := false
 var _pin := TextureRect.new()
 var _pin_at := Vector2.INF
 var _pointed := -1
@@ -72,15 +78,21 @@ func _init() -> void:
 		_clouds[index].flip_h = index % 4 > 1
 		_plain(_clouds[index])
 		add_child(_clouds[index])
+	_case.texture = _CASE
+	_plain(_case)
+	_case.visible = false
+	add_child(_case)
 	_pin.texture = _PIN
 	_plain(_pin)
 	add_child(_pin)
 	for index: int in order:
 		add_child(_names[index])
 	add_child(_street)
+	_case_word.visible = false
+	add_child(_case_word)
 	for road: Dictionary in _PLACES.ROADS:
 		_gates.append(_PLACES.gate(road))
-	mouse_exited.connect(_point.bind(-1, -1))
+	mouse_exited.connect(_leave)
 
 
 func _plain(picture: TextureRect) -> void:
@@ -97,6 +109,9 @@ func refresh(tasks: ToonTasks, zone: int, guided: bool) -> void:
 		_seen[index] = hood == 2000 or (tasks != null and tasks.has_visited(hood))
 		_open[index] = not guided and tasks != null and tasks.has_teleport(hood)
 		_clouds[index].visible = not _seen[index]
+	_case.visible = not guided and tasks != null and tasks.has_teleport(_PLACES.HIDEOUT)
+	_at_case = false
+	_case_grown = 0.0
 	_pin_at = _PLACES.mark(zone if zone > 0 else 2000)
 	_pin.visible = _pin_at != Vector2.INF
 	_pointed = -1
@@ -124,6 +139,10 @@ func _process(delta: float) -> void:
 			_set_picture(index)
 		if _clouds[index].visible:
 			_set_cloud(index)
+	var swell := 1.0 if _at_case else 0.0
+	if not is_equal_approx(_case_grown, swell):
+		_case_grown = move_toward(_case_grown, swell, delta * 7.0)
+		_set_case()
 	_set_pin()
 
 
@@ -135,7 +154,10 @@ func _gui_input(event: InputEvent) -> void:
 	if press == null or not press.pressed or press.button_index != MOUSE_BUTTON_LEFT:
 		return
 	_find(press.position)
-	if _pointed >= 0 and _open[_pointed]:
+	if _at_case:
+		accept_event()
+		picked.emit(_PLACES.HIDEOUT)
+	elif _pointed >= 0 and _open[_pointed]:
 		accept_event()
 		picked.emit(int(_PLACES.AREAS[_pointed]["zone"]))
 
@@ -143,6 +165,13 @@ func _gui_input(event: InputEvent) -> void:
 ## The place under the mouse is the one whose middle is nearest for its size.
 func _find(at: Vector2) -> void:
 	var share := at / size
+	var on_case := _case.visible and _PLACES.HIDEOUT_BOX.has_point(share * _PLACES.SHEET)
+	if on_case != _at_case:
+		_at_case = on_case
+		_pointed = -2
+	if on_case:
+		_point(-1, -1)
+		return
 	var best := -1
 	var nearest := 1.0
 	for index: int in _PLACES.AREAS.size():
@@ -166,12 +195,19 @@ func _find(at: Vector2) -> void:
 	_point(best, road)
 
 
+func _leave() -> void:
+	if _at_case:
+		_at_case = false
+		_pointed = -2
+	_point(-1, -1)
+
+
 func _point(place: int, road: int) -> void:
 	if place == _pointed and road == _road:
 		return
 	_pointed = place
 	_road = road
-	mouse_default_cursor_shape = CURSOR_POINTING_HAND if place >= 0 and _open[place] else CURSOR_ARROW
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND if _at_case or (place >= 0 and _open[place]) else CURSOR_ARROW
 	_arrange()
 
 
@@ -181,6 +217,7 @@ func _arrange() -> void:
 		_set_picture(index)
 		_set_name(index)
 	_set_street()
+	_set_case()
 	_set_pin()
 
 
@@ -217,6 +254,20 @@ func _set_name(index: int) -> void:
 	_write(label, "Go To\n" + String(row["name"]), ToonGui.sign_font(), _GOING, edges.get_center(), 38.0, 0.5)
 
 
+func _set_case() -> void:
+	if not _case.visible:
+		_case_word.visible = false
+		return
+	var box := _PLACES.spot({"box": _PLACES.HIDEOUT_BOX})
+	_case.position = box.position * size
+	_case.size = box.size * size
+	_case.pivot_offset = _case.size * Vector2(0.5, 0.9)
+	_case.scale = Vector2.ONE * (1.0 + 0.16 * _case_grown)
+	_case_word.visible = _at_case
+	if _at_case:
+		_write(_case_word, "Go To\n" + _PLACES.HIDEOUT_NAME, ToonGui.sign_font(), _GOING, _PLACES.HIDEOUT_BOX.get_center(), 38.0, 0.5)
+
+
 func _set_street() -> void:
 	_street.visible = _road >= 0
 	if _road < 0:
@@ -241,5 +292,5 @@ func _set_pin() -> void:
 	_pin.size = Vector2(wide, wide * _PIN.get_height() / _PIN.get_width())
 	var hop := absf(sin(_clock * 2.6)) * wide * 0.28
 	# It steps aside for the words over the place it stands on.
-	_pin.modulate.a = 0.0 if _pointed >= 0 and _open[_pointed] and _PLACES.spot(_PLACES.AREAS[_pointed]).has_point(_pin_at / _PLACES.SHEET) else 1.0
+	_pin.modulate.a = 0.0 if (_at_case and _PLACES.HIDEOUT_BOX.has_point(_pin_at)) or _pointed >= 0 and _open[_pointed] and _PLACES.spot(_PLACES.AREAS[_pointed]).has_point(_pin_at / _PLACES.SHEET) else 1.0
 	_pin.position = _pin_at * size / _PLACES.SHEET - Vector2(wide * 0.5, _pin.size.y + hop)

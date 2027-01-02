@@ -8,9 +8,9 @@ from city_base import *
 TEX['glass']={'blend':.30,'tile':8.0}
 BLACK=hexc('2b2d3a'); LITE=hexc('fff0b0'); NIGHT=hexc('343a52'); RIM=hexc('d4dbe6'); WIN_=(232,214,222)
 def begin(which,name,coat,deep,rose):
-    """which of the DISTRICTS it is, the name of its files and its three colors, from strong to dark to light"""
+    """which of the DISTRICTS it is, or None for the Hideout, the name of its files and its three colors, from strong to dark to light"""
     global H,P,ANGLE,COAT,DEEP,ROSE,NAME
-    NAME=name; ANGLE=DISTRICTS[which][0]; COAT,DEEP,ROSE=hexc(coat),hexc(deep),hexc(rose); H=City(name); H.dark=.47; H.lights=list(city_base.P.lights); lay_out(H); P=H; H.found=False
+    NAME=name; ANGLE=HIDEOUT if which is None else DISTRICTS[which][0]; COAT,DEEP,ROSE=hexc(coat),hexc(deep),hexc(rose); H=City(name); H.dark=.47; H.lights=list(city_base.P.lights); lay_out(H); P=H; H.found=False
 class Spot:
     """a place to build at: a mesh is put down here and words, walls and lights are given in its own measures"""
     def __init__(s,x,z,turn=0.0,big=1.0,y=0.0):

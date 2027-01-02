@@ -10,6 +10,7 @@ extends RefCounted
 ## same list HoodMgr.getPlaygroundCenterFromId chooses from.
 
 const TTC := 2000
+const HIDEOUT := "res://scenes/cog_nation/hideout.tscn"
 const GAG_SHOP := "res://scenes/interiors/gag_shop.tscn"
 const PET_SHOP := "res://scenes/interiors/pet_shop.tscn"
 const KART_SHOP := "res://scenes/interiors/kart_shop.tscn"
@@ -41,9 +42,15 @@ const _SCENES: Dictionary = {
 	17000: "res://scenes/playgrounds/chip_n_dales_minigolf.tscn",
 	18000: "res://scenes/playgrounds/party_grounds.tscn",
 	19000: "res://scenes/playgrounds/acorn_oaks.tscn",
+	20000: HIDEOUT,
 }
 
 const ESTATE := 16000
+
+
+## Somewhere with HQ Officers: a Toon HQ, or the desk in the Hideout.
+static func has_officers(path: String) -> bool:
+	return is_toon_hq(path) or path == HIDEOUT
 
 
 static func hood_of(zone_id: int) -> int:
@@ -195,7 +202,9 @@ const _NEAR_HQ: Dictionary = {
 ## Where a toon who goes sad wakes up: the closest playground. A street belongs
 ## to its own playground. Returns 0 when the place has no playground of its own.
 static func sad_home(scene_path: String, zone_id: int) -> int:
-	# Cog Nation is under Chip 'n Dale's Park.
+	# The city has the Hideout. The rest of Cog Nation is under Chip 'n Dale's Park.
+	if scene_path == HIDEOUT or scene_path.ends_with("/cog_city.tscn"):
+		return 20000
 	if scene_path.contains("/cog_nation/"):
 		return 6000
 	var file := scene_path.get_file()
@@ -208,7 +217,7 @@ static func sad_home(scene_path: String, zone_id: int) -> int:
 
 static func is_playground(hood: int) -> bool:
 	match hood_of(hood):
-		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 17000, 18000, 19000:
+		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 17000, 18000, 19000, 20000:
 			return true
 		_:
 			return false
@@ -260,7 +269,7 @@ static func has_random_drops(hood: int) -> bool:
 
 static func has_drop(hood: int) -> bool:
 	match hood_of(hood):
-		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 11000, 12000, 13000, 14000, 17000, 18000, 19000:
+		1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 11000, 12000, 13000, 14000, 17000, 18000, 19000, 20000:
 			return true
 		_:
 			return false
@@ -303,6 +312,8 @@ static func drop_for(hood: int) -> Vector3:
 		19000:
 			# On the south path, just inside the way from Donald's Dock.
 			return Vector3(0.0, 0.5, 112.0)
+		20000:
+			return Vector3(0.0, 0.35, 56.0)
 		_:
 			return Vector3(0.0, 0.35, 0.0)
 
@@ -369,5 +380,7 @@ static func _playground_drops(hood: int) -> Array:
 			return [[-49.6, 102.0, 0.0, 162.0], [-22.8, 36.6, 0.0, 157.5], [40.0, 51.0, 0.0, 185.0], [48.3, 122.2, 0.0, 192.0], [106.3, 69.2, 0.0, 133.0], [-81.5, 47.2, 0.0, 183.0], [-80.5, -84.2, 0.0, 284.0], [73.0, -111.0, 0.0, 354.0]]
 		19000:
 			return [[0.0, -112.0, 0.15, 0.0], [-14.0, -52.0, 0.15, -15.1], [14.0, -60.0, 0.15, 13.1], [-33.0, -9.0, 0.15, -74.7], [33.0, -9.0, 0.15, 74.7], [-72.0, -8.0, 0.15, -83.7], [72.0, -8.0, 0.15, 83.7], [-60.0, -38.0, 0.15, -57.7], [-30.0, 52.0, 0.15, -150.0], [30.0, 52.0, 0.15, 150.0], [0.0, 64.0, 0.15, 180.0], [60.0, -34.0, 0.15, 60.5], [-56.0, -60.0, 0.15, -43.0], [-26.0, -82.0, 0.15, -17.6], [0.0, 34.0, 0.15, 180.0]]
+		20000:
+			return [[0.0, -56.0, 0.0, 0.0], [-34.0, -28.0, 0.0, -45.0], [34.0, -28.0, 0.0, 45.0], [-26.0, -62.0, 0.0, -20.0], [26.0, -62.0, 0.0, 20.0], [-38.0, 42.0, 0.0, -138.0], [40.0, 44.0, 0.0, 138.0], [0.0, -24.0, 0.1, 0.0]]
 		_:
 			return []

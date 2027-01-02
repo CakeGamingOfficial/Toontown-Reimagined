@@ -3317,7 +3317,7 @@ func _pick_track(quest_id: int) -> int:
 
 
 func _try_officer() -> void:
-	if _body == null or not _PLACES.is_toon_hq(_scene_path()) or _tasks == null:
+	if _body == null or not _PLACES.has_officers(_scene_path()) or _tasks == null:
 		_officer_ready = true
 		return
 	var officer := _nearest_officer()
@@ -6565,6 +6565,8 @@ func _stand_at_task(trip: Dictionary) -> void:
 		drop = _library_outside_drop()
 	elif kind == "bank":
 		drop = _teller_outside_drop()
+	elif kind == "hq" and _scene_path() == _PLACES.HIDEOUT:
+		return
 	elif kind == "hq":
 		_HQ.door_index = 0
 		drop = _hq_outside_drop()

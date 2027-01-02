@@ -26,6 +26,7 @@ const _HOODS: Dictionary = {
 	"funny_farm.tscn": 7000,
 	"donalds_dreamland.tscn": 9000,
 	"acorn_oaks.tscn": 19000,
+	"hideout.tscn": 20000,
 }
 ## NametagGroup wordwrap. Buildings are wider than a toon or a suit.
 const _TOON_WRAP := 7.5

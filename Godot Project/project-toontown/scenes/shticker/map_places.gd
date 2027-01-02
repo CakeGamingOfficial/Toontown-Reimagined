@@ -7,6 +7,11 @@ extends RefCounted
 
 ## The size that every "at" and "size" below is measured in.
 const SHEET := Vector2(1600.0, 1200.0)
+## The Hideout in Cog Nation, for a Toon who has found it: a case in the grass by Chip 'n Dale's Park.
+## It is not one of the AREAS, because nobody else should know about it.
+const HIDEOUT := 20000
+const HIDEOUT_NAME := "The Hideout"
+const HIDEOUT_BOX := Rect2(1085.0, 1040.0, 104.0, 95.0)
 
 ## zone: the playground or Cog headquarters. at: the middle of its island.
 ## size: how wide it stands. box: the edges of its painting. ground: the color of the land around it.
@@ -98,6 +103,8 @@ static func gate(road: Dictionary) -> Vector2:
 
 ## Where to mark a playground, Cog headquarters or street. Vector2.INF when it is not on the map.
 static func mark(zone: int) -> Vector2:
+	if zone == HIDEOUT:
+		return HIDEOUT_BOX.get_center() + Vector2(0.0, -24.0)
 	# Cog Nation is a secret under Chip 'n Dale's Park, so the pin stays over the way in.
 	if zone - posmod(zone, 1000) == 20000:
 		return mark(6000)

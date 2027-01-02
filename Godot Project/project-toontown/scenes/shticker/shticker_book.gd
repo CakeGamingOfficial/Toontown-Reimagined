@@ -1417,6 +1417,9 @@ func _back_to_hood() -> void:
 	var hood := _LINKS.hood_of(zone) if zone != 0 else _PLACES.hood_for_scene(scene_path)
 	if hood == 0:
 		return
+	# The Hideout is a secret until a Toon has found it, so the way back is the park above it.
+	if hood == ToonTasks.HIDEOUT and (_tasks == null or not _tasks.has_teleport(hood)):
+		hood = 6000
 	_travel(hood)
 
 

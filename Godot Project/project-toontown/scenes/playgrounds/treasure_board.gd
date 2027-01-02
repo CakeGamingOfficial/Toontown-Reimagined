@@ -9,7 +9,7 @@ extends Node
 ## "took" has [number, player] for the last few that were picked up.
 
 const _TREASURES := preload("res://scenes/playgrounds/playground_treasures.gd")
-const KINDS: Array[String] = ["tt", "dd", "dg", "mm", "br", "dl", "oz", "aa", "ff", "cn"]
+const KINDS: Array[String] = ["tt", "dd", "dg", "mm", "br", "dl", "oz", "aa", "ff", "cn", "cn2", "cn3"]
 const _REMEMBER := 8
 
 var _plans: Dictionary[String, Dictionary] = {}

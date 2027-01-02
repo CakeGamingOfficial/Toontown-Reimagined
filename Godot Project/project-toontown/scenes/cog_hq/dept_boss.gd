@@ -1988,7 +1988,7 @@ func _playground_home() -> int:
 
 
 func _is_playground(hood: int) -> bool:
-	return (hood >= 1000 and hood < 10000) or hood == 19000
+	return (hood >= 1000 and hood < 10000) or hood == 19000 or hood == 20000
 
 
 func _leave() -> void:
