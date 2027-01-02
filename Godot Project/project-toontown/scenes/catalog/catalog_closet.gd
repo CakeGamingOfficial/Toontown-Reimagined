@@ -21,6 +21,8 @@ const _PATH := "user://catalog.json"
 const _ISSUE := "res://assets/catalog/issue.json"
 const _ACCESSORIES := "res://assets/toons/accessories/catalog.json"
 const _MAIL := "user://mailbox.json"
+## Seconds from an order to the mailbox.
+const DELIVERY := 300
 const _BOARD := preload("res://scenes/catalog/board_items.gd")
 const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
 const _TANK := preload("res://scenes/fishing/fish_tank.gd")
@@ -91,7 +93,11 @@ static func order(item: Dictionary, now := false) -> void:
 		return
 	var rows := _slot_rows()
 	var posted := item.duplicate(true)
-	posted["due"] = int(Time.get_unix_time_from_system()) + (0 if now else _delivery_seconds(String(item.get("kind", ""))))
+	var wait := 0 if now else _delivery_seconds(String(item.get("kind", "")))
+	posted["due"] = int(Time.get_unix_time_from_system()) + wait
+	# Whoever ordered it hears right there that this one is in the mailbox already.
+	if wait <= 0:
+		posted["told"] = true
 	rows.append(posted)
 	_mail[str(owner)] = rows
 	_write_mail()
@@ -104,7 +110,11 @@ static func order_gift(item: Dictionary, from: String, gift: String, sent: int) 
 	order(item)
 	var now := int(Time.get_unix_time_from_system())
 	item["due"] = mini(sent, now) + _delivery_seconds(String(item.get("kind", "")))
-	(_slot_rows().back() as Dictionary)["due"] = item["due"]
+	var posted := _slot_rows().back() as Dictionary
+	posted["due"] = item["due"]
+	# The message about the gift says that it is there.
+	if _arrived(posted):
+		posted["told"] = true
 	_write_mail()
 
 
@@ -114,6 +124,18 @@ static func has_gift(gift: String) -> bool:
 
 static func arrived(item: Dictionary) -> bool:
 	return _arrived(item)
+
+
+## Whether anything came that the player has not heard about. After this they have.
+static func note_arrivals() -> bool:
+	var fresh := false
+	for row: Dictionary in mail_rows():
+		if not bool(row.get("told", false)):
+			row["told"] = true
+			fresh = true
+	if fresh:
+		_write_mail()
+	return fresh
 
 
 static func mail_count() -> int:
@@ -900,18 +922,15 @@ static func _arrived(item: Dictionary) -> bool:
 	return int(item.get("due", 0)) <= int(Time.get_unix_time_from_system())
 
 
-## getDeliveryTime is in minutes. Clothes, gloves and wallpaper take an hour.
-## Furniture, fishing poles, and fertilizer take a day. SpeedChat phrases are
-## ready now.
+## Everything takes five minutes. In the original, clothes took an hour and furniture a day.
+## SpeedChat phrases are ready now.
 static func _delivery_seconds(kind: String) -> int:
-	if kind == "furniture" or kind == "pole" or kind == "garden":
-		return 24 * 60 * 60
 	if kind == "emote" or kind == "phrase" or kind == "nametag":
 		return 0
 	# CatalogRentalItem.getDeliveryTime is one minute.
 	if kind == "rental":
 		return 60
-	return 60 * 60
+	return DELIVERY
 
 
 static func _start_cannon_rental(minutes: int) -> void:
@@ -958,6 +977,22 @@ static func _ensure_mail() -> void:
 	var parsed: Variant = JSON.parse_string(_SAFE.read(_MAIL))
 	if parsed is Dictionary:
 		_mail = parsed
+		_hurry_mail()
+
+
+## Orders from when it took an hour or a day come as soon as a new one would.
+static func _hurry_mail() -> void:
+	var latest := int(Time.get_unix_time_from_system()) + DELIVERY
+	var changed := false
+	for rows: Variant in _mail.values():
+		if not rows is Array:
+			continue
+		for row: Variant in rows:
+			if row is Dictionary and int((row as Dictionary).get("due", 0)) > latest:
+				(row as Dictionary)["due"] = latest
+				changed = true
+	if changed:
+		_write_mail()
 
 
 static func _write_mail() -> void:

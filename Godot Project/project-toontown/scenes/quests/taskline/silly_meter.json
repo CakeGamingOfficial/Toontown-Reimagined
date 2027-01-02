@@ -22,136 +22,139 @@
      "pay": 605,
      "versions": [
       {
-       "n": 9001,
-       "sort": "visit",
-       "lines": [
-        "The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
-        "Doctor Dimm, Doctor Surlee and Professor Prepostera have tried everything. They even hit it with a fish.",
-        "They need a Toon who can be silly on purpose. Let all three of them have a look at you!"
-       ],
-       "after": [
-        "All three of them wrote \"promising\"! One of them spelled it with a Q.",
-        "And look! The meter went up one notch! It has not done that in weeks!"
-       ],
-       "mode": "steps",
-       "parts": [
-        {
-         "kind": "visit",
-         "npc": 2018,
-         "say": [
-          "Hold still, please. This will not hurt. It might tickle.",
-          "It says you are nine percent silly. That is not a lot. My lunch was eleven."
-         ]
-        },
-        {
-         "kind": "visit",
-         "npc": 2019,
-         "say": [
-          "Say \"cheese\". Now say it with your elbows.",
-          "Thirty percent! That is good for elbows."
-         ]
-        },
-        {
-         "kind": "visit",
-         "npc": 2020,
-         "say": [
-          "Ladies and gentlemen, a TOON! Take a bow! Lower! Now fall over!",
-          "Wonderful! The meter did not move at all, but I enjoyed it."
-         ]
-        }
-       ],
-       "headline": "VISIT",
-       "caption": "The Three Silly Scientists",
-       "where": "By the Silly Meter\nin Toon Hall",
-       "speech": "I need to let the three silly scientists measure me."
+      	"n": 9001,
+      	"sort": "visit",
+      	"lines": [
+      		"The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
+      		"Doctor Dimm, Doctor Surlee and Professor Prepostera have tried everything. They even hit it with a fish.",
+      		"They need a Toon who can be silly on purpose. Let all three of them have a look at you!"
+      	],
+      	"kind": "visit",
+      	"npc": 2018,
+      	"then": {
+      		"n": 9299,
+      		"sort": "visit",
+      		"lines": [
+      			"Hold still, please. This will not hurt. It might tickle.",
+      			"It says you are nine percent silly. That is not a lot. My lunch was eleven.",
+      			"Doctor Surlee is next."
+      		],
+      		"kind": "visit",
+      		"npc": 2019,
+      		"then": {
+      			"n": 9300,
+      			"sort": "visit",
+      			"lines": [
+      				"Say \"cheese\". Now say it with your elbows.",
+      				"Thirty percent! That is good for elbows.",
+      				"Professor Prepostera is next."
+      			],
+      			"parts": [
+      				{
+      					"kind": "visit",
+      					"npc": 2020,
+      					"say": [
+      						"Ladies and gentlemen, a TOON! Take a bow! Lower! Now fall over!",
+      						"Wonderful! The meter did not move at all, but I enjoyed it."
+      					]
+      				}
+      			],
+      			"after": [
+      				"All three of them wrote \"promising\"! One of them spelled it with a Q.",
+      				"And look! The meter went up one notch! It has not done that in weeks!"
+      			]
+      		}
+      	}
       },
       {
-       "n": 9002,
-       "sort": "visit",
-       "lines": [
-        "The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
-        "The scientists say it needs a very silly Toon. I said I know one. I hope you don't mind.",
-        "Go and see all three of them, over by the meter!"
-       ],
-       "after": [
-        "They measured you with a ruler, a clipboard and a drum roll. That is the most careful science there is.",
-        "And the meter went up one notch! It likes you!"
-       ],
-       "mode": "steps",
-       "parts": [
-        {
-         "kind": "visit",
-         "npc": 2019,
-         "say": [
-          "I am going to tell you a joke, and measure what happens. Why did the pie cross the road?",
-          "It was thrown. You blinked twice. That is science."
-         ]
-        },
-        {
-         "kind": "visit",
-         "npc": 2020,
-         "say": [
-          "And NOW, the amazing Toon who will make the Silly Meter rise! Drum roll, please!",
-          "Nothing? Not even a wiggle? The drum roll was very good."
-         ]
-        },
-        {
-         "kind": "visit",
-         "npc": 2018,
-         "say": [
-          "Please walk to me like a duck. Now like a duck who is late.",
-          "I have written down \"duck\". This is going very well."
-         ]
-        }
-       ],
-       "headline": "VISIT",
-       "caption": "The Three Silly Scientists",
-       "where": "By the Silly Meter\nin Toon Hall",
-       "speech": "I need to let the three silly scientists measure me."
+      	"n": 9002,
+      	"sort": "visit",
+      	"lines": [
+      		"The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
+      		"The scientists say it needs a very silly Toon. I said I know one. I hope you don't mind.",
+      		"Go and see all three of them, over by the meter!"
+      	],
+      	"kind": "visit",
+      	"npc": 2019,
+      	"then": {
+      		"n": 9301,
+      		"sort": "visit",
+      		"lines": [
+      			"I am going to tell you a joke, and measure what happens. Why did the pie cross the road?",
+      			"It was thrown. You blinked twice. That is science.",
+      			"Professor Prepostera is next."
+      		],
+      		"kind": "visit",
+      		"npc": 2020,
+      		"then": {
+      			"n": 9302,
+      			"sort": "visit",
+      			"lines": [
+      				"And NOW, the amazing Toon who will make the Silly Meter rise! Drum roll, please!",
+      				"Nothing? Not even a wiggle? The drum roll was very good.",
+      				"Doctor Dimm is next."
+      			],
+      			"parts": [
+      				{
+      					"kind": "visit",
+      					"npc": 2018,
+      					"say": [
+      						"Please walk to me like a duck. Now like a duck who is late.",
+      						"I have written down \"duck\". This is going very well."
+      					]
+      				}
+      			],
+      			"after": [
+      				"They measured you with a ruler, a clipboard and a drum roll. That is the most careful science there is.",
+      				"And the meter went up one notch! It likes you!"
+      			]
+      		}
+      	}
       },
       {
-       "n": 9003,
-       "sort": "visit",
-       "lines": [
-        "The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
-        "Doctor Dimm, Doctor Surlee and Professor Prepostera have tried everything. They even hit it with a fish.",
-        "The fish is fine. Now they would like to try a Toon. That is you!"
-       ],
-       "after": [
-        "So you are part Toon and part toast. I always thought so.",
-        "But the meter went up one notch, and that is what counts!"
-       ],
-       "mode": "steps",
-       "parts": [
-        {
-         "kind": "visit",
-         "npc": 2020,
-         "say": [
-          "Tell the audience your name! Louder! Now tell it to the meter!",
-          "The needle moved! No. That was me leaning on it."
-         ]
-        },
-        {
-         "kind": "visit",
-         "npc": 2018,
-         "say": [
-          "Do not laugh yet. I have to turn this on first.",
-          "Now laugh. Hmm. It says \"toast\". I think it is still my turn to fix this."
-         ]
-        },
-        {
-         "kind": "visit",
-         "npc": 2019,
-         "say": [
-          "Stand on one leg. Now the other one. Now neither.",
-          "You fell over at a perfect speed. I will tell the others."
-         ]
-        }
-       ],
-       "headline": "VISIT",
-       "caption": "The Three Silly Scientists",
-       "where": "By the Silly Meter\nin Toon Hall",
-       "speech": "I need to let the three silly scientists measure me."
+      	"n": 9003,
+      	"sort": "visit",
+      	"lines": [
+      		"The Silly Meter is stuck. It dropped all the way to the bottom, and nothing will get it up again.",
+      		"Doctor Dimm, Doctor Surlee and Professor Prepostera have tried everything. They even hit it with a fish.",
+      		"The fish is fine. Now they would like to try a Toon. That is you!"
+      	],
+      	"kind": "visit",
+      	"npc": 2020,
+      	"then": {
+      		"n": 9303,
+      		"sort": "visit",
+      		"lines": [
+      			"Tell the audience your name! Louder! Now tell it to the meter!",
+      			"The needle moved! No. That was me leaning on it.",
+      			"Doctor Dimm is next."
+      		],
+      		"kind": "visit",
+      		"npc": 2018,
+      		"then": {
+      			"n": 9304,
+      			"sort": "visit",
+      			"lines": [
+      				"Do not laugh yet. I have to turn this on first.",
+      				"Now laugh. Hmm. It says \"toast\". I think it is still my turn to fix this.",
+      				"Doctor Surlee is next."
+      			],
+      			"parts": [
+      				{
+      					"kind": "visit",
+      					"npc": 2019,
+      					"say": [
+      						"Stand on one leg. Now the other one. Now neither.",
+      						"You fell over at a perfect speed. I will tell the others."
+      					]
+      				}
+      			],
+      			"after": [
+      				"So you are part Toon and part toast. I always thought so.",
+      				"But the meter went up one notch, and that is what counts!"
+      			]
+      		}
+      	}
       }
      ]
     },
@@ -441,72 +444,98 @@
      "pay": 5106,
      "versions": [
       {
-       "n": 9016,
-       "sort": "follow",
-       "lines": [
-        "The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
-        "Surlee saw a Cog go by, and it was dripping. Follow it for a minute, but keep back. Then find out what it is carrying."
-       ],
-       "after": [
-        "You were as quiet as a mouse in slippers!",
-        "An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
-        "The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
-       ],
-       "mode": "steps",
-       "street": [
-        2100,
-        2200,
-        2300
-       ],
-       "parts": [
-        {
-         "kind": "follow",
-         "comes": true,
-         "goal": 60,
-         "level": 4,
-         "top": 5,
-         "drips": true
-        },
-        {
-         "kind": "wanted",
-         "called": "The Drip",
-         "level": 4,
-         "top": 5
-        }
-       ],
-       "caption": "Follow the Dripping Cog, then Catch It",
-       "speech": "I need to follow a dripping Cog, then find out what it is carrying."
+      	"n": 9016,
+      	"sort": "follow",
+      	"lines": [
+      		"The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
+      		"Surlee saw a Cog go by, and it was dripping. Follow it for a minute, but keep back. Then come and tell me."
+      	],
+      	"parts": [
+      		{
+      			"kind": "follow",
+      			"comes": true,
+      			"goal": 60,
+      			"level": 4,
+      			"top": 5,
+      			"drips": true
+      		}
+      	],
+      	"street": [
+      		2100,
+      		2200,
+      		2300
+      	],
+      	"same": true,
+      	"then": {
+      		"n": 9305,
+      		"sort": "follow",
+      		"lines": [
+      			"It drips, and it does not stop? Then it is carrying something wet.",
+      			"They call it the Drip. Find it again, defeat it, and see what it has!"
+      		],
+      		"parts": [
+      			{
+      				"kind": "wanted",
+      				"called": "The Drip",
+      				"level": 4,
+      				"top": 5
+      			}
+      		],
+      		"street": [
+      			2100,
+      			2200,
+      			2300
+      		],
+      		"after": [
+      			"You were as quiet as a mouse in slippers!",
+      			"An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
+      			"The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
+      		]
+      	}
       },
       {
-       "n": 9017,
-       "sort": "listen",
-       "lines": [
-        "The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
-        "Some of the Cogs on that street are damp, and they are whispering. Listen in on two of them. Then defeat 2 Cogs, and look in their pockets."
-       ],
-       "after": [
-        "\"Keep it damp, keep it serious.\" That's what they said? And there was a bucket?",
-        "An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
-        "The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
-       ],
-       "mode": "steps",
-       "street": [
-        2100,
-        2200,
-        2300
-       ],
-       "parts": [
-        {
-         "kind": "listen",
-         "goal": 2
-        },
-        {
-         "kind": "cog",
-         "goal": 2
-        }
-       ],
-       "caption": "Listen In on 2 Cogs, then Defeat 2",
-       "speech": "I need to listen in on 2 damp Cogs, then defeat 2 Cogs."
+      	"n": 9017,
+      	"sort": "listen",
+      	"lines": [
+      		"The puddle under the meter keeps coming back, and now there are wet spots all the way down the street.",
+      		"Some of the Cogs on that street are damp, and they are whispering. Listen in on 2 of them."
+      	],
+      	"parts": [
+      		{
+      			"kind": "listen",
+      			"goal": 2
+      		}
+      	],
+      	"street": [
+      		2100,
+      		2200,
+      		2300
+      	],
+      	"same": true,
+      	"then": {
+      		"n": 9306,
+      		"sort": "listen",
+      		"lines": [
+      			"Even their secrets are soggy!",
+      			"Now defeat 2 Cogs on that street, and look in their pockets."
+      		],
+      		"parts": [
+      			{
+      				"kind": "cog",
+      				"goal": 2
+      			}
+      		],
+      		"street": [
+      			2100,
+      			2200,
+      			2300
+      		],
+      		"after": [
+      			"\"Keep it damp, keep it serious.\" That's what they said? And there was a bucket?",
+      			"An empty bucket? Then the puddle under the meter is no accident. Somebody is doing this on purpose!",
+      			"The scientists had lab coats made for you. All three kinds, because they could not agree. You will find them in your wardrobe."
+      		]
+      	}
       },
       {
        "n": 9018,

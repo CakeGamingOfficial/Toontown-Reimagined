@@ -989,6 +989,11 @@ func _tell(events: Array[Dictionary], wait := false) -> PackedStringArray:
 		var before := int(entry["progress"])
 		var how := {"scale": credit_scale, "instant": one_tick, "sure": sure_drops, "now": int(Time.get_unix_time_from_system())}
 		for event in events:
+			if info.has("now") and _PARTS.progress(info, entry["more"]) >= _PARTS.goal(info):
+				# The last one filled this part, and the next part may count this one already.
+				info = _move_along(entry, info, before, String(events[0].get("kind", "")) in _WON_BY)
+				before = 0
+				changed = true
 			var told := _PARTS.apply(info, entry["more"], event, how)
 			changed = changed or bool(told["changed"])
 			turned_up.append_array(PackedStringArray(told["found"]))
@@ -999,6 +1004,9 @@ func _tell(events: Array[Dictionary], wait := false) -> PackedStringArray:
 			for item: String in told["missed"]:
 				_battle_notes.append("Items Not Recovered: %s" % item)
 		entry["progress"] = _PARTS.progress(info, entry["more"])
+		if info.has("now") and int(entry["progress"]) >= _PARTS.goal(info):
+			info = _move_along(entry, info, before, String(events[0].get("kind", "")) in _WON_BY)
+			before = 0
 		if int(entry["progress"]) > before and String(events[0].get("kind", "")) in _WON_BY:
 			_remember_gain(int(entry["id"]), before, int(entry["progress"]), info)
 	if changed and wait:
@@ -1006,6 +1014,34 @@ func _tell(events: Array[Dictionary], wait := false) -> PackedStringArray:
 	elif changed:
 		save()
 	return turned_up
+
+
+## Puts the next part of a task in the place of one that is done, without a trip back. It
+## pays the same jellybeans a trip back would have. What the new task is.
+func _move_along(entry: Dictionary, info: Dictionary, before: int, won: bool) -> Dictionary:
+	var next_id := _follow(info)
+	if not _known(next_id):
+		return info
+	var old_id := int(entry["id"])
+	var goal := _PARTS.goal(info)
+	var ahead := _held_title(_card({"id": next_id, "progress": 0}))
+	if won:
+		if goal > before:
+			_remember_gain(old_id, before, goal, info)
+		_battle_notes.append("Next ToonTask: %s" % ahead)
+	ToonSocial.hold_notice("Toon HQ: Well done! Here is your next ToonTask: %s." % ahead)
+	if not _done.has(old_id):
+		_done.append(old_id)
+	preload("res://scenes/toons/jellybeans.gd").earn(_BONUS.beans(info))
+	var next := _info(next_id)
+	entry["id"] = next_id
+	entry["progress"] = 0
+	entry["to_npc"] = int(next.get("npc", 0))
+	entry["more"] = _PARTS.fresh(next)
+	entry.erase("misses")
+	if tracked_id == old_id:
+		tracked_id = next_id
+	return next
 
 
 func note_cog_defeat(cog: String, hood: int = 0, dept: String = "", level: int = -1, skeleton: bool = false, revives: int = 0, department_boss: bool = false, helpers: Array = [], how: Dictionary = {}) -> void:
@@ -3319,7 +3355,8 @@ func _follow(info: Dictionary) -> int:
 
 
 func _kept(quest_id: int, progress: int, to_npc: int, pay: int = 0, misses: int = 0, more: Variant = null) -> Dictionary:
-	if to_npc == 0 and _known(quest_id):
+	# The taskline says who takes each task. One that was split up since may go to somebody else now.
+	if _known(quest_id) and (to_npc == 0 or _LINE.is_line(quest_id)):
 		to_npc = int(_info(quest_id).get("npc", 0))
 	var row := {"id": quest_id, "progress": progress, "to_npc": to_npc}
 	if pay > 0:
@@ -5258,7 +5295,7 @@ func _line_in_step(lane_id: String, at: int, number: int) -> bool:
 	for first in _LINE.versions(lane_id, at):
 		var next := first
 		var guard := 0
-		while guard < 8:
+		while guard < 16:
 			if next == number:
 				return true
 			guard += 1

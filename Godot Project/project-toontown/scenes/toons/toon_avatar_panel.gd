@@ -2,7 +2,8 @@ class_name ToonAvatarPanel
 extends Control
 
 ## ToonAvatarPanel plus ToonAvatarDetailPanel. Clicking another toon's nametag opens
-## their card. Details asks that toon for their gags, tasks, suits and rewards.
+## their card. Details asks that toon for their gags, tasks, suits and rewards, and keeps
+## asking while the page is open. The server answers for a toon who is away.
 
 const _LOOK := preload("res://scenes/friends/friend_art.gd")
 const _CARD := preload("res://scenes/friends/friend_card.gd")
@@ -17,6 +18,10 @@ var _called := ""
 var _actor: Node3D
 var _detail_state := "off"
 var _detail_token := 0
+## Seconds until an open page is looked up again, and what it says now.
+const _FRESHEN := 3.0
+var _fresh_in := _FRESHEN
+var _shown := ""
 var _social_bound := false
 var _card: _CARD
 var _page: _GAGS
@@ -38,8 +43,9 @@ func _ready() -> void:
 	_bind_social()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_watch_tags()
+	_freshen(delta)
 	_bind_social()
 	if _filming() or _LOOK.reading(self):
 		if _card.visible or _page.visible or _ask.open():
@@ -162,6 +168,7 @@ func _open_detail() -> void:
 	_detail_state = "query"
 	if ToonSocial.lookup(_av).is_empty() and not (is_instance_valid(_actor) and _actor.visible):
 		_detail_state = "data"
+		_fresh_in = 0.0
 		_show_page("%s is offline." % _called, _MEMORY.card(_av))
 		return
 	var social := ToonSocial.live()
@@ -173,12 +180,28 @@ func _open_detail() -> void:
 	_wait_card(_detail_token)
 
 
+func _freshen(delta: float) -> void:
+	if not _page.visible or _detail_state != "data":
+		return
+	_fresh_in -= delta
+	var social := ToonSocial.live()
+	if _fresh_in > 0.0 or social == null or not ToonNet.networked():
+		return
+	_fresh_in = _FRESHEN
+	social.request_card(_av)
+
+
 func _show_page(note: String, card: Dictionary = {}) -> void:
 	var where := ToonSocial.lookup(_av)
 	var district := String(where.get("district_name", ""))
 	var place := _LOOK.place_of(where)
 	if where.is_empty() and _MEMORY.has(_av):
 		place = _MEMORY.seen(_av)
+	# The same again would only draw the page twice.
+	var now := str([_av, place, district, where.get("hp", 0), where.get("max_hp", 0), note, card])
+	if _page.visible and now == _shown:
+		return
+	_shown = now
 	_page.show_page(_called, district if district != "" else "offline", place if place != "" else "offline", Vector2i(int(where.get("hp", 0)), int(where.get("max_hp", 0))), note, card)
 
 
@@ -190,14 +213,18 @@ func _wait_card(token: int) -> void:
 
 
 func _on_card(card: Dictionary) -> void:
-	if _detail_state != "query" or int(card.get("from_av", -1)) != _av:
+	if not _detail_state in ["query", "data"] or int(card.get("from_av", -1)) != _av:
 		return
 	_detail_token += 1
 	if String(card.get("kind", "")) != "card_give":
+		# An open page keeps what it has.
+		if _detail_state == "data":
+			return
 		_show_failed()
 		return
 	_detail_state = "data"
-	_show_page("", _FACTS.clean(card))
+	_fresh_in = _FRESHEN
+	_show_page("%s is offline." % _called if card.has("ago") else "", _FACTS.clean(card))
 
 
 func _show_failed() -> void:

@@ -470,9 +470,7 @@ static func _when(kind: String) -> String:
 		return "It's already in your mailbox!"
 	if seconds <= 60:
 		return "It will be in your mailbox in a minute!"
-	if seconds <= 3600:
-		return "It will be in your mailbox in an hour!"
-	return "It will be in your mailbox tomorrow!"
+	return "It will be in your mailbox in %d minutes!" % roundi(seconds / 60.0)
 
 
 func _pressed_buy(cell: Control) -> void:

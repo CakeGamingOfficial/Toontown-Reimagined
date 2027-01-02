@@ -102,12 +102,7 @@
 							"sort": "item",
 							"lines": [
 								"Every Bossbot in the Front Two has a scorecard, and they never let me look. I only want to see if they spelled \"FORE\" right.",
-								"Get 6 scorecards from Cogs in there, then finish it."
-							],
-							"after": [
-								"Look at these scores! They're terrible! Three! Four! I always get at least ninety.",
-								"There are two scores on every card. One is for the Bossbots, and the other one gets mailed to somebody else.",
-								"They write down every score and mail it away. Who wants to read about golf?"
+								"Get 6 scorecards from Cogs in there."
 							],
 							"parts": [
 								{
@@ -116,40 +111,61 @@
 									"item": "Scorecard",
 									"chance": 75,
 									"zone": 10500
-								},
-								{
-									"kind": "course",
-									"zone": 10500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 6 scorecards from Cogs in the Front Two, then finish it."
+							"now": true,
+							"then": {
+								"n": 9124,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10500
+									}
+								],
+								"after": [
+									"Look at these scores! They're terrible! Three! Four! I always get at least ninety.",
+									"There are two scores on every card. One is for the Bossbots, and the other one gets mailed to somebody else.",
+									"They write down every score and mail it away. Who wants to read about golf?"
+								]
+							}
 						},
 						{
 							"n": 8305,
 							"sort": "cogs",
 							"lines": [
 								"There's a Bossbot behind every tree in the Front Two. I know, because I've hit most of them.",
-								"Defeat 12 Cogs in there, then finish it."
-							],
-							"after": [
-								"Twelve! And you did it without a golf ball? You'll have to show me.",
-								"There are two scores on every card. One is for the Bossbots, and the other one gets mailed to somebody else.",
-								"They write down every score and mail it away. Who wants to read about golf?"
+								"Defeat 12 Cogs in there."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 12,
 									"zone": 10500
-								},
-								{
-									"kind": "course",
-									"zone": 10500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 12 Cogs in the Front Two, then finish it."
+							"now": true,
+							"then": {
+								"n": 9125,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10500
+									}
+								],
+								"after": [
+									"Twelve! And you did it without a golf ball? You'll have to show me.",
+									"There are two scores on every card. One is for the Bossbots, and the other one gets mailed to somebody else.",
+									"They write down every score and mail it away. Who wants to read about golf?"
+								]
+							}
 						},
 						{
 							"n": 8306,
@@ -178,12 +194,7 @@
 							"sort": "find",
 							"lines": [
 								"They took the blades off our windmill at the MiniGolf, and they put them in the Front Two. Now it just stands there.",
-								"Find 3 stolen windmill blades, then finish it."
-							],
-							"after": [
-								"It's going to spin again! It's going to hit my ball again!",
-								"There are two scores on every card. One is for the Bossbots, and the other one gets mailed to somebody else.",
-								"They write down every score and mail it away. Who wants to read about golf?"
+								"Find 3 stolen windmill blades."
 							],
 							"parts": [
 								{
@@ -192,14 +203,27 @@
 									"item": "Stolen Windmill Blade",
 									"look": "blade",
 									"zone": 10500
-								},
-								{
-									"kind": "course",
-									"zone": 10500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 stolen windmill blades in the Front Two, then finish it."
+							"now": true,
+							"then": {
+								"n": 9126,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10500
+									}
+								],
+								"after": [
+									"It's going to spin again! It's going to hit my ball again!",
+									"There are two scores on every card. One is for the Bossbots, and the other one gets mailed to somebody else.",
+									"They write down every score and mail it away. Who wants to read about golf?"
+								]
+							}
 						}
 					]
 				},
@@ -233,13 +257,7 @@
 							"sort": "item",
 							"lines": [
 								"I ran out of tees. I've been using carrots. The Middle Four has hundreds of them, and I'd like to stop eating mine.",
-								"Get 6 golf tees from Cogs in there, then finish it."
-							],
-							"after": [
-								"Proper ones! They don't even taste of anything.",
-								"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
-								"They had to ask permission to mow the lawn. Some bosses!",
-								"So who do they ask? That's what I'd like to know."
+								"Get 6 golf tees from Cogs in there."
 							],
 							"parts": [
 								{
@@ -248,27 +266,35 @@
 									"item": "Golf Tee",
 									"chance": 75,
 									"zone": 10600
-								},
-								{
-									"kind": "course",
-									"zone": 10600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 6 golf tees from Cogs in the Middle Four, then finish it."
+							"now": true,
+							"then": {
+								"n": 9127,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10600
+									}
+								],
+								"after": [
+									"Proper ones! They don't even taste of anything.",
+									"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
+									"They had to ask permission to mow the lawn. Some bosses!",
+									"So who do they ask? That's what I'd like to know."
+								]
+							}
 						},
 						{
 							"n": 8310,
 							"sort": "tough",
 							"lines": [
 								"The biggest Bossbots in the Middle Four carry the rule book. It takes two of them to turn a page.",
-								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
-							],
-							"after": [
-								"They dropped the rule book! Rule one: \"No Birdies.\" Well, that's just rude.",
-								"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
-								"They had to ask permission to mow the lawn. Some bosses!",
-								"So who do they ask? That's what I'd like to know."
+								"Defeat 6 of the tough ones. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -281,27 +307,35 @@
 										11
 									],
 									"zone": 10600
-								},
-								{
-									"kind": "course",
-									"zone": 10600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 6 tough Cogs in the Middle Four, then finish it."
+							"now": true,
+							"then": {
+								"n": 9128,
+								"sort": "tough",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10600
+									}
+								],
+								"after": [
+									"They dropped the rule book! Rule one: \"No Birdies.\" Well, that's just rude.",
+									"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
+									"They had to ask permission to mow the lawn. Some bosses!",
+									"So who do they ask? That's what I'd like to know."
+								]
+							}
 						},
 						{
 							"n": 8311,
 							"sort": "row",
 							"lines": [
 								"If you win four in a row, golfers call it something. I don't know what. It's never come up.",
-								"Win 4 battles in a row in the Middle Four, then finish it. If you go sad, you start counting again."
-							],
-							"after": [
-								"Four in a row! We'll call it a Birdie. I'd like that.",
-								"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
-								"They had to ask permission to mow the lawn. Some bosses!",
-								"So who do they ask? That's what I'd like to know."
+								"Win 4 battles in a row in the Middle Four. If you go sad, you start counting again."
 							],
 							"parts": [
 								{
@@ -309,27 +343,35 @@
 									"goal": 4,
 									"breaks": "sad",
 									"zone": 10600
-								},
-								{
-									"kind": "course",
-									"zone": 10600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 4 battles in a row in the Middle Four, then finish it."
+							"now": true,
+							"then": {
+								"n": 9129,
+								"sort": "row",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10600
+									}
+								],
+								"after": [
+									"Four in a row! We'll call it a Birdie. I'd like that.",
+									"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
+									"They had to ask permission to mow the lawn. Some bosses!",
+									"So who do they ask? That's what I'd like to know."
+								]
+							}
 						},
 						{
 							"n": 8312,
 							"sort": "find",
 							"lines": [
 								"I hit some things into the Middle Four that weren't golf balls. I got excited. They were quite valuable.",
-								"Find 3 sunken treasures in there, then finish it."
-							],
-							"after": [
-								"You found them! Please don't tell the museum.",
-								"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
-								"They had to ask permission to mow the lawn. Some bosses!",
-								"So who do they ask? That's what I'd like to know."
+								"Find 3 sunken treasures in there."
 							],
 							"parts": [
 								{
@@ -338,14 +380,28 @@
 									"item": "Sunken Treasure",
 									"look": "treasure",
 									"zone": 10600
-								},
-								{
-									"kind": "course",
-									"zone": 10600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 sunken treasures in the Middle Four, then finish it."
+							"now": true,
+							"then": {
+								"n": 9130,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10600
+									}
+								],
+								"after": [
+									"You found them! Please don't tell the museum.",
+									"It's a form. \"May we please cut the grass?\" And somebody has stamped it \"Maybe\".",
+									"They had to ask permission to mow the lawn. Some bosses!",
+									"So who do they ask? That's what I'd like to know."
+								]
+							}
 						}
 					]
 				},
@@ -392,13 +448,7 @@
 							"sort": "item",
 							"lines": [
 								"The Bossbots in the Side Six are picking up golf balls. They think it's a clue. It's just me.",
-								"Get 6 lost balls from Cogs in there, then finish it."
-							],
-							"after": [
-								"These are all mine! But none of them is THE ball. I'd know it anywhere. It's round.",
-								"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-								"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-								"F for FORE, I expect. It's very popular."
+								"Get 6 lost balls from Cogs in there."
 							],
 							"parts": [
 								{
@@ -407,80 +457,96 @@
 									"item": "Lost Ball",
 									"chance": 75,
 									"zone": 10800
-								},
-								{
-									"kind": "course",
-									"zone": 10800
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 6 lost balls from Cogs in the Side Six, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										6291
-									],
-									"after": [
-										"These are all mine! But none of them is THE ball. I'd know it anywhere. It's round.",
-										"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-										"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-										"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9131,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10800
+									}
+								],
+								"after": [
+									"These are all mine! But none of them is THE ball. I'd know it anywhere. It's round.",
+									"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+									"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+									"F for FORE, I expect. It's very popular."
+								],
+								"knows": [
+									{
+										"tasks": [
+											6291
+										],
+										"after": [
+											"These are all mine! But none of them is THE ball. I'd know it anywhere. It's round.",
+											"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+											"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+											"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8315,
 							"sort": "cogs",
 							"lines": [
 								"The Side Six is full of Bossbots standing around with shovels. I asked what they were digging. They all looked at their shoes.",
-								"Defeat 12 Cogs in there, then finish it. Bring friends if you can."
-							],
-							"after": [
-								"Twelve! They left their shovels. I'm going to need those.",
-								"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-								"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-								"F for FORE, I expect. It's very popular."
+								"Defeat 12 Cogs in there. Bring friends if you can."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 12,
 									"zone": 10800
-								},
-								{
-									"kind": "course",
-									"zone": 10800
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 12 Cogs in the Side Six, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										6291
-									],
-									"after": [
-										"Twelve! They left their shovels. I'm going to need those.",
-										"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-										"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-										"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9132,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10800
+									}
+								],
+								"after": [
+									"Twelve! They left their shovels. I'm going to need those.",
+									"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+									"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+									"F for FORE, I expect. It's very popular."
+								],
+								"knows": [
+									{
+										"tasks": [
+											6291
+										],
+										"after": [
+											"Twelve! They left their shovels. I'm going to need those.",
+											"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+											"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+											"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8316,
 							"sort": "fast",
 							"lines": [
 								"There's a sign in the Side Six that says \"No slow play\". It's got my picture on it.",
-								"Win 3 battles in 4 turns or fewer in there, then finish it."
-							],
-							"after": [
-								"That was so quick! I'm usually still looking for my ball.",
-								"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-								"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-								"F for FORE, I expect. It's very popular."
+								"Win 3 battles in 4 turns or fewer in there."
 							],
 							"parts": [
 								{
@@ -488,40 +554,48 @@
 									"goal": 3,
 									"rounds": 4,
 									"zone": 10800
-								},
-								{
-									"kind": "course",
-									"zone": 10800
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 3 battles in 4 turns or fewer each in the Side Six, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										6291
-									],
-									"after": [
-										"That was so quick! I'm usually still looking for my ball.",
-										"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-										"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-										"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9133,
+								"sort": "fast",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10800
+									}
+								],
+								"after": [
+									"That was so quick! I'm usually still looking for my ball.",
+									"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+									"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+									"F for FORE, I expect. It's very popular."
+								],
+								"knows": [
+									{
+										"tasks": [
+											6291
+										],
+										"after": [
+											"That was so quick! I'm usually still looking for my ball.",
+											"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+											"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+											"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8317,
 							"sort": "find",
 							"lines": [
 								"The Bossbots keep burying signs in the Side Six. You don't bury a sign unless you don't like what it says.",
-								"Find 3 buried signs, then finish it."
-							],
-							"after": [
-								"Three signs, and they all say the same thing. They really didn't want us to read that.",
-								"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-								"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-								"F for FORE, I expect. It's very popular."
+								"Find 3 buried signs."
 							],
 							"parts": [
 								{
@@ -530,27 +604,41 @@
 									"item": "Buried Sign",
 									"look": "buried",
 									"zone": 10800
-								},
-								{
-									"kind": "course",
-									"zone": 10800
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 buried signs in the Side Six, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										6291
-									],
-									"after": [
-										"Three signs, and they all say the same thing. They really didn't want us to read that.",
-										"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
-										"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
-										"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9134,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zone": 10800
+									}
+								],
+								"after": [
+									"Three signs, and they all say the same thing. They really didn't want us to read that.",
+									"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+									"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+									"F for FORE, I expect. It's very popular."
+								],
+								"knows": [
+									{
+										"tasks": [
+											6291
+										],
+										"after": [
+											"Three signs, and they all say the same thing. They really didn't want us to read that.",
+											"This sign was buried in the sand. \"Property of... scratch.\" I don't know anybody called Scratch.",
+											"And here's a crate of acorns, and they're all hollow! That's where they pack the ones that listen. The label's all smudged. There's only an F left.",
+											"F for... farm! They came from Funny Farm! Not F for FORE. I did wonder."
+										]
+									}
+								]
+							}
 						}
 					]
 				},
@@ -588,13 +676,7 @@
 							"sort": "item",
 							"lines": [
 								"The Bossbots in the Middle Four, the Side Six and the Back Eight keep adding things up, and then they look sick. I want to see those numbers.",
-								"Get 5 account books from Cogs in any of the three, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"Five of them! I thought that they were menus.",
-								"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
-								"They RENT it! All that yelling, and they don't even own the grass.",
-								"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
+								"Get 5 account books from Cogs in any of the three. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -607,31 +689,39 @@
 										10800,
 										10700
 									]
-								},
-								{
-									"kind": "course",
-									"zones": [
-										10600,
-										10800,
-										10700
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 account books from Cogs in the Middle Four, Side Six or Back Eight, then finish one."
+							"now": true,
+							"then": {
+								"n": 9135,
+								"sort": "item",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zones": [
+											10600,
+											10800,
+											10700
+										]
+									}
+								],
+								"after": [
+									"Five of them! I thought that they were menus.",
+									"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
+									"They RENT it! All that yelling, and they don't even own the grass.",
+									"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
+								]
+							}
 						},
 						{
 							"n": 8320,
 							"sort": "tough",
 							"lines": [
 								"The biggest Bossbots tell everybody what to do, and then somebody rings, and they say \"Yes, sir\". They all do it.",
-								"Defeat 5 of the tough ones in the Middle Four, Side Six or Back Eight, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"The phone rang while you were gone. I said \"FORE!\" They hung up.",
-								"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
-								"They RENT it! All that yelling, and they don't even own the grass.",
-								"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
+								"Defeat 5 of the tough ones in the Middle Four, Side Six or Back Eight. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -648,31 +738,39 @@
 										10800,
 										10700
 									]
-								},
-								{
-									"kind": "course",
-									"zones": [
-										10600,
-										10800,
-										10700
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 5 tough Cogs in the Middle Four, Side Six or Back Eight, then finish one."
+							"now": true,
+							"then": {
+								"n": 9136,
+								"sort": "tough",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zones": [
+											10600,
+											10800,
+											10700
+										]
+									}
+								],
+								"after": [
+									"The phone rang while you were gone. I said \"FORE!\" They hung up.",
+									"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
+									"They RENT it! All that yelling, and they don't even own the grass.",
+									"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
+								]
+							}
 						},
 						{
 							"n": 8321,
 							"sort": "find",
 							"lines": [
 								"The Bossbots took the Toon trophies from the MiniGolf. One of them was mine! It says \"Birdie Fore: Please Stop\".",
-								"Find 3 stolen Toon trophies in the Middle Four, Side Six or Back Eight, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"That's the one! I'm going to put it right by my bed.",
-								"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
-								"They RENT it! All that yelling, and they don't even own the grass.",
-								"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
+								"Find 3 stolen Toon trophies in the Middle Four, Side Six or Back Eight. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -685,18 +783,32 @@
 										10800,
 										10700
 									]
-								},
-								{
-									"kind": "course",
-									"zones": [
-										10600,
-										10800,
-										10700
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 stolen Toon trophies in the Middle Four, Side Six or Back Eight, then finish one."
+							"now": true,
+							"then": {
+								"n": 9137,
+								"sort": "find",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "course",
+										"zones": [
+											10600,
+											10800,
+											10700
+										]
+									}
+								],
+								"after": [
+									"That's the one! I'm going to put it right by my bed.",
+									"These are the books! And they don't say that the Bossbots own the place. They say \"Rent\". \"Rent. Rent. Late rent.\"",
+									"They RENT it! All that yelling, and they don't even own the grass.",
+									"And the order to cut down the woods is in here. It came from the landlord. The golf was only the excuse. He wanted the trees gone so that his acorns could listen."
+								]
+							}
 						},
 						{
 							"n": 8322,
@@ -734,26 +846,31 @@
 							"n": 8323,
 							"sort": "suit",
 							"lines": [
-								"How's your suit? If you've lost a bit, any of the courses will do. I've lost whole trousers out there.",
-								"Then you need Stock Options. The C.E.O. doesn't talk to anybody who hasn't got any. You get them by beating Bossbots, and the Golf Courses pay the most."
-							],
-							"after": [
-								"Stand up straight and blame somebody. Perfect. You're management.",
-								"You've got enough Stock Options to have dinner with the C.E.O. Don't use the wrong fork. There are forty."
+								"How's your suit? If you've lost a bit, any of the courses will do. I've lost whole trousers out there."
 							],
 							"parts": [
 								{
 									"kind": "suit",
 									"dept": "c"
-								},
-								{
-									"kind": "merits",
-									"dept": "c"
 								}
 							],
-							"mode": "steps",
-							"caption": "Finish Your Bossbot Suit and Earn Your Stock Options",
-							"speech": "I need to finish my Bossbot suit and earn enough Stock Options to see the C.E.O."
+							"then": {
+								"n": 9138,
+								"sort": "suit",
+								"lines": [
+									"Now you need Stock Options. The C.E.O. doesn't talk to anybody who hasn't got any. You get them by beating Bossbots, and the Golf Courses pay the most."
+								],
+								"parts": [
+									{
+										"kind": "merits",
+										"dept": "c"
+									}
+								],
+								"after": [
+									"Stand up straight and blame somebody. Perfect. You're management.",
+									"You've got enough Stock Options to have dinner with the C.E.O. Don't use the wrong fork. There are forty."
+								]
+							}
 						}
 					]
 				},

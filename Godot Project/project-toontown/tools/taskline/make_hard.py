@@ -9,7 +9,7 @@ Each entry is a task's own number, and what is different about it:
   parts   the same for one part of it, by its place
   say     [old, new] for every sentence with a number in it
 """
-import json, glob, os, re, sys
+import json, glob, os, re, sys, time
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'scenes', 'quests', 'taskline')
 _ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
@@ -22,6 +22,18 @@ TOP = 12
 SAME = {int(n) for n in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hard_same.txt')).read().split()}
 # Sentences the rules below get wrong, by hand.
 HAND = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hard_words.json'), encoding='utf-8'))
+
+
+def keep(path, text):
+    """The open editor can hold a file for a moment."""
+    for _ in range(40):
+        try:
+            with open(path, 'w', encoding='utf-8', newline='') as f:
+                f.write(text)
+            return
+        except OSError:
+            time.sleep(0.5)
+    sys.exit('Could not write ' + path)
 
 
 def more(goal, by):
@@ -100,17 +112,18 @@ def main():
         for lane in book['lanes']:
             for step in lane['steps']:
                 for row in book.get('pools', {}).get(step['pool'], []) if 'pool' in step else step.get('versions', []):
+                    told = {}
                     while row:
                         number = row['n']
                         if number not in seen and number not in SAME:
                             seen.add(number)
-                            entry = build(row, hq, odd, show)
+                            # What is said at the end can still be about an earlier part.
+                            entry, told = build(row, hq, odd, show, told)
                             if entry:
                                 made[str(number)] = entry
                         row = row.get('then')
     out = os.path.join(HERE, 'hard.json')
-    with open(out, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('{\n' + ',\n'.join('%s: %s' % (json.dumps(k), json.dumps(made[k], ensure_ascii=False)) for k in sorted(made, key=int)) + '\n}\n')
+    keep(out, '{\n' + ',\n'.join('%s: %s' % (json.dumps(k), json.dumps(made[k], ensure_ascii=False)) for k in sorted(made, key=int)) + '\n}\n')
     if show:
         print('\nLOOK AT THESE')
         for line in odd:
@@ -118,7 +131,7 @@ def main():
     print(len(made), 'of', len(seen), 'tasks are harder')
 
 
-def build(row, hq, odd, show):
+def build(row, hq, odd, show, told):
     parts = row['parts'] if 'parts' in row else [row]
     news = [harder(p, row, hq) for p in parts]
     if 'cover' in row and 'goal' in news[0]:
@@ -126,8 +139,8 @@ def build(row, hq, odd, show):
         if each > 1:
             news[0]['cover_each'] = each + 1
             news[0]['goal'] = max(news[0]['goal'], (each + 1) * len(row['cover']))
-    if not any(news):
-        return None
+    if not any(news) and not told:
+        return None, {}
     sizes, levels, stays = {}, {}, set()
     for part, new in zip(parts, news):
         for key in ('goal', 'waves', 'cover_each'):
@@ -143,6 +156,9 @@ def build(row, hq, odd, show):
         if 'level' in new and 'level' in part:
             levels[int(part['level'])] = new['level']
             levels[int(part.get('top', part['level']))] = new.get('top', new['level'])
+    for was in told:
+        if was not in stays:
+            sizes.setdefault(was, told[was])
     # A total, such as 10 Cogs for 2 from each of five departments.
     whole = parts[0].get('goal', 1)
     if 'per_dept' in row and 'goal' in news[0]:
@@ -153,7 +169,8 @@ def build(row, hq, odd, show):
         sizes.setdefault(sum(was), sum(n.get('goal', w) for n, w in zip(news, was)))
     entry = {}
     if 'parts' in row:
-        entry['parts'] = {str(i): n for i, n in enumerate(news) if n}
+        if any(news):
+            entry['parts'] = {str(i): n for i, n in enumerate(news) if n}
     else:
         entry.update(news[0])
     hand = HAND.get(str(row['n']), {})
@@ -172,7 +189,7 @@ def build(row, hq, odd, show):
             sys.exit('hard_words.json: %s has no sentence "%s"' % (row['n'], text))
     if say:
         entry['say'] = say
-    return entry
+    return entry, sizes
 
 
 main()

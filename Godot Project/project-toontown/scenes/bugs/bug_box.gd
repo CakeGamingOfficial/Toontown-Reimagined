@@ -9,7 +9,8 @@ const _MAIL := preload("res://scenes/bugs/bug_mail.gd")
 const _POSTER := preload("res://scenes/bugs/bug_poster.gd")
 const FOLDER := "user://bug_reports/"
 const _PICTURE_MOST := 320000
-const _PER_HOUR := 4
+## One player may send as many as the whole server takes.
+const _PER_HOUR := 60
 const _ALL_PER_HOUR := 60
 const _HOUR := 3600
 const _KEEP := 400

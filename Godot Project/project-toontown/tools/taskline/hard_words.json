@@ -33,13 +33,6 @@
  "3355": {
   "Two of each! That is the best duet I have ever seen. Five of them!": "Three of each! That is the best trio I have ever seen. Five of them!"
  },
- "8016": {
-  "Three forms, and all in triplicate. That's nine. I counted twice.": "Four forms, and all in triplicate. That's twelve. I counted twice."
- },
- "9017": {
-  "Listen In on 2 Cogs, then Defeat 2": "Listen In on 3 Cogs, then Defeat 3",
-  "Some of the Cogs on that street are damp, and they are whispering. Listen in on two of them. Then defeat 2 Cogs, and look in their pockets.": "Some of the Cogs on that street are damp, and they are whispering. Listen in on three of them. Then defeat 3 Cogs, and look in their pockets."
- },
  "9028": {
   "Two buildings, and both of them had the tap running! What a waste.": "Three buildings, and every one of them had the tap running! What a waste."
  },
@@ -57,5 +50,8 @@
  },
  "1128": {
   "Right both times! The class is clapping.": "Right every time! The class is clapping."
+ },
+ "9295": {
+  "Three forms, and all in triplicate. That's nine. I counted twice.": "Four forms, and all in triplicate. That's twelve. I counted twice."
  }
 }

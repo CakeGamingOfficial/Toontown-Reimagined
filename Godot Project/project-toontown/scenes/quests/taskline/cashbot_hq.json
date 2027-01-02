@@ -103,12 +103,7 @@
 							"sort": "item",
 							"lines": [
 								"The coins from the Coin Mint are still warm when they put them on the train. What's the hurry?",
-								"Get 6 fresh coins from Cogs in there, then finish it."
-							],
-							"after": [
-								"Ooh, they're still warm. I'll put them in my mittens.",
-								"Look at the date on these coins. They were spent before they were made!",
-								"Even I can't lose money that fast. Somebody out there has a very big bill."
+								"Get 6 fresh coins from Cogs in there."
 							],
 							"parts": [
 								{
@@ -117,40 +112,61 @@
 									"item": "Fresh Coin",
 									"chance": 75,
 									"zone": 12500
-								},
-								{
-									"kind": "mint",
-									"zone": 12500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 6 fresh coins from Cogs in the Coin Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9139,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12500
+									}
+								],
+								"after": [
+									"Ooh, they're still warm. I'll put them in my mittens.",
+									"Look at the date on these coins. They were spent before they were made!",
+									"Even I can't lose money that fast. Somebody out there has a very big bill."
+								]
+							}
 						},
 						{
 							"n": 8105,
 							"sort": "cogs",
 							"lines": [
 								"There's a Cashbot in the Coin Mint for every coin. They each look after one. It's sort of sweet.",
-								"Defeat 12 Cogs in there, then finish it."
-							],
-							"after": [
-								"That's a lot of change! For them, I mean.",
-								"Look at the date on these coins. They were spent before they were made!",
-								"Even I can't lose money that fast. Somebody out there has a very big bill."
+								"Defeat 12 Cogs in there."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 12,
 									"zone": 12500
-								},
-								{
-									"kind": "mint",
-									"zone": 12500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 12 Cogs in the Coin Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9140,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12500
+									}
+								],
+								"after": [
+									"That's a lot of change! For them, I mean.",
+									"Look at the date on these coins. They were spent before they were made!",
+									"Even I can't lose money that fast. Somebody out there has a very big bill."
+								]
+							}
 						},
 						{
 							"n": 8106,
@@ -179,12 +195,7 @@
 							"sort": "find",
 							"lines": [
 								"The Cashbots took our piggy banks! They weren't even full. One had a button in it.",
-								"Find 3 stolen piggy banks in the Coin Mint, then finish it."
-							],
-							"after": [
-								"My piggies! This one's called Penelope. She's never been so far from home.",
-								"Look at the date on these coins. They were spent before they were made!",
-								"Even I can't lose money that fast. Somebody out there has a very big bill."
+								"Find 3 stolen piggy banks in the Coin Mint."
 							],
 							"parts": [
 								{
@@ -193,14 +204,27 @@
 									"item": "Stolen Piggy Bank",
 									"look": "pig",
 									"zone": 12500
-								},
-								{
-									"kind": "mint",
-									"zone": 12500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 stolen piggy banks in the Coin Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9141,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12500
+									}
+								],
+								"after": [
+									"My piggies! This one's called Penelope. She's never been so far from home.",
+									"Look at the date on these coins. They were spent before they were made!",
+									"Even I can't lose money that fast. Somebody out there has a very big bill."
+								]
+							}
 						}
 					]
 				},
@@ -234,13 +258,7 @@
 							"sort": "item",
 							"lines": [
 								"The bills from the Dollar Mint come off on your hands. I had a whole dollar on my elbow for a week.",
-								"Get 6 ink samples from Cogs in there, then finish it."
-							],
-							"after": [
-								"That's not green, that's \"Money Mint\". It says so on the bottle.",
-								"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
-								"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
-								"So the money goes somewhere, and somebody doesn't want them to know where."
+								"Get 6 ink samples from Cogs in there."
 							],
 							"parts": [
 								{
@@ -249,27 +267,35 @@
 									"item": "Ink Sample",
 									"chance": 75,
 									"zone": 12600
-								},
-								{
-									"kind": "mint",
-									"zone": 12600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 6 ink samples from Cogs in the Dollar Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9142,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12600
+									}
+								],
+								"after": [
+									"That's not green, that's \"Money Mint\". It says so on the bottle.",
+									"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
+									"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
+									"So the money goes somewhere, and somebody doesn't want them to know where."
+								]
+							}
 						},
 						{
 							"n": 8110,
 							"sort": "tough",
 							"lines": [
 								"The big Cashbots at the Dollar Mint sit on the books. I mean it. They use them as chairs.",
-								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
-							],
-							"after": [
-								"They stood up, and there were the books! Still warm. Ew.",
-								"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
-								"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
-								"So the money goes somewhere, and somebody doesn't want them to know where."
+								"Defeat 6 of the tough ones. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -282,27 +308,35 @@
 										9
 									],
 									"zone": 12600
-								},
-								{
-									"kind": "mint",
-									"zone": 12600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 6 tough Cogs in the Dollar Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9143,
+								"sort": "tough",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12600
+									}
+								],
+								"after": [
+									"They stood up, and there were the books! Still warm. Ew.",
+									"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
+									"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
+									"So the money goes somewhere, and somebody doesn't want them to know where."
+								]
+							}
 						},
 						{
 							"n": 8111,
 							"sort": "row",
 							"lines": [
 								"The Cashbots at the Dollar Mint think that Toons always run out of luck. Let's cost them some money.",
-								"Win 4 battles in a row in there, then finish it. If you go sad, you start counting again."
-							],
-							"after": [
-								"Four in a row! They bet on themselves. They've got nothing left to bet with.",
-								"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
-								"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
-								"So the money goes somewhere, and somebody doesn't want them to know where."
+								"Win 4 battles in a row in there. If you go sad, you start counting again."
 							],
 							"parts": [
 								{
@@ -310,27 +344,35 @@
 									"goal": 4,
 									"breaks": "sad",
 									"zone": 12600
-								},
-								{
-									"kind": "mint",
-									"zone": 12600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 4 battles in a row in the Dollar Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9144,
+								"sort": "row",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12600
+									}
+								],
+								"after": [
+									"Four in a row! They bet on themselves. They've got nothing left to bet with.",
+									"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
+									"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
+									"So the money goes somewhere, and somebody doesn't want them to know where."
+								]
+							}
 						},
 						{
 							"n": 8112,
 							"sort": "find",
 							"lines": [
 								"The Dollar Mint printed some bills upside down, and then it hid them. Cashbots can't bear to throw one out.",
-								"Find 3 misprinted bills in there, then finish it."
-							],
-							"after": [
-								"Oh, I love them! You have to stand on your head to spend one.",
-								"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
-								"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
-								"So the money goes somewhere, and somebody doesn't want them to know where."
+								"Find 3 misprinted bills in there."
 							],
 							"parts": [
 								{
@@ -339,14 +381,28 @@
 									"item": "Misprinted Bill",
 									"look": "bill",
 									"zone": 12600
-								},
-								{
-									"kind": "mint",
-									"zone": 12600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 misprinted bills in the Dollar Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9145,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12600
+									}
+								],
+								"after": [
+									"Oh, I love them! You have to stand on your head to spend one.",
+									"There are two sets of books. This one says how much money they made, and this one says how much they've got. They don't match!",
+									"And somebody tore out a page. Cashbots never throw paper away. They might need it for money.",
+									"So the money goes somewhere, and somebody doesn't want them to know where."
+								]
+							}
 						}
 					]
 				},
@@ -380,13 +436,7 @@
 							"sort": "item",
 							"lines": [
 								"When they cut the gold at the Bullion Mint, there are little curly bits left over. The Cogs put them in their pockets.",
-								"Get 6 gold shavings from Cogs in there, then finish it."
-							],
-							"after": [
-								"They're so pretty! I'm going to put them on a cake.",
-								"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
-								"All that gold, and no address. It's going somewhere they don't want us to write to.",
-								"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								"Get 6 gold shavings from Cogs in there."
 							],
 							"parts": [
 								{
@@ -395,54 +445,70 @@
 									"item": "Gold Shaving",
 									"chance": 75,
 									"zone": 12700
-								},
-								{
-									"kind": "mint",
-									"zone": 12700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 6 gold shavings from Cogs in the Bullion Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9146,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12700
+									}
+								],
+								"after": [
+									"They're so pretty! I'm going to put them on a cake.",
+									"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
+									"All that gold, and no address. It's going somewhere they don't want us to write to.",
+									"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								]
+							}
 						},
 						{
 							"n": 8115,
 							"sort": "cogs",
 							"lines": [
 								"The Bullion Mint has hired more guards. They're all guarding each other now.",
-								"Defeat 14 Cogs in there, then finish it. Bring friends if you can."
-							],
-							"after": [
-								"Fourteen! There was nobody left to guard the guards.",
-								"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
-								"All that gold, and no address. It's going somewhere they don't want us to write to.",
-								"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								"Defeat 14 Cogs in there. Bring friends if you can."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 14,
 									"zone": 12700
-								},
-								{
-									"kind": "mint",
-									"zone": 12700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 14 Cogs in the Bullion Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9147,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12700
+									}
+								],
+								"after": [
+									"Fourteen! There was nobody left to guard the guards.",
+									"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
+									"All that gold, and no address. It's going somewhere they don't want us to write to.",
+									"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								]
+							}
 						},
 						{
 							"n": 8116,
 							"sort": "fast",
 							"lines": [
 								"Time is money, sugar. That's what they say at the Bullion Mint, and they hate losing either one.",
-								"Win 3 battles in 4 turns or fewer in there, then finish it."
-							],
-							"after": [
-								"So quick! They're still filling in the form for the first one.",
-								"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
-								"All that gold, and no address. It's going somewhere they don't want us to write to.",
-								"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								"Win 3 battles in 4 turns or fewer in there."
 							],
 							"parts": [
 								{
@@ -450,27 +516,35 @@
 									"goal": 3,
 									"rounds": 4,
 									"zone": 12700
-								},
-								{
-									"kind": "mint",
-									"zone": 12700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 3 battles in 4 turns or fewer each in the Bullion Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9148,
+								"sort": "fast",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12700
+									}
+								],
+								"after": [
+									"So quick! They're still filling in the form for the first one.",
+									"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
+									"All that gold, and no address. It's going somewhere they don't want us to write to.",
+									"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								]
+							}
 						},
 						{
 							"n": 8117,
 							"sort": "find",
 							"lines": [
 								"Not all of that gold is theirs. Some of it is from the Toontown Bank, and it's got a laugh stamped on it.",
-								"Find 3 bars of stolen Toon gold in the Bullion Mint, then finish it."
-							],
-							"after": [
-								"See? It says \"HA\". Theirs only says \"MINE\".",
-								"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
-								"All that gold, and no address. It's going somewhere they don't want us to write to.",
-								"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								"Find 3 bars of stolen Toon gold in the Bullion Mint."
 							],
 							"parts": [
 								{
@@ -479,14 +553,28 @@
 									"item": "Bar of Toon Gold",
 									"look": "gold",
 									"zone": 12700
-								},
-								{
-									"kind": "mint",
-									"zone": 12700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 bars of Toon gold in the Bullion Mint, then finish it."
+							"now": true,
+							"then": {
+								"n": 9149,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zone": 12700
+									}
+								],
+								"after": [
+									"See? It says \"HA\". Theirs only says \"MINE\".",
+									"Here's the label from a great big gold shipment, and somebody has scratched off the address.",
+									"All that gold, and no address. It's going somewhere they don't want us to write to.",
+									"But it isn't staying here. Somebody is spending it as fast as they can make it."
+								]
+							}
 						}
 					]
 				},
@@ -524,13 +612,7 @@
 							"sort": "item",
 							"lines": [
 								"The Dollar, Bullion and Gemstone Mints all pay for something called Research. It's a secret. They only wrote it down eleven times.",
-								"Get 5 research invoices from Cogs in any of the three, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"Five of them, and every one says \"Paid in full\". Nobody ever pays in full!",
-								"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
-								"It says \"Research\". They're all made out to Research!",
-								"Cashbots don't research. They don't even look under the sofa."
+								"Get 5 research invoices from Cogs in any of the three. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -543,31 +625,39 @@
 										12700,
 										12800
 									]
-								},
-								{
-									"kind": "mint",
-									"zones": [
-										12600,
-										12700,
-										12800
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 research invoices from Cogs in the Dollar, Bullion or Gemstone Mint, then finish one."
+							"now": true,
+							"then": {
+								"n": 9150,
+								"sort": "item",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zones": [
+											12600,
+											12700,
+											12800
+										]
+									}
+								],
+								"after": [
+									"Five of them, and every one says \"Paid in full\". Nobody ever pays in full!",
+									"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
+									"It says \"Research\". They're all made out to Research!",
+									"Cashbots don't research. They don't even look under the sofa."
+								]
+							}
 						},
 						{
 							"n": 8120,
 							"sort": "tough",
 							"lines": [
 								"The Dollar, Bullion and Gemstone Mints each have a filing cabinet. The biggest Cashbots have the keys. Of course they do.",
-								"Defeat 5 of the tough ones in any of the three, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"You got the keys! They jingle! I may have to keep these.",
-								"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
-								"It says \"Research\". They're all made out to Research!",
-								"Cashbots don't research. They don't even look under the sofa."
+								"Defeat 5 of the tough ones in any of the three. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -584,31 +674,39 @@
 										12700,
 										12800
 									]
-								},
-								{
-									"kind": "mint",
-									"zones": [
-										12600,
-										12700,
-										12800
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 5 tough Cogs in the Dollar, Bullion or Gemstone Mint, then finish one."
+							"now": true,
+							"then": {
+								"n": 9151,
+								"sort": "tough",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zones": [
+											12600,
+											12700,
+											12800
+										]
+									}
+								],
+								"after": [
+									"You got the keys! They jingle! I may have to keep these.",
+									"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
+									"It says \"Research\". They're all made out to Research!",
+									"Cashbots don't research. They don't even look under the sofa."
+								]
+							}
 						},
 						{
 							"n": 8121,
 							"sort": "find",
 							"lines": [
 								"A Toon in Donald's Dreamland had three lovely gems. She used them as night-lights. Now the Cashbots have them, and she sleeps with the light on.",
-								"Find the 3 stolen gems in the Dollar, Bullion or Gemstone Mint, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"There they are! She'll sleep so well tonight. And something was wrapped around this one.",
-								"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
-								"It says \"Research\". They're all made out to Research!",
-								"Cashbots don't research. They don't even look under the sofa."
+								"Find the 3 stolen gems in the Dollar, Bullion or Gemstone Mint. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -621,18 +719,32 @@
 										12700,
 										12800
 									]
-								},
-								{
-									"kind": "mint",
-									"zones": [
-										12600,
-										12700,
-										12800
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 stolen gems in the Dollar, Bullion or Gemstone Mint, then finish one."
+							"now": true,
+							"then": {
+								"n": 9152,
+								"sort": "find",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "mint",
+										"zones": [
+											12600,
+											12700,
+											12800
+										]
+									}
+								],
+								"after": [
+									"There they are! She'll sleep so well tonight. And something was wrapped around this one.",
+									"These are invoices for the humming machines in Donald's Dreamland! And the bed bugs, too. Four hundred bugs, one bulk discount. Who buys bugs in bulk?",
+									"It says \"Research\". They're all made out to Research!",
+									"Cashbots don't research. They don't even look under the sofa."
+								]
+							}
 						},
 						{
 							"n": 8122,
@@ -680,26 +792,31 @@
 							"n": 8123,
 							"sort": "suit",
 							"lines": [
-								"Let me see your suit. If there's a bit missing, any of the Mints will do. I lose bits all the time.",
-								"Then you need Cogbucks. The C.F.O. won't see anybody who can't afford it. You get them by beating Cashbots, and the Mints pay the most."
-							],
-							"after": [
-								"You look just like one of them. Try not to give anybody a coin.",
-								"And you've got enough Cogbucks to see the C.F.O.! Don't spend them on the way."
+								"Let me see your suit. If there's a bit missing, any of the Mints will do. I lose bits all the time."
 							],
 							"parts": [
 								{
 									"kind": "suit",
 									"dept": "m"
-								},
-								{
-									"kind": "merits",
-									"dept": "m"
 								}
 							],
-							"mode": "steps",
-							"caption": "Finish Your Cashbot Suit and Earn Your Cogbucks",
-							"speech": "I need to finish my Cashbot suit and earn enough Cogbucks to see the C.F.O."
+							"then": {
+								"n": 9153,
+								"sort": "suit",
+								"lines": [
+									"Now you need Cogbucks. The C.F.O. won't see anybody who can't afford it. You get them by beating Cashbots, and the Mints pay the most."
+								],
+								"parts": [
+									{
+										"kind": "merits",
+										"dept": "m"
+									}
+								],
+								"after": [
+									"You look just like one of them. Try not to give anybody a coin.",
+									"And you've got enough Cogbucks to see the C.F.O.! Don't spend them on the way."
+								]
+							}
 						}
 					]
 				},

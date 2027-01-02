@@ -124,12 +124,7 @@
 							"sort": "item",
 							"lines": [
 								"There's oil in the ground, oil in the air, and oil in my sandwich. I want to know if it's all the same oil.",
-								"Get 5 oil samples from Cogs in the Oil Factory, then finish it."
-							],
-							"after": [
-								"Five samples. Sniff that one. No, don't sniff that one.",
-								"This much oil? You could fry a Factory in it. Who needs this much oil?",
-								"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves."
+								"Get 5 oil samples from Cogs in the Oil Factory."
 							],
 							"parts": [
 								{
@@ -138,82 +133,103 @@
 									"item": "Oil Sample",
 									"chance": 75,
 									"zone": 11500
-								},
-								{
-									"kind": "factory",
-									"zone": 11500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 oil samples from Cogs in the Oil Factory, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										2002,
-										2003,
-										2004,
-										2005,
-										2007,
-										2008,
-										2009,
-										2010,
-										2011
-									],
-									"after": [
-										"Five samples. Sniff that one. No, don't sniff that one.",
-										"This much oil? You could fry a Factory in it. Who needs this much oil?",
-										"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves.",
-										"And that's the same black stuff that was in the tulips in Daisy Gardens. I'd know that smell anywhere."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9287,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11500
+									}
+								],
+								"after": [
+									"Five samples. Sniff that one. No, don't sniff that one.",
+									"This much oil? You could fry a Factory in it. Who needs this much oil?",
+									"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves."
+								],
+								"knows": [
+									{
+										"tasks": [
+											2002,
+											2003,
+											2004,
+											2005,
+											2007,
+											2008,
+											2009,
+											2010,
+											2011
+										],
+										"after": [
+											"Five samples. Sniff that one. No, don't sniff that one.",
+											"This much oil? You could fry a Factory in it. Who needs this much oil?",
+											"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves.",
+											"And that's the same black stuff that was in the tulips in Daisy Gardens. I'd know that smell anywhere."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8005,
 							"sort": "cogs",
 							"lines": [
 								"The Oil Factory has more salesmen than customers. I've counted. There are no customers.",
-								"Defeat 8 Cogs in there, then finish it."
-							],
-							"after": [
-								"Eight fewer salesmen. I can hear myself think.",
-								"This much oil? You could fry a Factory in it. Who needs this much oil?",
-								"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves."
+								"Defeat 8 Cogs in there."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 8,
 									"zone": 11500
-								},
-								{
-									"kind": "factory",
-									"zone": 11500
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 8 Cogs in the Oil Factory, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										2002,
-										2003,
-										2004,
-										2005,
-										2007,
-										2008,
-										2009,
-										2010,
-										2011
-									],
-									"after": [
-										"Eight fewer salesmen. I can hear myself think.",
-										"This much oil? You could fry a Factory in it. Who needs this much oil?",
-										"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves.",
-										"And that's the same black stuff that was in the tulips in Daisy Gardens. I'd know that smell anywhere."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9288,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11500
+									}
+								],
+								"after": [
+									"Eight fewer salesmen. I can hear myself think.",
+									"This much oil? You could fry a Factory in it. Who needs this much oil?",
+									"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves."
+								],
+								"knows": [
+									{
+										"tasks": [
+											2002,
+											2003,
+											2004,
+											2005,
+											2007,
+											2008,
+											2009,
+											2010,
+											2011
+										],
+										"after": [
+											"Eight fewer salesmen. I can hear myself think.",
+											"This much oil? You could fry a Factory in it. Who needs this much oil?",
+											"It isn't for the Sellbots. I've seen them squeak. They're too cheap to oil themselves.",
+											"And that's the same black stuff that was in the tulips in Daisy Gardens. I'd know that smell anywhere."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8006,
@@ -289,12 +305,7 @@
 							"sort": "item",
 							"lines": [
 								"The Gear Factory only makes one size of gear. A real salesman would offer three.",
-								"Get 5 shiny gears from Cogs in there, then finish it."
-							],
-							"after": [
-								"Very shiny. No, I don't want to buy one. Oh, they're free? Now I'm suspicious.",
-								"I held this gear up to a Cold Caller. Too big. He said he'd call me back.",
-								"It doesn't fit any Sellbot I know. So they're building something that isn't a Sellbot."
+								"Get 5 shiny gears from Cogs in there."
 							],
 							"parts": [
 								{
@@ -303,26 +314,34 @@
 									"item": "Shiny Gear",
 									"chance": 75,
 									"zone": 11600
-								},
-								{
-									"kind": "factory",
-									"zone": 11600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 shiny gears from Cogs in the Gear Factory, then finish it."
+							"now": true,
+							"then": {
+								"n": 9289,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11600
+									}
+								],
+								"after": [
+									"Very shiny. No, I don't want to buy one. Oh, they're free? Now I'm suspicious.",
+									"I held this gear up to a Cold Caller. Too big. He said he'd call me back.",
+									"It doesn't fit any Sellbot I know. So they're building something that isn't a Sellbot."
+								]
+							}
 						},
 						{
 							"n": 8009,
 							"sort": "tough",
 							"lines": [
 								"The Gear Factory puts its toughest Cogs on the night shift. It's always the night shift in there.",
-								"Defeat 4 of the tough ones, then finish it. I'll be behind the van."
-							],
-							"after": [
-								"Four of them! I'd have run. I'd have run at one.",
-								"I held this gear up to a Cold Caller. Too big. He said he'd call me back.",
-								"It doesn't fit any Sellbot I know. So they're building something that isn't a Sellbot."
+								"Defeat 4 of the tough ones. I'll be behind the van."
 							],
 							"parts": [
 								{
@@ -335,26 +354,34 @@
 										6
 									],
 									"zone": 11600
-								},
-								{
-									"kind": "factory",
-									"zone": 11600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 4 tough Cogs in the Gear Factory, then finish it."
+							"now": true,
+							"then": {
+								"n": 9290,
+								"sort": "tough",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11600
+									}
+								],
+								"after": [
+									"Four of them! I'd have run. I'd have run at one.",
+									"I held this gear up to a Cold Caller. Too big. He said he'd call me back.",
+									"It doesn't fit any Sellbot I know. So they're building something that isn't a Sellbot."
+								]
+							}
 						},
 						{
 							"n": 8010,
 							"sort": "find",
 							"lines": [
 								"Some of our tools went missing from the van. Now the Gear Factory has very nice tools.",
-								"Find 3 stolen Toon tools in there, then finish it."
-							],
-							"after": [
-								"My best hammer! I got that with a free doormat.",
-								"I held this gear up to a Cold Caller. Too big. He said he'd call me back.",
-								"It doesn't fit any Sellbot I know. So they're building something that isn't a Sellbot."
+								"Find 3 stolen Toon tools in there."
 							],
 							"parts": [
 								{
@@ -363,14 +390,27 @@
 									"item": "Stolen Toon Tool",
 									"look": "tools",
 									"zone": 11600
-								},
-								{
-									"kind": "factory",
-									"zone": 11600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 stolen Toon tools in the Gear Factory, then finish it."
+							"now": true,
+							"then": {
+								"n": 9291,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11600
+									}
+								],
+								"after": [
+									"My best hammer! I got that with a free doormat.",
+									"I held this gear up to a Cold Caller. Too big. He said he'd call me back.",
+									"It doesn't fit any Sellbot I know. So they're building something that isn't a Sellbot."
+								]
+							}
 						}
 					]
 				},
@@ -404,13 +444,7 @@
 							"sort": "item",
 							"lines": [
 								"A Name Dropper told me that the wire in there is the best in the business. So I want to know what's wrong with it.",
-								"Get 5 bundles of wire from Cogs in the Wire Factory, then finish it."
-							],
-							"after": [
-								"Five bundles. I'm not hanging my washing on that.",
-								"Look at this wiring. There are extra plugs, right where the ears would go.",
-								"Plugs for ears! I sold earmuffs once. Well, I tried to.",
-								"Whatever they're building, it's going to listen."
+								"Get 5 bundles of wire from Cogs in the Wire Factory."
 							],
 							"parts": [
 								{
@@ -419,27 +453,35 @@
 									"item": "Bundle of Wire",
 									"chance": 75,
 									"zone": 11700
-								},
-								{
-									"kind": "factory",
-									"zone": 11700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 bundles of wire from Cogs in the Wire Factory, then finish it."
+							"now": true,
+							"then": {
+								"n": 9292,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11700
+									}
+								],
+								"after": [
+									"Five bundles. I'm not hanging my washing on that.",
+									"Look at this wiring. There are extra plugs, right where the ears would go.",
+									"Plugs for ears! I sold earmuffs once. Well, I tried to.",
+									"Whatever they're building, it's going to listen."
+								]
+							}
 						},
 						{
 							"n": 8013,
 							"sort": "row",
 							"lines": [
 								"Anybody can win once. I once sold a doormat. Once.",
-								"Win 3 battles in a row in the Wire Factory, then finish it. If you go sad, you start counting again."
-							],
-							"after": [
-								"Three in a row! I never got to three of anything.",
-								"Look at this wiring. There are extra plugs, right where the ears would go.",
-								"Plugs for ears! I sold earmuffs once. Well, I tried to.",
-								"Whatever they're building, it's going to listen."
+								"Win 3 battles in a row in the Wire Factory. If you go sad, you start counting again."
 							],
 							"parts": [
 								{
@@ -447,27 +489,35 @@
 									"goal": 3,
 									"breaks": "sad",
 									"zone": 11700
-								},
-								{
-									"kind": "factory",
-									"zone": 11700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 3 battles in a row in the Wire Factory, then finish it."
+							"now": true,
+							"then": {
+								"n": 9293,
+								"sort": "row",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11700
+									}
+								],
+								"after": [
+									"Three in a row! I never got to three of anything.",
+									"Look at this wiring. There are extra plugs, right where the ears would go.",
+									"Plugs for ears! I sold earmuffs once. Well, I tried to.",
+									"Whatever they're building, it's going to listen."
+								]
+							}
 						},
 						{
 							"n": 8014,
 							"sort": "power",
 							"lines": [
 								"The Wire Factory has 3 power boxes that nobody is looking after. Well, there are some Cogs next to them.",
-								"Switch off all 3, then finish it. Don't lick them."
-							],
-							"after": [
-								"Click, click, click! The whole pit went quiet. Then a Cog walked into the van.",
-								"Look at this wiring. There are extra plugs, right where the ears would go.",
-								"Plugs for ears! I sold earmuffs once. Well, I tried to.",
-								"Whatever they're building, it's going to listen."
+								"Switch off all 3. Don't lick them."
 							],
 							"parts": [
 								{
@@ -476,14 +526,28 @@
 									"item": "Power Box",
 									"look": "box",
 									"zone": 11700
-								},
-								{
-									"kind": "factory",
-									"zone": 11700
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to switch off 3 power boxes in the Wire Factory, then finish it."
+							"now": true,
+							"then": {
+								"n": 9294,
+								"sort": "power",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zone": 11700
+									}
+								],
+								"after": [
+									"Click, click, click! The whole pit went quiet. Then a Cog walked into the van.",
+									"Look at this wiring. There are extra plugs, right where the ears would go.",
+									"Plugs for ears! I sold earmuffs once. Well, I tried to.",
+									"Whatever they're building, it's going to listen."
+								]
+							}
 						}
 					]
 				},
@@ -521,13 +585,7 @@
 							"sort": "item",
 							"lines": [
 								"Somebody is ordering whatever the Body Factory makes. The Gear and Wire Factories are in on it. A salesman always keeps the order form.",
-								"Get 3 Protobot order forms from Cogs in any of the three, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"Three forms, and all in triplicate. That's nine. I counted twice.",
-								"Let me see that form. \"Forty Protobot bodies, no returns.\" So that's what they are. Protobots! And it's signed C.R.D.",
-								"Who's C.R.D.? That's not a name. That's a spelling mistake.",
-								"The Sellbots only build them. Somebody else is placing the orders."
+								"Get 3 Protobot order forms from Cogs in any of the three. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -540,31 +598,39 @@
 										11700,
 										11800
 									]
-								},
-								{
-									"kind": "factory",
-									"zones": [
-										11600,
-										11700,
-										11800
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 3 Protobot order forms from Cogs in the Gear, Wire or Body Factory, then finish one."
+							"now": true,
+							"then": {
+								"n": 9295,
+								"sort": "item",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zones": [
+											11600,
+											11700,
+											11800
+										]
+									}
+								],
+								"after": [
+									"Three forms, and all in triplicate. That's nine. I counted twice.",
+									"Let me see that form. \"Forty Protobot bodies, no returns.\" So that's what they are. Protobots! And it's signed C.R.D.",
+									"Who's C.R.D.? That's not a name. That's a spelling mistake.",
+									"The Sellbots only build them. Somebody else is placing the orders."
+								]
+							}
 						},
 						{
 							"n": 8017,
 							"sort": "tough",
 							"lines": [
 								"The Gear, Wire and Body Factories only let their best Cogs see the order book. I tried to get in. They said I wasn't on the list.",
-								"Defeat 4 of the tough ones in any of the three, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"They dropped the whole order book! It landed on my foot.",
-								"Let me see that form. \"Forty Protobot bodies, no returns.\" So that's what they are. Protobots! And it's signed C.R.D.",
-								"Who's C.R.D.? That's not a name. That's a spelling mistake.",
-								"The Sellbots only build them. Somebody else is placing the orders."
+								"Defeat 4 of the tough ones in any of the three. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -581,31 +647,39 @@
 										11700,
 										11800
 									]
-								},
-								{
-									"kind": "factory",
-									"zones": [
-										11600,
-										11700,
-										11800
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 4 tough Cogs in the Gear, Wire or Body Factory, then finish one."
+							"now": true,
+							"then": {
+								"n": 9296,
+								"sort": "tough",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zones": [
+											11600,
+											11700,
+											11800
+										]
+									}
+								],
+								"after": [
+									"They dropped the whole order book! It landed on my foot.",
+									"Let me see that form. \"Forty Protobot bodies, no returns.\" So that's what they are. Protobots! And it's signed C.R.D.",
+									"Who's C.R.D.? That's not a name. That's a spelling mistake.",
+									"The Sellbots only build them. Somebody else is placing the orders."
+								]
+							}
 						},
 						{
 							"n": 8018,
 							"sort": "find",
 							"lines": [
 								"The Gear, Wire and Body Factories have boxes marked \"Protobot\". The Cogs won't say what's in them. They got very shy about it.",
-								"Find 3 boxed-up Protobot parts in any of the three, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"Batteries not included. They never are. And look what was stuck to the lid.",
-								"Let me see that form. \"Forty Protobot bodies, no returns.\" So that's what they are. Protobots! And it's signed C.R.D.",
-								"Who's C.R.D.? That's not a name. That's a spelling mistake.",
-								"The Sellbots only build them. Somebody else is placing the orders."
+								"Find 3 boxed-up Protobot parts in any of the three. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -618,18 +692,32 @@
 										11700,
 										11800
 									]
-								},
-								{
-									"kind": "factory",
-									"zones": [
-										11600,
-										11700,
-										11800
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 boxed-up Protobot parts in the Gear, Wire or Body Factory, then finish one."
+							"now": true,
+							"then": {
+								"n": 9297,
+								"sort": "find",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "factory",
+										"zones": [
+											11600,
+											11700,
+											11800
+										]
+									}
+								],
+								"after": [
+									"Batteries not included. They never are. And look what was stuck to the lid.",
+									"Let me see that form. \"Forty Protobot bodies, no returns.\" So that's what they are. Protobots! And it's signed C.R.D.",
+									"Who's C.R.D.? That's not a name. That's a spelling mistake.",
+									"The Sellbots only build them. Somebody else is placing the orders."
+								]
+							}
 						}
 					]
 				},
@@ -640,26 +728,31 @@
 							"n": 8019,
 							"sort": "suit",
 							"lines": [
-								"Try your suit on. If you're missing any parts, any Factory will do.",
-								"Then you need Merits. That's how a Sellbot gets noticed, and the V.P. only sees Sellbots who get noticed. You earn them by beating Sellbots, and the Factories pay the most."
-							],
-							"after": [
-								"Nice suit. No, I'm not buying it.",
-								"You've got enough Merits to see the V.P. He'll think you're there for a promotion. Go and disappoint him."
+								"Try your suit on. If you're missing any parts, any Factory will do."
 							],
 							"parts": [
 								{
 									"kind": "suit",
 									"dept": "s"
-								},
-								{
-									"kind": "merits",
-									"dept": "s"
 								}
 							],
-							"mode": "steps",
-							"caption": "Finish Your Sellbot Suit and Earn Your Merits",
-							"speech": "I need to finish my Sellbot suit and earn enough Merits to see the V.P."
+							"then": {
+								"n": 9298,
+								"sort": "suit",
+								"lines": [
+									"Now you need Merits. That's how a Sellbot gets noticed, and the V.P. only sees Sellbots who get noticed. You earn them by beating Sellbots, and the Factories pay the most."
+								],
+								"parts": [
+									{
+										"kind": "merits",
+										"dept": "s"
+									}
+								],
+								"after": [
+									"Nice suit. No, I'm not buying it.",
+									"You've got enough Merits to see the V.P. He'll think you're there for a promotion. Go and disappoint him."
+								]
+							}
 						}
 					]
 				},

@@ -328,6 +328,10 @@ func _show_card(friend: Dictionary) -> void:
 	if panel != null:
 		panel.call("close")
 	_picked = friend
+	# The server knows about a friend who is away, and the Details button waits for it.
+	var av := FriendsBook.avatar_of(friend)
+	if av > 0 and ToonSocial.live() != null and not ToonSocial.online(av):
+		ToonSocial.live().request_card(av)
 	_hide_list()
 	var look := _look_of(friend)
 	_card.show_toon(FriendsBook.shown_name(friend), ToonStyle.from_dict(look) if not look.is_empty() else null, _worn_by(friend), FriendsBook.is_true_friend(friend))

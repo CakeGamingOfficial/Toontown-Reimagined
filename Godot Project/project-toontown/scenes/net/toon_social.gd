@@ -89,6 +89,8 @@ var _post := _POST.new(self)
 var _pot: Object = (load(_POT) as GDScript).new(self)
 var _vault_of_codes: Object
 var _box_of_bugs: Object
+## Everybody's Details, for while they are away.
+var _details: Object = (load("res://scenes/friends/details_keeper.gd") as GDScript).new()
 var _bell: AudioStreamPlayer
 ## The small boxes at the side of the screen.
 var _side: CanvasLayer
@@ -154,6 +156,13 @@ func request_card(av: int) -> void:
 		"to_av": av,
 		"from_av": ToonRoster.avatar_id(),
 	})
+
+
+## Our own Details, for the server to show while we are away.
+func share_card(card: Dictionary) -> void:
+	card["kind"] = "card_keep"
+	card["from_av"] = ToonRoster.avatar_id()
+	_send(card)
 
 
 func whisper(av: int, text: String, speedchat: bool) -> void:
@@ -331,7 +340,11 @@ func _process(delta: float) -> void:
 	_PARTY_BOOK.look()
 	if DisplayServer.get_name() != "headless":
 		_GIFTS.run(delta)
+		(load("res://scenes/friends/friend_memory.gd") as GDScript).call("share", delta)
 		(load(_GIFT_BOOK) as GDScript).call("look", delta)
+		var mail := String((load("res://scenes/catalog/mail_news.gd") as GDScript).call("look", delta))
+		if mail != "":
+			_side_note(mail, 0)
 		(load(_BUG_MAIL) as GDScript).call("tick", delta)
 	if not ToonNet.is_authority() or _later.is_empty():
 		return
@@ -391,7 +404,9 @@ func _handle(msg: Dictionary, from_peer: int) -> void:
 	if kind == "card_ask" or kind == "card_give" or kind == "card_fail":
 		_route_card(msg, from_peer)
 		return
-	if kind == "say" or kind == "whisper":
+	if kind == "card_keep":
+		_details.call("keep", msg, int(ToonNet.latest("toon:%d" % from_peer).get("av", 0)), from_peer)
+	elif kind == "say" or kind == "whisper":
 		_relay_chat(msg, from_peer)
 	elif kind == "unite":
 		_relay_unite(msg, from_peer)
@@ -431,6 +446,12 @@ func _route_card(msg: Dictionary, from_peer: int) -> void:
 		var target := int(msg.get("to_av", 0))
 		var asker := int(msg.get("from_av", 0))
 		var dest := _peer_of(target)
+		if dest <= 0 and asker > 0:
+			var last: Dictionary = _details.call("answer", target)
+			if not last.is_empty():
+				last["to_av"] = asker
+				_tell(from_peer, last)
+				return
 		if dest <= 0 or asker <= 0:
 			_tell(from_peer, {"kind": "card_fail", "to_av": asker, "from_av": target})
 			return

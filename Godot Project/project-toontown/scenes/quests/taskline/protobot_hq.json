@@ -102,13 +102,7 @@
 							"sort": "item",
 							"lines": [
 								"The Protobots in the Concept Lab throw paper around all day. I like throwing things, too, but I look at them first.",
-								"Get 5 crumpled sketches from Cogs in there, then finish it."
-							],
-							"after": [
-								"Let me flatten them out. This one's a machine. This one's a bigger machine. This one's a duck. I think he was tired.",
-								"It's his notebook! This is the first sketch of the machine. And look, he wrote \"What is funny?\" on every page.",
-								"He wrote it four hundred times. He never once asked anybody.",
-								"My gadget? It's coming along! It makes toast now. It didn't have any bread in it."
+								"Get 5 crumpled sketches from Cogs in there."
 							],
 							"parts": [
 								{
@@ -117,41 +111,63 @@
 									"item": "Crumpled Sketch",
 									"chance": 75,
 									"zone": 14600
-								},
-								{
-									"kind": "hall",
-									"zone": 14600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 crumpled sketches from Cogs in the Concept Lab, then finish it."
+							"now": true,
+							"then": {
+								"n": 9272,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14600
+									}
+								],
+								"after": [
+									"Let me flatten them out. This one's a machine. This one's a bigger machine. This one's a duck. I think he was tired.",
+									"It's his notebook! This is the first sketch of the machine. And look, he wrote \"What is funny?\" on every page.",
+									"He wrote it four hundred times. He never once asked anybody.",
+									"My gadget? It's coming along! It makes toast now. It didn't have any bread in it."
+								]
+							}
 						},
 						{
 							"n": 8405,
 							"sort": "cogs",
 							"lines": [
 								"The Concept Lab has too many thinkers, and none of them is thinking.",
-								"Defeat 8 Cogs in there, then finish it."
-							],
-							"after": [
-								"Eight! You can hear the clock in there now. It's wrong.",
-								"It's his notebook! This is the first sketch of the machine. And look, he wrote \"What is funny?\" on every page.",
-								"He wrote it four hundred times. He never once asked anybody.",
-								"My gadget? It's coming along! It makes toast now. It didn't have any bread in it."
+								"Defeat 8 Cogs in there."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 8,
 									"zone": 14600
-								},
-								{
-									"kind": "hall",
-									"zone": 14600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 8 Cogs in the Concept Lab, then finish it."
+							"now": true,
+							"then": {
+								"n": 9273,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14600
+									}
+								],
+								"after": [
+									"Eight! You can hear the clock in there now. It's wrong.",
+									"It's his notebook! This is the first sketch of the machine. And look, he wrote \"What is funny?\" on every page.",
+									"He wrote it four hundred times. He never once asked anybody.",
+									"My gadget? It's coming along! It makes toast now. It didn't have any bread in it."
+								]
+							}
 						},
 						{
 							"n": 8406,
@@ -181,13 +197,7 @@
 							"sort": "find",
 							"lines": [
 								"They took all of my erasers. I think they're frightened of them. Somebody might rub something out.",
-								"Find 3 stolen erasers in the Concept Lab, then finish it."
-							],
-							"after": [
-								"Oh, thank you! I've been making so many mistakes, and I've had to keep all of them.",
-								"It's his notebook! This is the first sketch of the machine. And look, he wrote \"What is funny?\" on every page.",
-								"He wrote it four hundred times. He never once asked anybody.",
-								"My gadget? It's coming along! It makes toast now. It didn't have any bread in it."
+								"Find 3 stolen erasers in the Concept Lab."
 							],
 							"parts": [
 								{
@@ -196,14 +206,28 @@
 									"item": "Stolen Eraser",
 									"look": "eraser",
 									"zone": 14600
-								},
-								{
-									"kind": "hall",
-									"zone": 14600
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 stolen erasers in the Concept Lab, then finish it."
+							"now": true,
+							"then": {
+								"n": 9274,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14600
+									}
+								],
+								"after": [
+									"Oh, thank you! I've been making so many mistakes, and I've had to keep all of them.",
+									"It's his notebook! This is the first sketch of the machine. And look, he wrote \"What is funny?\" on every page.",
+									"He wrote it four hundred times. He never once asked anybody.",
+									"My gadget? It's coming along! It makes toast now. It didn't have any bread in it."
+								]
+							}
 						}
 					]
 				},
@@ -251,13 +275,7 @@
 							"sort": "item",
 							"lines": [
 								"Every Protobot in the Blueprint Hall has a plan. They don't know what it's for. They just like to have one.",
-								"Get 5 rolled-up plans from Cogs in there, then finish it."
-							],
-							"after": [
-								"I'll unroll them. They've rolled up again. I'll put soup on the corners.",
-								"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-								"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
-								"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								"Get 5 rolled-up plans from Cogs in there."
 							],
 							"parts": [
 								{
@@ -266,41 +284,49 @@
 									"item": "Rolled-Up Plan",
 									"chance": 75,
 									"zone": 14200
-								},
-								{
-									"kind": "hall",
-									"zone": 14200
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 rolled-up plans from Cogs in the Blueprint Hall, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"I'll unroll them. They've rolled up again. I'll put soup on the corners.",
-										"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-										"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
-										"It does more than listen. It practices. That's a little bit sad, isn't it?"
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9275,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14200
+									}
+								],
+								"after": [
+									"I'll unroll them. They've rolled up again. I'll put soup on the corners.",
+									"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+									"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
+									"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"I'll unroll them. They've rolled up again. I'll put soup on the corners.",
+											"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+											"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
+											"It does more than listen. It practices. That's a little bit sad, isn't it?"
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8410,
 							"sort": "tough",
 							"lines": [
 								"The big Protobots in the Blueprint Hall do all of the measuring. They're very exact. They told me that I'm the wrong size.",
-								"Defeat 6 of the tough ones, then finish it. Bring friends if you can."
-							],
-							"after": [
-								"I measured the bang with my ears. It was a big one!",
-								"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-								"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
-								"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								"Defeat 6 of the tough ones. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -313,41 +339,49 @@
 										11
 									],
 									"zone": 14200
-								},
-								{
-									"kind": "hall",
-									"zone": 14200
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 6 tough Cogs in the Blueprint Hall, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"I measured the bang with my ears. It was a big one!",
-										"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-										"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
-										"It does more than listen. It practices. That's a little bit sad, isn't it?"
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9276,
+								"sort": "tough",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14200
+									}
+								],
+								"after": [
+									"I measured the bang with my ears. It was a big one!",
+									"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+									"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
+									"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"I measured the bang with my ears. It was a big one!",
+											"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+											"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
+											"It does more than listen. It practices. That's a little bit sad, isn't it?"
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8411,
 							"sort": "row",
 							"lines": [
 								"I tested a gadget four times in a row once, and it only exploded three times. That's still my record.",
-								"Win 4 battles in a row in the Blueprint Hall, then finish it. If you go sad, you start counting again."
-							],
-							"after": [
-								"Four out of four! Nothing even exploded! How did you do it?",
-								"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-								"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
-								"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								"Win 4 battles in a row in the Blueprint Hall. If you go sad, you start counting again."
 							],
 							"parts": [
 								{
@@ -355,41 +389,49 @@
 									"goal": 4,
 									"breaks": "sad",
 									"zone": 14200
-								},
-								{
-									"kind": "hall",
-									"zone": 14200
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 4 battles in a row in the Blueprint Hall, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"Four out of four! Nothing even exploded! How did you do it?",
-										"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-										"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
-										"It does more than listen. It practices. That's a little bit sad, isn't it?"
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9277,
+								"sort": "row",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14200
+									}
+								],
+								"after": [
+									"Four out of four! Nothing even exploded! How did you do it?",
+									"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+									"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
+									"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"Four out of four! Nothing even exploded! How did you do it?",
+											"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+											"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
+											"It does more than listen. It practices. That's a little bit sad, isn't it?"
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8412,
 							"sort": "find",
 							"lines": [
 								"Somebody tore the corners off the big blueprint. The corners always have the good bits on them.",
-								"Find 3 torn corners in the Blueprint Hall, then finish it."
-							],
-							"after": [
-								"They fit! And the other corner was in my pocket. I don't know how long it's been there.",
-								"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-								"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
-								"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								"Find 3 torn corners in the Blueprint Hall."
 							],
 							"parts": [
 								{
@@ -398,28 +440,42 @@
 									"item": "Torn Corner",
 									"look": "corner",
 									"zone": 14200
-								},
-								{
-									"kind": "hall",
-									"zone": 14200
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 torn corners in the Blueprint Hall, then finish it.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"They fit! And the other corner was in my pocket. I don't know how long it's been there.",
-										"It's the plan of the whole machine! But there are eight pieces torn out of it.",
-										"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
-										"It does more than listen. It practices. That's a little bit sad, isn't it?"
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9278,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14200
+									}
+								],
+								"after": [
+									"They fit! And the other corner was in my pocket. I don't know how long it's been there.",
+									"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+									"I've pinned up copies of the pieces that you've found, and they fit the gaps! I left room for the ones that you still need.",
+									"It does more than listen. It practices. That's a little bit sad, isn't it?"
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"They fit! And the other corner was in my pocket. I don't know how long it's been there.",
+											"It's the plan of the whole machine! But there are eight pieces torn out of it.",
+											"I've pinned up copies of all of yours, and they fit! Every one! And the eighth piece shows the way in to his laboratory. That's how we'll get you to him.",
+											"It does more than listen. It practices. That's a little bit sad, isn't it?"
+										]
+									}
+								]
+							}
 						}
 					]
 				},
@@ -453,13 +509,7 @@
 							"sort": "item",
 							"lines": [
 								"Bits keep falling off the Protobots in the Prototype Works. I collect them. It's not stealing if it rolled over here.",
-								"Get 5 loose bolts from Cogs in there, then finish it."
-							],
-							"after": [
-								"Five more! I only need one for my gadget. The rest are for luck.",
-								"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
-								"They're all wrong. Every one of them is wrong.",
-								"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								"Get 5 loose bolts from Cogs in there."
 							],
 							"parts": [
 								{
@@ -468,54 +518,70 @@
 									"item": "Loose Bolt",
 									"chance": 75,
 									"zone": 14300
-								},
-								{
-									"kind": "hall",
-									"zone": 14300
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 loose bolts from Cogs in the Prototype Works, then finish it."
+							"now": true,
+							"then": {
+								"n": 9279,
+								"sort": "item",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14300
+									}
+								],
+								"after": [
+									"Five more! I only need one for my gadget. The rest are for luck.",
+									"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
+									"They're all wrong. Every one of them is wrong.",
+									"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								]
+							}
 						},
 						{
 							"n": 8415,
 							"sort": "cogs",
 							"lines": [
 								"They build Protobots faster than anybody can count in there. I got up to nine, and then I had to have a sit down.",
-								"Defeat 10 Cogs in the Prototype Works, then finish it. Bring friends if you can."
-							],
-							"after": [
-								"Ten! That's one more than I got to. They've had to stop the machine and look for the manual.",
-								"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
-								"They're all wrong. Every one of them is wrong.",
-								"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								"Defeat 10 Cogs in the Prototype Works. Bring friends if you can."
 							],
 							"parts": [
 								{
 									"kind": "cog",
 									"goal": 10,
 									"zone": 14300
-								},
-								{
-									"kind": "hall",
-									"zone": 14300
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 10 Cogs in the Prototype Works, then finish it."
+							"now": true,
+							"then": {
+								"n": 9280,
+								"sort": "cogs",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14300
+									}
+								],
+								"after": [
+									"Ten! That's one more than I got to. They've had to stop the machine and look for the manual.",
+									"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
+									"They're all wrong. Every one of them is wrong.",
+									"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								]
+							}
 						},
 						{
 							"n": 8416,
 							"sort": "fast",
 							"lines": [
 								"I timed how long it takes to build a Protobot. It isn't long. So you'll have to be quicker.",
-								"Win 3 battles in 4 turns or fewer in the Prototype Works, then finish it."
-							],
-							"after": [
-								"My stopwatch says that you did it before you started. I think it's upside down.",
-								"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
-								"They're all wrong. Every one of them is wrong.",
-								"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								"Win 3 battles in 4 turns or fewer in the Prototype Works."
 							],
 							"parts": [
 								{
@@ -523,27 +589,35 @@
 									"goal": 3,
 									"rounds": 4,
 									"zone": 14300
-								},
-								{
-									"kind": "hall",
-									"zone": 14300
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to win 3 battles in 4 turns or fewer each in the Prototype Works, then finish it."
+							"now": true,
+							"then": {
+								"n": 9281,
+								"sort": "fast",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14300
+									}
+								],
+								"after": [
+									"My stopwatch says that you did it before you started. I think it's upside down.",
+									"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
+									"They're all wrong. Every one of them is wrong.",
+									"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								]
+							}
 						},
 						{
 							"n": 8417,
 							"sort": "find",
 							"lines": [
 								"There are some Protobots in there that nobody ever finished. They only have a top half. I'd like to say hello.",
-								"Find 3 half-built Protobots in the Prototype Works, then finish it."
-							],
-							"after": [
-								"This one winked at me! Or it's broken. I'll call it Winky.",
-								"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
-								"They're all wrong. Every one of them is wrong.",
-								"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								"Find 3 half-built Protobots in the Prototype Works."
 							],
 							"parts": [
 								{
@@ -552,14 +626,28 @@
 									"item": "Half-Built Protobot",
 									"look": "robot",
 									"zone": 14300
-								},
-								{
-									"kind": "hall",
-									"zone": 14300
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 half-built Protobots in the Prototype Works, then finish it."
+							"now": true,
+							"then": {
+								"n": 9282,
+								"sort": "find",
+								"lines": [
+									"Now finish it!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zone": 14300
+									}
+								],
+								"after": [
+									"This one winked at me! Or it's broken. I'll call it Winky.",
+									"There are hundreds of Protobots in there, and they're all telling jokes! Listen. \"Why did the Cog cross the road? Because of traffic.\" Oh dear. Oh no.",
+									"They're all wrong. Every one of them is wrong.",
+									"My gadget does something new, too! It hums. I didn't teach it that. It hums very well."
+								]
+							}
 						}
 					]
 				},
@@ -614,14 +702,7 @@
 							"sort": "item",
 							"lines": [
 								"All of the Protobots write everything down. They got ten out of ten for that, and nothing for jokes.",
-								"Get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"\"Test nine hundred and four: a chicken. Result: not funny. Reason: chicken did not explain itself.\"",
-								"And you found a picture of the machine! That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm runs into it.",
-								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
-								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+								"Get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -634,48 +715,56 @@
 										14300,
 										14400
 									]
-								},
-								{
-									"kind": "hall",
-									"zones": [
-										14200,
-										14300,
-										14400
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to get 5 test results from Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish one.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"\"Test nine hundred and four: a chicken. Result: not funny. Reason: chicken did not explain itself.\"",
-										"And you found a picture of the machine! That's what's been learning all of our jokes.",
-										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
-										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
-										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9283,
+								"sort": "item",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zones": [
+											14200,
+											14300,
+											14400
+										]
+									}
+								],
+								"after": [
+									"\"Test nine hundred and four: a chicken. Result: not funny. Reason: chicken did not explain itself.\"",
+									"And you found a picture of the machine! That's what's been learning all of our jokes.",
+									"Every wire from Funny Farm runs into it.",
+									"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
+									"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"\"Test nine hundred and four: a chicken. Result: not funny. Reason: chicken did not explain itself.\"",
+											"And you found a picture of the machine! That's what's been learning all of our jokes.",
+											"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
+											"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+											"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
+											"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8420,
 							"sort": "tough",
 							"lines": [
 								"The biggest Protobots passed all of the tests. The tests were for being big.",
-								"Defeat 6 of the tough ones in the Blueprint Hall, Prototype Works or Test Chamber, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"I'm giving you a gold star. It's a real one. It fell on the crate.",
-								"And you found a picture of the machine! That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm runs into it.",
-								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
-								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+								"Defeat 6 of the tough ones in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -692,48 +781,56 @@
 										14300,
 										14400
 									]
-								},
-								{
-									"kind": "hall",
-									"zones": [
-										14200,
-										14300,
-										14400
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to defeat 6 tough Cogs in the Blueprint Hall, Prototype Works or Test Chamber, then finish one.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"I'm giving you a gold star. It's a real one. It fell on the crate.",
-										"And you found a picture of the machine! That's what's been learning all of our jokes.",
-										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
-										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
-										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9284,
+								"sort": "tough",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zones": [
+											14200,
+											14300,
+											14400
+										]
+									}
+								],
+								"after": [
+									"I'm giving you a gold star. It's a real one. It fell on the crate.",
+									"And you found a picture of the machine! That's what's been learning all of our jokes.",
+									"Every wire from Funny Farm runs into it.",
+									"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
+									"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"I'm giving you a gold star. It's a real one. It fell on the crate.",
+											"And you found a picture of the machine! That's what's been learning all of our jokes.",
+											"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
+											"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+											"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
+											"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8421,
 							"sort": "find",
 							"lines": [
 								"They've been putting laughter in jars. You can't keep it in a jar! It goes flat.",
-								"Find 3 jars of laughter in the Blueprint Hall, Prototype Works or Test Chamber, then finish one. Bring friends if you can."
-							],
-							"after": [
-								"Quick, take the lid off! There. Did you hear that? That was somebody's birthday.",
-								"And you found a picture of the machine! That's what's been learning all of our jokes.",
-								"Every wire from Funny Farm runs into it.",
-								"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
-								"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+								"Find 3 jars of laughter in the Blueprint Hall, Prototype Works or Test Chamber. Bring friends if you can."
 							],
 							"parts": [
 								{
@@ -746,34 +843,49 @@
 										14300,
 										14400
 									]
-								},
-								{
-									"kind": "hall",
-									"zones": [
-										14200,
-										14300,
-										14400
-									]
 								}
 							],
-							"mode": "steps",
-							"speech": "I need to find 3 jars of laughter in the Blueprint Hall, Prototype Works or Test Chamber, then finish one.",
-							"knows": [
-								{
-									"tasks": [
-										7261,
-										7262
-									],
-									"after": [
-										"Quick, take the lid off! There. Did you hear that? That was somebody's birthday.",
-										"And you found a picture of the machine! That's what's been learning all of our jokes.",
-										"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
-										"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
-										"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
-										"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
-									]
-								}
-							]
+							"now": true,
+							"then": {
+								"n": 9285,
+								"sort": "find",
+								"lines": [
+									"Now finish one of them!"
+								],
+								"parts": [
+									{
+										"kind": "hall",
+										"zones": [
+											14200,
+											14300,
+											14400
+										]
+									}
+								],
+								"after": [
+									"Quick, take the lid off! There. Did you hear that? That was somebody's birthday.",
+									"And you found a picture of the machine! That's what's been learning all of our jokes.",
+									"Every wire from Funny Farm runs into it.",
+									"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
+									"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+								],
+								"knows": [
+									{
+										"tasks": [
+											7261,
+											7262
+										],
+										"after": [
+											"Quick, take the lid off! There. Did you hear that? That was somebody's birthday.",
+											"And you found a picture of the machine! That's what's been learning all of our jokes.",
+											"And all of the wires are cut! That was you. It isn't getting any new jokes. It's still thinking about the old ones, though.",
+											"That's the Mastermind's desk next to it. He used to run the Test Chamber. There's a note on it. \"Gone farming.\" I had some of his popcorn. It was very good.",
+											"It's stuck on one joke! It has the words right there, and it doesn't know why they work.",
+											"And the label says, \"One star. I nearly smiled. Never play this again.\" It was the Critic! He nearly got it! Out of all of them, HE nearly got it."
+										]
+									}
+								]
+							}
 						},
 						{
 							"n": 8422,
@@ -828,26 +940,31 @@
 							"n": 8423,
 							"sort": "suit",
 							"lines": [
-								"Turn around, let me see. If there's a piece missing, any of the labs will have it.",
-								"Then you need schematics. The C.R.D. calls it Peer Review. You get them by beating Protobots, and the labs give you the most."
-							],
-							"after": [
-								"Your suit is perfect. If he asks for your findings, say they're inconclusive.",
-								"And you've got enough schematics! My gadget's nearly ready, too. It's stopped making toast. It just looks at me."
+								"Turn around, let me see. If there's a piece missing, any of the labs will have it."
 							],
 							"parts": [
 								{
 									"kind": "suit",
 									"dept": "p"
-								},
-								{
-									"kind": "merits",
-									"dept": "p"
 								}
 							],
-							"mode": "steps",
-							"caption": "Finish Your Protobot Suit and Earn Your Schematics",
-							"speech": "I need to finish my Protobot suit and earn enough schematics to see the C.R.D."
+							"then": {
+								"n": 9286,
+								"sort": "suit",
+								"lines": [
+									"Now you need schematics. The C.R.D. calls it Peer Review. You get them by beating Protobots, and the labs give you the most."
+								],
+								"parts": [
+									{
+										"kind": "merits",
+										"dept": "p"
+									}
+								],
+								"after": [
+									"Your suit is perfect. If he asks for your findings, say they're inconclusive.",
+									"And you've got enough schematics! My gadget's nearly ready, too. It's stopped making toast. It just looks at me."
+								]
+							}
 						}
 					]
 				},

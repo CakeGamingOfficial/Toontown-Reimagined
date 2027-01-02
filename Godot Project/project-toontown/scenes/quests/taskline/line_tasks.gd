@@ -28,7 +28,10 @@ extends RefCounted
 ##             street: a zone, "any", "two" or "each", or "trio" for one in each of three playgrounds. dept_pick and cog_pick: one of these, or a list of pairs of departments.
 ##             per_dept: this many from each. cover: all of these are among them, cover_each of them.
 ##             tally: every tall Cog building since this playground began counts already. ride: a playground this opens on the map, for one trip when a later task pays for good.
-##             then: the next part of the same task, given by whoever took this one.
+##             then: the next part of the same task, given by whoever took this one. Every task asks for
+##             one thing at a time, so anything with steps is written this way.
+##             now: the next part comes by itself as soon as this one is done, for what happens in one place.
+##             same: the next part is on the same street, when the street was picked at random.
 ##             knows: other lines for a Toon who has done one of its tasks. The first that fits is used.
 ##             scene: what is played when the task is handed in. party: the ending, in Toon Hall.
 ##             beside: the battle has to be next to a hydrant, a mailbox or a trash can.
@@ -242,7 +245,14 @@ static func _make(number: int, choice: Dictionary, hard: bool) -> Dictionary:
 	if made.has("within"):
 		made["within"] = int(made["within"])
 	if row.has("then"):
-		made["next"] = picks(int((row["then"] as Dictionary)["n"])).map(func(next: int) -> int: return sized(next, hard))
+		var after := int((row["then"] as Dictionary)["n"])
+		var ways := picks(after)
+		var here := FIRST + after * _PICKS + _all_picks(number).find(choice)
+		if bool(row.get("same", false)) and ways.has(here):
+			ways = [here]
+		made["next"] = ways.map(func(next: int) -> int: return sized(next, hard))
+		if bool(row.get("now", false)):
+			made["now"] = true
 	var kind := String(row.get("kind", ""))
 	if kind == "track" or (kind == "visit" and not row.has("parts")):
 		# These two are finished by talking to somebody, the way they always were.

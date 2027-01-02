@@ -383,7 +383,7 @@ func _choose(tasks: ToonTasks, quest_id: int) -> void:
 func _finish(tasks: ToonTasks, quest_id: int) -> int:
 	var laff := 0
 	var guard := 0
-	while quest_id != 0 and guard < 6:
+	while quest_id != 0 and guard < 16:
 		guard += 1
 		var info: Dictionary = tasks._info(quest_id)
 		if String(info["kind"]) == "track":
@@ -394,7 +394,8 @@ func _finish(tasks: ToonTasks, quest_id: int) -> int:
 			pouch.set_gag(int(info["gag_track"]), int(info["gag_level"]), int(info["goal"]), true)
 			pouch.save()
 		if info.has("parts"):
-			_do_parts(tasks, quest_id, info)
+			quest_id = _do_parts(tasks, quest_id, info)
+			info = tasks._info(quest_id)
 		else:
 			tasks.finish_active(quest_id)
 		var npc := int(tasks._dest(tasks._entry(quest_id)))
@@ -431,17 +432,26 @@ func _give(card: Dictionary, tasks: ToonTasks) -> void:
 		beans.call("write_slot", 0, int(had["pouch"]), int(had["bank"]), int(had["vault"]), int(card["beans"]), int(had["vault_tier"]))
 
 
-func _do_parts(tasks: ToonTasks, quest_id: int, info: Dictionary) -> void:
+## The number of the task it ends on. The next part of some tasks comes by itself.
+func _do_parts(tasks: ToonTasks, quest_id: int, info: Dictionary) -> int:
 	for turn in 400:
+		if info.has("now") and not tasks._is_active(quest_id):
+			var ahead: Array = (info["next"] as Array).filter(func(id: int) -> bool: return tasks._is_active(id))
+			if ahead.size() != 1:
+				_fail("task %d did not go on to its next part: %s" % [quest_id, info["caption"]])
+				return quest_id
+			quest_id = int(ahead[0])
+			info = tasks._info(quest_id)
 		var entry: Dictionary = tasks._entry(quest_id)
 		if tasks._kind_done(entry, info):
 			tasks.flush()
-			return
+			return quest_id
 		for index in (info["parts"] as Array).size():
 			if _parts.is_open(info, entry["more"], index):
 				_do_part(tasks, info["parts"][index], turn)
 				break
 	_fail("task %d cannot be finished: %s" % [quest_id, info["caption"]])
+	return quest_id
 
 
 func _do_part(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
@@ -577,7 +587,8 @@ func _each(part: int, parts: int) -> void:
 			if tasks._entry(quest_id).is_empty():
 				_fail("task %d could not be given" % quest_id)
 			elif info.has("parts"):
-				_do_parts(tasks, quest_id, info)
+				quest_id = _do_parts(tasks, quest_id, info)
+				info = tasks._info(quest_id)
 				if not tasks._kind_done(_again(tasks)._entry(quest_id), info):
 					_fail("task %d is not done after a save" % quest_id)
 
@@ -605,6 +616,9 @@ func _do_inside(tasks: ToonTasks, part: Dictionary, turn: int) -> void:
 			if _count_in(tasks, part) != had:
 				_fail("a Cog from another facility counts for %d" % place)
 			tasks.note_cog_defeat("tm", place, letter, level, false, 0, false, [], {"party": toons})
+			# The last one can bring the next part by itself, and then this one is gone.
+			if _count_in(tasks, part) < 0 and had + 1 >= int(part["goal"]):
+				return
 			if part.has("tough") and _count_in(tasks, part) != had + 1:
 				_fail("a level %d Cog is not tough for %d Toons in %d" % [level, toons, place])
 			had = _count_in(tasks, part)
@@ -690,6 +704,9 @@ func _dress(letter: String, paid: bool) -> void:
 		if not page.call("suit_complete", dept):
 			_fail("four places do not make the %s suit" % letter)
 		return
+	# Checked by itself, this one still needs the suit from the part before it.
+	if not page.call("suit_complete", dept):
+		_dress(letter, false)
 	var record: Dictionary = page.call("_read_disk")
 	(record["merits"] as Array)[dept] = 1000000
 	page.call("_write_disk", record)

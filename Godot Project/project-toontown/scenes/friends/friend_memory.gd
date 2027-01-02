@@ -1,8 +1,9 @@
 extends RefCounted
 
-## What each friend's Details said the last time they were online, so the page still opens
-## while they are away. It asks quietly, one friend at a time, and keeps the answers in a
-## file of their own. Only this computer has them.
+## What each friend's Details said last, so the page still opens while they are away. It asks
+## quietly, one friend at a time, and keeps the answers in a file of their own. A friend who is
+## online answers for themselves. For the others the server does (details_keeper.gd), and this
+## also sends it our own Details whenever something in them changes.
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _FACTS := preload("res://scenes/friends/friend_facts.gd")
@@ -10,32 +11,71 @@ const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _PATH := "user://friend_details.json"
 ## Seconds between two looks at the same friend.
 const _AGAIN := 300.0
+## Seconds between two looks at our own Details, and the longest the server goes without them.
+const _LOOK_EVERY := 5.0
+const _STILL_HERE := 120.0
 const _MOST := 150
 ## A changed game could send anything, so a huge one is not kept.
-const _LONGEST := 40000
+const LONGEST := 40000
 const _PARTS: PackedStringArray = ["hp", "max", "exp", "open", "counts", "tasks", "slots", "training", "suits", "sos", "unites", "summons", "pink", "prototypes", "doodle"]
 
 static var _loaded := false
 static var _kept := {}
-## When each friend was asked, in seconds since the game started.
+## When each friend was asked, in seconds since the game started. A minus is for while they were away.
 static var _asked := {}
+static var _left := _LOOK_EVERY
+static var _told := ""
+static var _told_at := 0.0
 
 
-## Asks one online friend whose answer is missing or old.
+## Sends our own Details to the server when they are not the same as last time.
+static func share(delta: float) -> void:
+	_left -= delta
+	if _left > 0.0:
+		return
+	_left = _LOOK_EVERY
+	var social := ToonSocial.live()
+	if social == null or not ToonNet.networked() or int(ToonNet.latest("toon:%d" % ToonNet.peer_id()).get("av", 0)) != ToonRoster.avatar_id():
+		_told = ""
+		return
+	var card := _FACTS.mine()
+	var text := "%d %s" % [ToonRoster.avatar_id(), JSON.stringify(card)]
+	var now := Time.get_ticks_msec() / 1000.0
+	if text == _told and now - _told_at < _STILL_HERE:
+		return
+	_told = text
+	_told_at = now
+	social.share_card(card)
+
+
+static func parts_of(raw: Dictionary) -> Dictionary:
+	var card := {}
+	for part: String in _PARTS:
+		if raw.has(part):
+			card[part] = raw[part]
+	return card
+
+
+## Asks about one friend whose answer is missing or old.
 static func look() -> void:
 	var social := ToonSocial.live()
 	if social == null or not ToonNet.networked():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var all: Array[int] = []
-	for friend: Dictionary in FriendsBook.page(1):
+	for friend: Dictionary in FriendsBook.page(2):
 		all.append(FriendsBook.avatar_of(friend))
 	for member: String in _GUILD.members():
 		all.append(int(member))
 	for av: int in all:
-		if av <= 0 or av == ToonRoster.avatar_id() or now - float(_asked.get(av, -_AGAIN)) < _AGAIN or not ToonSocial.online(av):
+		if av <= 0 or av == ToonRoster.avatar_id():
 			continue
-		_asked[av] = now
+		# Somebody who just left may have done a lot since the last time.
+		var key := av if ToonSocial.online(av) else -av
+		if now - float(_asked.get(key, -_AGAIN)) < _AGAIN:
+			continue
+		_asked.erase(-key)
+		_asked[key] = now
 		social.request_card(av)
 		return
 
@@ -45,16 +85,14 @@ static func keep(raw: Dictionary) -> void:
 	var av := int(raw.get("from_av", 0))
 	if String(raw.get("kind", "")) != "card_give" or not (FriendsBook.knows(av) or _GUILD.has(av)):
 		return
-	var card := {}
-	for part: String in _PARTS:
-		if raw.has(part):
-			card[part] = raw[part]
-	if JSON.stringify(card).length() > _LONGEST:
+	var card := parts_of(raw)
+	if JSON.stringify(card).length() > LONGEST:
 		return
 	# The list only notes a face while it is open.
-	FriendsBook.note_look(av, ToonSocial.lookup(av))
+	if ToonSocial.online(av):
+		FriendsBook.note_look(av, ToonSocial.lookup(av))
 	_ensure()
-	_kept[str(av)] = {"card": card, "seen": int(Time.get_unix_time_from_system())}
+	_kept[str(av)] = {"card": card, "seen": int(Time.get_unix_time_from_system()) - clampi(int(raw.get("ago", 0)), 0, 2000000000)}
 	while _kept.size() > _MOST:
 		var oldest := ""
 		for key: String in _kept:
