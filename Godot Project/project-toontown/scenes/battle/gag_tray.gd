@@ -19,7 +19,7 @@ const _LEVELS := ToonLoadout.LEVEL_COUNT
 const _DULL := Color(0.36, 0.56, 0.58)
 const _DULL_BONUS := Color(0.62, 0.56, 0.3)
 const _BLUE := Color(0.2, 0.55, 0.95)
-const _TINTS := {"FIRE": Color(0.95, 0.35, 0.15), "SOS": Color(0.2, 0.55, 0.95), "PASS": Color(0.98, 0.75, 0.1), "RUN": Color(0.6, 0.35, 0.9), "LOCK": Color(0.2, 0.75, 0.25)}
+const _TINTS := {"FIRE": Color(0.95, 0.35, 0.15), "SOS": Color(0.2, 0.55, 0.95), "PASS": Color(0.98, 0.75, 0.1), "RUN": Color(0.6, 0.35, 0.9), "LOCK": Color(0.2, 0.75, 0.25), "RALLY": Color(0.95, 0.4, 0.62)}
 
 var menu: BattleMenu
 ## True for New Classic.
@@ -108,6 +108,11 @@ func layout(view: Vector2) -> void:
 	# Over the commands and the button to lock in, whether it is there or not, so they never jump.
 	# They go along when the commands are moved, and under them when there is no room above.
 	var medals := Rect2(Vector2(right, high - gap * 2.0 - 230.0 * _u) + aside, Vector2(side * 2.0 + gap, 180.0 * _u))
+	# The Rally button comes between them for a moment.
+	menu._rally.visible = menu._rally_ready
+	_seat(menu._rally, Rect2(Vector2(right, high - gap * 2.0 - 100.0 * _u) + aside, Vector2(side * 2.0 + gap, 50.0 * _u)))
+	if menu._rally_ready:
+		medals.position.y -= 56.0 * _u
 	var under := medals.position.y < 0.0
 	if under:
 		medals.position.y = view.y - edge + aside.y + gap
@@ -205,6 +210,8 @@ func _layout_page(view: Vector2) -> void:
 	_seat(menu._sos, Rect2(Vector2(x + step.x, y + step.y) if menu._run.visible else Vector2(x, y + step.y), side if menu._run.visible else Vector2(step.x + side.x, side.y)))
 	menu._lock.visible = menu._lock_ready and menu.hold_choices
 	_seat(menu._lock, Rect2(_note.position.x, _page.end.y + 9.0 * _u, _note.size.x, 50.0 * _u))
+	menu._rally.visible = menu._rally_ready
+	_seat(menu._rally, Rect2(_note.position.x, maxf(_page.position.y - 56.0 * _u, 4.0), _note.size.x, 50.0 * _u))
 	for track: int in ToonLoadout.TRACK_COUNT:
 		menu._track_picks[track].visible = false
 		var row := _row_of(track)
@@ -330,7 +337,7 @@ func _looks() -> int:
 	var words := [menu._detail_name.visible, menu._detail_name.text, menu._detail_icon.visible, menu._detail_icon.texture, menu._detail_amount.visible, menu._detail_amount.text, menu._detail_credit.visible, menu._detail_credit.text, menu._total.text, menu._no_credit]
 	var round_now := [menu._draft, menu._preview_choices, menu.heard, menu.denied, menu._bonus_track, menu._credit_level, menu.coming, menu._hover, menu._tutorial, open, _u]
 	var buttons := []
-	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock]:
+	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock, menu._rally]:
 		buttons.append_array([button.visible, button.disabled, (button.get_child(0) as Label).text])
 	return [words, round_now, buttons, bag._counts, bag._unlocked, bag._exp, bag._organic, _UI.gag_tips_on()].hash()
 
@@ -345,8 +352,8 @@ func _draw_glide() -> void:
 		_draw_arrow(true)
 	elif _tray.size.x > 20.0:
 		_draw_arrow(false)
-	if menu._lock.visible:
-		_draw_command("LOCK")
+	for caption: String in ["LOCK", "RALLY"]:
+		_draw_command(caption)
 	if page:
 		for track: int in ToonLoadout.TRACK_COUNT:
 			if not menu._loadout.track_open(track):
@@ -388,7 +395,7 @@ func _draw() -> void:
 	if page:
 		_draw_page()
 	for caption: String in _TINTS:
-		if caption != "LOCK":
+		if not caption in ["LOCK", "RALLY"]:
 			_draw_command(caption)
 	if _UI.gag_tips_on() and not menu._detail_name.visible or page and _UI.gag_tips_on():
 		_draw_round()
@@ -418,14 +425,14 @@ func _draw() -> void:
 
 
 func _draw_command(caption: String) -> void:
-	var button: TextureButton = {"FIRE": menu._fire, "SOS": menu._sos, "PASS": menu._pass, "RUN": menu._run, "LOCK": menu._lock}[caption]
+	var button: TextureButton = {"FIRE": menu._fire, "SOS": menu._sos, "PASS": menu._pass, "RUN": menu._run, "LOCK": menu._lock, "RALLY": menu._rally}[caption]
 	if not button.visible:
 		return
 	var area := _area(button)
 	var tint: Color = _TINTS[caption]
 	if button.disabled:
 		tint = Color(0.6, 0.6, 0.66)
-	elif caption == "LOCK":
+	elif caption in ["LOCK", "RALLY"]:
 		area = area.grow((1.5 + 1.5 * sin(_age * 6.0)) * _u)
 	_gloss(area, 18.0 * _u, tint)
 	var words := "LOCK IN!" if caption == "LOCK" else (button.get_child(0) as Label).text

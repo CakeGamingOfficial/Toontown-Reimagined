@@ -344,10 +344,9 @@ func _hurt(amount: int, key: String, wait := 1.5) -> bool:
 	var loadout := toon.call("battle_loadout") as ToonLoadout
 	if loadout == null or loadout.hp <= 0:
 		return false
-	var left := maxi(loadout.hp - amount, 0)
-	loadout.set_hp(left, loadout.max_hp)
+	loadout.take_damage(amount)
 	loadout.save()
-	if left == 0:
+	if loadout.hp <= 0:
 		_go_sad()
 	return true
 

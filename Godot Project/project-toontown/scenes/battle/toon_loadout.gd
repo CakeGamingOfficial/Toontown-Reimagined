@@ -266,6 +266,22 @@ func zero_gags() -> void:
 				_counts[track][level] = 0
 
 
+## Going sad. Soft Landing keeps half of the gags.
+func spill_gags() -> void:
+	if not _in_play() or not _KNOW.knows("landing"):
+		zero_gags()
+		return
+	for track in TRACK_COUNT:
+		for level in LEVEL_COUNT:
+			if _valid(track, level):
+				_counts[track][level] = preload("res://scenes/know_how/battle_skills.gd").landed(int(_counts[track][level]), level)
+
+
+## Whether this is the Toon being played, whose Know-How counts.
+func _in_play() -> bool:
+	return _slot >= 0 and _slot == ToonRoster.selected_index()
+
+
 func spend_gag(track: int, level: int) -> bool:
 	if count_of(track, level) <= 0:
 		return false
@@ -464,7 +480,7 @@ func pouch_full() -> bool:
 
 ## How many gags fit. max_carry is what the ToonTasks gave, and the Bigger Bag skill comes on top.
 func pouch_size() -> int:
-	return max_carry + (_KNOW.pouch_room() if _slot >= 0 and _slot == ToonRoster.selected_index() else 0)
+	return max_carry + (_KNOW.pouch_room() if _in_play() else 0)
 
 
 func _regular_count() -> int:
@@ -874,7 +890,7 @@ func take_damage(amount: int) -> int:
 	if MagicWords.ignores_damage():
 		return 0
 	var before := hp
-	set_hp(before - maxi(amount, 0), max_hp)
+	set_hp(before - maxi(_KNOW.last_laugh(before, amount) if _in_play() else amount, 0), max_hp)
 	return before - hp
 
 

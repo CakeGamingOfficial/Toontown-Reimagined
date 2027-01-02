@@ -9,11 +9,14 @@ extends Control
 
 signal picked(track: int, level: int)
 signal drafted(track: int, level: int)
+## The button for the Rally skill. It takes no turn, so the menu stays up.
+signal rallied
 
 const _MENU := preload("res://assets/gui/battle/BATTLE_Menu.png")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _MATH := preload("res://scenes/battle/street_fights.gd")
+const _SKILLS := preload("res://scenes/know_how/battle_skills.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _TRAY := preload("res://scenes/battle/gag_tray.gd")
@@ -173,6 +176,10 @@ var _no_credit := false
 var hold_choices := false
 var _draft := Vector2i(-99, -1)
 var _lock: TextureButton
+var _rally: TextureButton
+## Whether this Toon can call a Rally, and whether one is on for this round.
+var _rally_ready := false
+var _rally_on := false
 var _lock_ready := false
 var _preview_cogs: Array = []
 ## How often the Toon's doodle has done each trick in this battle.
@@ -434,8 +441,12 @@ func _build() -> void:
 	_lock = _command("LOCK", _COMMAND)
 	_lock.visible = false
 	_lock.pressed.connect(_commit_draft)
+	_rally = _command("RALLY!", Color(1.0, 0.72, 0.84))
+	_rally.visible = false
+	_rally.tooltip_text = "Everyone's gags are %d%% more likely to hit this round.\nOnce a battle, and you still get to pick a gag." % _SKILLS.RALLY_HIT
+	_rally.pressed.connect(rallied.emit)
 	if _UI.painted_look():
-		for button: TextureButton in _slots + [_fire, _pass, _run, _sos, _lock]:
+		for button: TextureButton in _slots + [_fire, _pass, _run, _sos, _lock, _rally]:
 			button.texture_normal = null
 			button.texture_hover = null
 			button.texture_pressed = null
@@ -523,6 +534,8 @@ func _layout() -> void:
 		_place_command(_run, 0.0, 0.0, command, false)
 	var lock_on := _lock_ready and hold_choices
 	_place_command(_lock, stack_x - command - gap, stack_y, command, lock_on)
+	_place_command(_rally, stack_x - (command + gap) * 1.6, stack_y + command + gap, command, _rally_ready)
+	_rally.size.x = command * 1.6
 	_seat_boosts(Rect2(view.x - margin - 126.0, stack_y - gap - 180.0, 126.0, 180.0), 1.0, true)
 	var lane_left := margin
 	if not _tutorial:
@@ -770,7 +783,9 @@ func _layout_classic() -> void:
 	_place(_pass, 0.96 * FRAME, 0.1 + -0.242 * FRAME, button.x / _unit(), button.y / _unit())
 	_lock.visible = _lock_ready and hold_choices
 	_place(_lock, 0.845 * FRAME, -0.55 * FRAME, button.x * 2.2 / _unit(), button.y * 1.5 / _unit())
-	for command: TextureButton in [_run, _sos, _fire, _pass, _lock]:
+	_rally.visible = _rally_ready
+	_place(_rally, 0.845 * FRAME, 0.75 * FRAME, button.x * 2.2 / _unit(), button.y * 1.5 / _unit())
+	for command: TextureButton in [_run, _sos, _fire, _pass, _lock, _rally]:
 		var caption := command.get_child(0) as Label
 		ToonGui.style_label(caption, _COMMAND_INK, _px_of(0.05 * FRAME), Color(0, 0, 0, 0), 0)
 	_paint_rewards(FRAME)
@@ -1136,7 +1151,7 @@ func _show_detail(track: int, level: int) -> void:
 	_detail_amount.text = "%d / %d" % [_loadout.count_of(track, level), _loadout.carry_limit(track, level)]
 	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base, more)
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
-		_detail_data.text = "Accuracy: %s\n%s: %s\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", _with_bonus(base, more), ToonLoadout.affects_label(track, level)]
+		_detail_data.text = "Accuracy: %s%s\n%s: %s\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), " (+%d%%)" % _SKILLS.RALLY_HIT if _rally_on and track != 1 else "", "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", _with_bonus(base, more), ToonLoadout.affects_label(track, level)]
 	if track == ToonLoadout.TOON_UP and others == 0:
 		_detail_data.text = "Toon-Up is for other Toons.\nYou are the only one here."
 	if soaked.has(track) and track != denied:
@@ -1154,7 +1169,7 @@ func _show_detail(track: int, level: int) -> void:
 ## adds 20 percent of those gag hits on the last one.
 func _hover_math(track: int, level: int, the_exp: int, buffed: bool, base: int, more: int) -> String:
 	if track == ToonLoadout.TOON_UP:
-		var chance := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
+		var chance := _chance(track, level, buffed, the_exp, 0, 0, 1)
 		if ToonLoadout.affects_group(track, level) and others > 1:
 			return "Heals %d Toons %s laff each    %d%% to hit" % [others, _with_bonus(base / others, base / others - (base - more) / others), chance]
 		return "Heals %s laff    %d%% to hit" % [_with_bonus(base, more), chance]
@@ -1162,7 +1177,7 @@ func _hover_math(track: int, level: int, the_exp: int, buffed: bool, base: int, 
 		return "100%% to hit    sets %s trap damage" % _with_bonus(base, more)
 	var living := _living_cogs()
 	if living.is_empty():
-		var bare := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
+		var bare := _chance(track, level, buffed, the_exp, 0, 0, 1)
 		return "%d%% to hit    %s damage" % [bare, _with_bonus(base, more)]
 	var group := ToonLoadout.affects_group(track, level)
 	var lines: PackedStringArray = PackedStringArray()
@@ -1196,7 +1211,7 @@ func _group_chance(track: int, level: int, the_exp: int, buffed: bool, living: A
 		if _lured_for(body, track):
 			lured_n += 1
 	var use_exp := _shared_exp(track, the_exp, -1)
-	var chance := _MATH.hit_chance(track, level, buffed, use_exp, defense, lured_n, living.size())
+	var chance := _chance(track, level, buffed, use_exp, defense, lured_n, living.size())
 	var note := "" if chance >= 100 else ". Damage is if that hit lands"
 	return "%d%% to hit the group%s" % [chance, note]
 
@@ -1237,7 +1252,7 @@ func _cog_math(cog: Dictionary, track: int, level: int, the_exp: int, buffed: bo
 	var defense := _MATH.suit_defense(String(cog.get("code", "")), lvl)
 	var lured_n := 1 if lured else 0
 	var use_exp := _shared_exp(track, the_exp, cog_id)
-	var chance := _MATH.hit_chance(track, level, buffed, use_exp, defense, lured_n, 1)
+	var chance := _chance(track, level, buffed, use_exp, defense, lured_n, 1)
 	if chance < 100 and total >= hp:
 		left = "KO if it hits"
 	return "%s    %d%%    %s    %s" % [title, chance, shown, left]
@@ -1347,6 +1362,21 @@ func _hold_gag(track: int, level: int) -> void:
 		return
 	arm_lock(false)
 	drafted.emit(track, level)
+
+
+func set_rally(ready: bool, on: bool) -> void:
+	if ready == _rally_ready and on == _rally_on:
+		return
+	_rally_ready = ready
+	_rally_on = on
+	if _built and is_inside_tree():
+		_layout()
+
+
+## A gag that is sure to hit, or sure to miss, stays that way.
+func _chance(track: int, level: int, organic: bool, the_exp: int, defense: int, lured: int, targets: int) -> int:
+	var chance := _MATH.hit_chance(track, level, organic, the_exp, defense, lured, targets)
+	return mini(chance + _SKILLS.RALLY_HIT, _MATH._MAX_TOON_ACC) if _rally_on and chance > 0 and chance < _MATH._MAX_TOON_ACC else chance
 
 
 func arm_lock(on: bool) -> void:

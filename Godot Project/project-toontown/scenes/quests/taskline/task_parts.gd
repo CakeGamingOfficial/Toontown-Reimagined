@@ -215,6 +215,9 @@ static func apply(info: Dictionary, more: Dictionary, event: Dictionary, how: Di
 			fill(info, more)
 			return told
 		var counts: Array = more["counts"]
+		if bool(event.get("twice", false)) and String(part["kind"]) in FROM_COGS and not (part["kind"] == "recover" or part.has("item") or part.has("chance") or part.has("different")) and goal_of(info, index) - float(counts[index]) > 1.0:
+			gain *= 2
+			event["doubled"] = true
 		counts[index] = minf(float(counts[index]) + float(gain) * float(how.get("scale", 1.0)), float(goal_of(info, index)))
 		if String(info.get("mode", ALL)) == STEPS:
 			break

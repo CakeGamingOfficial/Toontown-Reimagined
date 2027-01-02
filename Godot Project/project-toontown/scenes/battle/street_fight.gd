@@ -70,6 +70,9 @@ const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
+const _SKILLS := preload("res://scenes/know_how/battle_skills.gd")
+const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _SOURCES := preload("res://scenes/quests/boost_sources.gd")
 ## How long the Toons dance when no card follows.
@@ -78,6 +81,10 @@ const _NOTICE := preload("res://scenes/battle/battle_notice.gd")
 ## The battle log's ink for each kind of line.
 const _LOG_HEAD := Color(0.75, 0.4, 0.0)
 const _LOG_TOON := Color(0.1, 0.42, 0.75)
+const _HEAL_INK := Color(0.0, 0.9, 0.0)
+## What a Know-How skill says over a Toon.
+const _SKILL_INK := Color(1.0, 0.82, 0.2)
+const _BUGLE := "res://assets/audio/battle/AA_sound_bugle.ogg"
 const _LOG_COG := Color(0.72, 0.12, 0.12)
 const _LOG_MISS := Color(0.45, 0.42, 0.42)
 const BATTLE_VOLUME := 0.9
@@ -139,6 +146,10 @@ var _redo_token := -1
 var _running_home := false
 var _flee_pin: Dictionary = {}
 var _spent_seq := -1
+## The fight the district was told this Toon's Know-How skills for.
+var _told_fight := 0
+## The round whose Rally was shown.
+var _rally_seen := ""
 var _movie_seq := -1
 var _show_gen := 0
 var _gags
@@ -326,6 +337,10 @@ func _process(delta: float) -> void:
 	if mine:
 		_asked_fight = 0
 		_touching[int(fight.get("id", 0))] = true
+		if _told_fight != int(fight.get("id", 0)):
+			_told_fight = int(fight.get("id", 0))
+			_KNOW.catch_up()
+	_BOOSTS.in_company = mine and bool(_my_row(fight).get("company", false))
 	_hold(mine)
 	var toon := _toon()
 	if toon != null:
@@ -805,6 +820,7 @@ func _choose(fight: Dictionary, mine: bool) -> void:
 	_menu.hold_choices = preload("res://scenes/shticker/ui_settings.gd").gag_lock_on()
 	if not _menu.drafted.is_connected(_on_draft):
 		_menu.drafted.connect(_on_draft)
+		_menu.rallied.connect(_on_rally)
 	_ask(fight, seq, loadout)
 
 
@@ -1267,8 +1283,13 @@ func _spend(fight: Dictionary) -> void:
 	_spent_seq = seq
 	var mine := _my_choice(fight)
 	# A card stays when nobody came: its Toon went sad first, or there was nothing left to do.
-	if int(mine.get("track", -1)) != -4 or _sos_came(fight, int(mine.get("level", 0))):
+	if int(mine.get("track", -1)) != -4:
 		_spend_choice(mine)
+	elif _sos_came(fight, int(mine.get("level", 0))):
+		if _KNOW.keeps_card():
+			_tell_skill("Good Friends", "You still have your %s card!" % String(_REWARDS.sos_by_id(int(mine["level"])).get("name", "SOS")), "Good Friends!\nYou keep the card!")
+		else:
+			_spend_choice(mine)
 	# A Toon who passed is restocked too.
 	_apply_restock(fight)
 
@@ -1319,6 +1340,97 @@ func _apply_restock(fight: Dictionary) -> void:
 		if int(card.get("track", -1)) != 7 or not (fight.get("beats", []) as Array).any(func(beat: Dictionary) -> bool: return int(beat.get("npc", 0)) == int(card["id"])):
 			continue
 		_REWARDS.restock_track(pockets, int(card.get("level", -1)))
+
+
+## A Know-How skill did something for this player: in the battle log, and over their Toon.
+func _tell_skill(title: String, words: String, over: String, wait := 0.0) -> void:
+	_log_line("%s: %s" % [title, words], _LOG_TOON)
+	var later := create_tween()
+	later.tween_interval(maxf(wait, 0.01))
+	later.tween_callback(func() -> void:
+		var actor := _actor_for(ToonNet.peer_id())
+		if actor != null:
+			_float_hp(actor, over, _SKILL_INK)
+	)
+
+
+func _my_row(fight: Dictionary) -> Dictionary:
+	for row: Dictionary in fight.get("toons", []):
+		if int(row.get("id", 0)) == ToonNet.peer_id():
+			return row
+	return {}
+
+
+## What the skills give back when a battle is won. Everyone sees the Laff go up.
+func _take_winnings(fight: Dictionary) -> void:
+	var rows: Dictionary = fight.get("won", {})
+	for key: String in rows:
+		var won: Dictionary = rows[key]
+		var peer := key.to_int()
+		var said: PackedStringArray = []
+		if won.has("laff"):
+			said.append("+%d" % int(won["laff"]))
+			said.append("Shake It Off!")
+		if won.has("gag") and peer == ToonNet.peer_id():
+			var loadout := _loadout()
+			if loadout != null:
+				var track := int(won["gag"][0])
+				var level := int(won["gag"][1])
+				loadout.set_gag(track, level, loadout.count_of(track, level) + 1, loadout.unlocked(track, level))
+				_save_soon(loadout)
+				said.append("Waste Not!")
+				_log_line("Waste Not: You got a %s back!" % loadout.gag_name(track, level), _LOG_TOON)
+		if won.has("laff") and peer == ToonNet.peer_id():
+			_log_line("Shake It Off: You got %d Laff back!" % int(won["laff"]), _LOG_TOON)
+			for row: Dictionary in fight.get("toons", []):
+				if int(row.get("id", 0)) == peer:
+					_shown["t:%d" % peer] = int(row.get("hp", 1))
+			_push_laff(peer)
+		var actor := _actor_for(peer)
+		if actor != null and not said.is_empty():
+			# Low down, since the prizes cover the top of the Toon.
+			_float_hp(actor, "\n".join(said), _HEAL_INK if won.has("laff") else _SKILL_INK, true)
+
+
+## Cheer Up: a Toon defeated a Cog, and everyone in the battle feels better.
+func _cheer_up(gains: Dictionary) -> void:
+	for key: String in gains:
+		var peer := key.to_int()
+		var shown := "t:%d" % peer
+		if int(_shown.get(shown, 0)) > 0:
+			_shown[shown] = int(_shown[shown]) + int(gains[key])
+			_push_laff(peer)
+		var actor := _actor_for(peer)
+		if actor != null:
+			_float_hp(actor, "+%d\nCheer Up!" % int(gains[key]), _HEAL_INK)
+
+
+## The button for a Rally, and the bugle when somebody calls one.
+func _show_rally(fight: Dictionary) -> void:
+	var me := _my_row(fight)
+	var on := fight.has("rally")
+	_menu.set_rally(not on and _SKILLS.can(me, "rally") and not bool(me.get("rallied", false)), on)
+	var key := "%d:%d" % [int(fight.get("id", 0)), int(fight.get("seq", 0))]
+	if not on or _rally_seen == key:
+		return
+	_rally_seen = key
+	_play_once(_BUGLE)
+	var caller := int(fight["rally"])
+	_log_line("%s called a Rally! Gags are %d%% more likely to hit this round." % ["You" if caller == ToonNet.peer_id() else _name_of(fight, caller), _SKILLS.RALLY_HIT], _LOG_TOON)
+	var actor := _actor_for(caller)
+	if actor != null:
+		_float_hp(actor, "Rally!", _SKILL_INK)
+
+
+func _name_of(fight: Dictionary, peer: int) -> String:
+	for row: Dictionary in fight.get("toons", []):
+		if int(row.get("id", 0)) == peer:
+			return String(row.get("name", "A Toon"))
+	return "A Toon"
+
+
+func _on_rally() -> void:
+	ToonNet.ask_gag(int(_fight.get("id", 0)), _SKILLS.RALLY, -1, -1, 0)
 
 
 ## The gags the crowd throws back in the Critic's theater, and the refill in the middle.
@@ -1379,7 +1491,9 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_banner.roof = minf(_menu.roof(), _hud.roof())
 			# A Cog still walking up has the middle of the screen, health card and all.
 			var notice := _MINI.notice(fight) if _mine(fight) and _lone_walker(fight) == null else ""
-			if notice != "" or not _banner.is_coming():
+			if notice == "" and fight.has("rally") and _mine(fight):
+				_banner.tell("Gags are %d%% more likely to hit this round!" % _SKILLS.RALLY_HIT, {"title": "Rally!", "art": _KNOW.picture("rally")})
+			elif notice != "" or not _banner.is_coming():
 				_banner.tell(notice, _MINI.notice_look(fight))
 	if state == "reward":
 		_banner.text = ""
@@ -1392,6 +1506,7 @@ func _play(fight: Dictionary, _delta: float) -> void:
 			_take_gifts(fight)
 			if _mine(fight):
 				_log_line("The battle is won!", _LOG_HEAD)
+				_take_winnings(fight)
 				_tell_tasks(_task_watch.win(_battle_hood()))
 				_FEATS.note("won")
 				_end_round_tasks()
@@ -1710,6 +1825,8 @@ func _doodle_free() -> void:
 
 func _apply_beat(beat: Dictionary) -> void:
 	_doodle_feels(beat)
+	if beat.has("cheer"):
+		_cheer_up(beat["cheer"])
 	if String(beat.get("kind", "")) == "savings":
 		_apply_savings(beat)
 		return
@@ -1818,6 +1935,7 @@ func _apply_beat(beat: Dictionary) -> void:
 			"hit": bool(victim.get("hit", false)),
 			"damage": int(victim.get("damage", 0)),
 			"died": bool(victim.get("died", false)),
+			"laughed": bool(victim.get("laughed", false)),
 		}
 		if bool(victim.get("hit", false)):
 			row["toon_hp"] = int(victim.get("hp", 0))
@@ -1874,6 +1992,9 @@ func _apply_one(beat: Dictionary) -> void:
 		toon_id = int(beat.get("toon_id", toon_id))
 	if _laff_hold.x >= 0 and toon_id == ToonNet.peer_id():
 		_shown["t:%d" % toon_id] = _laff_hold.x
+	if bool(beat.get("laughed", false)) and toon_id == ToonNet.peer_id():
+		_KNOW.note_laugh()
+		_log_line("Last Laugh: You are still standing with 1 Laff! Nothing else can hurt you this round.", _LOG_TOON)
 	_push_laff(toon_id)
 	_show_number(beat)
 	if bool(beat.get("hit", false)) and int(beat.get("toon_hp", 1)) <= 0 and int(_shown.get("t:%d" % toon_id, 0)) <= 0:
@@ -1919,8 +2040,13 @@ func _show_number(beat: Dictionary) -> void:
 	elif int(beat.get("shrugged", 0)) > 0:
 		text = "Not Impressed"
 		color = _CROWD.GOLD
+	elif bool(beat.get("laughed", false)):
+		text = "Ha ha!"
 	else:
 		return
+	if bool(beat.get("laughed", false)):
+		text += "\nLast Laugh!"
+		color = _SKILL_INK
 	if hit and bool(beat.get("halved", false)):
 		text += "\nDug In"
 		color = _GROUND.DIRT
@@ -1987,7 +2113,7 @@ func _show_number(beat: Dictionary) -> void:
 	later.tween_callback(_float_hp.bind(host, "-%d" % combo, Color(1.0, 1.0, 0.0, 1.0)))
 
 
-func _float_hp(host: Node3D, text: String, color: Color) -> void:
+func _float_hp(host: Node3D, text: String, color: Color, low := false) -> void:
 	if not is_instance_valid(host):
 		return
 	if host.has_meta("hp_text"):
@@ -2007,13 +2133,17 @@ func _float_hp(host: Node3D, text: String, color: Color) -> void:
 	label.modulate = color
 	label.outline_size = 0
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.position = Vector3(0.0, height * 0.5, 0.0)
+	# Toon models stand along their own Z, so up is worked out for them.
+	var up := Vector3.UP
+	if absf(host.global_basis.y.normalized().y) < 0.5:
+		up = host.global_basis.inverse() * Vector3.UP
+	label.position = up * height * (0.0 if low else 0.5)
 	host.add_child(label)
 	host.set_meta("hp_text", label)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_QUAD)
 	tween.set_ease(Tween.EASE_OUT)
-	tween.tween_property(label, "position:y", height + 1.5, 1.0)
+	tween.tween_property(label, "position", up * (height * 0.3 if low else height + 1.5), 1.0)
 	tween.tween_interval(0.85)
 	tween.tween_property(label, "modulate:a", 0.0, 0.1)
 	tween.tween_callback(_drop_number.bind(host, label))
@@ -2119,7 +2249,10 @@ func _credit(fight: Dictionary, beat: Dictionary) -> void:
 		var place := _battle_hood()
 		var how: Dictionary = _task_watch.how(beat)
 		how.merge(sort)
+		how["twice"] = not facility and _KNOW.counts_twice()
 		tasks.note_cog_defeat(code, place, dept, level, skeleton, revives, head, helpers, how)
+		if bool(how.get("doubled", false)):
+			_tell_skill("Counts Twice", "That Cog counted twice for a ToonTask!", "Counts Twice!", 1.2)
 
 
 ## For the My Stats page. A gag that hits every Cog is still one gag.
@@ -2204,7 +2337,9 @@ func _begin_sad(peer: int, beat: Dictionary) -> void:
 		sad_fight = int(_fight.get("id", 0))
 		var loadout := _loadout()
 		if loadout != null:
-			loadout.zero_gags()
+			loadout.spill_gags()
+			if loadout.gag_count() > 0:
+				_tell_skill("Soft Landing", "You kept half of your gags.", "Soft Landing!")
 			loadout.set_hp(0, loadout.max_hp)
 			loadout.save()
 			# Right away, so that closing the game now changes nothing.
@@ -2430,7 +2565,11 @@ func _stop_win() -> void:
 
 
 func _play_lose() -> void:
-	var stream := load(_LOSE)
+	_play_once(_LOSE)
+
+
+func _play_once(path: String) -> void:
+	var stream := load(path)
 	if not (stream is AudioStream):
 		return
 	var player := AudioStreamPlayer.new()
@@ -4009,6 +4148,7 @@ func _show_hud(fight: Dictionary, delta: float) -> void:
 		cards.append(card)
 	_show_corner_meter(false)
 	_hud.show_battle(cards, String(fight.get("state", "")), _seconds(fight, delta))
+	_show_rally(fight)
 	_push_preview(fight)
 
 

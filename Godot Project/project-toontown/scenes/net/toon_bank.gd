@@ -8,11 +8,15 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _PATH := "user://toon_bank.json"
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
+const _BATTLE := preload("res://scenes/know_how/battle_skills.gd")
 
 # A heal is written here before the Toon's next save arrives. An older save
 # must not put the laff back. The Toon echoes this number once that save has
 # the new total.
 static var _laff_seq := 0
+## What Soft Landing left each Toon who is going sad right now.
+static var _landed: Dictionary[int, Array] = {}
 
 const _MONEY: Array[String] = ["pouch", "bank", "max_money", "vault", "vault_tier"]
 const _JOURNAL: Array[String] = [
@@ -121,20 +125,52 @@ static func prefer_laff(incoming: Dictionary, kept: Dictionary) -> Dictionary:
 	return incoming
 
 
-static func zero_gags(av_id: int) -> void:
+## again: the end of the round where this Toon went sad. A save from the middle of it may have put
+## gags back, and Soft Landing must not halve them twice.
+static func zero_gags(av_id: int, again := false) -> void:
 	var row := recall(av_id)
 	if row.is_empty():
 		return
 	var counts: Array = row.get("counts", [])
+	var left: Array = _landed.get(av_id, []) if again else []
+	_landed.erase(av_id)
+	if left.is_empty() and skills(av_id).has("landing"):
+		for pocket: Array in counts:
+			left.append(range(pocket.size()).map(func(level: int) -> int: return _BATTLE.landed(int(pocket[level]), level)))
+		if not again:
+			_landed[av_id] = left
 	for track in counts.size():
 		if not (counts[track] is Array):
 			continue
 		var pocket: Array = counts[track]
 		for level in pocket.size():
-			pocket[level] = 0
+			pocket[level] = mini(int(pocket[level]), int(left[track][level])) if not left.is_empty() else 0
 		counts[track] = pocket
 	row["counts"] = counts
 	store(av_id, row)
+
+
+## The Know-How skills that Toon can use in a battle.
+static func skills(av_id: int) -> Array:
+	return _BATTLE.told(recall(av_id).get("skills"))
+
+
+## One that is used up. That Toon's own game says when it is back.
+static func spend_skill(av_id: int, id: String) -> void:
+	var row := recall(av_id)
+	if row.is_empty():
+		return
+	row["skills"] = _BATTLE.told(row.get("skills")).filter(func(other: String) -> bool: return other != id)
+	store(av_id, row)
+
+
+## Last Laugh, for a boss whose hits the district takes off. Gives back how much of it is left.
+static func last_laugh(av_id: int, damage: int) -> int:
+	var hp := int(recall(av_id).get("hp", 1))
+	if hp < _BATTLE.LAUGH_FROM or damage < hp or not skills(av_id).has("laugh"):
+		return damage
+	spend_skill(av_id, "laugh")
+	return hp - 1
 
 
 static func merge_exp(av_id: int, record: Dictionary) -> Dictionary:
@@ -249,6 +285,7 @@ static func capture() -> Dictionary:
 		"vault_tier": _BEANS.vault_tier(),
 		# Only what is running. The time left stays in this computer's own save.
 		"boosts": _BOOSTS.keep_with_toon(),
+		"skills": _KNOW.for_district(),
 		"has_book": tasks.has_book,
 		"met_flippy": tasks.met_flippy,
 		"in_playground": tasks.in_playground,

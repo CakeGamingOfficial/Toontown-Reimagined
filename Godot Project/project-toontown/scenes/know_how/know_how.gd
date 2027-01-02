@@ -12,6 +12,7 @@ extends RefCounted
 const _SAVES := preload("res://scenes/toons/toon_saves.gd")
 const _DAYS := preload("res://scenes/quests/special_tasks.gd")
 const _PLACES := preload("res://scenes/places/hood_places.gd")
+const _BATTLE := preload("res://scenes/know_how/battle_skills.gd")
 const PATH := "user://know_how.json"
 ## What taking every skill back costs at Toon HQ after the first time.
 const RESET_COST := 250
@@ -49,27 +50,27 @@ const POINTS: Array[Dictionary] = [
 const BRANCHES: Array[Dictionary] = [
 	{"name": "Bright Side", "words": "Staying happy", "art": "bright", "tint": Color(0.98, 0.62, 0.16), "skills": [
 		{"id": "sweet", "name": "Sweet Tooth", "cost": 1, "art": "res://assets/gui/quests/icons/treat.png", "words": "Treasures give you 2 more Laff."},
-		{"id": "shake", "name": "Shake It Off", "cost": 1, "art": "shake", "later": true, "words": "Get 5 Laff back when you win a battle."},
-		{"id": "landing", "name": "Soft Landing", "cost": 2, "art": "landing", "later": true, "words": "Keep half of your gags when you go sad. Level 7 gags are still lost."},
-		{"id": "laugh", "name": "Last Laugh", "cost": 3, "art": "laugh", "later": true, "words": "Once in each Cog building, facility or boss fight, a hit that would make you sad leaves you with 1 Laff. You need at least 15 Laff before it."},
+		{"id": "shake", "name": "Shake It Off", "cost": 1, "art": "shake", "words": "Get 5 Laff back when you win a battle."},
+		{"id": "landing", "name": "Soft Landing", "cost": 2, "art": "landing", "words": "Keep half of your gags when you go sad. Level 7 gags are still lost."},
+		{"id": "laugh", "name": "Last Laugh", "cost": 3, "art": "laugh", "words": "Once in each Cog building, facility or boss fight, you keep 1 Laff instead of going sad. It works if you had at least 15 Laff before the hit."},
 	]},
 	{"name": "Deep Pockets", "words": "Gags and beans", "art": "pockets", "tint": Color(0.2, 0.55, 0.95), "skills": [
 		{"id": "bag", "name": "Bigger Bag", "cost": 1, "art": "res://assets/gui/quests/icons/bag.png", "words": "Carry 5 more gags."},
 		{"id": "beans", "name": "Bean Counter", "cost": 1, "art": "res://assets/gui/quests/icons/jar.png", "words": "Earn 10% more jellybeans."},
-		{"id": "waste", "name": "Waste Not", "cost": 2, "art": "waste", "later": true, "words": "After you win a battle, one of the gags you used comes back. Level 1 to 4 gags only."},
+		{"id": "waste", "name": "Waste Not", "cost": 2, "art": "waste", "words": "After you win a battle, one of the gags you used comes back. Level 1 to 4 gags only."},
 		{"id": "stash", "name": "Emergency Stash", "cost": 3, "art": "stash", "use": "Fill My Gags", "words": "Once a day, fill your gag pouch anywhere outside a battle. It's free! Level 7 gags are not in the stash."},
 	]},
 	{"name": "Street Smarts", "words": "Getting around", "art": "street", "tint": Color(0.3, 0.72, 0.3), "skills": [
 		{"id": "feet", "name": "Quick Feet", "cost": 1, "art": "feet", "words": "Run 5% faster."},
 		{"id": "eyes", "name": "Sharp Eyes", "cost": 1, "art": "eyes", "later": true, "words": "Cogs that your ToonTasks need get a small marker when they are on your street."},
-		{"id": "twice", "name": "Counts Twice", "cost": 2, "art": "twice", "later": true, "words": "1 in 10 Cogs counts twice for a ToonTask that asks you to defeat Cogs."},
+		{"id": "twice", "name": "Counts Twice", "cost": 2, "art": "twice", "words": "1 in 10 Cogs counts twice for a ToonTask that asks you to defeat Cogs."},
 		{"id": "hero", "name": "Local Hero", "cost": 3, "art": "hero", "use": "Pick a Street", "words": "Teleport straight to any street in a playground whose boss you beat. Click a star on your map!"},
 	]},
 	{"name": "Teamwork", "words": "Helping the group", "art": "team", "tint": Color(0.95, 0.4, 0.62), "skills": [
-		{"id": "company", "name": "Good Company", "cost": 1, "art": "company", "later": true, "words": "Earn 10% more gag experience when you fight beside another Toon."},
-		{"id": "cheer", "name": "Cheer Up", "cost": 1, "art": "cheer", "later": true, "words": "When you defeat a Cog, every Toon in the battle gets 2 Laff."},
-		{"id": "friends", "name": "Good Friends", "cost": 2, "art": "friends", "later": true, "words": "1 in 5 times, an SOS card you call is not used up."},
-		{"id": "rally", "name": "Rally", "cost": 3, "art": "rally", "later": true, "words": "Once a battle, everyone's gags are 10% more likely to hit for one round."},
+		{"id": "company", "name": "Good Company", "cost": 1, "art": "company", "words": "Earn 10% more gag experience when you fight beside another Toon."},
+		{"id": "cheer", "name": "Cheer Up", "cost": 1, "art": "cheer", "words": "When you defeat a Cog, every Toon in the battle gets 2 Laff."},
+		{"id": "friends", "name": "Good Friends", "cost": 2, "art": "friends", "words": "1 in 5 times, an SOS card you call is not used up."},
+		{"id": "rally", "name": "Rally", "cost": 3, "art": "rally", "words": "Once a battle, click Rally! and everyone's gags are 10% more likely to hit that round. You still get to pick a gag."},
 	]},
 	{"name": "Undercover", "words": "Cog suits and HQs", "art": "undercover", "tint": Color(0.52, 0.42, 0.78), "skills": [
 		{"id": "fine", "name": "Fine Print", "cost": 1, "art": "fine", "words": "Earn 10% more toward your Cog suit promotions."},
@@ -97,6 +98,10 @@ static var _resets := 0
 static var _stash_day := 0
 ## Whether somebody told this Toon about Know-How.
 static var _told := false
+## The Cog building, facility or boss fight where Last Laugh was used last.
+static var _laughed_at := ""
+## What the district heard last.
+static var _sent: Array = []
 static var _pictures: Dictionary[String, Texture2D] = {}
 
 
@@ -311,6 +316,83 @@ static func open_stash() -> int:
 	return added
 
 
+# ---- Skills in battles. The district runs those: see battle_skills.gd ----
+
+## Goes to the district with the Toon's other saves.
+static func for_district() -> Array:
+	_sent = _ready_skills()
+	return _sent
+
+
+## Last Laugh is left out while it is used up.
+static func _ready_skills() -> Array:
+	_load()
+	var used_up := _laughed_at != "" and _laughed_at == laugh_place()
+	return _BATTLE.TOLD.filter(func(id: String) -> bool: return _known.has(id) and not (id == "laugh" and used_up))
+
+
+## At the start of a battle, when the district has to hear that Last Laugh is back.
+static func catch_up() -> void:
+	if _ready_skills() != _sent:
+		ToonNet.keep_toon()
+
+
+## The Cog building, facility or boss fight this Toon is in, or "". Each visit is a new one.
+static func laugh_place() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene := tree.current_scene if tree != null else null
+	if scene == null:
+		return ""
+	var file := scene.scene_file_path.get_file()
+	if file == "sellbot_factory.tscn":
+		return "factory:%d" % int((load("res://scenes/cog_hq/factory_elevator.gd") as GDScript).get("trip_id"))
+	var trips := load("res://scenes/cog_hq/facility_trips.gd") as GDScript
+	if String(trips.call("kind_of", file.get_basename())) != "" or bool(trips.call("inside", file)):
+		return "%s:%d" % [file, int((trips.call("mine") as Dictionary).get("trip", 0))]
+	var tower := scene.get_node_or_null("CogBuilding")
+	if tower != null and not (tower.call("ride_view") as Dictionary).is_empty():
+		return "building:%d" % int((tower.call("_mine") as Dictionary).get("id", 0))
+	return ""
+
+
+## A hit from something other than a Cog's turn in a battle, like a stomper or a boss. Gives back
+## how much of it is left.
+static func last_laugh(hp: int, damage: int) -> int:
+	if hp < _BATTLE.LAUGH_FROM or damage < hp or not knows("laugh"):
+		return damage
+	var place := laugh_place()
+	if place == "" or place == _laughed_at:
+		return damage
+	note_laugh(true)
+	return hp - 1
+
+
+## It is used up until the next place. In a battle the number over the Toon says so.
+static func note_laugh(aloud := false) -> void:
+	_laughed_at = laugh_place()
+	ToonNet.keep_toon.call_deferred()
+	if aloud:
+		_say_laugh.call_deferred()
+
+
+static func _say_laugh() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var toon := tree.current_scene.get_node_or_null("PlaygroundToon") if tree != null and tree.current_scene != null else null
+	var actor: Node3D = toon.call("battle_actor") if toon != null else null
+	if actor != null:
+		ToonSpeech.speak(actor, "Ha ha! You'll have to do better than that!")
+
+
+## 1 in 10 Cogs.
+static func counts_twice() -> bool:
+	return knows("twice") and randi() % 10 == 0
+
+
+## 1 in 5 SOS cards.
+static func keeps_card() -> bool:
+	return knows("friends") and randi() % 5 == 0
+
+
 ## The playgrounds whose streets Local Hero opens.
 static func hero_hoods(tasks: ToonTasks) -> Array[int]:
 	var hoods: Array[int] = []
@@ -332,6 +414,8 @@ static func _load() -> void:
 	_resets = 0
 	_stash_day = 0
 	_told = false
+	_laughed_at = ""
+	_sent = []
 	changes += 1
 	if av <= 0:
 		return
@@ -353,3 +437,4 @@ static func _save() -> void:
 	changes += 1
 	if _av > 0:
 		_SAVES.keep(PATH, ToonRoster.selected_index(), {"known": Array(_known), "resets": _resets, "stash": _stash_day, "told": _told})
+		catch_up()

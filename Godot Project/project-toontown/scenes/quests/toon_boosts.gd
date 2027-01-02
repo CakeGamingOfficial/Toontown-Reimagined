@@ -13,6 +13,7 @@ extends RefCounted
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _GUILD := preload("res://scenes/guilds/guild_boosts.gd")
 const _KNOW := preload("res://scenes/know_how/know_how.gd")
+const _BATTLE := preload("res://scenes/know_how/battle_skills.gd")
 const _PATH := "user://toon_boosts.json"
 const GAGS := _GUILD.GAGS
 const BEANS := _GUILD.BEANS
@@ -183,9 +184,13 @@ static func time_words(left: float) -> String:
 	return " ".join(said)
 
 
+## Whether this Toon is in a battle beside another Toon, for the Good Company skill.
+static var in_company := false
+
+
 ## What this Toon's experience in a gag track is multiplied by.
 static func gags(track: int) -> float:
-	return _times(GAGS, track)
+	return _times(GAGS, track) + (_BATTLE.COMPANY_MORE if in_company and _KNOW.knows("company") else 0.0)
 
 
 ## The Bean Counter skill adds to a boost, and does not multiply it.

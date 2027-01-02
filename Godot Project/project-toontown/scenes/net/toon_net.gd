@@ -1787,13 +1787,15 @@ func _vp_throw(x: float, y: float, z: float, fx: float, fy: float, fz: float, ux
 func _grant_hurt(target: int, amount: int) -> void:
 	if target <= 0 or amount <= 0 or not _avatars.has(target):
 		return
-	var shifted: Dictionary = _BANK.shift(int(_avatars[target]), -amount)
+	var left := _BANK.last_laugh(int(_avatars[target]), amount)
+	var shifted: Dictionary = _BANK.shift(int(_avatars[target]), -left)
 	if shifted.is_empty():
 		return
-	var maximum := int(shifted["max_hp"])
+	# Below zero when Last Laugh stopped the hit. An older game only ever uses it as a least.
+	var maximum := int(shifted["max_hp"]) * (-1 if left != amount else 1)
 	var seq := int(shifted["seq"])
 	var gained := int(shifted["gained"])
-	if target == _self_peer():
+	if target == ToonNet.peer_id():
 		_take_heal(maximum, seq, gained)
 		return
 	_apply_heal.rpc_id(target, maximum, seq, gained)
@@ -1808,7 +1810,7 @@ func _grant_cj_heal(target: int, amount: int) -> void:
 	var maximum := int(healed["max_hp"])
 	var seq := int(healed["seq"])
 	var gained := int(healed["gained"])
-	if target == _self_peer():
+	if target == ToonNet.peer_id():
 		_take_heal(maximum, seq, gained)
 		return
 	_apply_heal.rpc_id(target, maximum, seq, gained)
@@ -1837,7 +1839,7 @@ func _grant_heal(target: int) -> void:
 	var maximum := int(healed["max_hp"])
 	var seq := int(healed["seq"])
 	var gained := int(healed["gained"])
-	if target == _self_peer():
+	if target == ToonNet.peer_id():
 		_take_heal(maximum, seq, gained)
 		return
 	_apply_heal.rpc_id(target, maximum, seq, gained)
@@ -1854,6 +1856,8 @@ func _take_heal(max_hp: int, seq: int, gained: int) -> void:
 		loadout.gain_hp(gained)
 	else:
 		loadout.set_hp(loadout.hp + gained, maximum)
+		if max_hp < 0:
+			preload("res://scenes/know_how/know_how.gd").note_laugh(true)
 	loadout.save()
 
 
@@ -2471,6 +2475,16 @@ static func stored_organic(peer: int, track: int) -> int:
 	return int(grown[track])
 
 
+## The Know-How skills that Toon can use in a battle.
+static func stored_skills(peer: int) -> Array:
+	return _BANK.skills(avatar_of(peer))
+
+
+static func spend_skill(peer: int, id: String) -> void:
+	if live() != null and ToonNet.is_authority():
+		_BANK.spend_skill(avatar_of(peer), id)
+
+
 static func stored_exp(peer: int, track: int) -> int:
 	var row: Dictionary = _BANK.recall(avatar_of(peer))
 	if row.is_empty():
@@ -2487,11 +2501,11 @@ static func stored_counts(av_id: int) -> Array:
 	return kept as Array if kept is Array else []
 
 
-static func persist_zero_gags(av_id: int) -> void:
+static func persist_zero_gags(av_id: int, again := false) -> void:
 	var net := live()
 	if net == null or not ToonNet.is_authority():
 		return
-	_BANK.zero_gags(av_id)
+	_BANK.zero_gags(av_id, again)
 
 
 static func set_battle_laff(hp: int, max_hp: int) -> void:

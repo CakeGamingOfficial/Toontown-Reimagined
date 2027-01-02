@@ -25,6 +25,7 @@ const _HEAT := preload("res://scenes/battle/under_pressure.gd")
 const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
+const _KNOW := preload("res://scenes/know_how/battle_skills.gd")
 ## The cards that are not a gag. NPC_RESTOCK_GAGS, NPC_TOONS_HIT and NPC_COGS_MISS.
 const _RESTOCK := 7
 const _TOONS_HIT := 8
@@ -855,6 +856,10 @@ func choose(fight_id: int, peer: int, track: int, level: int, target: int, the_e
 			return
 		_begin_run(fight, peer)
 		return
+	if track == _KNOW.RALLY:
+		if _KNOW.rally(fight, toon):
+			_mark(fight)
+		return
 	if _LATE.waiting(fight):
 		_mark_redo(fight, peer)
 		_mark(fight)
@@ -1283,8 +1288,11 @@ func _earned_for(fight: Dictionary, peer: int) -> Array:
 	var times := 2.0 if preload("res://scenes/guilds/guild_hall.gd").boosted(av, "gags") else 1.0
 	# The Toon's own boost can be for one track only.
 	var own := preload("res://scenes/quests/toon_boosts.gd").told_gags(av)
+	var toon := _toon(fight, peer)
+	# Good Company adds to a boost, and does not multiply it.
+	var more := _KNOW.COMPANY_MORE if bool(toon.get("company", false)) and _KNOW.can(toon, "company") else 0.0
 	for track in ToonLoadout.TRACK_COUNT:
-		earned.append(int(round(float(source[track]) * times * own[track])) if track < source.size() else 0)
+		earned.append(int(round(float(source[track]) * times * (own[track] + more))) if track < source.size() else 0)
 	return earned
 
 
@@ -1429,6 +1437,7 @@ func _begin_input(fight: Dictionary) -> void:
 	fight["choices"] = []
 	fight["redo"] = []
 	fight["beats"] = []
+	_KNOW.begin_round(fight)
 	_MINI.begin_round(fight)
 	if _CROWD.on(fight):
 		# He has left his desk by now, and stands in the line.
@@ -1556,6 +1565,7 @@ func _resolve(fight: Dictionary) -> void:
 			_spring_last(beats, opening)
 	_apply_combos(fight, beats)
 	_tell_phases(suits, beats)
+	_KNOW.cheer_up(fight, beats)
 	_burst_fuses(fight, suits, beats)
 	for fighter_index in suits.size():
 		var fighter: Dictionary = suits[fighter_index]
@@ -2406,7 +2416,7 @@ func _toon_hit(fight: Dictionary, choice: Dictionary, living: Array, npc := fals
 	if track != 2 and track != ToonLoadout.TOON_UP and track != 6 and count > 0 and not all_lured:
 		acc += int(100.0 * float(num_lured) / float(count))
 	if acc > 0:
-		acc += int((fight.get("pet_help", {}) as Dictionary).get("hit", 0))
+		acc += int((fight.get("pet_help", {}) as Dictionary).get("hit", 0)) + _KNOW.more_hit(fight)
 	if acc > _MAX_TOON_ACC:
 		acc = _MAX_TOON_ACC
 	# An SOS Toon rolls 0, so the gag hits whenever accuracy is above zero.
@@ -2826,6 +2836,8 @@ func _burst_fuses(fight: Dictionary, suits: Array, beats: Array) -> void:
 
 ## Takes the damage off a Toon and writes down how it went.
 func _hurt_toon(fight: Dictionary, victim: Dictionary, damage: int, row: Dictionary) -> void:
+	if int(fight.get("building", 0)) != 0 or _facility_slug(String(fight.get("slug", ""))) or String(fight.get("slug", "")).begins_with("boss_"):
+		damage = _KNOW.last_laugh(fight, victim, damage, row)
 	victim["hp"] = maxi(int(victim.get("hp", 0)) - damage, 0)
 	row["damage"] = damage
 	row["hp"] = int(victim.get("hp", 0))
@@ -3089,7 +3101,7 @@ func _finish_movie(fight: Dictionary) -> void:
 		var toon: Dictionary = member
 		if int(toon.get("hp", 0)) <= 0:
 			toon["hp"] = 0
-			ToonNet.persist_zero_gags(_avatar(toon))
+			ToonNet.persist_zero_gags(_avatar(toon), true)
 		else:
 			toons.append(toon)
 		_persist_one(toon)
@@ -3138,6 +3150,8 @@ func _finish_movie(fight: Dictionary) -> void:
 
 
 func _open_reward(fight: Dictionary, toons: Array) -> void:
+	_KNOW.win(fight)
+	_persist_laff(fight)
 	fight["floor_clear"] = false
 	# removeInactiveLocalToon. Who was not in the line yet is let go, and is not paid.
 	fight.erase("joiners")
@@ -3157,6 +3171,8 @@ func _open_reward(fight: Dictionary, toons: Array) -> void:
 
 ## DistributedBattleBldg.enterReward. The experience card waits for the top floor.
 func _open_floor_clear(fight: Dictionary) -> void:
+	_KNOW.win(fight)
+	_persist_laff(fight)
 	fight["floor_clear"] = true
 	_publish_merits(fight)
 	fight["reward_rows"] = []
@@ -3947,6 +3963,7 @@ func _persist_gags(fight: Dictionary) -> void:
 		if who.is_empty():
 			continue
 		ToonNet.persist_gag(_avatar(who), track, int(choice.get("level", 0)))
+		_KNOW.note_gag(who, track, int(choice.get("level", 0)))
 		if track <= 6 and int(choice.get("level", 0)) in [0, 1, 2]:
 			# A doodle's backflip can bring one of these back.
 			var small: Array = who.get("small_used", [])

@@ -1078,6 +1078,9 @@ func _count_cog_now(code: String, hood: int, dept: String, level: int, skeleton:
 	var event := {"kind": COG, "code": code, "dept": dept, "level": level, "skeleton": skeleton, "revives": revives, "place": hood, "street": str(_branch_id(hood))}
 	event.merge(how)
 	_tell([event])
+	# The Counts Twice skill is for Cogs to defeat, and not for items or Bounties.
+	if event.has("doubled"):
+		how["doubled"] = true
 	var changed := false
 	for entry in _plain():
 		var quest_id := int(entry["id"])
@@ -1090,6 +1093,9 @@ func _count_cog_now(code: String, hood: int, dept: String, level: int, skeleton:
 		var gain := _gain(info, helpers)
 		if gain <= 0:
 			continue
+		if bool(how.get("twice", false)) and kind != RECOVER and not _SPECIAL.is_special(quest_id) and _cog_fits(info, code, dept, level, skeleton, revives, how) and int(info["goal"]) - int(entry["progress"]) > 1:
+			gain *= 2
+			how["doubled"] = true
 		if kind == REVIVE:
 			if not _cog_fits(info, code, dept, level, skeleton, revives, how):
 				continue
