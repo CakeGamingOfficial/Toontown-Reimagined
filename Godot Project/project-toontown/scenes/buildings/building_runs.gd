@@ -1163,6 +1163,7 @@ func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 		"revives": int(cog.get("revives", 0)),
 		"version": int(cog.get("version", 0)),
 		"laser": bool(cog.get("laser", false)),
+		"beam": int(cog.get("beam", 0)),
 		"waiter": bool(cog.get("waiter", false)),
 		"pos": [spot.x, spot.y, spot.z],
 	}

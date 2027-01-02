@@ -20,6 +20,7 @@ const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _RESTOCK_WORD: PackedStringArray = ["Heal", "Trap", "Lure", "Sound", "Throw", "Squirt", "Drop"]
@@ -1465,6 +1466,7 @@ func _resolve(fight: Dictionary) -> void:
 		body["upgrade_was"] = int(body.get("upgrade", 0))
 		body["overtime_was"] = bool(body.get("overtime", false))
 		body["lives_was"] = int(body.get("revives", 0))
+		_SPOT.begin_round(body)
 		body.erase("killed_track")
 	if fight.has("facts"):
 		fight["facts"]["rounds"] = int(fight["facts"]["rounds"]) + 1
@@ -1501,6 +1503,11 @@ func _resolve(fight: Dictionary) -> void:
 	fight.erase("sos_miss")
 	fight.erase("overclock")
 	fight.erase("pet_help")
+	var first: Array[Dictionary] = []
+	for fighter: Dictionary in suits:
+		if _SPOT.goes_first(fighter):
+			first.append(fighter)
+			_suit_attack(fight, fighter, beats)
 	var order: Array[int] = [0, 1, 2, 3, 4, 5, 6]
 	for attack_index in picks.size():
 		var special: Dictionary = picks[attack_index]
@@ -1531,9 +1538,10 @@ func _resolve(fight: Dictionary) -> void:
 			_settle_traps(fight, beats)
 	_apply_combos(fight, beats)
 	_tell_phases(suits, beats)
+	_burst_fuses(fight, suits, beats)
 	for fighter_index in suits.size():
 		var fighter: Dictionary = suits[fighter_index]
-		if int(fighter.get("hp", 0)) <= 0:
+		if int(fighter.get("hp", 0)) <= 0 or first.any(func(quick: Dictionary) -> bool: return is_same(quick, fighter)):
 			continue
 		# A cog that is still lured skips its attack. Sound, throw, and squirt
 		# already cleared the lure when they connected, so those cogs swing.
@@ -1575,6 +1583,7 @@ func _resolve(fight: Dictionary) -> void:
 			continue
 		_suit_attack(fight, fighter, beats)
 	_MINI.end_round(fight, beats, _bags(fight))
+	_SPOT.end_round(fight)
 	_age_lures(fight)
 	(fight["cogs"] as Array).append_array(late)
 	fight.erase("hits")
@@ -1947,6 +1956,8 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		npc_hp = _THINK.cut(knew, npc_hp)
 		var soggy := _WET.strike(fight, suit, gag_track)
 		npc_hp = _WET.cut(soggy, npc_hp)
+		var beamed := _SPOT.strike(suit, gag_track)
+		npc_hp = _SPOT.cut(beamed, npc_hp)
 		var popped := _THINK.in_tube(suit)
 		if popped:
 			npc_hp = maxi(npc_hp, int(suit.get("hp", 0)))
@@ -1964,6 +1975,7 @@ func _sos_attack(fight: Dictionary, toon: Dictionary, choice: Dictionary, who: S
 		_MANAGE.mark(fight, beat, suit, passed)
 		_THINK.mark(beat, knew)
 		_WET.mark(beat, soggy)
+		_SPOT.mark(beat, beamed)
 		if popped:
 			beat["popped"] = true
 		npc_hp = full_hp
@@ -2076,6 +2088,9 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		var soggy := _WET.strike(fight, suit, track)
 		dealt = _WET.cut(soggy, dealt)
 		counted = _WET.cut(soggy, counted)
+		var beamed := _SPOT.strike(suit, track)
+		dealt = _SPOT.cut(beamed, dealt)
+		counted = _SPOT.cut(beamed, counted)
 		# The Cog in a tube goes with the glass.
 		var popped := _THINK.in_tube(suit)
 		if popped:
@@ -2099,6 +2114,7 @@ func _apply_gag(fight: Dictionary, toon: Dictionary, choice: Dictionary, beats: 
 		_MANAGE.mark(fight, beat, suit, passed)
 		_THINK.mark(beat, knew)
 		_WET.mark(beat, soggy)
+		_SPOT.mark(beat, beamed)
 		if popped:
 			beat["popped"] = true
 		_note_paid(beat, suit, toon)
@@ -2198,6 +2214,8 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	damage = _THINK.cut(knew, damage)
 	var soggy := _WET.strike(fight, suit, 1)
 	damage = _WET.cut(soggy, damage)
+	var beamed := _SPOT.strike(suit, 1)
+	damage = _SPOT.cut(beamed, damage)
 	var before_hp := int(suit.get("hp", 0))
 	_hurt_cog(suit, damage, 1, bool(laid.get("card", false)))
 	var removed := maxi(before_hp - int(suit.get("hp", 0)), 0) + int(suit.get("soaked", 0))
@@ -2214,6 +2232,7 @@ func _lure(fight: Dictionary, toon: Dictionary, suit: Dictionary, gag: String, h
 	_MANAGE.mark(fight, beat, suit, passed)
 	_THINK.mark(beat, knew)
 	_WET.mark(beat, soggy)
+	_SPOT.mark(beat, beamed)
 	if revived:
 		_note_rise(beat, suit)
 	beats.append(beat)
@@ -2652,6 +2671,7 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 	var victims: Array = []
 	var any_hit := false
 	var any_died := false
+	var taken := 0
 	for item in targets:
 		var victim: Dictionary = item
 		var landed := randi_range(0, 99) < accuracy
@@ -2667,7 +2687,9 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		}
 		if landed:
 			any_hit = true
+			var laff := int(victim.get("hp", 0))
 			_hurt_toon(fight, victim, damage, row)
+			taken += laff - int(victim.get("hp", 0))
 			any_died = any_died or bool(row["died"])
 		victims.append(row)
 	var first: Dictionary = victims[0]
@@ -2696,13 +2718,53 @@ func _suit_attack(fight: Dictionary, suit: Dictionary, beats: Array) -> void:
 		beat["overtime"] = false
 		beat["alarm"] = true
 		beat["banner"] = "50% more damage!"
+	else:
+		_SPOT.attacked(suit, beat, taken)
 	beats.append(beat)
 
 
-## What a Cog's hit really does: half when it is shrunk, and more from a Hard Mode mini-boss.
+## What a Cog's hit really does: half when it is shrunk, and more from a Hard Mode mini-boss
+## or a Redline that has warmed up.
 func _weighed(suit: Dictionary, damage: int) -> int:
 	var most := float(damage) * (_HARD_HITS if bool(suit.get("harder", false)) else 1.0)
-	return ceili(most * (0.5 if bool(suit.get("shrunk", false)) else 1.0))
+	return ceili(most * (0.5 if bool(suit.get("shrunk", false)) else 1.0) * _SPOT.heat(suit) - 0.001)
+
+
+## Every Short Fuse that was beaten this round goes off, unless Squirt put it out.
+func _burst_fuses(fight: Dictionary, suits: Array, beats: Array) -> void:
+	for suit: Dictionary in suits:
+		if not _SPOT.is_lit(suit):
+			continue
+		suit["spent"] = true
+		if _SPOT.put_out(suit):
+			for index in range(beats.size() - 1, -1, -1):
+				var last: Dictionary = beats[index]
+				if int(last.get("cog", 0)) == int(suit.get("id", 0)) and int(last.get("track", -1)) == ToonLoadout.SQUIRT:
+					last["banner"] = "You put the fuse out!"
+					last["beamed"] = _SPOT.KINDS[_SPOT.SHORT_FUSE]
+					last["doused"] = true
+					break
+			continue
+		var rows: Array = []
+		var most := 0
+		for member: Dictionary in fight["toons"]:
+			var laff := int(member.get("hp", 0))
+			if laff <= 0 or bool(member.get("running", false)):
+				continue
+			var damage := _SPOT.burst_damage(suit, laff)
+			most = maxi(most, damage)
+			var row := {"id": int(member.get("id", 0)), "name": String(member.get("name", "a toon")), "hit": true, "damage": 0, "hp": laff, "died": false}
+			_hurt_toon(fight, member, damage, row)
+			rows.append(row)
+		if rows.is_empty():
+			continue
+		beats.append({
+			"kind": "burst", "attack": "Short Fuse", "cog": int(suit.get("id", 0)), "toon": int((rows[0] as Dictionary)["id"]),
+			"text": "The Short Fuse burst, and every Toon lost up to %d Laff!" % most, "banner": "Look out! Squirt puts its fuse out.",
+			"beamed": _SPOT.KINDS[_SPOT.SHORT_FUSE],
+			"hit": true, "damage": most, "died": false, "victims": rows,
+			"at": suit.get("slot", [0.0, 0.0, 0.0]),
+		})
 
 
 ## Takes the damage off a Toon and writes down how it went.
@@ -3877,6 +3939,7 @@ func _add_cog(fight: Dictionary, cog: Dictionary) -> void:
 		"light": bool(cog.get("laser", false)) and int(cog.get("version", 0)) < 3,
 		"serves": bool(cog.get("waiter", false)) or bool(cog.get("serves", false)),
 		"virtual": bool(cog.get("virtual", false)),
+		"beam": _SPOT.of(cog),
 		"body": String(cog.get("body", "c")),
 		"height": float(cog.get("height", 4.0)),
 		"scale": float(cog.get("scale", 1.0)),
@@ -4337,6 +4400,7 @@ func _cog_info(row: Variant) -> Dictionary:
 		"revives": int(body.get("revives", 0)),
 		"version": int(body.get("version", 0)),
 		"laser": bool(body.get("laser", false)),
+		"beam": int(body.get("beam", 0)),
 		"waiter": bool(body.get("waiter", false)),
 		"body": String(body.get("body", "c")),
 		"height": float(body.get("height", 4.0)),

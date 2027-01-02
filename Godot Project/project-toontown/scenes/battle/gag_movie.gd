@@ -38,6 +38,7 @@ const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _MINI := preload("res://scenes/battle/mini_boss.gd")
 const _SCENES := preload("res://scenes/battle/boss_scenes.gd")
 const _GROUND := preload("res://scenes/battle/groundwork.gd")
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _CROWD := preload("res://scenes/battle/tough_crowd.gd")
 const _NIGHT := preload("res://scenes/battle/night_audit.gd")
@@ -201,6 +202,8 @@ const _SHOTS: Dictionary = {
 	"bench": {"rel": false, "x": -13.0, "y": -17.0, "z": 10.5, "look": 7.2, "along": 5.0},
 	# Past the Cogs to the row of Toons, for the wrecking ball.
 	"ball_toons": {"rel": false, "x": 5.5, "y": 6.5, "z": 7.0, "look": 3.4, "along": -6.0},
+	# The Toons flinch from a Short Fuse, high enough in the picture to stay clear of the notice.
+	"burst": {"rel": false, "x": 5.5, "y": 6.5, "z": 6.0, "look": 0.6, "along": -6.0},
 	# Past the Night Auditor, close enough to read the bill that comes down on a Toon.
 	"past_due": {"rel": false, "x": 6.5, "y": 0.5, "z": 5.5, "look": 4.6, "along": -7.0},
 	# From beside the Cogs, so the whole line of Toons gets the blizzard in the face.
@@ -302,6 +305,8 @@ static func seconds(kind: String, track: int, level: int, died: bool, attack := 
 		return _GROUND.BALL_IN_SECONDS
 	if kind == "wreck":
 		return _GROUND.WRECK_SECONDS + (5.6 if died else 0.0)
+	if kind == "burst":
+		return _SPOT.BURST_SECONDS
 	if kind == "double":
 		return _BEAT.DOUBLE_SECONDS
 	if kind == "count_in":
@@ -1901,6 +1906,8 @@ func _attack_one(lead: Dictionary, beats: Array, actor: ToonActor, marks: Array,
 		await _ball_in(lead, _first_cog(marks), still, contact)
 	elif kind == "wreck":
 		await _wreck(lead, _first_cog(marks), actor_of, still, contact)
+	elif kind == "burst":
+		await _burst(lead, _first_cog(marks), actor_of, still, contact)
 	elif kind == "double":
 		await _double_time(lead, _first_cog(marks), still, contact)
 	elif kind == "count_in":
@@ -2341,6 +2348,58 @@ func _loud_note(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callab
 			toon.end_action("cringe")
 	if _live(cog):
 		_BEAT.thump(cog, 0.0)
+
+
+## The spark that a beaten Short Fuse leaves behind fizzes, swells up and pops.
+func _burst(lead: Dictionary, cog: Node3D, actor_of: Callable, still: Callable, contact: Callable) -> void:
+	var toons: Array[ToonActor] = []
+	for row: Dictionary in lead.get("victims", []):
+		var toon: ToonActor = actor_of.call(int(row.get("id", 0)))
+		if toon != null:
+			toons.append(toon)
+	var spot: Array = lead.get("at", [0.0, 0.0, 0.0])
+	var at := cog.global_position if _live(cog) else Vector3(float(spot[0]), float(spot[1]), float(spot[2]))
+	at += Vector3.UP * 2.6
+	var ink := _SPOT.COLORS[_SPOT.SHORT_FUSE]
+	var ball := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = 1.0
+	shape.height = 2.0
+	var skin := StandardMaterial3D.new()
+	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skin.albedo_color = ink
+	shape.material = skin
+	ball.mesh = shape
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ball)
+	ball.global_position = at
+	_spawned.append(ball)
+	var gate := {}
+	await _run(_SPOT.BURST_SECONDS, still, func(elapsed: float) -> void:
+		_once("fuse-fizz", elapsed, 0.05, "res://assets/cog_hq/audio/LB_laser_beam_on_2.ogg")
+		_once("fuse-pop", elapsed, _SPOT.BURST_AT, "SA_canned_impact_only.ogg")
+		for step: int in 3:
+			if elapsed >= 0.15 + step * 0.3 and _latch(gate, "spark%d" % step):
+				_prototype_sparks(at, ink.lightened(0.3))
+		if is_instance_valid(ball):
+			var swell := clampf(elapsed / _SPOT.BURST_AT, 0.0, 1.0)
+			var after := clampf((elapsed - _SPOT.BURST_AT) / 0.3, 0.0, 1.0)
+			ball.scale = Vector3.ONE * (0.25 + swell * swell * 0.9 + sin(elapsed * 40.0) * 0.06 + after * 6.0)
+			skin.albedo_color = Color(ink.lightened(0.35 + 0.3 * sin(elapsed * 40.0)), (1.0 - after) * 0.85)
+			ball.visible = after < 1.0
+		if elapsed < _SPOT.BURST_AT:
+			return
+		for toon: ToonActor in toons:
+			if is_instance_valid(toon):
+				toon.pose_action("cringe", elapsed - _SPOT.BURST_AT)
+		if _latch(gate, "hit"):
+			_prototype_sparks(at, ink)
+			contact.call()
+	)
+	for toon: ToonActor in toons:
+		if is_instance_valid(toon):
+			toon.end_action("cringe")
 
 
 ## The Toons threw him off. His arm goes wild and he trips over his own feet.
@@ -7380,6 +7439,11 @@ func _begin_camera(lead: Dictionary, actor: ToonActor, marks: Array) -> void:
 			_:
 				_assign_shot(true, "thinker", "battle")
 				_assign_shot(false, "thinker", "battle")
+		return
+	if kind == "burst":
+		_assign_shot(true, "tee", "battle")
+		_assign_shot(false, "burst", "battle")
+		_aim_open = _SPOT.BURST_AT - 0.1
 		return
 	if kind in _BEAT.KINDS:
 		var shot := "ball_toons" if kind == "loud" else ("tee" if kind == "double" else "cog_row")

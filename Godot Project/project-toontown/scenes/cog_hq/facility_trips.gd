@@ -596,6 +596,7 @@ func _battle_cog(row: Dictionary, origin: Vector3) -> Dictionary:
 		"version": int(spec.get("version", 0)),
 		"titled": spec.has("size"),
 		"laser": bool(spec.get("laser", false)),
+		"beam": int(spec.get("beam", 0)),
 		"waiter": bool(spec.get("waiter", false)),
 		"virtual": bool(spec.get("virtual", false)),
 		"pos": the_spot,

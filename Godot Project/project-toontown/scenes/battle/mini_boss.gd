@@ -517,6 +517,8 @@ static func notice_look(fight: Dictionary) -> Dictionary:
 
 ## How the message of one beat in the movie is drawn.
 static func beat_look(beat: Dictionary) -> Dictionary:
+	if beat.has("beamed"):
+		return {"kind": String(beat["beamed"])}
 	match String(beat.get("kind", "")):
 		"savings", "denied", "mulligan":
 			return {"kind": String(beat["kind"])}

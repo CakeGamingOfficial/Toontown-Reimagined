@@ -44,6 +44,9 @@ const _TITLES := {
 	"rain_check": ["Rain Check!", Color(0.27, 0.36, 0.58)],
 	"leak": ["It's Leaking!", Color(0.2, 0.52, 0.86)],
 	"cold_shower": ["Cold Shower!", Color(0.14, 0.44, 0.8)],
+	"redline": ["Redline!", Color(0.95, 0.2, 0.18)],
+	"quicksilver": ["Quicksilver!", Color(0.42, 0.54, 0.7)],
+	"short_fuse": ["Short Fuse!", Color(0.95, 0.45, 0.08)],
 	"washed_up": ["All Washed Up!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22

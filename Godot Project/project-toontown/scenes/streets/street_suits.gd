@@ -9,6 +9,7 @@ const _AHEAD := preload("res://scenes/battle/load_ahead.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _CAMERA_WALL := preload("res://scenes/playgrounds/camera_wall.gd")
 const _RULES := preload("res://scenes/buildings/building_rules.gd")
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _COG_LEVELS := preload("res://scenes/cogs/cog_levels.gd")
 
 ## DistributedSuitPlannerAI for one street. The street wants the average of its
@@ -1150,7 +1151,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 	dress_summon(cog, parsed)
 	var shown := String(cog["name"])
 	if bool(parsed.get("laser", false)):
-		shown = "Laser Skelecog"
+		shown = String(cog["name"])
 	elif bool(parsed.get("waiter", false)):
 		shown = "Waiter %s" % shown
 	if bool(parsed["revives"]):
@@ -1219,12 +1220,17 @@ static func parse_summon(query: String) -> Dictionary:
 	var third := false
 	var laser := false
 	var waiter := false
+	var beam := 0
 	var names := PackedStringArray()
 	for part in query.split(" ", false):
 		var key := part.to_lower()
 		if key == "skelecog" or key == "skele" or key == "skeleton" or key == "sk":
 			skeleton = true
 		elif key == "laser" or key == "lasers" or key == "virtual":
+			laser = true
+			skeleton = true
+		elif _SPOT.WORDS.has(key):
+			beam = int(_SPOT.WORDS[key])
 			laser = true
 			skeleton = true
 		elif key == "waiter" or key == "waiters":
@@ -1247,6 +1253,7 @@ static func parse_summon(query: String) -> Dictionary:
 		"revives": revives,
 		"third": third,
 		"laser": laser,
+		"beam": beam,
 		"waiter": waiter,
 		"conflict": conflict,
 	}
@@ -1267,10 +1274,15 @@ static func dress_skeleton(cog: Dictionary) -> void:
 	cog["waiter"] = false
 
 
-## setVirtual on a skelecog. Same robot body. The red additive pass is the laser.
-static func dress_laser(cog: Dictionary) -> void:
+## setVirtual on a skelecog. Same robot body. The additive pass is the laser, in the color of
+## one of the six in spotlight.gd. 0 picks any of them, and -1 is for a v3.0, which is none.
+static func dress_laser(cog: Dictionary, beam := 0) -> void:
 	dress_skeleton(cog)
 	cog["laser"] = true
+	if beam < 0:
+		return
+	cog["beam"] = beam if beam > 0 else _SPOT.any()
+	cog["name"] = _SPOT.NAMES[int(cog["beam"])]
 
 
 ## setSkeleRevives. The suit stays dressed. The name card gains " v2.0".
@@ -1301,7 +1313,7 @@ const DRESS_CHECK := 3.0
 ## v2.0 Cogs, Skelecogs and waiters only walk a street while an invasion of them
 ## is on. One called in with ~suit may stay. A v2.0 that fell once is a Skelecog.
 static func overdressed(cog: Dictionary, plan: Dictionary) -> bool:
-	if bool(cog.get("summoned", false)):
+	if bool(cog.get("summoned", false)) or bool(cog.get("trial", false)):
 		return false
 	var twice := bool(plan.get("revives", false))
 	if int(cog.get("version", 0)) == 3 and not bool(plan.get("third", false)):
@@ -1316,7 +1328,7 @@ static func overdressed(cog: Dictionary, plan: Dictionary) -> bool:
 static func dress_summon(cog: Dictionary, parsed: Dictionary) -> void:
 	cog["summoned"] = true
 	if bool(parsed.get("laser", false)):
-		dress_laser(cog)
+		dress_laser(cog, int(parsed.get("beam", 0)))
 	elif bool(parsed.get("skeleton", false)):
 		dress_skeleton(cog)
 	elif bool(parsed.get("third", false)):
@@ -2427,6 +2439,10 @@ const ALL_DEPTS: Array[String] = ["c", "l", "m", "s", "p"]
 ## its way to a shop, who stays with the department the building is for.
 static func invade(cog: Dictionary, district: int, catalog: Array, zone: int = 0, keep := false) -> Dictionary:
 	var plan: Dictionary = _HOLIDAYS.plan_at(district, zone)
+	if plan.is_empty() and not cog.is_empty() and not keep and zone in _SPOT.HOME and randf() < _SPOT.CHANCE:
+		# Cog Nation tries out its newest Cogs at home.
+		dress_laser(cog)
+		cog["trial"] = true
 	if cog.is_empty() or plan.is_empty():
 		return cog
 	var code := String(plan.get("code", ""))

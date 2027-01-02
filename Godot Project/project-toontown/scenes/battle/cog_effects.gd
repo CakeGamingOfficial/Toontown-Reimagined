@@ -13,6 +13,7 @@ const _SNAP := preload("res://scenes/battle/cold_snap.gd")
 const _MANAGE := preload("res://scenes/battle/middle_manager.gd")
 const _THINK := preload("res://scenes/battle/think_tank.gd")
 const _WET := preload("res://scenes/battle/wet_blanket.gd")
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _LAB := preload("res://scenes/battle/prototypes.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
@@ -34,6 +35,9 @@ var _hot := -1
 ## Everything on this Cog, as a name, what it does, a color, a number and a picture.
 static func of(suit: Dictionary) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
+	var beam := _SPOT.effect(suit)
+	if not beam.is_empty():
+		found.append(beam)
 	if bool(suit.get("lured", false)):
 		var left := maxi(int(suit.get("lure_max", 1)) - maxi(int(suit.get("lure_round", 0)), 0), 1)
 		found.append(_effect("lured", "Lured", "It can't attack. Throw and Squirt do 50%% more damage. Sound, Throw and Squirt wake it up, and Drop always misses.\nLasts up to %s. It may wake up early." % _count(left, "turn"), Color(0.86, 0.2, 0.2), left, null))

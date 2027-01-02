@@ -67,6 +67,7 @@ const _BOSS_PLACES := preload("res://scenes/buildings/boss_places.gd")
 const _FACILITY_BOSS: Dictionary = {"factory": "foreman", "mint": "supervisor", "office": "clerk", "course": "president", "blueprint": "warden"}
 const _COG_CARD := preload("res://scenes/battle/cog_card.gd")
 const _EFFECTS := preload("res://scenes/battle/cog_effects.gd")
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
 const _SUMMARY := preload("res://scenes/battle/run_summary.gd")
 const _SOURCES := preload("res://scenes/quests/boost_sources.gd")
@@ -1495,7 +1496,7 @@ func _log_beat(beat: Dictionary) -> void:
 	if words == "" or not _mine(_fight):
 		return
 	var kind := String(beat.get("kind", ""))
-	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS or kind in _WET.KINDS else _LOG_TOON
+	var ink := _LOG_COG if kind in ["cog", "mulligan", "upgraded", "savings", "denied", "dig", "ball_in", "wreck", "burst"] or kind in _BEAT.KINDS or kind in _CROWD.KINDS or kind in _NIGHT.KINDS or kind in _SNAP.KINDS or kind in _MANAGE.KINDS or kind in _THINK.KINDS or kind in _WET.KINDS else _LOG_TOON
 	if beat.has("hit") and not bool(beat["hit"]):
 		ink = _LOG_MISS
 	_log_line(words, ink)
@@ -1718,6 +1719,11 @@ func _apply_beat(beat: Dictionary) -> void:
 		_shown["u:%d" % int(beat.get("cog", 0))] = 0
 	if beat.has("overtime") and not bool(beat["overtime"]):
 		_shown["o:%d" % int(beat.get("cog", 0))] = 0
+	if beat.has("drink"):
+		var drinker := _cog_node(int(beat.get("cog", 0))) as Node3D
+		_shown["c:%d" % int(beat.get("cog", 0))] = int(beat["drink_hp"])
+		if drinker != null:
+			_float_hp(drinker, "+%d" % int(beat["drink"]), Color(0.0, 0.9, 0.0, 1.0))
 	var victims: Array = beat.get("victims", [])
 	if victims.is_empty():
 		_apply_one(beat)
@@ -1861,6 +1867,15 @@ func _show_number(beat: Dictionary) -> void:
 	if hit and bool(beat.get("surprised", false)):
 		text += "\nSurprise!"
 		color = _THINK.EASY.lightened(0.2)
+	if hit and bool(beat.get("shielded", false)):
+		text += "\nShielded!"
+		color = _SPOT.COLORS[_SPOT.GOLD]
+	if hit and bool(beat.get("filtered", false)):
+		text += "\nFiltered!"
+		color = _SPOT.COLORS[_SPOT.ULTRAVIOLET].lightened(0.3)
+	if hit and bool(beat.get("doused", false)):
+		text += "\nPut Out!"
+		color = _WET.WATER.lightened(0.15)
 	if hit and bool(beat.get("soggy", false)):
 		text += "\nSoggy!"
 		color = _WET.WATER.lightened(0.15)

@@ -63,6 +63,7 @@ const _INDEX_PATHS: PackedStringArray = [
 const _SHADE := preload("res://scenes/cogs/cog_shade.gdshader")
 ## DistributedFactorySuit.setVirtual. Additive red, no depth write.
 const _LASER := preload("res://scenes/cogs/cog_laser.gdshader")
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
 const _BLUEPRINT := preload("res://scenes/cogs/cog_blueprint.gdshader")
 const _BLUEPRINT_GLOW := preload("res://scenes/cogs/cog_blueprint_glow.gdshader")
 ## The blast is at 5.4 seconds.
@@ -210,6 +211,7 @@ var _lose_age := 0.0
 var _dismissed := false
 var _revives := 0
 var _laser := false
+var _beam := 0
 ## 3 for a v3.0 Cog, which gets back up twice. 0 for every other kind.
 var _version := 0
 var is_skelecog: bool:
@@ -268,7 +270,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	var paths := _suit_paths(cog)
 	var want_laser := bool(cog.get("laser", false))
 	var want_waiter := bool(cog.get("waiter", false))
-	var same := get_node_or_null("Suit") != null and cog_code == str(cog["code"]) and _model_path == String(paths["model"]) and _laser == want_laser and _waiter == want_waiter
+	var same := get_node_or_null("Suit") != null and cog_code == str(cog["code"]) and _model_path == String(paths["model"]) and _laser == want_laser and _beam == _SPOT.of(cog) and _waiter == want_waiter
 	cog_code = str(cog["code"])
 	cog_name = str(cog["name"])
 	dept = str(cog["dept"])
@@ -279,6 +281,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	_revives = int(cog.get("revives", 0))
 	_version = int(cog.get("version", 0))
 	_laser = want_laser
+	_beam = _SPOT.of(cog)
 	_waiter = want_waiter
 	name = cog_name
 	_model_path = String(paths["model"])
@@ -1121,6 +1124,11 @@ func match_life(row: Dictionary) -> void:
 	remove_meta("risen")
 
 
+## Which of the Project Spotlight Cogs this is, or 0.
+func beam() -> int:
+	return _beam
+
+
 ## The Mastermind made this one a v2.0, so its card says so and it will get back up.
 func gain_life() -> void:
 	_revives = 1
@@ -1157,7 +1165,7 @@ func finish_revive() -> void:
 	# The boss of a building keeps its name, and so does the Club President.
 	var titled := str(_source.get("name", "")) if _source.has("size") or _outfit != "" else ""
 	if last:
-		StreetSuits.dress_laser(_source)
+		StreetSuits.dress_laser(_source, -1)
 	else:
 		StreetSuits.dress_skeleton(_source)
 	_source["revives"] = 1 if _version >= 3 and not last else 0
@@ -1511,6 +1519,7 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	_revives = int(cog.get("revives", 0))
 	_version = int(cog.get("version", 0))
 	_laser = bool(cog.get("laser", false))
+	_beam = _SPOT.of(cog)
 	_waiter = bool(cog.get("waiter", false))
 	_outfit = String(cog.get("outfit", ""))
 	name = cog_name
@@ -2736,7 +2745,7 @@ func _paint_hand_node(node: Node, tint: Color) -> void:
 		_paint_hand_node(child, tint)
 
 
-## Laser is a skelecog drawn as red light, or as a blueprint for a v3.0. A waiter keeps the cog and wears
+## Laser is a skelecog drawn as colored light, or as a blueprint for a v3.0. A waiter keeps the cog and wears
 ## the white suit from phase_3.5/maps/waiter_m_*.png.
 func _dress_look(actor: Node) -> void:
 	if _laser:
@@ -2768,10 +2777,7 @@ func _paint_laser(node: Node) -> void:
 				var tint: Variant = material.get_shader_parameter("albedo_color")
 				var color := Color(1, 0, 0, 1)
 				if tint is Color:
-					color = tint
-					color.r = 1.0
-					color.g = 0.0
-					color.b = 0.0
+					color = Color(_SPOT.COLORS[_beam], (tint as Color).a)
 				material.shader = _LASER
 				material.set_shader_parameter("albedo_color", color)
 	for child in node.get_children():

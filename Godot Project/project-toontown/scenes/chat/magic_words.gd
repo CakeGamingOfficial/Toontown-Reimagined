@@ -270,7 +270,7 @@ const _USAGE := {
 	"newweek": "~newweek",
 	"boost": "~boost, ~boost beans, ~boost throw, ~boost gags, ~boost sellbot, ~boost promotion, ~boost throw 5, or ~boost off",
 	"minigame": "~mg maze, or ~mg random",
-	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky v3, ~suit flunky laser, ~suit flunky waiter",
+	"suit": "~suit flunky, ~suit pp 5 skelecog, ~suit flunky v2, ~suit flunky v3, ~suit flunky laser, ~suit flunky redline, ~suit flunky greenback, ~suit flunky gold, ~suit flunky uv, ~suit flunky fuse, ~suit flunky quicksilver, ~suit flunky waiter",
 	"spawnbuilding": "~spawnbuilding sellbot 1, ~spawnbuilding sellbot cashbot 3, ~spawnbuilding all 5, ~spawnbuilding flunky, ~spawnbuilding fieldoffice, ~spawnbuilding fieldoffice sellbot 3, or ~spawnbuilding fieldoffice sellbot 3 room 2",
 	"freebldg": "~freebldg",
 	"gm": "~togglegm, or ~setgm 1",

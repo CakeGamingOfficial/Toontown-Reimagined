@@ -12,6 +12,9 @@ const _PROTO := preload("res://assets/gui/cogs/ProtoIcon.png")
 const _LEGAL := preload("res://assets/gui/cogs/LegalIcon.png")
 const _MONEY := preload("res://assets/gui/cogs/MoneyIcon.png")
 
+const _SPOT := preload("res://scenes/battle/spotlight.gd")
+const _FACE := preload("res://scenes/battle/effect_look.gd")
+
 # suit_detail_panel avatar_panel bounds, then geom_scale 0.21 and geom_pos z 0.02.
 const _FRAME := Vector2(1.1, 0.525)
 const _CARD_SIZE := Vector2(2.4, 4.4) * 0.21
@@ -35,6 +38,11 @@ var _level_label: Label
 var _dept_label: Label
 var _icon: TextureRect
 var _close: Button
+## What a Project Spotlight Cog can do, on a plate under the card.
+var _trick: PanelContainer
+var _trick_words: Label
+var _light: StandardMaterial3D
+var _lights: Dictionary = {}
 
 
 func _ready() -> void:
@@ -47,6 +55,11 @@ func _ready() -> void:
 	if not view.size_changed.is_connected(_layout):
 		view.size_changed.connect(_layout)
 	_layout()
+
+
+func _exit_tree() -> void:
+	# The picture goes before the light it is drawn with.
+	_clear_head()
 
 
 func _process(_delta: float) -> void:
@@ -65,6 +78,9 @@ func show_cog(actor: Node3D, cog_name: String, dept: String) -> void:
 	_level_label.text = "Level: %d" % int(actor.get("cog_level"))
 	_dept_label.text = Cog.dept_name(dept)
 	_icon.texture = _icon_for(dept)
+	var beam := int(actor.call("beam")) if actor.has_method("beam") else 0
+	_trick.visible = beam > 0
+	_trick_words.text = _SPOT.ABOUT[beam]
 	_mount_head(actor)
 	_obscure_friends(true)
 	_layout()
@@ -155,6 +171,14 @@ func _build() -> void:
 	_close.add_theme_stylebox_override("pressed", empty)
 	_close.add_theme_stylebox_override("focus", empty)
 	add_child(_close)
+	_trick = PanelContainer.new()
+	_trick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trick.add_theme_stylebox_override("panel", _FACE.panel())
+	_trick.draw.connect(func() -> void: _FACE.rivets(_trick, Rect2(Vector2.ZERO, _trick.size), 1.0))
+	_trick_words = _suit_label()
+	remove_child(_trick_words)
+	_trick.add_child(_trick_words)
+	add_child(_trick)
 
 
 func _suit_label() -> Label:
@@ -185,6 +209,12 @@ func _layout() -> void:
 	_place(view, frame, _close, 0.0, -0.36, 0.28, 0.07)
 	var unit := view.y * 0.5
 	var face := ToonGui.suit_font()
+	ToonGui.style_label(_trick_words, _FACE.INK, int(unit * 0.042), Color(0, 0, 0, 0), 0)
+	if face:
+		_trick_words.add_theme_font_override("font", face)
+	_trick_words.custom_minimum_size.x = _card.size.x - 38.0
+	_trick.reset_size()
+	_trick.position = Vector2(_card.position.x, _card.position.y + _card.size.y + unit * 0.01)
 	ToonGui.style_label(_name_label, Color.BLACK, int(unit * 0.047), Color.WHITE, maxi(int(unit * 0.004), 1))
 	ToonGui.style_label(_level_label, Color.BLACK, int(unit * 0.05), Color(0, 0, 0, 0), 0)
 	ToonGui.style_label(_dept_label, Color.BLACK, int(unit * 0.05), Color(0, 0, 0, 0), 0)
@@ -205,6 +235,19 @@ func _place(view: Vector2, frame: Vector2, control: Control, x: float, z: float,
 
 func _mount_head(actor: Node3D) -> void:
 	_clear_head()
+	_light = null
+	var beam := int(actor.call("beam")) if actor.has_method("beam") else 0
+	if beam > 0 and _lights.has(beam):
+		_light = _lights[beam]
+	elif beam > 0:
+		# Light only adds to what is behind it, and there is nothing behind it here.
+		_light = StandardMaterial3D.new()
+		var ink: Color = _SPOT.ink(beam)
+		_light.albedo_color = ink
+		_light.emission_enabled = true
+		_light.emission = ink
+		_light.emission_energy_multiplier = 0.35
+		_lights[beam] = _light
 	# avatar.headParts: only what is fixed to the head joint. The fly-in
 	# propeller stays parented there after it hides, and is not a head part.
 	var joint := actor.find_child("joint_head", true, false) as Node3D
@@ -230,6 +273,8 @@ func _copy_parts(node: Node, to_origin: Transform3D, turn: Transform3D) -> void:
 			copy.material_override = mesh.material_override
 			for index in mesh.get_surface_override_material_count():
 				copy.set_surface_override_material(index, mesh.get_surface_override_material(index))
+			if _light != null:
+				copy.material_override = _light
 			copy.transform = turn * to_origin * mesh.global_transform
 			_head.add_child(copy)
 		_copy_parts(child, to_origin, turn)
