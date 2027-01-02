@@ -8,6 +8,8 @@ const _TAG_BODY := ["legs", "hands", "torso", "arms", "node", "drop_shadow", "Co
 const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
 const _TagCard := preload("res://scenes/toons/tag_card.gd")
 const _ScreenSettings := preload("res://scenes/shticker/ui_settings.gd")
+const _PLATOON := preload("res://scenes/streets/toon_platoon.gd")
+const _STAR := preload("res://assets/interiors/hq/name_star.png")
 const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
@@ -15,10 +17,15 @@ const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 const _TOON_INK := Color(0.25, 0.28, 0.75, 1.0)
 const _GUILD := preload("res://scenes/guilds/guild_book.gd")
 const _LEVELS := preload("res://scenes/guilds/guild_levels.gd")
+## A Doodle's name.
+const PET_INK := Color(0.45, 0.0, 0.61, 1.0)
 const _TITLE_INK := Color(0.66, 0.36, 0.05, 1.0)
 const _GM_WHISTLE := preload("res://assets/gui/nametag/gm_whistle.png")
 const _GM_FIST := preload("res://assets/gui/nametag/gm_fist.png")
 const _GM_CONNECTED := preload("res://assets/gui/nametag/gm_connected.png")
+
+## From this number on, the icon over a name is one of the Toon Platoon's stars.
+const _STAR_ICON := 100
 
 var camera: Camera3D
 var layer: CanvasLayer
@@ -59,7 +66,9 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	var face := ToonGui.font()
 	if kind == "player":
 		text_color = _TOON_INK
-	if kind == "npc":
+	if kind == "pet":
+		text_color = PET_INK
+	elif kind == "npc":
 		text_color = text_tint if text_tint.a > 0.0 else Color(0.93, 0.45, 0.14)
 	elif kind == "cog":
 		text_color = _TagCard.COG_WORDS
@@ -87,6 +96,7 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 			panel.set_meta("dept", String(actor.get("dept")))
 		panel.gui_input.connect(_on_cog_tag.bind(panel, actor))
 		panel.mouse_entered.connect(_suit_look.bind(panel, label, true))
+		panel.mouse_entered.connect(ring.bind(panel))
 		panel.mouse_exited.connect(_suit_look.bind(panel, label, false))
 	if layer != null:
 		layer.add_child(panel)
@@ -336,6 +346,8 @@ func place() -> void:
 			kept.append(item)
 			continue
 		kept.append(item)
+		if String(item.get("kind", "")) == "pet":
+			item["plain"] = String(actor.call("pet_title"))
 		_sync_gm(item)
 		_sync_look(item, actor)
 		_sync_guild(item, actor)
@@ -438,6 +450,7 @@ func _on_cog_tag(event: InputEvent, tag: Control, actor: Node3D) -> void:
 	if host != null and host.has_method("in_cutscene") and bool(host.call("in_cutscene")):
 		return
 	tag.accept_event()
+	ToonGui.play_sfx(self, ToonGui.CLICK_SFX)
 	_open_cog_card(actor, tag)
 	cog_clicked.emit(actor, tag)
 
@@ -478,7 +491,7 @@ func _on_friend_tag(event: InputEvent, actor: Node) -> void:
 	if not (actor is Node3D) or not is_instance_valid(actor):
 		return
 	get_viewport().set_input_as_handled()
-	friend_clicked.emit(actor as Node3D)
+	click_toon(actor as Node3D)
 
 
 func _on_toon_tag(event: InputEvent, actor: Node) -> void:
@@ -490,12 +503,21 @@ func _on_toon_tag(event: InputEvent, actor: Node) -> void:
 	if not (actor is Node3D) or not is_instance_valid(actor):
 		return
 	get_viewport().set_input_as_handled()
-	toon_clicked.emit(actor as Node3D)
+	click_toon(actor as Node3D)
+
+
+## NametagGlobals.setRolloverSound. Only for a name that does something when it is clicked.
+func ring(panel: Control) -> void:
+	if panel.mouse_filter == Control.MOUSE_FILTER_STOP:
+		ToonGui.play_sfx(self, ToonGui.ROLLOVER_SFX)
 
 
 ## The same Toon's name at the edge of the screen does what the one over their head does.
 func click_toon(actor: Node3D) -> void:
-	if picking_friends:
+	ToonGui.play_sfx(self, ToonGui.CLICK_SFX)
+	if actor.has_method("name_clicked"):
+		actor.call("name_clicked")
+	elif picking_friends:
 		friend_clicked.emit(actor)
 	else:
 		toon_clicked.emit(actor)
@@ -507,13 +529,19 @@ static func walks_by(actor: Variant) -> bool:
 
 func _arm_friend(item: Dictionary, panel: Control) -> void:
 	var kind := String(item.get("kind", ""))
-	if kind != "player" and kind != "toon":
+	if kind != "player" and kind != "toon" and kind != "pet":
+		return
+	if not panel.has_meta("rings"):
+		panel.set_meta("rings", true)
+		panel.mouse_entered.connect(ring.bind(panel))
+	if kind == "pet" and (picking_friends or not fighters.is_empty()):
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return
 	# Another toon's nametag opens ToonAvatarPanel. Pick-a-friend still wins.
 	if kind == "toon" and walks_by(item.get("actor")):
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		return
-	if kind == "toon" and not picking_friends:
+	if kind == "pet" or kind == "toon" and not picking_friends:
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		panel.z_index = 36
@@ -839,6 +867,13 @@ func _sync_gm(item: Dictionary) -> void:
 		wanted = MagicWords.gm_type()
 	elif actor != null and actor.has_meta("gm"):
 		wanted = int(actor.get_meta("gm"))
+	# setTrophyScore. A game master's own icon comes first.
+	if wanted <= 0 and actor != null and String(item.get("kind", "")) in ["player", "toon"]:
+		var mine := String(item["kind"]) == "player"
+		if not mine or bool(actor.get_meta("my_tag", false)):
+			var star := _PLATOON.star_of(ToonNet.district_id(), ToonRoster.avatar_id() if mine else int(actor.get_meta("av", 0)), String(item.get("plain", "")))
+			if star >= 0:
+				wanted = _STAR_ICON + star
 	var panel := item["label"] as Control
 	var written := panel.get_child(0) as Label if panel != null else null
 	var plain := String(item.get("plain", ""))
@@ -862,10 +897,13 @@ func _sync_gm(item: Dictionary) -> void:
 		if layer != null:
 			layer.add_child(icon)
 		item["icon"] = icon
+	icon.modulate = _PLATOON.STARS[wanted - _STAR_ICON][1] if wanted >= _STAR_ICON else Color.WHITE
 	icon.texture = _gm_texture(wanted)
 
 
 func _gm_texture(kind: int) -> Texture2D:
+	if kind >= _STAR_ICON:
+		return _STAR
 	if kind == 3:
 		return _GM_FIST
 	if kind == 4:
@@ -897,11 +935,20 @@ func _place_icon(item: Dictionary, panel: Control) -> void:
 	var card_center_z := 0.3
 	var center_z := (0.920009 + 1.4047) * 0.5 * 4.0 - 2.5
 	var side := 0.484686 * 4.0 * px
+	var turn := fmod(float(Time.get_ticks_msec()) / 3000.0, 1.0) * TAU
+	var which := int(item.get("gm", 0)) - _STAR_ICON
+	if which >= 0:
+		side = float(_PLATOON.STARS[which][2]) * px
+		center_z = float(_PLATOON.STARS[which][3])
+		turn = deg_to_rad(fmod(Time.get_ticks_msec() * 0.001 * float(_PLATOON.STARS[which][4]), 360.0))
 	var center := Vector2(panel.position.x + panel.size.x * 0.5, panel.position.y + panel.size.y * 0.5 - (center_z - card_center_z) * px)
+	if which >= 0:
+		# A title and a guild make the card taller, and the star stays clear of the words.
+		center.y = minf(center.y, panel.position.y - side * 0.3)
 	icon.custom_minimum_size = Vector2(side, side)
 	icon.size = Vector2(side, side)
 	icon.pivot_offset = icon.size * 0.5
-	icon.rotation = fmod(float(Time.get_ticks_msec()) / 3000.0, 1.0) * TAU
+	icon.rotation = turn
 	icon.position = center - icon.size * 0.5
 	icon.visible = true
 

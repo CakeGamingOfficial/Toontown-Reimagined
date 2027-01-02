@@ -6,6 +6,16 @@ extends RefCounted
 
 const CHANNEL := "toon_platoon"
 const LEADERS := 10
+## TrophyStarLevels, highest first: the score, the star's color, its size over a name, how far
+## over it, and degrees a second.
+const STARS: Array[Array] = [
+	[100, Color(1.0, 1.0, 0.0), 2.0, 2.0, 15.0],
+	[75, Color(1.0, 1.0, 0.0), 2.0, 2.0, 0.0],
+	[50, Color(0.8, 0.8, 0.8), 1.5, 1.6, 10.0],
+	[30, Color(0.8, 0.8, 0.8), 1.5, 1.6, 0.0],
+	[20, Color(0.9, 0.6, 0.2), 1.5, 1.6, 8.0],
+	[10, Color(0.9, 0.6, 0.2), 1.5, 1.6, 0.0],
+]
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _FILE := "user://toon_platoon.json"
 
@@ -15,6 +25,8 @@ static var _saved: Dictionary = {}
 ## How the Toons who just won look, by the name they are kept under.
 static var _looks: Dictionary = {}
 static var _ready := false
+## Who has a star in each district, counted again when a building is won or lost.
+static var _starred: Dictionary = {}
 
 
 ## These toons just took a building back. Whoever saved it before no longer counts.
@@ -103,20 +115,53 @@ static func leaders(district: int) -> Array:
 	return shared.get(str(district), [])
 
 
+## DistributedToon.setTrophyScore. Which of STARS this Toon wears over its name, or -1.
+static func star_of(district: int, avatar: int, called: String) -> int:
+	var found := {}
+	if ToonNet.is_authority():
+		_ensure()
+		if not _starred.has(district):
+			_starred[district] = _stars_in(district)
+		found = _starred[district]
+	else:
+		var shared: Variant = ToonNet.latest(CHANNEL).get("stars", {})
+		if shared is Dictionary:
+			found = (shared as Dictionary).get(str(district), {})
+	var score := int(found.get(str(avatar), 0)) if avatar > 0 else 0
+	# Playing alone, a Toon is kept under its name.
+	if score == 0 and ToonNet.is_authority():
+		score = int(found.get(called, 0))
+	for index: int in STARS.size():
+		if score >= int(STARS[index][0]):
+			return index
+	return -1
+
+
+static func _stars_in(district: int) -> Dictionary:
+	var found := {}
+	var totals := _totals(district)
+	for who: String in totals:
+		if int(totals[who][1]) >= int(STARS.back()[0]):
+			found[who] = int(totals[who][1])
+	return found
+
+
 ## Players who join later read the boards from here.
 static func share() -> void:
 	_ensure()
 	var rows := {}
+	var stars := {}
 	for key: String in _saved:
 		var district := key.get_slice(":", 0)
 		if not rows.has(district):
 			rows[district] = _count(int(district))
-	ToonNet.publish(CHANNEL, {"rows": rows})
+			stars[district] = _stars_in(int(district))
+	ToonNet.publish(CHANNEL, {"rows": rows, "stars": stars})
 
 
-static func _count(district: int) -> Array:
-	var scores := {}
-	var names := {}
+## Everybody who saved a building here, as [name, score].
+static func _totals(district: int) -> Dictionary:
+	var totals := {}
 	for key: String in _saved:
 		if int(key.get_slice(":", 0)) != district:
 			continue
@@ -124,11 +169,13 @@ static func _count(district: int) -> Array:
 		for item: Variant in entry.get("by", []):
 			var savior: Array = item
 			var who := _who(savior)
-			scores[who] = int(scores.get(who, 0)) + int(entry.get("floors", 1))
-			names[who] = String(savior[1])
-	var rows: Array = []
-	for who: String in scores:
-		rows.append([names[who], scores[who]])
+			var before: Array = totals.get(who, ["", 0])
+			totals[who] = [String(savior[1]), int(before[1]) + int(entry.get("floors", 1))]
+	return totals
+
+
+static func _count(district: int) -> Array:
+	var rows: Array = _totals(district).values()
 	rows.sort_custom(func(a: Array, b: Array) -> bool:
 		if int(a[1]) != int(b[1]):
 			return int(a[1]) > int(b[1])
@@ -148,6 +195,7 @@ static func _ensure() -> void:
 
 
 static func _keep() -> void:
+	_starred.clear()
 	# District 0's buildings are not saved either.
 	var lasting := {}
 	for key: String in _saved:

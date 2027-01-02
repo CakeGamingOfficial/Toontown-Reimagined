@@ -161,6 +161,8 @@ var _moving := false
 var _lost := 0.0
 ## Where it sits during a battle, and what it looks at.
 var _seat := Vector3.INF
+## Its name is on a card like everybody else's, drawn by nametags.gd.
+var tagged := false
 var _watching := Vector3.ZERO
 var _worried := false
 var _feeling := ""
@@ -285,7 +287,7 @@ func show_pet(dna: Array, pet_name: String) -> void:
 	var tag := get_node_or_null("Name") as Label3D
 	if tag != null:
 		tag.text = pet_name
-		tag.visible = not gui and not pet_name.is_empty()
+		tag.visible = not gui and not tagged and not pet_name.is_empty()
 	_pose()
 
 
@@ -1721,6 +1723,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	_toggle_panel()
 	get_viewport().set_input_as_handled()
+
+
+## nametags.gd took over the name.
+func carry_tag() -> void:
+	tagged = true
+	var tag := get_node_or_null("Name") as Label3D
+	if tag != null:
+		tag.visible = false
+
+
+## Its name was clicked, over its head or at the edge of the screen.
+func name_clicked() -> void:
+	if not gui and not (remote and peer <= 0) and visible and _seat == Vector3.INF:
+		_toggle_panel()
 
 
 func _clicked(screen: Vector2) -> bool:

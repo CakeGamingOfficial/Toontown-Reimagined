@@ -102,6 +102,8 @@ const _PLAYGROUND_TITLES: Dictionary = {
 ## Another Toon's name at the edge of the screen was clicked.
 signal picked(actor: Node3D)
 
+## NametagGlobals.setMasterArrowsOn. Nobody is pointed at while this Toon is in a battle.
+var arrows := true
 var _layer: CanvasLayer
 ## Over the Shticker Book. The words of whoever is talking show beside it while it is open.
 var _over: CanvasLayer
@@ -231,6 +233,11 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		arrow = _SUIT_ARROW
 		face = ToonGui.suit_font()
 		the_wrap = _HENCH_WRAP if plain.contains(_HENCHMEN.TITLE) else _COG_WRAP
+	elif kind == "pet":
+		if not arrows:
+			return
+		ink = Nametags.PET_INK
+		arrow = Nametags.PET_INK.lightened(0.3)
 	var dist2 := camera.global_position.distance_squared_to(point)
 	# A boss is so tall that the spot over his head is nearly always off the
 	# screen, and a Cog in a battle is only a camera cut away. Their names do not
@@ -246,12 +253,14 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 	# Only a Cog who is close by, with no wall between, has a name at the edge.
 	if kind == "cog" and chat == "" and (dist2 > _COG_REACH or _walled(actor, point)):
 		return
+	if kind == "pet" and dist2 > _COG_REACH:
+		return
 	if chat != "":
 		# nametags.gd leaves these words to the edge, so nobody says them twice.
 		actor.set_meta("edge_chat", Time.get_ticks_msec() + 200)
 	wish.append({
 		"key": "who:%d" % actor.get_instance_id(),
-		"who": actor if kind == "toon" and not Nametags.walks_by(actor) else null,
+		"who": actor if kind == "pet" or kind == "toon" and not Nametags.walks_by(actor) else null,
 		"text": plain,
 		"bare": bare,
 		"chat": chat,
@@ -524,7 +533,7 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 	_place_margin_chat(widget, item, panel_size)
 	# Only the words, without a name hanging under them.
 	panel.visible = not bool(item.get("bare", false))
-	arrow.visible = panel.visible
+	arrow.visible = panel.visible and arrows
 	widget["who"] = item.get("who")
 	var opens: bool = panel.visible and item.get("who") != null
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP if opens else Control.MOUSE_FILTER_IGNORE
@@ -622,6 +631,9 @@ func _make_widget() -> Dictionary:
 		_layer.add_child(root)
 	var widget := {"root": root, "panel": panel, "label": label, "arrow": arrow, "card": card, "text": "", "font": null}
 	panel.gui_input.connect(_on_card.bind(widget))
+	panel.mouse_entered.connect(func() -> void:
+		if panel.mouse_filter == Control.MOUSE_FILTER_STOP:
+			ToonGui.play_sfx(panel, ToonGui.ROLLOVER_SFX))
 	return widget
 
 

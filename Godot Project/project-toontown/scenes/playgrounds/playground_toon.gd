@@ -7922,6 +7922,8 @@ func _place_nametag() -> void:
 	# These cards sit still at the edges of the screen, so they can wait their turn.
 	if _margins != null and Time.get_ticks_msec() >= _margins_at:
 		_margins_at = Time.get_ticks_msec() + 66
+		_margins.set("arrows", not _battle_hold)
+		_tag_doodles()
 		var people: Array = _nametags.cards()
 		var host := get_parent()
 		if host != null:
@@ -7973,6 +7975,21 @@ func _tag_neighbors() -> void:
 		if actor == null or actor == _player or is_ancestor_of(actor) or _nametags.has_tag(actor):
 			continue
 		_nametags.add(actor, ToonActor.name_of(actor), "npc")
+
+
+## A Doodle comes and goes with its Toon, so this looks again and again.
+func _tag_doodles() -> void:
+	var host := get_parent()
+	for node: Node in get_tree().get_nodes_in_group("doodles"):
+		var doodle := node as Node3D
+		if doodle == null or bool(doodle.get("tagged")) or not doodle.visible or host == null or not host.is_ancestor_of(doodle):
+			continue
+		var called := String(doodle.call("pet_title"))
+		if called.is_empty():
+			continue
+		doodle.set_meta("nametag_lift", 2.6 * doodle.global_basis.get_scale().y)
+		_nametags.add(doodle, called, "pet")
+		doodle.call("carry_tag")
 
 
 func _place_line(delta: float) -> void:
