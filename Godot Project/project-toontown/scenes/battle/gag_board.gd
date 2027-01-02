@@ -11,6 +11,8 @@ const _ART := preload("res://scenes/shticker/card_art.gd")
 const _BOX := preload("res://scenes/chat/toon_box.gd")
 const _BLUE := Color(0.2, 0.55, 0.95)
 const _RED := Color(0.88, 0.25, 0.25)
+## The count of an organic gag.
+const GROWN := Color(0.6, 1.0, 0.5)
 const _GREY := Color(0.55, 0.58, 0.66)
 const _OUTLINE := Color(0.05, 0.12, 0.28)
 ## The shop's row is 616 by 48, and the next one starts 52 below it.
@@ -124,6 +126,8 @@ func _draw_gag(area: Rect2, track: int, level: int) -> void:
 	var picture := area.size.y * 0.86
 	var at := area.get_center() - Vector2(picture * 0.5 + area.size.x * 0.065, picture * 0.5)
 	draw_texture_rect(BattleMenu.icon_for(track, level), Rect2(at, Vector2.ONE * picture), false, Color.WHITE if held else Color(0.62, 0.62, 0.66))
+	if loadout.is_organic(track, level):
+		_ART.leaf(self, area.position + Vector2.ONE * area.size.y * 0.27, area.size.y * 0.44, not held)
 
 
 func _draw_words() -> void:
@@ -139,10 +143,11 @@ func _draw_words() -> void:
 				continue
 			var area := well(row, level)
 			var held := loadout.count_of(track, level)
-			# A gag the toon has grown a tree for counts in green.
-			var ink := Color(0.6, 1.0, 0.5) if loadout.is_organic(track, level) else Color.WHITE
+			# A gag the toon has grown a tree for counts in green, and a quarter larger.
+			var grown := loadout.is_organic(track, level)
+			var ink := GROWN if grown else Color.WHITE
 			var corner := area.end - Vector2(area.size.x * 0.09, area.size.y * 0.27)
-			_ART.write(words, str(held), corner, maxi(roundi(area.size.y * 0.42), 8), area.size.x * 0.6, ink if held > 0 else Color(0.85, 0.85, 0.88), _OUTLINE, maxi(roundi(area.size.y * 0.11), 2), 1.0)
+			_ART.write(words, str(held), corner, maxi(roundi(area.size.y * (0.525 if grown else 0.42)), 8), area.size.x * 0.6, ink if held > 0 else Color(0.85, 0.85, 0.88), _OUTLINE, maxi(roundi(area.size.y * 0.11), 2), 1.0)
 
 
 func _gag_at(at: Vector2) -> Vector2i:

@@ -327,7 +327,9 @@ func _layout() -> void:
 			_icons[index].size = Vector2(icon, icon)
 			_counts[index].position = Vector2.ZERO
 			_counts[index].size = slot.size - Vector2(4.0, 0.0) * _k
-			ToonGui.style_label(_counts[index], Color.WHITE, _px(16.0), Color(0.05, 0.12, 0.28), _px(4.0))
+			var grown := loadout != null and loadout.is_organic(track, level)
+			ToonGui.style_label(_counts[index], _GAGS.GROWN if grown else Color.WHITE, _px(20.0 if grown else 16.0), Color(0.05, 0.12, 0.28), _px(4.0))
+			_ART.pin_leaf(_icons[index], grown, Vector2.ONE * slot.size.y * 0.27 - _icons[index].position, slot.size.y * 0.44)
 			_paint_slot(track, level)
 	_board.queue_redraw()
 

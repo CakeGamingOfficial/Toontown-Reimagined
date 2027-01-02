@@ -495,7 +495,7 @@ static func gag_damage(track: int, level: int, the_exp: int, organic: bool = fal
 	var low := int(edited["min"]) if edited.has("min") else int(lows[level])
 	var high := int(edited["max"]) if edited.has("max") else int(highs[level])
 	if high <= low:
-		return low
+		return low + (damage_bonus(low) if organic else 0)
 	var points: Array = _SKILL[track]
 	var min_exp := int(points[level])
 	if edited.has("skill"):

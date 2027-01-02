@@ -3,6 +3,7 @@ extends RefCounted
 ## The shared drawing for the bright cards on the screen and in the book: rounded glossy
 ## boxes, gold medals, tube bars, and words that shrink to fit. Call these from a _draw.
 
+const _LEAF := preload("res://assets/gui/battle/organic_leaf.png")
 const PAPER := Color(1.0, 0.98, 0.88)
 const INK := Color(0.16, 0.12, 0.3)
 const GOLD := Color(1.0, 0.8, 0.15)
@@ -92,6 +93,28 @@ static func write(on: CanvasItem, words: String, at: Vector2, px: int, room: flo
 	if edge_px > 0:
 		on.draw_string_outline(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge_px, edge)
 	on.draw_string(font, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+
+
+## The mark of an organic gag.
+static func leaf(on: CanvasItem, middle: Vector2, side: float, faded := false) -> void:
+	on.draw_texture_rect(_LEAF, Rect2(middle - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(1.0, 1.0, 1.0, 0.6) if faded else Color.WHITE)
+
+
+## The same for a gag whose picture is a node. The leaf is made the first time it is needed.
+static func pin_leaf(icon: Control, shown: bool, middle: Vector2, side: float) -> void:
+	var pinned := icon.get_node_or_null("Leaf") as TextureRect
+	if pinned == null:
+		if not shown:
+			return
+		pinned = TextureRect.new()
+		pinned.name = "Leaf"
+		pinned.texture = _LEAF
+		pinned.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pinned.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.add_child(pinned)
+	pinned.visible = shown
+	pinned.position = middle - Vector2.ONE * side * 0.5
+	pinned.size = Vector2.ONE * side
 
 
 ## Words that end in dots when they do not fit even after shrinking a little.

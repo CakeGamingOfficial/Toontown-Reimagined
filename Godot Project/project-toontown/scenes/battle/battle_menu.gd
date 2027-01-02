@@ -11,6 +11,7 @@ signal picked(track: int, level: int)
 signal drafted(track: int, level: int)
 
 const _MENU := preload("res://assets/gui/battle/BATTLE_Menu.png")
+const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _MATH := preload("res://scenes/battle/street_fights.gd")
 const _REWARDS := preload("res://scenes/cog_hq/boss_rewards.gd")
@@ -112,6 +113,8 @@ var _runnable := true
 var _run_dialog: Control
 ## The street prop's track. InventoryNew paints those buttons orange and flashes them.
 var _bonus_track := -1
+## How tall the count on a gag is. An organic gag or the prop's track has a larger one.
+var _count_px := 11
 const _PROP_BONUS := Color(1.0, 0.6, 0.0, 1.0)
 ## The track the Office Clerk stamped. Nobody can use it this round.
 var denied := -1
@@ -742,7 +745,8 @@ func _layout_classic() -> void:
 			_icons[index].size = icon
 			_counts[index].position = _slots[index].position
 			_counts[index].size = well
-			ToonGui.style_label(_counts[index], Color.WHITE, _px_of(0.04 * FRAME), Color(0.05, 0.12, 0.28), 2)
+			_count_px = _px_of(0.04 * FRAME)
+			ToonGui.style_label(_counts[index], Color.WHITE, _count_px, Color(0.05, 0.12, 0.28), 2)
 			_paint_slot(track, level)
 			if track == denied:
 				_put_mark(level, _slots[index].position, well, -0.3)
@@ -917,7 +921,8 @@ func _seat_gag(track: int, level: int, at: Vector2, well: float) -> void:
 	_counts[index].position = at
 	_counts[index].size = Vector2(well, well)
 	_counts[index].z_index = 5
-	ToonGui.style_label(_counts[index], Color.WHITE, maxi(int(well * 0.22), 11), Color(0.05, 0.12, 0.28), 2)
+	_count_px = maxi(int(well * 0.22), 11)
+	ToonGui.style_label(_counts[index], Color.WHITE, _count_px, Color(0.05, 0.12, 0.28), 2)
 	_paint_slot(track, level)
 	if track == denied:
 		_put_mark(level, at, Vector2(well, well), -0.3)
@@ -1045,10 +1050,15 @@ func _paint_slot(track: int, level: int) -> void:
 		return
 	var owned := _loadout.count_of(track, level)
 	_counts[index].text = str(owned)
-	# InventoryNew.ShadowBuffedColor. An organic gag or the prop's track has a white shadow.
-	var buffed := _loadout.is_organic(track, level) or track == _bonus_track
+	# InventoryNew.ShadowBuffedColor and updateButton. An organic gag or the prop's track has
+	# a white shadow, and a count of 0.05 where the others have 0.04.
+	var grown := _loadout.is_organic(track, level)
+	var buffed := grown or track == _bonus_track
 	var outline := Color.WHITE if buffed else Color(0.05, 0.12, 0.28)
 	_counts[index].add_theme_color_override("font_outline_color", outline)
+	_counts[index].add_theme_font_size_override("font_size", roundi(_count_px * 1.25) if buffed else _count_px)
+	var corner := _slots[index].size.y * 0.24
+	_ART.pin_leaf(_icons[index], grown, _slots[index].position - _icons[index].position + Vector2(corner, corner), _slots[index].size.y * 0.4)
 	var blocked := owned <= 0 or shut(track)
 	var slot := _slots[index]
 	slot.disabled = blocked
@@ -1120,11 +1130,13 @@ func _show_detail(track: int, level: int) -> void:
 	var grown := _loadout.is_organic(track, level)
 	var buffed := grown or track == _bonus_track
 	var base := ToonLoadout.gag_damage(track, level, the_exp, buffed)
+	# InventoryNew.showDetail gives what the bonus adds on its own.
+	var more := base - ToonLoadout.gag_damage(track, level, the_exp)
 	_detail_name.text = _loadout.gag_name(track, level)
 	_detail_amount.text = "%d / %d" % [_loadout.count_of(track, level), _loadout.carry_limit(track, level)]
-	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base)
+	_detail_data.text = "The Office Clerk denied this track.\nYou can't use it this round." if track == denied else _hover_math(track, level, the_exp, buffed, base, more)
 	if _look <= _UI.LOOK_NEW_CLASSIC and track != denied:
-		_detail_data.text = "Accuracy: %s\n%s: %d\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", base, ToonLoadout.affects_label(track, level)]
+		_detail_data.text = "Accuracy: %s\n%s: %s\nAffects: %s" % [ToonLoadout.accuracy_label(track, level, grown), "Toon-up" if track == ToonLoadout.TOON_UP else "Damage", _with_bonus(base, more), ToonLoadout.affects_label(track, level)]
 	if track == ToonLoadout.TOON_UP and others == 0:
 		_detail_data.text = "Toon-Up is for other Toons.\nYou are the only one here."
 	if soaked.has(track) and track != denied:
@@ -1140,26 +1152,31 @@ func _show_detail(track: int, level: int) -> void:
 ## Damage and hit chance for the gag under the cursor. Knockback is half of a
 ## throw or squirt when that cog is lured before this track. A same-track combo
 ## adds 20 percent of those gag hits on the last one.
-func _hover_math(track: int, level: int, the_exp: int, buffed: bool, base: int) -> String:
+func _hover_math(track: int, level: int, the_exp: int, buffed: bool, base: int, more: int) -> String:
 	if track == ToonLoadout.TOON_UP:
 		var chance := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
 		if ToonLoadout.affects_group(track, level) and others > 1:
-			return "Heals %d Toons %d laff each    %d%% to hit" % [others, base / others, chance]
-		return "Heals %d laff    %d%% to hit" % [base, chance]
+			return "Heals %d Toons %s laff each    %d%% to hit" % [others, _with_bonus(base / others, base / others - (base - more) / others), chance]
+		return "Heals %s laff    %d%% to hit" % [_with_bonus(base, more), chance]
 	if track == 1:
-		return "100%% to hit    sets %d trap damage" % base
+		return "100%% to hit    sets %s trap damage" % _with_bonus(base, more)
 	var living := _living_cogs()
 	if living.is_empty():
 		var bare := _MATH.hit_chance(track, level, buffed, the_exp, 0, 0, 1)
-		return "%d%% to hit    %d damage" % [bare, base]
+		return "%d%% to hit    %s damage" % [bare, _with_bonus(base, more)]
 	var group := ToonLoadout.affects_group(track, level)
 	var lines: PackedStringArray = PackedStringArray()
 	if group:
 		lines.append(_group_chance(track, level, the_exp, buffed, living))
 	for item in living:
 		if item is Dictionary:
-			lines.append(_cog_math(item, track, level, the_exp, buffed, base, group))
+			lines.append(_cog_math(item, track, level, the_exp, buffed, base, more, group))
 	return "\n".join(lines)
+
+
+## What a gag does, with what an organic gag or the street adds in brackets.
+static func _with_bonus(base: int, more: int) -> String:
+	return "%d (+%d)" % [base - more, more] if more > 0 else str(base)
 
 
 func _living_cogs() -> Array:
@@ -1184,7 +1201,7 @@ func _group_chance(track: int, level: int, the_exp: int, buffed: bool, living: A
 	return "%d%% to hit the group%s" % [chance, note]
 
 
-func _cog_math(cog: Dictionary, track: int, level: int, the_exp: int, buffed: bool, base: int, group: bool) -> String:
+func _cog_math(cog: Dictionary, track: int, level: int, the_exp: int, buffed: bool, base: int, more: int, group: bool) -> String:
 	var cog_id := int(cog.get("id", -1))
 	var lured := _lured_for(cog, track)
 	var already := bool(cog.get("lured", false))
@@ -1200,7 +1217,9 @@ func _cog_math(cog: Dictionary, track: int, level: int, the_exp: int, buffed: bo
 	var bases := mine + int(extra.get("base", 0))
 	var bonus := _MATH.combo_extra(hits, bases)
 	var total := bases + kb + int(extra.get("kb", 0)) + bonus
-	var parts := str(mine)
+	var parts := str(mine - more)
+	if more > 0:
+		parts += "+%d %s" % [more, "organic" if _loadout.is_organic(track, level) else "street"]
 	if kb > 0:
 		parts += "+%d lure" % kb
 	if int(extra.get("base", 0)) > 0:

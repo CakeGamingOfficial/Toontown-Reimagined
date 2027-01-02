@@ -623,7 +623,8 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 		return
 	if menu._draft == Vector2i(track, level):
 		_ART.blob(_on, area.grow((3.0 + sin(_age * 6.0)) * _u), bend + 3.0 * _u, Color.WHITE, _ART.GOLD)
-	var strong := menu._loadout.is_organic(track, level) or track == menu._bonus_track
+	var grown := menu._loadout.is_organic(track, level)
+	var strong := grown or track == menu._bonus_track
 	var face := Color(0.62, 0.64, 0.7) if slot.disabled else _DULL if menu.no_gain(level) else Color(0.25, 0.68, 1.0)
 	if track == menu._bonus_track and not slot.disabled:
 		face = face.lerp(_DULL_BONUS if menu.no_gain(level) else Color(1.0, 0.65, 0.1), 0.5 + 0.5 * sin(_age * 5.0))
@@ -634,8 +635,10 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 	_on.draw_texture_rect(BattleMenu.icon_for(track, level), Rect2(area.get_center() - Vector2(half + 6.0 * _u, half), Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.4) if slot.disabled else BattleMenu.NO_GAIN_ICON if menu.no_gain(level) else Color.WHITE)
 	var owned := menu._loadout.count_of(track, level)
 	var edge := Color(0.1, 0.5, 0.15) if strong else _ART.INK
-	_ART.write(_on, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
-	if strong:
+	_ART.write(_on, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int((20.0 if strong else 16.0) * _u), 30.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
+	if grown:
+		_ART.leaf(_on, area.position + Vector2(12.0, 12.0) * _u, 19.0 * _u, slot.disabled)
+	elif strong:
 		_HELP.draw_mark(_on, "+", area.position + Vector2(11.0, 11.0) * _u, int(20.0 * _u))
 
 
@@ -656,10 +659,11 @@ func _gloss(area: Rect2, bend: float, tint: Color, edge := _ART.INK) -> void:
 	_ART.blob(_on, Rect2(face.position + Vector2(face.size.x * 0.1, face.size.y * 0.06), Vector2(face.size.x * 0.8, face.size.y * 0.24)), bend, Color(1.0, 1.0, 1.0, 0.6), Color(1.0, 1.0, 1.0, 0.12))
 
 
-func _badge(at: Vector2, words: String, tint: Color) -> void:
-	_on.draw_circle(at, 11.5 * _u, Color.WHITE, true, -1.0, true)
-	_on.draw_circle(at, 10.0 * _u, tint, true, -1.0, true)
-	_ART.write(_on, words, at, int(13.0 * _u), 17.0 * _u, Color.WHITE)
+func _badge(at: Vector2, words: String, tint: Color, large := 1.0) -> void:
+	var by := _u * large
+	_on.draw_circle(at, 11.5 * by, Color.WHITE, true, -1.0, true)
+	_on.draw_circle(at, 10.0 * by, tint, true, -1.0, true)
+	_ART.write(_on, words, at, int(13.0 * by), 17.0 * by, Color.WHITE)
 
 
 func _draw_tab(track: int) -> void:
@@ -750,9 +754,12 @@ func _draw_gag(level: int, color: Color) -> void:
 	_on.draw_circle(hub - Vector2(0.0, radius * 0.07), radius * 0.82, face.lightened(0.5), true, -1.0, true)
 	var half := radius * 0.74
 	_on.draw_texture_rect(BattleMenu.icon_for(open, level), Rect2(hub - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.35) if slot.disabled else BattleMenu.NO_GAIN_ICON if menu.no_gain(level) else Color.WHITE)
-	var strong := menu._loadout.is_organic(open, level) or open == menu._bonus_track
+	var grown := menu._loadout.is_organic(open, level)
+	var strong := grown or open == menu._bonus_track
 	var tint := Color(0.75, 0.25, 0.25) if owned <= 0 else Color(0.15, 0.6, 0.2) if strong else _ART.INK
-	_badge(hub + Vector2(radius, radius) * 0.68, str(owned), tint)
+	_badge(hub + Vector2(radius, radius) * 0.68, str(owned), tint, 1.25 if strong else 1.0)
+	if grown:
+		_ART.leaf(_on, hub - Vector2(radius, radius) * 0.68, 20.0 * _u, slot.disabled)
 
 
 func _draw_note() -> void:
