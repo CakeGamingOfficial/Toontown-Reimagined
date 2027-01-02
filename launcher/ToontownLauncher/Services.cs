@@ -38,6 +38,8 @@ namespace ToontownLauncher
         // The release each channel had before its last update, for What's New.
         public string MainBefore = "";
         public string ExperimentalBefore = "";
+        // The main release that somebody on Experimental was last told about.
+        public string MoveTold = "";
 
         public LauncherConfig()
         {
@@ -110,6 +112,8 @@ namespace ToontownLauncher
                     config.MainBefore = root["mainBefore"].ToString();
                 if (root.ContainsKey("experimentalBefore") && root["experimentalBefore"] != null)
                     config.ExperimentalBefore = root["experimentalBefore"].ToString();
+                if (root.ContainsKey("moveTold") && root["moveTold"] != null)
+                    config.MoveTold = root["moveTold"].ToString();
                 var servers = root.ContainsKey("servers") ? root["servers"] as IList : null;
                 if (servers != null)
                     foreach (var item in servers)
@@ -169,6 +173,7 @@ namespace ToontownLauncher
             root["launcherSkip"] = LauncherSkip ?? "";
             root["mainBefore"] = MainBefore ?? "";
             root["experimentalBefore"] = ExperimentalBefore ?? "";
+            root["moveTold"] = MoveTold ?? "";
             var servers = new List<object>();
             foreach (var server in Servers)
             {
@@ -376,6 +381,8 @@ namespace ToontownLauncher
         public ReleasePack Launcher;
         // A small update holds only what changed since this full release.
         public string Base = "";
+        // On Experimental, the main release that came out after the newest pre-release.
+        public string NewerMain = "";
 
         public ReleaseInfo()
         {
@@ -471,11 +478,18 @@ namespace ToontownLauncher
             var history = new List<ReleaseNote>();
             Dictionary<string, object> newest = null;
             var newestAt = DateTime.MinValue;
+            var main = "";
+            var mainAt = DateTime.MinValue;
             foreach (var item in list)
             {
                 var row = item as Dictionary<string, object>;
                 if (row == null || IsTrue(row, "draft"))
                     continue;
+                if (early && !IsTrue(row, "prerelease") && PublishedAt(row) > mainAt && row.ContainsKey("tag_name") && row["tag_name"] != null)
+                {
+                    main = row["tag_name"].ToString().Trim();
+                    mainAt = PublishedAt(row);
+                }
                 if (IsTrue(row, "prerelease") != early)
                     continue;
                 if (HasOverhaulMark(row))
@@ -500,6 +514,8 @@ namespace ToontownLauncher
             var info = ParseRelease(newest);
             history.Sort(delegate (ReleaseNote a, ReleaseNote b) { return b.Published.CompareTo(a.Published); });
             info.History = history;
+            if (mainAt > newestAt)
+                info.NewerMain = main;
             if (info.Base.Length > 0)
                 AddBase(info, list);
             return info;

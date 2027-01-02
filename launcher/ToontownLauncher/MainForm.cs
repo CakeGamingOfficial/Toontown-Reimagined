@@ -387,7 +387,8 @@ namespace ToontownLauncher
             _toons = BuildToons();
             _fresh = BuildFresh();
             _where = BuildWhere();
-            _overlays = new[] { _settings, _credits, _notesCard, _servers, _toons, _fresh, _where };
+            _move = BuildMove();
+            _overlays = new[] { _settings, _credits, _notesCard, _servers, _toons, _fresh, _where, _move };
         }
 
         Overlay MakeOverlay()
@@ -1084,14 +1085,7 @@ namespace ToontownLauncher
             _config.Branch = nextChannel;
             SaveFields();
             if (channelChanged)
-            {
-                _remoteTag = "";
-                _remoteName = "";
-                _remotePage = "";
-                _remoteNotes = "";
-                _history = new List<ReleaseNote>();
-                _waiting = null;
-            }
+                ForgetRemote();
             try
             {
                 DisplayFile.Write(_config);
@@ -1112,6 +1106,17 @@ namespace ToontownLauncher
                 BeginCheckVersion();
         }
 
+        void ForgetRemote()
+        {
+            _remoteTag = "";
+            _remoteName = "";
+            _remotePage = "";
+            _remoteNotes = "";
+            _history = new List<ReleaseNote>();
+            _waiting = null;
+            _newerMain = "";
+        }
+
         void Remember(ReleaseInfo info)
         {
             if (info == null)
@@ -1121,6 +1126,7 @@ namespace ToontownLauncher
             _remotePage = info.Page;
             _remoteNotes = info.Body;
             _history = info.History;
+            _newerMain = info.NewerMain;
         }
 
         void OpenReleasePage()

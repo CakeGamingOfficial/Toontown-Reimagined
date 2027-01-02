@@ -519,6 +519,47 @@ namespace ToontownLauncher
             _go();
         }
 
+        static readonly RectangleF MoveAt = new RectangleF(202, 180, 620, 372);
+        Overlay _move;
+        ToonLabel _moveWords;
+        string _newerMain = "";
+
+        // Experimental players never see a main release by themselves, so this tells them.
+        Overlay BuildMove()
+        {
+            var card = MakeOverlay();
+            var r = MoveAt;
+            _moveWords = Words(card, "", Look.Plain(18f), Look.Brown, ContentAlignment.MiddleCenter, 0f, r.X + 30, r.Y + 46, r.Width - 60, 226);
+            Button(card, "Stay Here", Color.FromArgb(150, 156, 176), 20f, r.X + r.Width / 2 - 206, r.Y + 284, 180, 56, HideOverlays);
+            Button(card, "Switch to Main", Look.Green, 21f, r.X + r.Width / 2 - 10, r.Y + 284, 216, 56, SwitchToMain);
+            return card;
+        }
+
+        // Once for every main release.
+        void TellMove()
+        {
+            if (_newerMain.Length == 0 || _newerMain == _config.MoveTold || !ReleaseClient.IsExperimental(PlayChannel()))
+                return;
+            if (_busy || WindowState == FormWindowState.Minimized || OverlayOpen())
+                return;
+            _config.MoveTold = _newerMain;
+            SaveQuietly();
+            _moveWords.Text = _newerMain + " is out on Main, and it is newer than what you have.\n\nRegular updates come out on Main from now on. Experimental\nis only for testing big new features and changes.\n\nYour Toons should carry over. Switching downloads\nthe full game one time.";
+            ShowOverlay(_move, MoveAt, "We Moved!");
+        }
+
+        void SwitchToMain()
+        {
+            _config.Branch = "main";
+            SaveQuietly();
+            ForgetRemote();
+            _playLocal = false;
+            HideOverlays();
+            PaintScene();
+            ShowVersion();
+            CheckForUpdates();
+        }
+
         Overlay BuildFresh()
         {
             var card = MakeOverlay();
@@ -534,6 +575,8 @@ namespace ToontownLauncher
         {
             if (_waiting != null)
                 TellNews();
+            else
+                TellMove();
             if (_looking || _busy || (DateTime.Now - _lookedAt).TotalSeconds < _lookEvery)
                 return;
             _looking = true;
@@ -542,7 +585,10 @@ namespace ToontownLauncher
             try
             {
                 var info = await ReleaseClient.GetLatestAsync(channel, CancellationToken.None);
-                if (IsDisposed || _busy || channel != PlayChannel() || info == null || info.Tag == _remoteTag)
+                if (IsDisposed || _busy || channel != PlayChannel() || info == null)
+                    return;
+                _newerMain = info.NewerMain;
+                if (info.Tag == _remoteTag)
                     return;
                 Remember(info);
                 ShowVersion();

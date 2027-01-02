@@ -54,7 +54,7 @@ namespace ReleaseBuilder
     static class Hub
     {
         public const string Repo = "CakeGamingOfficial/Toontown-Reimagined";
-        public const string Branch = "experimental";
+        public const string Branch = "main";
         public static string Api = "https://api.github.com/repos/" + Repo + "/releases?per_page=100";
         public static string Program;
 
@@ -551,7 +551,7 @@ namespace ReleaseBuilder
 
             _early.Text = "Pre-release. Players on Experimental get it.";
             _early.Bounds = new Rectangle(120, 62, 540, 26);
-            _early.Checked = true;
+            _main.Checked = true;
             _main.Text = "Main release. Players on Main get it.";
             _main.Bounds = new Rectangle(120, 90, 540, 26);
             Say("Goes to", bold, 24, 64, 90);
@@ -623,7 +623,8 @@ namespace ReleaseBuilder
             return label;
         }
 
-        // v2.0 is followed by v2.0.1, and that by v2.0.2.
+        // v2.0 is followed by v2.0.1, and that by v2.0.2. A number that was used before is
+        // skipped: v2.0.0 came out after v2.0.5, so v2.0.6 follows it.
         public static string Next(List<HubRelease> all)
         {
             var newest = Hub.Newest(all);
@@ -631,7 +632,14 @@ namespace ReleaseBuilder
             if (found == null || !found.Success)
                 return "v";
             var last = found.Groups[3].Success ? int.Parse(found.Groups[3].Value) : 0;
-            return "v" + found.Groups[1].Value + "." + found.Groups[2].Value + "." + (last + 1);
+            var start = "v" + found.Groups[1].Value + "." + found.Groups[2].Value + ".";
+            foreach (var release in all)
+            {
+                int number;
+                if (release.Tag.StartsWith(start) && int.TryParse(release.Tag.Substring(start.Length), out number))
+                    last = Math.Max(last, number);
+            }
+            return start + (last + 1);
         }
 
         // The name and the notes go with the version until somebody types their own.

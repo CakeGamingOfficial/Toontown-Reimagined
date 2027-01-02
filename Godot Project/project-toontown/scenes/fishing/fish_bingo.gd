@@ -315,14 +315,19 @@ func _press_bingo() -> void:
 	_paint()
 
 
+## What this card pays, before a Toon's own boost.
+func _jackpot() -> int:
+	return _JACKPOT[_type] * _HOLIDAYS.double_beans()
+
+
 func _pay() -> void:
 	if _paid:
 		return
 	_paid = true
 	_save()
 	celebrate()
-	_prize = _BEANS.boosted(_JACKPOT[_type])
-	paid.emit(_JACKPOT[_type])
+	_prize = _BEANS.boosted(_jackpot())
+	paid.emit(_jackpot())
 
 
 func _save() -> void:
@@ -425,7 +430,7 @@ func _goal(turn: int) -> int:
 
 func _hint() -> String:
 	if _called:
-		return "Bingo! You won %d jellybeans!" % (_prize if _prize > 0 else _JACKPOT[_type])
+		return "Bingo! You won %d jellybeans!" % (_prize if _prize > 0 else _jackpot())
 	if _pending.is_empty():
 		return _HOW[_type]
 	if bool(_pending.get("boot", false)):
@@ -443,7 +448,7 @@ func _paint() -> void:
 	var view := get_viewport_rect().size
 	# The card is only drawn again when something on it is different.
 	var beat := int(_blink * 8.0) if ready or flash else int(_blink)
-	var now := "%s %d %d %d %s %s %s %s %d %s" % [_phase, _type, _left, _mask, _called, _pending, view, _UI.size_up(), beat, _key]
+	var now := "%s %d %d %d %s %s %s %s %d %s %d" % [_phase, _type, _left, _mask, _called, _pending, view, _UI.size_up(), beat, _key, _jackpot()]
 	if now == _drawn:
 		return
 	_drawn = now
@@ -502,7 +507,7 @@ func _draw() -> void:
 	# What it pays, how to win, and how long is left.
 	_ART.shape(self, Rect2(_px * 0.9, _px * 1.75, _px * 5.9, _px * 2.5), _px * 0.9, Color.WHITE, _FORM.YELLOW.lightened(0.6), _FORM.YELLOW.darkened(0.1), _px * 0.2)
 	_bean(Vector2(_px * 2.1, _px * 3.0), _px * 0.85)
-	_ART.write(self, str(_BEANS.boosted(_JACKPOT[_type])), Vector2(_px * 4.8, _px * 3.0), int(_px * 1.65), _px * 3.6, Color.WHITE, _FORM.INK, int(_px * 0.42))
+	_ART.write(self, str(_BEANS.boosted(_jackpot())), Vector2(_px * 4.8, _px * 3.0), int(_px * 1.65), _px * 3.6, Color.WHITE, _FORM.INK, int(_px * 0.42))
 	_pattern(Rect2(mid - _px * 1.3, _px * 1.7, _px * 2.6, _px * 2.6), tint)
 	_clock(Vector2(size.x - _px * 3.9, _px * 3.0), _px * 1.25)
 	for column: int in 5:
@@ -526,7 +531,7 @@ func _draw_wait(mid: float, tint: Color) -> void:
 	_pattern(Rect2(mid - _px * 3.6, _px * 7.7, _px * 7.2, _px * 7.2), tint)
 	_lines(_HOW[_type], Vector2(mid, _px * 16.6), _px * 1.15, size.x - _px * 1.8)
 	_bean(Vector2(mid - _px * 4.2, _px * 19.2), _px * 0.8)
-	_ART.write(self, "Win %d!" % _BEANS.boosted(_JACKPOT[_type]), Vector2(mid + _px * 0.9, _px * 19.2), int(_px * 1.55), _px * 8.0, Color.WHITE, _FORM.INK, int(_px * 0.42))
+	_ART.write(self, "Win %d!" % _BEANS.boosted(_jackpot()), Vector2(mid + _px * 0.9, _px * 19.2), int(_px * 1.55), _px * 8.0, Color.WHITE, _FORM.INK, int(_px * 0.42))
 
 
 func _lines(words: String, middle: Vector2, px: float, room: float) -> void:

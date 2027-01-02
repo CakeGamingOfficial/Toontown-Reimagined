@@ -1032,7 +1032,7 @@ func _move_along(entry: Dictionary, info: Dictionary, before: int, won: bool) ->
 	ToonSocial.hold_notice("Toon HQ: Well done! Here is your next ToonTask: %s." % ahead)
 	if not _done.has(old_id):
 		_done.append(old_id)
-	preload("res://scenes/toons/jellybeans.gd").earn(_BONUS.beans(info))
+	preload("res://scenes/toons/jellybeans.gd").earn(doubled(_BONUS.beans(info)))
 	var next := _info(next_id)
 	entry["id"] = next_id
 	entry["progress"] = 0
@@ -2237,6 +2237,11 @@ func ready_specials() -> Array[Dictionary]:
 	return cards
 
 
+## What a ToonTask pays in jellybeans while the Double Jellybeans event is on.
+static func doubled(beans: int) -> int:
+	return beans * _HOLIDAYS.double_beans()
+
+
 ## Pays for a finished special task, once. "beans" is what was really paid with any boost,
 ## "extra" is what came on top in words such as "Clothing Ticket", or empty, and "slot" is
 ## empty when there was nothing to pay.
@@ -2259,7 +2264,7 @@ func turn_in_special(quest_id: int) -> Dictionary:
 			_freshen()
 			# Nothing else keeps count of these. An achievement and a pair of gloves need it.
 			preload("res://scenes/achievements/achievements.gd").note("task_" + slot)
-		var paid := _BEANS.earn(int(info["prize"]))
+		var paid := _BEANS.earn(doubled(int(info["prize"])))
 		_give_extra(extra)
 		# give_effect saves the whole journal by itself.
 		if String(extra.get("kind", "")) != "effect":
@@ -2274,7 +2279,7 @@ func extra_words(extra: Dictionary) -> String:
 		"clothing":
 			return "Reward: Clothing Ticket"
 		"beans":
-			return "Reward: %d jellybeans" % int(extra["amount"])
+			return "Reward: %d jellybeans" % doubled(int(extra["amount"]))
 		"racing":
 			return "Reward: %d Racing Tickets" % int(extra["amount"])
 		"effect":
@@ -2289,7 +2294,7 @@ func _give_extra(extra: Dictionary) -> void:
 		"clothing":
 			clothing_tickets += 1
 		"beans":
-			_BEANS.earn(int(extra["amount"]))
+			_BEANS.earn(doubled(int(extra["amount"])))
 		"racing":
 			KartGarage.set_tickets(KartGarage.tickets() + int(extra["amount"]))
 		"effect":
@@ -2916,7 +2921,7 @@ func turn_in(quest_id: int, npc_id: int = 0) -> int:
 	_open_bosses.clear()
 	preload("res://scenes/achievements/achievements.gd").note("tasks")
 	# Every step pays its own jellybeans, by how hard that step was.
-	preload("res://scenes/toons/jellybeans.gd").earn(_BONUS.beans(info))
+	preload("res://scenes/toons/jellybeans.gd").earn(doubled(_BONUS.beans(info)))
 	# A reward is paid when the task does not point at another one.
 	# The id chosen at HQ is what a generic Central quest pays.
 	if next_id == 0 and pay > 0:
@@ -3126,7 +3131,7 @@ func turn_title(by: int) -> void:
 func _with_bonus(quest_id: int, the_line: String) -> String:
 	if not _known(quest_id):
 		return the_line
-	var beans := preload("res://scenes/toons/jellybeans.gd").boosted(_BONUS.beans(_info(quest_id)))
+	var beans := preload("res://scenes/toons/jellybeans.gd").boosted(doubled(_BONUS.beans(_info(quest_id))))
 	# One number for all of them, like on the poster.
 	var more := _bean_reward(quest_id, _spoken_reward(quest_id)) if the_line != "" else 0
 	if more > 0:
@@ -3249,7 +3254,7 @@ func _card(entry: Dictionary) -> Dictionary:
 	# Any HQ Officer takes these.
 	if info.has("special"):
 		card["turn_in"] = "hq"
-		card["bonus_beans"] = int(info["prize"])
+		card["bonus_beans"] = doubled(int(info["prize"]))
 		if entry.has("extra"):
 			card["extra"] = entry["extra"]
 			card["reward_line"] = extra_words(entry["extra"])
@@ -3585,7 +3590,7 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 		if loadout.laff_cap > 0:
 			left = mini(left, loadout.laff_cap - loadout.max_hp)
 		if left <= 0:
-			return "Reward: %d jellybeans" % ((reward_id - 99) * LAFF_BEANS)
+			return "Reward: %d jellybeans" % doubled((reward_id - 99) * LAFF_BEANS)
 		return "Reward: %d point Laff boost" % left
 	var carry := _carry_limit(reward_id)
 	if carry > 0:
@@ -3602,7 +3607,7 @@ func _poster_reward(quest_id: int, reward_id: int) -> String:
 		return "Reward: %s" % suit
 	var payout := _money(reward_id)
 	if payout > 0:
-		return "Reward: %d jellybeans" % payout
+		return "Reward: %d jellybeans" % doubled(payout)
 	var beans := _bean_limit(reward_id)
 	if beans > 0:
 		return "Reward: Carry %d jellybeans" % beans
@@ -3628,7 +3633,7 @@ func _reward_line(quest_id: int) -> String:
 		var extra := _side_extra(_info(quest_id))
 		match String(extra["kind"]):
 			"beans":
-				return "You get %d jellybeans!" % _BEANS.boosted(int(extra["amount"]))
+				return "You get %d jellybeans!" % _BEANS.boosted(doubled(int(extra["amount"])))
 			"clothing":
 				return "You get a Clothing Ticket!"
 		return _CHEESY.given_words(int(extra["id"]), int(extra["minutes"]))
@@ -3653,7 +3658,7 @@ func _reward_line(quest_id: int) -> String:
 		return "You get a %s for your Cog disguise." % suit
 	var payout := _money(reward_id)
 	if payout > 0:
-		return "You get %d jellybeans!" % preload("res://scenes/toons/jellybeans.gd").boosted(payout)
+		return "You get %d jellybeans!" % preload("res://scenes/toons/jellybeans.gd").boosted(doubled(payout))
 	var beans := _bean_limit(reward_id)
 	if beans > 0:
 		return "You can now carry %d jellybeans." % beans
@@ -4245,12 +4250,12 @@ func _offer_card(quest_id: int, pay: int = -1) -> Dictionary:
 ## The one number of jellybeans on a card. A reward that is jellybeans as well goes in there, and
 ## not on the ribbon. A chain pays it with the last step, so the ones before only say what is coming.
 func _count_beans(card: Dictionary, info: Dictionary, pay: int) -> void:
-	var beans := _BONUS.beans(info)
+	var beans := doubled(_BONUS.beans(info))
 	if String(card["reward_line"]) != "" and (_SIDE.is_side(int(card["id"])) or _pays(info)):
 		var more := _bean_reward(int(card["id"]), pay)
 		# So much Laff that this Toon has no room for any of it is paid in jellybeans.
 		if more == 0 and pay >= 100 and pay <= 109 and String(card["reward_line"]).ends_with(" jellybeans"):
-			more = (pay - 99) * LAFF_BEANS
+			more = doubled((pay - 99) * LAFF_BEANS)
 		if more > 0:
 			beans += more
 			card["reward_line"] = ""
@@ -4260,9 +4265,9 @@ func _count_beans(card: Dictionary, info: Dictionary, pay: int) -> void:
 ## How many jellybeans the reward itself is, or 0 when it is something else.
 func _bean_reward(quest_id: int, pay: int) -> int:
 	if not _SIDE.is_side(quest_id):
-		return _money(pay)
+		return doubled(_money(pay))
 	var extra := _side_extra(_info(quest_id))
-	return int(extra["amount"]) if extra["kind"] == "beans" else 0
+	return doubled(int(extra["amount"])) if extra["kind"] == "beans" else 0
 
 
 func _required(tier: int) -> Array[int]:
@@ -4637,7 +4642,7 @@ func _grant_money(reward_id: int) -> void:
 	var amount := _money(reward_id)
 	if amount <= 0:
 		return
-	preload("res://scenes/toons/jellybeans.gd").earn(amount)
+	preload("res://scenes/toons/jellybeans.gd").earn(doubled(amount))
 
 
 func _suit_part(reward_id: int) -> Dictionary:

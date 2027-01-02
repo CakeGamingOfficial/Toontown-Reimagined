@@ -7,6 +7,7 @@ extends RefCounted
 
 const _SPECIAL := preload("res://scenes/quests/special_tasks.gd")
 const _PLACES := preload("res://scenes/buildings/boss_places.gd")
+const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 
 const DAY := "b_day"
 const WEEK := "b_week"
@@ -107,7 +108,7 @@ static func _clock_of(slot: String) -> String:
 
 
 static func prize(slot: String, step: int) -> int:
-	return int((_PRIZE[slot] as Array)[clampi(step, 0, _SPECIAL.BANDS - 1)])
+	return int((_PRIZE[slot] as Array)[clampi(step, 0, _SPECIAL.BANDS - 1)]) * _HOLIDAYS.double_beans()
 
 
 static func badges(slot: String) -> int:

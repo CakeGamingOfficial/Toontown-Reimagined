@@ -52,14 +52,14 @@ static func rows(fight: Dictionary = {}) -> Array[Dictionary]:
 
 static func _add_beans(found: Array[Dictionary], mine: Array[Dictionary]) -> void:
 	var parts := _shared(_GUILD.BEANS)
+	var guild := not parts.is_empty()
 	if _HOLIDAYS.running(_DOUBLE_BEANS):
 		parts.append(_part("Double Jellybeans event", 2.0, "until the event ends"))
-	var doubled := not parts.is_empty()
 	_add_own(parts, mine, _BOOSTS.BEANS, -1)
 	if not parts.is_empty():
 		var row := _row(_BOOSTS.BEANS, -1, "Jellybeans", parts)
-		if doubled:
-			row["note"] = "ToonTasks, Bounties and Bingo only get Just for Fun boosts."
+		if guild:
+			row["note"] = "ToonTasks, Bounties and Bingo leave out the guild booster."
 		found.append(row)
 	for event: Dictionary in _BEAN_EVENTS:
 		for id: int in event["ids"]:
@@ -68,7 +68,7 @@ static func _add_beans(found: Array[Dictionary], mine: Array[Dictionary]) -> voi
 				more.append(_part("Double Beans for %s" % event["where"], 2.0, "until the event ends"))
 				var row := _row(_BOOSTS.BEANS, -1, "Jellybeans from %s" % event["where"], more)
 				if id == 98:
-					row["note"] = "Fish Bingo only gets Just for Fun boosts."
+					row["note"] = "Fish Bingo leaves out this event."
 				found.append(row)
 				break
 

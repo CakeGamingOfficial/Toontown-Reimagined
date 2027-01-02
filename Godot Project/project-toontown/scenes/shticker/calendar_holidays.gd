@@ -516,6 +516,12 @@ static func bean_scale(kind: String) -> int:
 	return scale
 
 
+## What the Double Jellybeans event alone makes of ToonTasks, Bounties and Fish Bingo. A guild's
+## booster leaves those out.
+static func double_beans() -> int:
+	return 2 if _on().has(200) else 1
+
+
 ## ToontownBattleGlobals.getInvasionMultiplier. Welcome Valley never has one.
 static func invasion_scale(district: int) -> int:
 	if district <= 0 or plan_for(district).is_empty():

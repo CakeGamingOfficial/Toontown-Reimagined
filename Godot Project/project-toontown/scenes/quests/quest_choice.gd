@@ -65,7 +65,7 @@ static func special_cards(tasks: ToonTasks, offers: Array) -> Array[Dictionary]:
 		var card := _SPECIAL.info(int(offer["id"])).duplicate()
 		if card.is_empty():
 			continue
-		card.merge({"id": int(offer["id"]), "progress": 0, "ready": false, "bonus_beans": int(card["prize"])}, true)
+		card.merge({"id": int(offer["id"]), "progress": 0, "ready": false, "bonus_beans": ToonTasks.doubled(int(card["prize"]))}, true)
 		card["reward_line"] = tasks.extra_words(offer.get("extra", {}))
 		cards.append(card)
 	return cards
