@@ -70,7 +70,10 @@ var _hidden := false
 var _anim := ""
 var _arrival := false
 var _clip_pose := -1.0
+## When the last word about each Toon came in.
+var _told_at: Dictionary = {}
 var _sent_pose_anim := ""
+var _silent := 0.0
 var _door_path := ""
 var _door_kind := ""
 var _door_stamp := 0
@@ -231,13 +234,19 @@ func _process(delta: float) -> void:
 	if posed != _sent_pose_anim:
 		_sent_pose_anim = posed
 		_wait = 0.0
+	# Loading takes one long frame, and that does not count.
+	_silent += minf(delta, 0.05)
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = _PERIOD
 		# A Cog HQ trip can get its number a moment after the room opens.
 		if _TRIPS.inside(_VISIT.plain(_place)):
 			_place = _place_of(_world)
-		_send()
+		# A new scene says what the Toon is doing a moment later. Until then the others would
+		# see a Toon standing there before the arrival hole opens.
+		if _anim != "" or _silent > 1.0:
+			_send()
+		_look_again()
 	_move_puppets(delta)
 	if _WORN_SUIT.lobby(_place) != "":
 		_dress_puppets(delta)
@@ -448,10 +457,20 @@ func _laff() -> Vector2i:
 
 func _on_state(channel: String) -> void:
 	if channel.begins_with("toon:"):
+		_told_at[channel] = Time.get_ticks_msec()
 		_apply(channel)
 
 
-func _apply(channel: String) -> void:
+## Nothing comes in about a Toon who stands still. This looks at the last word about them again,
+## so one who was hidden for a moment shows, and one who is still on the way in gets here.
+func _look_again() -> void:
+	var now := Time.get_ticks_msec()
+	for channel: String in ToonNet.channels("toon:"):
+		if now - int(_told_at.get(channel, 0)) > 300:
+			_apply(channel, true)
+
+
+func _apply(channel: String, again := false) -> void:
 	var peer := channel.trim_prefix("toon:").to_int()
 	if peer == ToonNet.peer_id():
 		return
@@ -524,11 +543,14 @@ func _apply(channel: String) -> void:
 		puppet["snaps"] = []
 	puppet["pos"] = target
 	puppet["heading"] = float(state.get("heading", 0.0))
-	_remember_snap(puppet, target, float(puppet["heading"]))
+	# While words about somebody on the move are late, they are not standing still.
+	if not again or is_zero_approx(float(state.get("speed", 0.0))):
+		_remember_snap(puppet, target, float(puppet["heading"]))
 	puppet["speed"] = float(state.get("speed", 0.0))
 	puppet["anim"] = String(state.get("anim", "neutral"))
-	puppet["clip_pose"] = float(state.get("clip_pose", -1.0))
-	puppet["pose_msec"] = Time.get_ticks_msec()
+	if not again or fresh:
+		puppet["clip_pose"] = float(state.get("clip_pose", -1.0))
+		puppet["pose_msec"] = Time.get_ticks_msec()
 	puppet["departing"] = false
 	puppet["asleep"] = bool(state.get("asleep", false))
 	puppet["fishing"] = bool(state.get("fishing", false))

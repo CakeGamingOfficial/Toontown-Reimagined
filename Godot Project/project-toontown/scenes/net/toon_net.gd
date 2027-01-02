@@ -61,6 +61,8 @@ var _street_watch: Dictionary = {}
 var _watching := ""
 var _street_sent: Dictionary = {}
 const _STREET_STEP := "step:"
+const _WIRE := preload("res://scenes/net/toon_wire.gd")
+var _wire := _WIRE.new()
 var _peers: Dictionary = {}
 ## Peer id to the toon's permanent avId. The bank row outlives the connection.
 var _avatars: Dictionary = {}
@@ -421,7 +423,12 @@ static func submit(channel: String, state: Dictionary) -> void:
 		return
 	var packed := net._pack(state) as Dictionary
 	if net._role == "client":
-		net._submit_state.rpc_id(1, channel, packed)
+		if not net._states.has(_WIRE.CHANNEL):
+			net._submit_state.rpc_id(1, channel, packed)
+			return
+		var out: Array = net._wire.outgoing(packed)
+		if not out.is_empty():
+			net._submit_state.rpc_id(1, out[0], out[1])
 		return
 	net._store(channel, packed)
 
@@ -1155,6 +1162,7 @@ func _blank(id: int, the_district_name: String) -> Dictionary:
 
 func _store(channel: String, state: Dictionary) -> void:
 	var packed := _pack(state) as Dictionary
+	var before: Dictionary = _states.get(channel, {})
 	_states[channel] = packed
 	if _role == "host" and channel.begins_with("toon:"):
 		_ensure_toon_puppet(channel, packed)
@@ -1169,7 +1177,14 @@ func _store(channel: String, state: Dictionary) -> void:
 			if String(_street_watch[peer]) == channel and _peers.has(peer):
 				_receive_state.rpc_id(int(peer), _STREET_STEP + channel, step)
 		return
+	if channel.begins_with("toon:"):
+		_wire.share(channel, before, packed, multiplayer.get_peers(), _states, _tell_card)
+		return
 	_receive_state.rpc(channel, packed)
+
+
+func _tell_card(peer: int, channel: String, card: Dictionary) -> void:
+	_receive_state.rpc_id(peer, channel, card)
 
 
 ## The Cogs that turned a corner, landed or left since the last send. A player
@@ -2838,6 +2853,8 @@ func _on_peer(id: int) -> void:
 	districts_changed.emit()
 	_publish_clock()
 	_receive_districts.rpc_id(id, _pack_rows())
+	# This goes first, so their game knows it can send the short form.
+	_states[_WIRE.CHANNEL] = {"steps": 1}
 	for channel in _states.keys():
 		if _street_cogs(String(channel)):
 			continue
@@ -2853,6 +2870,7 @@ func _on_peer_gone(id: int) -> void:
 	var who := _peer_label(id)
 	_peers.erase(id)
 	_street_watch.erase(id)
+	_wire.drop(id)
 	_avatars.erase(id)
 	_recount()
 	if _dedicated:
@@ -2910,6 +2928,8 @@ func _on_connected() -> void:
 	_lost = false
 	_launch_joined = true
 	_role = "client"
+	_states.erase(_WIRE.CHANNEL)
+	_wire.start_over()
 	_claims_sent.clear()
 	_forget_clock()
 	var social := ToonSocial.live()
@@ -3163,6 +3183,7 @@ func _wave_off(id: int) -> bool:
 		leaving["fishing"] = false
 		leaving["pose"] = -1.0
 		leaving["door_stamp"] = 0
+		_wire.unbase(id)
 		_store(channel, leaving)
 	return true
 
@@ -3265,6 +3286,14 @@ func _receive_state(channel: String, state: Dictionary) -> void:
 	if channel.begins_with(_STREET_STEP):
 		_apply_street_step(channel.trim_prefix(_STREET_STEP), state)
 		return
+	if channel == _WIRE.AGAIN:
+		_wire.start_over()
+		return
+	if channel.begins_with(_WIRE.STEP):
+		channel = channel.trim_prefix(_WIRE.STEP)
+		if not _states.has(channel):
+			return
+		state = _WIRE.merged(_states[channel], state)
 	_states[channel] = state
 	if channel == "clock":
 		_apply_clock(state)
@@ -3876,13 +3905,18 @@ func _set_holidays(ids: Array) -> void:
 	_HOLIDAYS.save_holidays()
 
 
-@rpc("any_peer", "unreliable_ordered")
+## Nothing may get lost here, because what did not change is not sent again.
+@rpc("any_peer", "reliable")
 func _submit_state(channel: String, state: Dictionary) -> void:
-	if not is_authority() or not channel.begins_with("toon:"):
+	if not is_authority() or not (channel.begins_with("toon:") or channel == _WIRE.WHOLE or channel == _WIRE.STEP):
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	_heard[peer] = Time.get_ticks_msec()
-	_store("toon:%d" % peer, state)
+	var card := _wire.incoming(peer, channel, state, _states.get("toon:%d" % peer, {}))
+	if card.is_empty():
+		_receive_state.rpc_id(peer, _WIRE.AGAIN, {})
+		return
+	_store("toon:%d" % peer, card)
 
 
 @rpc("authority", "reliable")
