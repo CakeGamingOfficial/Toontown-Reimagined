@@ -385,6 +385,8 @@ func _spread_out() -> void:
 
 
 const _ROOM_LOOK := 0.1
+## How long a Cog who waited for nothing may walk on before it looks out for others again.
+const _WALK_ON := 4.0
 var _room_left := 0.0
 ## The Cogs who wait for another one now, and for how long each has. See StreetCog.who_waits.
 var _waiting: Dictionary = {}
@@ -407,7 +409,7 @@ func _keep_room(delta: float) -> void:
 				by_id[row[0]] = child
 	_waiting = StreetCog.who_waits(rows)
 	var times := {}
-	for id: int in _waiting:
+	for id: int in _waiting.keys():
 		var time := float(_waited.get(id, 0.0)) + passed
 		times[id] = time
 		if time < (StreetCog.STUCK if int(_waiting[id]) == 1 else StreetCog.PATIENCE):
@@ -416,7 +418,12 @@ func _keep_room(delta: float) -> void:
 		if ToonNet.is_authority():
 			(by_id[id] as StreetCog).fly_away()
 		elif time > StreetCog.PATIENCE * 1.5:
-			times.erase(id)
+			times[id] = -_WALK_ON
+	# The server never said so, so there is nobody in the way over there. It walks on.
+	for id: int in _waited:
+		if by_id.has(id) and float(times.get(id, _waited[id])) < 0.0:
+			times[id] = float(times.get(id, float(_waited[id]) + passed))
+			_waiting.erase(id)
 	_waited = times
 
 

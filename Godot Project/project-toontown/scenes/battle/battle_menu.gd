@@ -82,6 +82,12 @@ const _ICONS: Array[Texture2D] = [
 	preload("res://assets/gui/tutorial/gags/inventory_ship.png"),
 ]
 const _PRESSABLE := Color(0, 0.6, 1, 1)
+## InventoryNew.NoncreditPressableImageColor and its prop bonus twin: the gag works, but it is too
+## high a level to earn experience from these Cogs.
+const _NO_GAIN := Color(0.3, 0.6, 0.6, 1.0)
+const _NO_GAIN_BONUS := Color(0.6, 0.6, 0.3, 1.0)
+## The picture on such a gag is duller too.
+const NO_GAIN_ICON := Color(0.72, 0.78, 0.8, 0.8)
 const _UNPRESSABLE := Color(0.3, 0.3, 0.3, 0.8)
 ## Cream faces on the blue bar. The old cyan tint disappeared into that bar.
 const _COMMAND := Color(1.0, 0.96, 0.78, 1.0)
@@ -240,7 +246,6 @@ func _process(_delta: float) -> void:
 		return
 	# InventoryNew flashes the prop-bonus buttons between dim and full.
 	var wave := 0.15 + 0.85 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005))
-	var tint := Color(_PROP_BONUS.r * wave, _PROP_BONUS.g * wave, _PROP_BONUS.b * wave, 1.0)
 	for track in ToonLoadout.TRACK_COUNT:
 		if track != _bonus_track:
 			continue
@@ -248,7 +253,8 @@ func _process(_delta: float) -> void:
 			var index := track * ToonLoadout.LEVEL_COUNT + level
 			if index >= _slots.size() or _slots[index].disabled or not _slots[index].visible:
 				continue
-			_slots[index].modulate = tint
+			var full := _NO_GAIN_BONUS if no_gain(level) else _PROP_BONUS
+			_slots[index].modulate = Color(full.r * wave, full.g * wave, full.b * wave, 1.0)
 
 
 ## The pouch changed while the board was open.
@@ -1026,6 +1032,11 @@ func shut(track: int) -> bool:
 	return track == denied or (track == ToonLoadout.TOON_UP and others == 0)
 
 
+## Whether a gag of this level earns nothing from the Cogs in this battle.
+func no_gain(level: int) -> bool:
+	return _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
+
+
 func _paint_slot(track: int, level: int) -> void:
 	if _loadout == null:
 		return
@@ -1044,14 +1055,14 @@ func _paint_slot(track: int, level: int) -> void:
 	if blocked:
 		slot.modulate = _UNPRESSABLE
 	elif track == _bonus_track:
-		slot.modulate = _PROP_BONUS
+		slot.modulate = _NO_GAIN_BONUS if no_gain(level) else _PROP_BONUS
 	else:
-		slot.modulate = _PRESSABLE
+		slot.modulate = _NO_GAIN if no_gain(level) else _PRESSABLE
 	if (track == heard or soaked.has(track)) and not blocked:
 		slot.modulate = _HEARD_TINT
 	if track == denied:
 		slot.modulate = _DENIED_TINT
-	_icons[index].modulate = Color(0.55, 0.55, 0.55) if blocked else Color.WHITE
+	_icons[index].modulate = Color(0.55, 0.55, 0.55) if blocked else NO_GAIN_ICON if no_gain(level) else Color.WHITE
 
 
 func _paint_total() -> void:
@@ -1120,7 +1131,7 @@ func _show_detail(track: int, level: int) -> void:
 		_detail_data.text += "\nSoaked: half damage!" if _look == _UI.LOOK_CLASSIC else "\nThe Wet Blanket soaked this track.\nHalf damage!"
 	if track == heard and track != denied:
 		_detail_data.text += "\nHeard: half damage to him!" if _look == _UI.LOOK_CLASSIC else "\n%s\nHalf damage to him!" % heard_by
-	_no_credit = _credit_level >= 0 and not ToonLoadout.earns_experience(level, _credit_level)
+	_no_credit = no_gain(level)
 	# InventoryNew.setDetailCredit shows "Skill credit: None" in red.
 	_detail_credit.text = "Experience: None" if _no_credit else ToonLoadout.experience_line(level, _credit * preload("res://scenes/quests/toon_boosts.gd").gags(track))
 	_seat_info()

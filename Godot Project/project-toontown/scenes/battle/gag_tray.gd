@@ -15,6 +15,9 @@ const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _FACE := preload("res://scenes/battle/effect_look.gd")
 const _BEAT := preload("res://scenes/battle/keep_beat.gd")
 const _LEVELS := ToonLoadout.LEVEL_COUNT
+## A gag that is too high a level to earn experience from these Cogs sits on this duller button.
+const _DULL := Color(0.36, 0.56, 0.58)
+const _DULL_BONUS := Color(0.62, 0.56, 0.3)
 const _BLUE := Color(0.2, 0.55, 0.95)
 const _TINTS := {"FIRE": Color(0.95, 0.35, 0.15), "SOS": Color(0.2, 0.55, 0.95), "PASS": Color(0.98, 0.75, 0.1), "RUN": Color(0.6, 0.35, 0.9), "LOCK": Color(0.2, 0.75, 0.25)}
 
@@ -325,7 +328,7 @@ func _looks() -> int:
 	if bag == null:
 		return 0
 	var words := [menu._detail_name.visible, menu._detail_name.text, menu._detail_icon.visible, menu._detail_icon.texture, menu._detail_amount.visible, menu._detail_amount.text, menu._detail_credit.visible, menu._detail_credit.text, menu._total.text, menu._no_credit]
-	var round_now := [menu._draft, menu._preview_choices, menu.heard, menu.denied, menu._bonus_track, menu.coming, menu._hover, menu._tutorial, open, _u]
+	var round_now := [menu._draft, menu._preview_choices, menu.heard, menu.denied, menu._bonus_track, menu._credit_level, menu.coming, menu._hover, menu._tutorial, open, _u]
 	var buttons := []
 	for button: TextureButton in [menu._fire, menu._sos, menu._pass, menu._run, menu._lock]:
 		buttons.append_array([button.visible, button.disabled, (button.get_child(0) as Label).text])
@@ -621,14 +624,14 @@ func _draw_cell(track: int, level: int, color: Color) -> void:
 	if menu._draft == Vector2i(track, level):
 		_ART.blob(_on, area.grow((3.0 + sin(_age * 6.0)) * _u), bend + 3.0 * _u, Color.WHITE, _ART.GOLD)
 	var strong := menu._loadout.is_organic(track, level) or track == menu._bonus_track
-	var face := Color(0.62, 0.64, 0.7) if slot.disabled else Color(0.25, 0.68, 1.0)
+	var face := Color(0.62, 0.64, 0.7) if slot.disabled else _DULL if menu.no_gain(level) else Color(0.25, 0.68, 1.0)
 	if track == menu._bonus_track and not slot.disabled:
-		face = face.lerp(Color(1.0, 0.65, 0.1), 0.5 + 0.5 * sin(_age * 5.0))
+		face = face.lerp(_DULL_BONUS if menu.no_gain(level) else Color(1.0, 0.65, 0.1), 0.5 + 0.5 * sin(_age * 5.0))
 	elif float(_grown.get(slot, 0.0)) > 0.0:
 		face = face.lightened(0.25 * float(_grown[slot]))
 	_gloss(area, bend, face, color.darkened(0.6))
 	var half := area.size.y * 0.41
-	_on.draw_texture_rect(BattleMenu.icon_for(track, level), Rect2(area.get_center() - Vector2(half + 6.0 * _u, half), Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.4) if slot.disabled else Color.WHITE)
+	_on.draw_texture_rect(BattleMenu.icon_for(track, level), Rect2(area.get_center() - Vector2(half + 6.0 * _u, half), Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.4) if slot.disabled else BattleMenu.NO_GAIN_ICON if menu.no_gain(level) else Color.WHITE)
 	var owned := menu._loadout.count_of(track, level)
 	var edge := Color(0.1, 0.5, 0.15) if strong else _ART.INK
 	_ART.write(_on, str(owned), area.end - Vector2(6.0 * _u, 12.0 * _u), int(16.0 * _u), 26.0 * _u, Color.WHITE if owned > 0 else Color(1.0, 0.7, 0.65), edge, int(6.0 * _u), 1.0)
@@ -740,13 +743,13 @@ func _draw_gag(level: int, color: Color) -> void:
 		_on.draw_circle(hub, radius * (1.1 + 0.05 * sin(_age * 6.0)), _ART.GOLD, true, -1.0, true)
 	_on.draw_circle(hub + Vector2(0.0, radius * 0.1), radius, Color(0.0, 0.0, 0.0, 0.25), true, -1.0, true)
 	_on.draw_circle(hub, radius, _ART.INK, true, -1.0, true)
-	var face := Color(0.72, 0.72, 0.76) if slot.disabled else color.lerp(Color(0.55, 0.85, 1.0), 0.35)
+	var face := Color(0.72, 0.72, 0.76) if slot.disabled else _DULL if menu.no_gain(level) else color.lerp(Color(0.55, 0.85, 1.0), 0.35)
 	if open == menu._bonus_track and not slot.disabled:
-		face = face.lerp(Color(1.0, 0.65, 0.1), 0.5 + 0.5 * sin(_age * 5.0))
+		face = face.lerp(_DULL_BONUS if menu.no_gain(level) else Color(1.0, 0.65, 0.1), 0.5 + 0.5 * sin(_age * 5.0))
 	_on.draw_circle(hub, radius * 0.91, face.darkened(0.12), true, -1.0, true)
 	_on.draw_circle(hub - Vector2(0.0, radius * 0.07), radius * 0.82, face.lightened(0.5), true, -1.0, true)
 	var half := radius * 0.74
-	_on.draw_texture_rect(BattleMenu.icon_for(open, level), Rect2(hub - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.35) if slot.disabled else Color.WHITE)
+	_on.draw_texture_rect(BattleMenu.icon_for(open, level), Rect2(hub - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, Color(1.0, 1.0, 1.0, 0.35) if slot.disabled else BattleMenu.NO_GAIN_ICON if menu.no_gain(level) else Color.WHITE)
 	var strong := menu._loadout.is_organic(open, level) or open == menu._bonus_track
 	var tint := Color(0.75, 0.25, 0.25) if owned <= 0 else Color(0.15, 0.6, 0.2) if strong else _ART.INK
 	_badge(hub + Vector2(radius, radius) * 0.68, str(owned), tint)

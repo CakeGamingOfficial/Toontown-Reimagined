@@ -359,6 +359,9 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	# A Cog that flew off comes back as another one. Still marked as leaving, it could never be sent
 	# home again.
 	remove_meta("flying")
+	# One that was put away when its street was left is out on the street again. Still marked as put
+	# away, it was never removed after it was beaten, and the others waited behind it unseen.
+	remove_meta("pooled")
 	_read_take(resume)
 	_building_suit = bool(resume.get("building_suit", false))
 	set_meta("building_suit", _building_suit)
@@ -1915,7 +1918,7 @@ static func _off_line(spot: Vector2, way: Vector2) -> float:
 
 ## This Cog for who_waits. Empty for one that is in a battle, or not on the street.
 func room_row() -> Array:
-	if bool(get_meta("in_fight", false)) or bool(get_meta("factory", false)) or _route.size() < 2 or not _phase in [0, 1, 2]:
+	if not is_processing() or bool(get_meta("in_fight", false)) or bool(get_meta("factory", false)) or _route.size() < 2 or not _phase in [0, 1, 2]:
 		return []
 	var id := int(get_meta("do_id", 0))
 	if _phase != 1:
@@ -1944,7 +1947,7 @@ static func point_ahead(points: Array, route: PackedInt32Array, slot: int, pos: 
 
 ## For a walking Cog that is not busy with a battle or a door: where it is and who it is.
 func lane_state() -> Dictionary:
-	if _phase != 1 or _joining or not _take_stage in ["", "lane"] or _route.size() < 2 or bool(get_meta("in_fight", false)) or bool(get_meta("factory", false)):
+	if not is_processing() or _phase != 1 or _joining or not _take_stage in ["", "lane"] or _route.size() < 2 or bool(get_meta("in_fight", false)) or bool(get_meta("factory", false)):
 		return {}
 	var goal := _points[_route[(_slot + 1) % _route.size()]]
 	return {
