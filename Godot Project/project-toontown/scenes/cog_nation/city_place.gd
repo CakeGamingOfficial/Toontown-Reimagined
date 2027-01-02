@@ -73,6 +73,12 @@ func _ready() -> void:
 	_build_districts(plan.get("crane", []) as Array)
 	_open_hideout()
 	_light_beams(plan.get("beam", []) as Array)
+	var light := preload("res://scenes/cog_nation/plaza_light.gd").new()
+	light.name = "PlazaLight"
+	add_child(light)
+	var music := preload("res://scenes/cog_nation/city_music.gd").new()
+	music.name = "CityMusic"
+	add_child(music)
 	_raise_sparks(plan.get("moat", []) as Array)
 	# The way in is up on a balcony, so most of the city lies far below it.
 	get_parent().set_meta("long_drops", true)

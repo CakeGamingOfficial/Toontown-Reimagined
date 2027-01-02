@@ -58,6 +58,7 @@ const _CORNER := {
 	19300: [210.0, 187.0, -170.0, -193.0],
 	20100: [482.0, 462.0, -118.0, -138.0],
 	20200: [90.0, 450.0, -470.0, -110.0],
+	20400: [1760.0, 1760.0, -1760.0, -1760.0],
 }
 ## The street scenes were slid to the middle of the world when they were made,
 ## and the tables here still use the original spots. Adding this to a place in
@@ -164,6 +165,7 @@ const _COG_AT := {
 	19300: [0.335, -0.35],
 	20100: [0.335, -0.35],
 	20200: [0.335, -0.35],
+	20400: [0.335, -0.35],
 }
 var _tasks: ToonTasks
 var _zone := 0
@@ -241,7 +243,9 @@ func setup(tasks: ToonTasks, zone: int) -> bool:
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_plate.add_child(_name_label)
-	_name_plate.visible = _name_label.text != ""
+	# The city has every name on the picture, and no one row of Cogs for all of it.
+	_cog.visible = not StreetSuits.LOOPS.has(zone)
+	_name_plate.visible = _cog.visible and _name_label.text != ""
 	var icons: Array[Texture2D] = [_CORP, _LEGAL, _MONEY, _SALES, _PROTO]
 	var rates := _rates(zone)
 	for index in icons.size():
@@ -367,6 +371,40 @@ func _button(normal: Texture2D, hover: Texture2D, action: Callable) -> TextureBu
 	_GUI.button_sounds(button)
 	add_child(button)
 	return button
+
+
+## The safe spot of the city, on the map of whoever has found it. It is a secret until then.
+const _HIDEOUT := 20000
+const _HIDEOUT_CITY := 20400
+const _HIDEOUT_AT := Vector3(-1150.0, 0.0, 640.0)
+var _secret: Label
+
+
+func _mark_hideout() -> void:
+	var known := _zone == _HIDEOUT_CITY and _tasks != null and _tasks.teleport.has(_HIDEOUT)
+	if not known:
+		if _secret != null:
+			_secret.visible = false
+		return
+	if _secret == null:
+		_secret = Label.new()
+		_secret.text = "HIDEOUT"
+		_secret.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_secret.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_secret.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		# The same dark board the other names on this map have.
+		var board := StyleBoxFlat.new()
+		board.bg_color = Color(0.17, 0.18, 0.21)
+		board.border_color = Color(1.0, 0.86, 0.3)
+		board.set_border_width_all(2)
+		board.set_corner_radius_all(6)
+		_secret.add_theme_stylebox_override("normal", board)
+		_panel.add_child(_secret)
+		_panel.move_child(_secret, _arrow.get_index())
+	_secret.visible = true
+	_GUI.style_label(_secret, Color(1.0, 0.86, 0.3), maxi(int(_panel.size.y * 0.021), 9), _ART.INK, maxi(int(_panel.size.y * 0.007), 3))
+	_secret.add_theme_font_override("font", _GUI.sign_font())
+	_place_box(_secret, _scene_rel(_HIDEOUT_AT), 0.11, 0.036)
 
 
 func _rebuild() -> void:
@@ -500,6 +538,7 @@ func _layout() -> void:
 	var cog_at := _floats(_COG_AT, _zone)
 	if cog_at.size() >= 2:
 		_place_box(_cog, Vector2(cog_at[0], cog_at[1] - _NAME_TALL), 0.35, 0.105)
+	_mark_hideout()
 	_layout_name()
 	_layout_cogs()
 	_cog.queue_redraw()
@@ -518,6 +557,9 @@ func _layout() -> void:
 
 ## The street's shares in whole numbers that still add up to 100. Empty when it has none.
 func _rates(zone: int) -> Array[int]:
+	# Where every part has Cogs of its own, one row of numbers would be wrong everywhere.
+	if StreetSuits.LOOPS.has(zone):
+		return []
 	var shares: Array = StreetSuits.SHARES.get(StreetSuits.ZONE_SLUG.get(zone, ""), [])
 	var shown: Array[int] = []
 	var total := 0

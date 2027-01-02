@@ -60,6 +60,7 @@ const HOOD := {
 	13200: Vector2i(10, 20),
 	20100: Vector2i(10, 18),
 	20200: Vector2i(10, 18),
+	20400: Vector2i(42, 48),
 }
 ## Cog HQ zones and the one department that walks there, as its row in the Cog
 ## list (see dept_row; Protobots are row 4). HQ suit planners only plan their own department, until an
@@ -73,6 +74,14 @@ const HQ_DEPT := {
 	13200: 1,
 	14000: 4,
 }
+## A place whose Cogs walk several loops, and every one of them counts. For each loop of its file,
+## in the same order: the department that owns it (-1 when nobody does) and its share of the Cogs.
+## The Cog Nation city has the plaza, its fountain, the red carpet and the five districts.
+const LOOPS: Dictionary[int, Array] = {
+	20400: [[-1, 15], [-1, 19], [-1, 11], [3, 11], [2, 11], [1, 11], [0, 11], [4, 11]],
+}
+## How often a Cog on a loop with an owner is one of the owner's.
+const LOOP_OWN := 0.8
 ## Out of every hundred Cogs that fly in, how many are Bossbots, Lawbots, Cashbots, Sellbots and
 ## Protobots. Shops are taken over by the same shares, and the map cards and ToonTasks read them
 ## here too. Each row adds up to 100, and every department has at least 5 on every street. A street
@@ -107,6 +116,7 @@ const SHARES := {
 	"pitchfork_place": [5, 5, 5, 5, 80],
 	"pipeline_pass": [20, 20, 20, 20, 20],
 	"red_tape_row": [20, 20, 20, 20, 20],
+	"cog_city": [20, 20, 20, 20, 20],
 }
 ## The street each map card belongs to.
 const ZONE_SLUG := {
@@ -137,6 +147,7 @@ const ZONE_SLUG := {
 	19300: "pancake_pass",
 	20100: "pipeline_pass",
 	20200: "red_tape_row",
+	20400: "cog_city",
 }
 const STREETS := {
 	"silly_street": "res://assets/neighborhoods/toontown_central/streets/silly_street_suits.json",
@@ -163,6 +174,7 @@ const STREETS := {
 	"pancake_pass": "res://assets/neighborhoods/acorn_playground/streets/pancake_pass_suits.json",
 	"pipeline_pass": "res://assets/cog_nation/pipeline_pass_suits.json",
 	"red_tape_row": "res://assets/cog_nation/red_tape_row_suits.json",
+	"cog_city": "res://assets/cog_nation/cog_city_suits.json",
 	"pajama_place": "res://assets/neighborhoods/donalds_dreamland/streets/pajama_place_suits.json",
 	"lullaby_lane": "res://assets/neighborhoods/donalds_dreamland/streets/lullaby_lane_suits.json",
 	"sleep_street": "res://assets/neighborhoods/donalds_dreamland/streets/sleep_street_suits.json",
@@ -336,11 +348,16 @@ func _process(delta: float) -> void:
 	if _adjust_left <= 0.0:
 		_adjust_left = randf_range(300.0, 310.0)
 		_nudge()
-	_publish_net()
+	# Looking over all the Cogs of the city for news takes a while.
+	if not keeps_loops(_zone) or Engine.get_process_frames() % 6 == 3:
+		_publish_net()
 
 
 ## Cogs who are too close together on the sidewalk move apart. See StreetCog.pace_behind.
 func _spread_out() -> void:
+	# The city has eight loops to look through, and nobody there is ever in a hurry.
+	if keeps_loops(_zone) and Engine.get_process_frames() % 6 != 0:
+		return
 	var lanes: Dictionary = {}
 	var walkers: Array[Array] = []
 	for child in get_children():
@@ -662,9 +679,14 @@ func _trace_loop(start: int) -> PackedInt32Array:
 	return route
 
 
+## The Cog HQs and the places in LOOPS keep every loop of their file.
+static func keeps_loops(zone: int) -> bool:
+	return HQ_DEPT.has(zone) or LOOPS.has(zone)
+
+
 ## The loops of a Cog HQ go the way its file says. A street's file does not say.
 func _walks_backward(route: PackedInt32Array) -> bool:
-	if HQ_DEPT.has(_zone):
+	if keeps_loops(_zone):
 		var ahead := 0
 		for index in route.size():
 			var a := int(route[index])
@@ -691,7 +713,7 @@ func _collect_stair_loops() -> void:
 				fresh = false
 				break
 			fresh = true
-		if not fresh or not (HQ_DEPT.has(_zone) or _climbs(route)):
+		if not fresh or not (keeps_loops(_zone) or _climbs(route)):
 			continue
 		for index in route:
 			used[int(index)] = true
@@ -710,11 +732,14 @@ func _climbs(route: PackedInt32Array) -> bool:
 
 
 func _pick_route() -> int:
-	return pick_loop(_routes)
+	return pick_loop(_routes, _zone)
 
 
 ## The original picks any point of the street to fly in to, so a longer loop gets more Cogs.
-static func pick_loop(loops: Array) -> int:
+## A place in LOOPS says how many.
+static func pick_loop(loops: Array, zone := 0) -> int:
+	if LOOPS.has(zone):
+		return mini(pick_dept((LOOPS[zone] as Array).map(func(row: Array) -> int: return int(row[1]))), loops.size() - 1)
 	var many := 0
 	for loop: PackedInt32Array in loops:
 		many += loop.size()
@@ -1006,7 +1031,7 @@ static func loops_of(slug: String) -> Dictionary:
 	if map == null:
 		return {}
 	var found := {}
-	if HQ_DEPT.has(map._zone):
+	if keeps_loops(map._zone):
 		map._build_route()
 		found = {"points": map._points, "route": map._route, "routes": map._routes}
 	map.free()
@@ -1145,6 +1170,43 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 		"phase": -1,
 	})
 	return "A Level %d %s is flying in." % [int(cog["level"]), shown]
+
+
+## The most Cogs there can be on one street when more are sent after a Toon.
+const CROWDED := 54
+
+
+## A Cog who lands right at a spot, not on the lane, and then walks to the nearest loop. It is
+## what the place's own shares and levels give. Empty when there is no way to walk.
+static func drop_job(at: Vector3, points: Array, routes: Array, cog: Dictionary) -> Dictionary:
+	var best := INF
+	var job := {}
+	for loop: int in routes.size():
+		var route: PackedInt32Array = routes[loop]
+		for slot: int in route.size():
+			var point: Vector3 = points[route[slot]]
+			var far := Vector2(point.x - at.x, point.z - at.z).length_squared()
+			if far < best:
+				best = far
+				job["route_id"] = loop
+				job["slot"] = slot
+	if job.is_empty() or cog.is_empty():
+		return {}
+	var id := ToonNet.next_id()
+	cog["do_id"] = id
+	var ground := Vector3(at.x, (points[(routes[job["route_id"]] as PackedInt32Array)[job["slot"]]] as Vector3).y, at.z)
+	job.merge({"cog": cog, "do_id": id, "phase": 0, "fly": 0.0, "joining": true, "goal": ground, "ground": ground, "position": ground + Vector3(0.0, StreetCog.SKY_HEIGHT, 0.0)})
+	return job
+
+
+func drop_in(at: Vector3) -> bool:
+	if _living + _queue.size() >= CROWDED:
+		return false
+	var job := drop_job(at, _points, _routes, _pick_cog(0))
+	if job.is_empty():
+		return false
+	_queue.push_front(job)
+	return true
 
 
 ## ~suit flunky skelecog. createNewSuit's skelecog flag, then Suit.makeSkeleton.
@@ -1510,6 +1572,7 @@ func _spawn_state(state: Dictionary) -> Node3D:
 	if route_id > 0 and route_id < _routes.size():
 		route = _routes[route_id]
 	suit.set_meta("route_id", route_id)
+	suit.set("far_rests", keeps_loops(_zone))
 	_living += 1
 	suit.call("setup", cog, _points, route, int(state.get("slot", 0)), _timing, _propeller, resume)
 	var net_id := int(state.get("do_id", (cog as Dictionary).get("do_id", 0)))
@@ -1592,7 +1655,7 @@ func _authorize() -> void:
 			else:
 				burst -= 1
 				continue
-		var cog := _pick_cog() if plan.is_empty() else _pick_planned(plan)
+		var cog := _pick_cog(route_id) if plan.is_empty() else _pick_planned(plan)
 		if cog.is_empty():
 			break
 		if not plan.is_empty():
@@ -2327,12 +2390,12 @@ func _apply_net() -> void:
 			(actor as Node).queue_free()
 
 
-func _pick_cog() -> Dictionary:
+func _pick_cog(route_id: int) -> Dictionary:
 	if _levels.is_empty() or _catalog.is_empty():
 		return {}
 	var level := int(_levels[randi() % _levels.size()])
 	var cog_type := _COG_LEVELS.pick_type(level, _max_type)
-	var dept := _pick_dept()
+	var dept := _pick_dept(route_id)
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= _catalog.size():
 		return {}
@@ -2424,7 +2487,15 @@ func _cog_by_code(code: String) -> Dictionary:
 	return {}
 
 
-func _pick_dept() -> int:
+func _pick_dept(route_id: int) -> int:
 	if HQ_DEPT.has(_zone):
 		return int(HQ_DEPT[_zone])
-	return pick_dept(_tracks)
+	return loop_dept(_zone, route_id, _tracks)
+
+
+## The department of a new Cog: mostly the owner of its loop, when that has one.
+static func loop_dept(zone: int, route_id: int, tracks: Array) -> int:
+	var loops: Array = LOOPS.get(zone, [])
+	if route_id < loops.size() and int(loops[route_id][0]) >= 0 and randf() < LOOP_OWN:
+		return int(loops[route_id][0])
+	return pick_dept(tracks)

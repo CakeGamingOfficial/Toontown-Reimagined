@@ -369,7 +369,8 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	if resume.is_empty() or int(resume.get("phase", 0)) == 0:
 		_phase = 0
 		_fly = float(resume.get("fly", 0.0)) if not resume.is_empty() else 0.0
-		_ground = _points[_route[_slot]]
+		# One that was sent after a Toon lands right there, and walks to the lane afterwards.
+		_ground = _vec(resume, "ground", _points[_route[_slot]]) if _joining else _points[_route[_slot]]
 		_goal = _ground
 		if resume.is_empty():
 			global_position = _ground + Vector3(0.0, SKY_HEIGHT, 0.0)
@@ -455,7 +456,7 @@ func capture() -> Dictionary:
 		"impact": _impact,
 		"pathed": _path_ready,
 		"from_building": _from_building and _phase == 0,
-		"joining": _joining and _phase == 1,
+		"joining": _joining and _phase in [0, 1],
 		"building_suit": _building_suit,
 		"door": [_door.x, _door.y, _door.z],
 		"exit": [_exit.x, _exit.y, _exit.z],
@@ -1391,9 +1392,12 @@ func follow_net(state: Dictionary) -> void:
 	set_meta("net_edges", int(state.get("edges", 40)))
 	_slot = posmod(int(state.get("slot", _slot)), maxi(_route.size(), 1))
 	_goal = _vec(state, "goal", _goal)
-	_ground = _vec(state, "ground", _ground)
-	global_position = _vec(state, "position", global_position)
 	_joining = bool(state.get("joining", _joining))
+	# One that was sent after a Toon may still be landing here, away from the lane. It comes
+	# down where it was going to, and walks over from there.
+	if _phase != 0 or not _joining or _from_building:
+		_ground = _vec(state, "ground", _ground)
+		global_position = _vec(state, "position", global_position)
 	_assign_path()
 
 
@@ -1625,6 +1629,12 @@ func _process(delta: float) -> void:
 		return
 	if _points.is_empty():
 		return
+	if far_rests and _phase == 1:
+		_rested += delta
+		if _far_off() and Engine.get_process_frames() % FAR_TURN != int(get_meta("do_id", 0)) % FAR_TURN:
+			return
+		delta = _rested
+	_rested = 0.0
 	_detail = _camera_detail()
 	if _phase == 3:
 		_enter_building(delta)
@@ -1655,6 +1665,19 @@ func _process(delta: float) -> void:
 			visible = true
 	else:
 		_fly_out(delta)
+
+
+## In a place as big as the city most Cogs are too far off to look at. Those take their steps
+## only every few frames, and longer ones, so they get on just as fast.
+const FAR_OFF := 420.0
+const FAR_TURN := 6
+var far_rests := false
+var _rested := 0.0
+
+
+func _far_off() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera == null or global_position.distance_squared_to(camera.global_position) > FAR_OFF * FAR_OFF
 
 
 static func exit_span(door: Vector3, street: Vector3) -> Dictionary:

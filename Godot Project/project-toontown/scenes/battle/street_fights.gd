@@ -4202,6 +4202,12 @@ func _toon(fight: Dictionary, peer: int) -> Dictionary:
 	return {}
 
 
+## Whether a Toon is in any battle, or running to its place in one.
+func toon_fights(peer: int) -> bool:
+	return _fights.any(func(fight: Dictionary) -> bool:
+		return String(fight.get("state", "")) != "gone" and (not _toon(fight, peer).is_empty() or not _JOIN.row_of(fight, peer).is_empty()))
+
+
 func _find_cog(district: int, slug: String, cog_id: int) -> Dictionary:
 	for row in _rows(district, slug):
 		var info := _cog_info(row)

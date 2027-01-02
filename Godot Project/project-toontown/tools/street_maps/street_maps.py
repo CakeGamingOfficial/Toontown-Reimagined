@@ -9,7 +9,7 @@ import json,math,os,random,sys
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 ROOT,OUT=sys.argv[1],sys.argv[2]; HERE=os.path.dirname(os.path.abspath(__file__))
 SIZE,SS=1024,3; N=SIZE*SS
-SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380),20100:(182,-162,600),20200:(-190,-170,560)}
+SPAN={7100:(40,132,500),7200:(-104,184,640),7300:(129,250,690),9300:(28,30,640),19100:(0,0,380),1400:(10,4,472),19200:(-20,0,400),19300:(20,3,380),20100:(182,-162,600),20200:(-190,-170,560),20400:(0,0,3520)}
 LEAN=.42  # how far a roof stands above its walls, for each unit of height
 FARM=ROOT+'/assets/neighborhoods/funny_farm/'
 FONT=ROOT+'/assets/toons/fonts/ImpressBT.ttf'
@@ -472,7 +472,79 @@ def tape():
     def stamp():
         x,z=D['stamp'][0],D['stamp'][2]; s.block(turn(x,z,0,[(-15,13),(15,13),(15,-13),(-15,-13)]),8,hx('7a4a34'),hx('9a6244'),None); s.block(turn(x,z,0,[(-9,7),(9,7),(9,-7),(-9,-7)]),16,hx('d2352f'),hx('f2bd3c'),None); s.disc(x,z,5,hx('7a4a34'),26,hx('3c2418'),.7)
     s.add(D['stamp'][2]+10,stamp); s.flush(); finish(s,[(pass_sign,0,50),(nation_sign,far[0],far[1]-8)],'cog_nation_20200_english.png')
-ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake,pipeline=pipeline,tape=tape)
+CORP=ROOT+'/assets/gui/cogs/%sIcon.png'
+def tag(t,c,size=25,ink='fff6e2'):
+    """A name on a board, as big as it will be on the card."""
+    def draw():
+        L=t.split('\n'); f=ImageFont.truetype(FONT,size*3); w=max(f.getsize(a)[0] for a in L)+size*2; h=int(len(L)*size*3.05+size*1.1); im=Image.new('RGBA',(w,h),(0,0,0,0)); d=ImageDraw.Draw(im)
+        d.rounded_rectangle((3,3,w-4,h-4),int(size*.9),fill=hx('2b2d36'),outline=hx(c),width=8)
+        for i,a in enumerate(L): words(d,w/2,size*.55+size*3.05*(i+.5),a,size*3,hx(ink),hx('15161c'),5)
+        return im.resize((w//3,h//3),Image.LANCZOS)
+    return draw
+def stop_sign():
+    im=Image.new('RGBA',(150,150),(0,0,0,0)); d=ImageDraw.Draw(im); I=hx('2b2d36'); d.ellipse((6,6,144,144),fill=hx('f2bd3c'),outline=I,width=9); d.rounded_rectangle((40,30,110,108),16,fill=hx('d23b32'),outline=I,width=7)
+    d.rectangle((50,46,100,70),fill=hx('dff0ff'),outline=I,width=5); [d.ellipse((x-7,82,x+7,96),fill=hx('ffe9a0')) for x in(57,93)]; d.line((46,122,60,108),fill=I,width=8); d.line((104,122,90,108),fill=I,width=8); return im.resize((42,42),Image.LANCZOS)
+def city():
+    """The Cog Nation city: Chairman Tower in its ring of lava, with the districts round it and the train between them."""
+    D=load(ROOT+'/assets/cog_nation/cog_city.json'); s=Card(20400); R=random.Random(20400); shape,fill=painter(s); I=hx('2b2d36'); gold=hx('f2bd3c')
+    at=lambda deg,r:(r*math.sin(math.radians(deg)),-r*math.cos(math.radians(deg))); ring=lambda r:[at(a,r) for a in range(0,361,3)]
+    land=shape([[(0,1500),(0,1640)]],95,[(0,0,1590,1590)]); lip=ImageChops.offset(land,0,int(36*s.k)); lip.paste(0,(0,0,N,N//4)); fill(hx('2b303c'),lip); fill(hx('7f8da6'),land); px=land.load()
+    for i in range(-38,39):                          # plates with a rivet
+        for j in range(-38,42):
+            x,z=i*43,j*43; q=[s.p(x+a*19,z+b*19) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]
+            if all(0<=u<N and 0<=v<N and px[int(u),int(v)] for u,v in q): s.d.polygon(q,fill=hx(['8f9db6','97a5bd','8896af'][(i*7+j*3)%3])); s.disc(x,z,4,hx('b9c3d6'))
+    P={250:('a8466a','Sales'),208:('3f8f5a','Money'),152:('4f7fc4','Legal'),110:('8a5a36','Corp'),62:('d98240','Proto')}; bear=lambda g:(180-g)%360   # the plan counts from the front of the plaza
+    way=dict((g,at(bear(g),1)) for g in list(P)+[298,26]); far=1300
+    roads=[[(x*470,z*470),(x*far,z*far)] for x,z in way.values()]
+    def street(L,w): fill(hx('f2bd3c'),shape(L,w+5)); fill(hx('3f4554'),shape(L,w))
+    for r in(1500,800,612): street([ring(r)],17)
+    for g,(c,_) in list(P.items())+[(298,('7d5a9c','')),(26,('b08a5a',''))]:
+        x,z=way[g][0]*far,way[g][1]*far; h=(225 if g!=26 else 105); t=math.degrees(math.atan2(way[g][0],way[g][1])); x,z=(x,z) if g!=26 else (D['plot'][0],D['plot'][2])
+        for grow_,col in((16,I),(0,hx(c))): s.poly(turn(x,z,t,[(-h-grow_,h+grow_),(h+grow_,h+grow_),(h+grow_,-h-grow_),(-h-grow_,-h-grow_)]),col)
+        if g!=26: s.poly(turn(x,z,t,[(-h+24,h-24),(h-24,h-24),(h-24,-h+24),(-h+24,-h+24)]),tuple(int(v*.62+255*.38) for v in hx(c)))
+    street(roads,23)
+    fill(I,shape([],1,[(0,0,606,606)])); fill(hx('f08a24'),shape([],1,[(0,0,590,590)]))
+    for i in range(150): a,r=R.uniform(0,360),R.uniform(500,575); x,z=at(a,r); s.disc(x,z,R.uniform(5,13),hx(R.choice(['ffc04a','ffd76a','d9601c'])))
+    street([[(x*455,z*455),(x*640,z*640)] for x,z in way.values()],23)
+    fill(I,shape([],1,[(0,0,486,486)])); fill(hx('cfc8b2'),shape([],1,[(0,0,470,470)]))
+    for r in(440,400): s.d.ellipse((*s.p(-r,-r),*s.p(r,r)),outline=hx('b3372f' if r==440 else 'd9a63a'),width=9)
+    fill(gold,shape([[(0,350),(0,1640)]],37)); fill(hx('d23b32'),shape([[(0,350),(0,1640)]],28))
+    def office(x,z,t,w,h,c): s.block(turn(x,z,t,[(-w,22),(w,22),(w,-22),(-w,-22)]),h,hx(c),hx('4c5468'),None)
+    for r,n in((700,58),(890,70)):                   # the offices between the rings
+        for i in range(n):
+            a=i*360.0/n; x,z=at(a,r)
+            if abs(x)<85 and z>0 or any(abs(x*w[1]-z*w[0])<78 and x*w[0]+z*w[1]>0 for w in way.values()): continue
+            s.add(z,office,x,z,-a,R.uniform(20,29),R.uniform(40,130),R.choice(['6b7488','59627a','7a8296','4f6a8f','8a6a5a','5f7f74']))
+    def hall(x,z,t,w,h,c,k): s.block(turn(x,z,t,[(-w,w*.7),(w,w*.7),(w,-w*.7),(-w,-w*.7)]),h,hx(c),hx(k),None)
+    for g,(c,_) in P.items():
+        X,Z=way[g][0]*far,way[g][1]*far; t=math.degrees(math.atan2(way[g][0],way[g][1]))
+        for u,v,w,h in((-150,120,38,90),(150,120,38,120),(-150,-30,34,70),(150,-30,34,80),(-130,-150,32,60),(130,-150,32,60),(0,165,62,170)):
+            q=turn(X,Z,t,[(u,v)])[0]; s.add(q[1],hall,q[0],q[1],t,w,h,c,'5c6270')
+    X,Z=way[298][0]*far,way[298][1]*far
+    for i in range(46):                              # what the Toons lost, in heaps
+        a,r=R.uniform(0,6.3),R.uniform(20,175); s.disc(X+r*math.cos(a),Z+r*math.sin(a),R.uniform(12,24),hx(R.choice(['f7c948','e85d75','6fc3df','8fd18a','f3efe2','c58be0'])),0,I,5)
+    def tower():
+        s.block([(-225,40),(225,40),(225,-330),(-225,-330)],560,hx('3a4668'),hx('4b5a86'),None)
+        for x in range(-195,200,30): s.line([(x,40),(x,40)],gold,1); s.d.line([s.p(x,40,40),s.p(x,40,545)],fill=hx('6b7cb0'),width=5)
+        s.d.polygon([s.p(a,40,y) for a,y in((-95,555),(95,555),(0,300))],fill=hx('f4f1e6'),outline=I); s.d.polygon([s.p(a,40,y) for a,y in((-26,555),(26,555),(17,500),(40,210),(0,150),(-40,210),(-17,500))],fill=hx('d23b32'),outline=I)
+        q=[s.p(a,40,y) for a,y in((-225,0),(225,0),(225,560),(-225,560))]; s.d.line(q+[q[0]],fill=I,width=13,joint='curve')
+        s.d.rectangle((*s.p(-60,40,95),*s.p(60,40,0)),fill=hx('ffb43c'),outline=I,width=9)
+    def hand(k):
+        x=k*310; s.block([(x-62,40),(x+62,40),(x+62,-90),(x-62,-90)],240,hx('3a4668'),hx('4b5a86'),None)
+        for u,v,r in((0,120,82),(-62,185,31),(-21,204,32),(21,204,32),(62,185,31),(-k*92,110,33)): s.disc(x+u,v,r+7,I,0)
+        for u,v,r in((0,120,82),(-62,185,31),(-21,204,32),(21,204,32),(62,185,31),(-k*92,110,33)): s.disc(x+u,v,r,hx('fbf7ee'),0)
+    s.add(41,tower); s.add(60,hand,-1); s.add(61,hand,1); s.flush()
+    line=[(a[0],a[2]) for a in D['rail']['path'][::8]]; line.append(line[0])
+    for c,w in((I,30),(gold,20)): s.d.line([s.p(*a) for a in line],fill=c,width=int(w*s.k),joint='curve')
+    for a,b in zip(line[::3],line[1::3]): s.disc(a[0],a[1],6,hx('8a5f1c'))
+    B=[(stop_sign,a[2],a[4]) for a in D['station']]
+    for g,t in((250,'HARD SELL\nHEIGHTS'),(208,'PENNY PINCHER\nPLACE'),(152,'OBJECTION\nJUNCTION'),(110,'CORNER OFFICE\nCOMMONS'),(62,'BETA\nBLOCK')):
+        c,n=P[g]; X,Z=way[g][0]*far,way[g][1]*far
+        def crest(n=n): im=Image.new('RGBA',(84,84),(0,0,0,0)); ImageDraw.Draw(im).ellipse((1,1,82,82),fill=hx('f3efe2'),outline=I,width=5); q=Image.open(CORP%n).convert('RGBA').resize((60,60),Image.LANCZOS); im.alpha_composite(q,(12,12)); return im
+        up=-1 if g in(250,208,152,110) else 1; B+=[(crest,X,Z-35 if up>0 else Z+66),(tag(t,{'a8466a':'e06a94','3f8f5a':'5fc47e','4f7fc4':'6fa4ee','8a5a36':'c98a58','d98240':'f29a50'}[c]),X,Z+(175 if up>0 else -148))]
+    B+=[(tag('LOST & FOUND','b48be0',22),X0,Z0+190) for X0,Z0 in[(way[298][0]*far,way[298][1]*far)]]+[(tag('COMING\nSOON','f2bd3c',21),D['plot'][0],D['plot'][2]+10),(tag('CHAIRMAN PLAZA','f2bd3c',25),0,305),(tag('RED TAPE ROW','e0564c',22),0,1665)]
+    finish(s,B,'cog_nation_20400_english.png')
+ALL=dict(barnyard=barnyard,haywire=haywire,pitchfork=pitchfork,sleep=sleep,hickory=hickory,driftwood=driftwood,smore=smore,pancake=pancake,pipeline=pipeline,tape=tape,city=city)
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True)
     for f in sys.argv[3:] or ALL: ALL[f]()

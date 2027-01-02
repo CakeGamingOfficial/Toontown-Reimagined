@@ -96,6 +96,9 @@ func _ready() -> void:
 	var course: Node = load("res://scenes/cog_hq/course_board.gd").new()
 	course.name = "CourseBoard"
 	add_child(course)
+	var watch: Node = load("res://scenes/cog_nation/light_watch.gd").new()
+	watch.name = "LightWatch"
+	add_child(watch)
 	var trips: Node = _TRIPS.new()
 	trips.name = "FacilityTrips"
 	add_child(trips)
@@ -208,6 +211,34 @@ func summon(district: int, slug: String, query: String, level: int, near: Vector
 	if route.size() < 2:
 		return
 	inject_suit(district, slug, cog, _nearest_slot(points, route, near))
+
+
+## Sends a Cog down right at a spot. See StreetSuits.drop_job. False when it is too crowded.
+func drop_in(district: int, slug: String, at: Vector3) -> bool:
+	if not ToonNet.is_authority():
+		return false
+	var live := _live_suits() as StreetSuits
+	if live != null and live.street_slug == slug and live.district_id == district:
+		return live.drop_in(at)
+	var key := _key(district, slug)
+	if not _streets.has(key):
+		return false
+	var record: Dictionary = _streets[key]
+	var cogs: Array = record.get("cogs", [])
+	if cogs.size() >= StreetSuits.CROWDED:
+		return false
+	var points: Array = record.get("points", [])
+	var routes: Array = record.get("routes", [])
+	var sent := StreetSuits.drop_job(at, points, routes, _pick(record, 0))
+	if sent.is_empty():
+		return false
+	var job := _fresh(sent["cog"], points, routes[int(sent["route_id"])], int(sent["slot"]))
+	job.merge(sent, true)
+	cogs.append(job)
+	record["cogs"] = cogs
+	record.erase("sig")
+	_publish_street(key)
+	return true
 
 
 func inject_suit(district: int, slug: String, cog: Dictionary, slot: int) -> void:
@@ -1521,7 +1552,7 @@ func _queue_building_suits(record: Dictionary, points: Array, route: PackedInt32
 
 
 func _pick_track(record: Dictionary, track: String) -> Dictionary:
-	var cog := _pick(record)
+	var cog := _pick(record, 0)
 	if cog.is_empty():
 		return {}
 	var level := int(cog.get("level", 1))
@@ -1633,13 +1664,13 @@ func _tick(record: Dictionary, points: Array, route: PackedInt32Array, delta: fl
 			county_take = 0
 		if plan.is_empty() and burst <= 0:
 			break
-		var loop := StreetSuits.pick_loop(_loops) if plan.is_empty() else 0
+		var loop := StreetSuits.pick_loop(_loops, _zone_of(slug)) if plan.is_empty() else 0
 		var way := _way({"route_id": loop}, route)
 		var slot := _open_slot(points, way, cogs)
 		if slot < 0 and plan.is_empty():
 			burst -= 1
 			continue
-		var cog := _pick(record) if plan.is_empty() else _pick_planned(record, plan)
+		var cog := _pick(record, loop) if plan.is_empty() else _pick_planned(record, plan)
 		if cog.is_empty():
 			break
 		if not plan.is_empty():
@@ -1919,14 +1950,14 @@ func _roomy_slot(points: Array, route: PackedInt32Array, others: Array, slot: in
 	return slot
 
 
-func _pick(record: Dictionary) -> Dictionary:
+func _pick(record: Dictionary, loop: int) -> Dictionary:
 	var levels: Array = record.get("levels", [])
 	var catalog: Array = record.get("catalog", [])
 	if levels.is_empty() or catalog.is_empty():
 		return {}
 	var level := int(levels[randi() % levels.size()])
 	var cog_type := _COG_LEVELS.pick_type(level, int(record.get("max_type", 6)))
-	var dept := StreetSuits.pick_dept(record.get("tracks", []))
+	var dept := StreetSuits.loop_dept(_zone_of(String(record.get("slug", ""))), loop, record.get("tracks", []))
 	var index := dept * 8 + cog_type - 1
 	if index < 0 or index >= catalog.size():
 		return {}

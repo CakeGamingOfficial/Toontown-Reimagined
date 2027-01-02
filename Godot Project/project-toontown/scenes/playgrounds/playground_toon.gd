@@ -7015,6 +7015,8 @@ func _ready_hud() -> void:
 		street_zone = 20100
 	elif street_zone == 0 and _scene_path().ends_with("red_tape_row.tscn"):
 		street_zone = 20200
+	elif street_zone == 0 and _scene_path().ends_with("cog_city.tscn"):
+		street_zone = 20400
 	if street_zone != 0:
 		# Loaded by path so the street script and the map script do not preload each other.
 		var map_script := load("res://scenes/quests/quest_map.gd") as GDScript
