@@ -440,6 +440,7 @@ const _SIDE := preload("res://scenes/quests/side_tasks.gd")
 const _BOUNTIES := preload("res://scenes/quests/bounties.gd")
 const _BOOSTS := preload("res://scenes/quests/toon_boosts.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
 const _HOMES := preload("res://scenes/buildings/boss_places.gd")
 const _LINE := preload("res://scenes/quests/taskline/line_tasks.gd")
@@ -3079,6 +3080,8 @@ func after_pages(quest_id: int) -> PackedStringArray:
 		if said.is_empty():
 			said.append("Great work, %s!" % _av_name())
 		var prize := _with_bonus(quest_id, _reward_line(quest_id))
+		if _KNOW.pays(_info(quest_id), self):
+			prize = (prize + "\nYou also get a Know-How point!").strip_edges()
 		if prize != "":
 			said.append(prize)
 		return said
@@ -3270,6 +3273,7 @@ func _card(entry: Dictionary) -> Dictionary:
 		card["pay"] = pay
 		_stamp_reward(card, pay)
 	card["reward_line"] = _poster_reward(quest_id, pay)
+	card["know"] = _KNOW.pays(info, self)
 	if _SIDE.is_side(quest_id):
 		card["reward_line"] = extra_words(_side_extra(info))
 	_count_beans(card, info, pay)
@@ -4237,6 +4241,7 @@ func _offer_card(quest_id: int, pay: int = -1) -> Dictionary:
 		card["pay"] = pay
 		_stamp_reward(card, pay)
 	card["reward_line"] = _poster_reward(quest_id, maxi(pay, 0))
+	card["know"] = _KNOW.pays(info, self)
 	if _SIDE.is_side(quest_id):
 		card["reward_line"] = extra_words(_side_extra(info))
 	_count_beans(card, info, maxi(pay, 0))

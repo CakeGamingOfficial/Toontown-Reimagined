@@ -313,7 +313,7 @@ func _give_gag(track: int, level: int) -> void:
 		return
 	var count := _loadout.count_of(track, level)
 	var pocket := count < _loadout.carry_limit(track, level)
-	var pouch := level > ToonLoadout.LAST_REGULAR or _loadout.gag_count() < _loadout.max_carry
+	var pouch := level > ToonLoadout.LAST_REGULAR or _loadout.gag_count() < _loadout.pouch_size()
 	if pocket and pouch:
 		count += 1
 	_loadout.set_gag(track, level, count, true)

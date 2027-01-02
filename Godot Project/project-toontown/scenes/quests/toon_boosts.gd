@@ -12,6 +12,7 @@ extends RefCounted
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _GUILD := preload("res://scenes/guilds/guild_boosts.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
 const _PATH := "user://toon_boosts.json"
 const GAGS := _GUILD.GAGS
 const BEANS := _GUILD.BEANS
@@ -187,13 +188,14 @@ static func gags(track: int) -> float:
 	return _times(GAGS, track)
 
 
+## The Bean Counter skill adds to a boost, and does not multiply it.
 static func beans() -> float:
-	return _times(BEANS, -1)
+	return _times(BEANS, -1) + _KNOW.more_beans() / 100.0
 
 
 ## What a suit's merits, Cogbucks and the rest are multiplied by.
 static func promotion(dept: int) -> float:
-	return _times(PROMOTION, dept)
+	return _times(PROMOTION, dept) + _KNOW.more_promotion() / 100.0
 
 
 ## Of two that fit, the larger one counts.

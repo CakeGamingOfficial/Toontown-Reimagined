@@ -10,6 +10,7 @@ const _GLOVE_BOOK := preload("res://scenes/toons/glove_book.gd")
 const _MODEL := preload("res://scenes/catalog/item_model.gd")
 const _BOOTH := preload("res://scenes/interiors/house_pictures.gd")
 const _LEVELS := preload("res://scenes/activities/activity_levels.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
 const _LEVEL_ART := preload("res://scenes/activities/level_art.gd")
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
@@ -91,10 +92,22 @@ func _process(delta: float) -> void:
 	for news: Dictionary in _LEVELS.take_news():
 		var laff := int(news["laff"])
 		_queue.push_front({"head": "Level Up!", "title": "%s Level %d" % [_LEVELS.NAMES[news["which"]], news["level"]], "words": "+%d Laff Point%s!" % [laff, "" if laff == 1 else "s"] if laff > 0 else "See your levels in the Shticker Book", "art": (_LEVEL_ART.PICTURES[news["which"]] as Texture2D).resource_path, "tint": _LEVEL_ART.TINTS[news["which"]]})
+	_tell_know_how()
 	if _shown.is_empty() and not _queue.is_empty():
 		_shown = _queue.pop_front()
 		_age = 0.0
 		_voice.play()
+
+
+## A Toon who played before there was any Know-How has points for everything they finished.
+func _tell_know_how() -> void:
+	var scene := get_tree().current_scene
+	var toon := scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	# In the middle of a talk, whoever is talking tells them.
+	if toon == null or bool(toon.call("is_held")) or not _KNOW.take_lesson(tasks):
+		return
+	var many := _KNOW.points_left(tasks)
+	_queue.push_front({"head": "You have Know-How!", "title": "%d Point%s to Spend" % [many, "" if many == 1 else "s"], "words": "Pick skills in your Shticker Book", "art": _KNOW.ART % "know", "tint": _ART.GOLD})
 
 
 ## However many there are, they share one card.

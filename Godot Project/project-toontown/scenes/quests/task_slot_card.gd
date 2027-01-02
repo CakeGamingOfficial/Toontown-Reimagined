@@ -258,7 +258,7 @@ func _draw_task() -> void:
 	var prize := String(_task.get("reward_line", "")).trim_prefix("Reward: ")
 	if prize.is_empty():
 		prize = "%d jellybeans" % int(_task.get("bonus_beans", 0))
-	_RIBBON.draw(self, Rect2(size.x * 0.13, tall * 0.785, size.x * 0.76, tall * 0.135), prize, _RIBBON.brief(prize))
+	_RIBBON.draw_both(self, Rect2(size.x * 0.13, tall * 0.785, size.x * 0.76, tall * 0.135), prize, _RIBBON.brief(prize), bool(_task.get("know", false)))
 
 
 func _draw_lock(hub: Vector2, reach: float) -> void:

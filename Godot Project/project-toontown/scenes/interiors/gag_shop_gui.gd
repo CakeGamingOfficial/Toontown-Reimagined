@@ -362,7 +362,7 @@ func _draw_board() -> void:
 	for track in ToonLoadout.TRACK_COUNT:
 		_draw_row(track)
 	var carried := loadout.gag_count() if loadout != null else 0
-	var limit := loadout.max_carry if loadout != null else ToonLoadout.CARRY
+	var limit := loadout.pouch_size() if loadout != null else ToonLoadout.CARRY
 	_ART.card(_board, Rect2(24.0, 460.0, 366.0, 60.0), 20.0, Color(0.3, 0.7, 1.0), 4.0)
 	_ART.write(_board, "Total gags", Vector2(42.0, 489.0), 20, 110.0, _ART.INK, Color.TRANSPARENT, 0, 0.0)
 	var full := carried >= limit
@@ -753,7 +753,7 @@ func _extras_in_the_way(rows: Array) -> int:
 			extra += maxi(owned - want, 0)
 			if loadout.gag_usable(track, level):
 				missing += maxi(mini(want, loadout.carry_limit(track, level)) - owned, 0)
-	var room := maxi(loadout.max_carry - carried, 0)
+	var room := maxi(loadout.pouch_size() - carried, 0)
 	return clampi(mini(missing, _BEANS.spendable()) - room, 0, extra)
 
 

@@ -412,7 +412,8 @@ func _enjoy(toon: Node) -> void:
 	var tasks := ToonTasks.live()
 	if tasks != null and tasks.wants_play("treat"):
 		tasks.note_events([{"kind": "treat", "place": int(_HOODS.get(kind, 0))}])
-	toon.call("heal", _heal)
+	# The Sweet Tooth skill.
+	toon.call("heal", _heal + preload("res://scenes/know_how/know_how.gd").treasure_laff())
 
 
 func _start_flash(slot: Dictionary) -> void:

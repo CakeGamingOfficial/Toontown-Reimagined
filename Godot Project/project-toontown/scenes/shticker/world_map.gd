@@ -13,8 +13,13 @@ const _TALL_CLOUDS: Array[Texture2D] = [preload("res://assets/gui/worldmap/cloud
 const _CASE := preload("res://assets/gui/worldmap/hideout.svg")
 const _PIN := preload("res://assets/gui/worldmap/pin.png")
 const _WORD := preload("res://scenes/shticker/map_word.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
+const _SHEET := preload("res://scenes/shticker/book_sheet.gd")
 const _GOING := Color(1.0, 0.88, 0.25)
 const _PIN_WIDE := 78.0
+## How big the star on a street is, and how near the mouse must be to it, on the sheet.
+const _STAR_BIG := 21.0
+const _STAR_NEAR := 30.0
 ## How near the mouse must be to a tunnel, on the sheet.
 const _GATE_NEAR := 42.0
 
@@ -35,6 +40,10 @@ var _case := TextureRect.new()
 var _case_word := _WORD.new()
 var _case_grown := 0.0
 var _at_case := false
+## The streets that the Local Hero skill opens: {"zone", "name", "at"}. Each one has a star on its road.
+var _stars: Array[Dictionary] = []
+var _star_sheet := Control.new()
+var _star := -1
 var _pin := TextureRect.new()
 var _pin_at := Vector2.INF
 var _pointed := -1
@@ -82,6 +91,9 @@ func _init() -> void:
 	_plain(_case)
 	_case.visible = false
 	add_child(_case)
+	_star_sheet.mouse_filter = MOUSE_FILTER_IGNORE
+	_star_sheet.draw.connect(_draw_stars)
+	add_child(_star_sheet)
 	_pin.texture = _PIN
 	_plain(_pin)
 	add_child(_pin)
@@ -112,6 +124,14 @@ func refresh(tasks: ToonTasks, zone: int, guided: bool) -> void:
 	_case.visible = not guided and tasks != null and tasks.has_teleport(_PLACES.HIDEOUT)
 	_at_case = false
 	_case_grown = 0.0
+	_stars.clear()
+	_star = -1
+	var hoods: Array[int] = [] if guided else _KNOW.hero_hoods(tasks)
+	for road: Dictionary in _PLACES.ROADS:
+		for side: int in (road["zones"] as Array).size():
+			var street := int(road["zones"][side])
+			if hoods.has(street - posmod(street, 1000)):
+				_stars.append({"zone": street, "name": String(road["streets"][side]), "at": _PLACES.mark(street)})
 	_pin_at = _PLACES.mark(zone if zone > 0 else 2000)
 	_pin.visible = _pin_at != Vector2.INF
 	_pointed = -1
@@ -144,6 +164,8 @@ func _process(delta: float) -> void:
 		_case_grown = move_toward(_case_grown, swell, delta * 7.0)
 		_set_case()
 	_set_pin()
+	if not _stars.is_empty():
+		_star_sheet.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -157,6 +179,9 @@ func _gui_input(event: InputEvent) -> void:
 	if _at_case:
 		accept_event()
 		picked.emit(_PLACES.HIDEOUT)
+	elif _star >= 0:
+		accept_event()
+		picked.emit(int(_stars[_star]["zone"]))
 	elif _pointed >= 0 and _open[_pointed]:
 		accept_event()
 		picked.emit(int(_PLACES.AREAS[_pointed]["zone"]))
@@ -169,7 +194,17 @@ func _find(at: Vector2) -> void:
 	if on_case != _at_case:
 		_at_case = on_case
 		_pointed = -2
-	if on_case:
+	var star := -1
+	var close := _STAR_NEAR
+	for index: int in _stars.size():
+		var gap := (share * _PLACES.SHEET).distance_to(_stars[index]["at"] as Vector2)
+		if gap < close and not on_case:
+			close = gap
+			star = index
+	if star != _star:
+		_star = star
+		_pointed = -2
+	if on_case or star >= 0:
 		_point(-1, -1)
 		return
 	var best := -1
@@ -196,8 +231,9 @@ func _find(at: Vector2) -> void:
 
 
 func _leave() -> void:
-	if _at_case:
+	if _at_case or _star >= 0:
 		_at_case = false
+		_star = -1
 		_pointed = -2
 	_point(-1, -1)
 
@@ -207,12 +243,13 @@ func _point(place: int, road: int) -> void:
 		return
 	_pointed = place
 	_road = road
-	mouse_default_cursor_shape = CURSOR_POINTING_HAND if _at_case or (place >= 0 and _open[place]) else CURSOR_ARROW
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND if _at_case or _star >= 0 or (place >= 0 and _open[place]) else CURSOR_ARROW
 	_arrange()
 
 
 func _arrange() -> void:
 	_land.size = size
+	_star_sheet.size = size
 	for index: int in _PLACES.AREAS.size():
 		_set_picture(index)
 		_set_name(index)
@@ -269,7 +306,10 @@ func _set_case() -> void:
 
 
 func _set_street() -> void:
-	_street.visible = _road >= 0
+	_street.visible = _road >= 0 or _star >= 0
+	if _star >= 0:
+		_write(_street, "Go To\n" + String(_stars[_star]["name"]), ToonGui.sign_font(), _GOING, _stars[_star]["at"] as Vector2 + Vector2(0.0, 30.0), 32.0, 0.0)
+		return
 	if _road < 0:
 		return
 	var words := "\n".join(PackedStringArray(_PLACES.ROADS[_road]["streets"] as Array))
@@ -294,3 +334,10 @@ func _set_pin() -> void:
 	# It steps aside for the words over the place it stands on.
 	_pin.modulate.a = 0.0 if (_at_case and _PLACES.HIDEOUT_BOX.has_point(_pin_at)) or _pointed >= 0 and _open[_pointed] and _PLACES.spot(_PLACES.AREAS[_pointed]).has_point(_pin_at / _PLACES.SHEET) else 1.0
 	_pin.position = _pin_at * size / _PLACES.SHEET - Vector2(wide * 0.5, _pin.size.y + hop)
+
+
+func _draw_stars() -> void:
+	var k := size.x / _PLACES.SHEET.x
+	for index: int in _stars.size():
+		var big := _STAR_BIG * (1.35 if index == _star else 1.0 + 0.07 * sin(_clock * 3.0 + float(index)))
+		_SHEET.star(_star_sheet, (_stars[index]["at"] as Vector2) * k, big * k, _GOING)

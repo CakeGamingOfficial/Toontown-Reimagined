@@ -3,7 +3,7 @@ extends Control
 
 ## ShtikerBook. The corner button opens the book on a blue field, icon tabs
 ## sit down both edges, and the pages are Options, Districts, the map,
-## Gags, ToonTasks, Gag Training, the Cog Gallery, Fishing, Karts, Golf, Cog Disguise, SOS Toons, Gardening, Events, and Developer. Harry's reward still opens on the
+## Gags, ToonTasks, Gag Training, Know-How, the Cog Gallery, Fishing, Karts, Golf, Cog Disguise, SOS Toons, Gardening, Events, and Developer. Harry's reward still opens on the
 ## map and turns to gags, then tasks.
 
 signal book_opened
@@ -16,24 +16,28 @@ const PAGE_MAP := 2
 const PAGE_GAGS := 3
 const PAGE_TASKS := 4
 const PAGE_TRACKS := 5
-const PAGE_COGS := 6
-const PAGE_FISH := 7
-const PAGE_KARTS := 8
-const PAGE_GOLF := 9
-const PAGE_DISGUISE := 10
-const PAGE_SOS := 11
-const PAGE_GARDEN := 12
-const PAGE_EVENTS := 13
-const PAGE_ACHIEVEMENTS := 14
-const PAGE_LEVELS := 15
-const PAGE_STATS := 16
-const PAGE_CODES := 17
-const PAGE_DEVELOPER := 18
-const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Activity Levels", "My Stats", "Codes", "Developer"]
+const PAGE_KNOW := 6
+const PAGE_COGS := 7
+const PAGE_FISH := 8
+const PAGE_KARTS := 9
+const PAGE_GOLF := 10
+const PAGE_DISGUISE := 11
+const PAGE_SOS := 12
+const PAGE_GARDEN := 13
+const PAGE_EVENTS := 14
+const PAGE_ACHIEVEMENTS := 15
+const PAGE_LEVELS := 16
+const PAGE_STATS := 17
+const PAGE_CODES := 18
+const PAGE_DEVELOPER := 19
+const _PAGE_NAMES: PackedStringArray = ["Options", "Districts", "Map", "Gags", "ToonTasks", "Gag Training", "Know-How", "Cog Gallery", "Fishing", "Karts", "Golf", "Cog Disguise", "SOS Toons", "Gardening", "Events", "Achievements", "Activity Levels", "My Stats", "Codes", "Developer"]
 const _ACHIEVEMENTS_PAGE := preload("res://scenes/achievements/achievement_page.gd")
 const _LEVELS_PAGE := preload("res://scenes/activities/activity_page.gd")
 const _STATS_PAGE := preload("res://scenes/stats/stats_page.gd")
 const _CODES_PAGE := preload("res://scenes/codes/codes_page.gd")
+const _KNOW_PAGE := preload("res://scenes/know_how/know_page.gd")
+const _KNOW_STAR := preload("res://scenes/know_how/know_star.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
 const _ACHIEVEMENT_POP := preload("res://scenes/achievements/achievement_pop.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
 const _HOLIDAYS := preload("res://scenes/shticker/calendar_holidays.gd")
@@ -63,13 +67,13 @@ const _FORM := preload("res://scenes/shticker/toon_form.gd")
 ## One color for each page. Its tab and its title ribbon share it.
 const _TAB_TINTS: Array[Color] = [
 	Color(0.55, 0.6, 0.72), Color(0.2, 0.68, 0.85), Color(0.35, 0.75, 0.3), Color(0.98, 0.5, 0.2), Color(0.95, 0.75, 0.15),
-	Color(0.65, 0.42, 0.9), Color(0.62, 0.45, 0.36), Color(0.2, 0.55, 0.95), Color(0.92, 0.28, 0.25), Color(0.25, 0.7, 0.45),
+	Color(0.65, 0.42, 0.9), Color(0.98, 0.76, 0.16), Color(0.62, 0.45, 0.36), Color(0.2, 0.55, 0.95), Color(0.92, 0.28, 0.25), Color(0.25, 0.7, 0.45),
 	Color(0.48, 0.45, 0.55), Color(0.95, 0.45, 0.7), Color(0.5, 0.72, 0.2), Color(0.95, 0.55, 0.35), Color(0.98, 0.7, 0.15),
 	Color(0.98, 0.6, 0.2), Color(0.3, 0.62, 0.85), Color(0.98, 0.42, 0.62), Color(0.4, 0.5, 0.6),
 ]
 ## The first pages keep their tabs on the right edge, as in the original. Every later page,
 ## and any new one, goes on the left. Each side has room for sixteen.
-const _RIGHT_TABS := 8
+const _RIGHT_TABS := 9
 const _MOST_TABS := 16
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _BUTTON_SIZE := Vector2(102.0, 102.0)
@@ -86,6 +90,7 @@ const _TAB_ICONS: Array[Texture2D] = [
 	preload("res://assets/gui/shticker/pages/gags.png"),
 	preload("res://assets/gui/shticker/pages/tasks.png"),
 	preload("res://assets/gui/shticker/pages/training.png"),
+	preload("res://assets/gui/shticker/pages/know_how.png"),
 	preload("res://assets/gui/shticker/pages/gallery.png"),
 	preload("res://assets/gui/shticker/pages/fishing.png"),
 	preload("res://assets/gui/shticker/pages/karts.png"),
@@ -118,6 +123,7 @@ const _ARRIVAL := preload("res://scenes/playgrounds/playground_toon.gd")
 var _tasks: ToonTasks
 var _cogs: CogGallery
 var _tracks_page: TrackPage
+var _know: _KNOW_PAGE
 var _fish: Control
 var _karts: Control
 var _golf: Control
@@ -408,6 +414,14 @@ func toggle_gallery() -> void:
 	_set_page(PAGE_COGS)
 
 
+func open_to_know() -> void:
+	if _guided or _tasks == null or not _tasks.book_ready():
+		return
+	if not _open:
+		_open_book()
+	_set_page(PAGE_KNOW)
+
+
 func open_to_gags() -> void:
 	if _tasks == null or not _tasks.book_ready():
 		return
@@ -448,6 +462,7 @@ func _build_button() -> void:
 	_button.focus_mode = Control.FOCUS_NONE
 	_button.pressed.connect(_on_button)
 	add_child(_button)
+	_add_star(_button, Vector2(0.83, 0.2), 0.19)
 
 
 func _build_book() -> void:
@@ -481,6 +496,13 @@ func _build_book() -> void:
 	_tracks_page = TrackPage.new()
 	_cover.add_child(_tracks_page)
 	_pages.append(_tracks_page)
+	_know = _KNOW_PAGE.new()
+	_know.tasks = _tasks
+	_know.see_map.connect(_set_page.bind(PAGE_MAP))
+	_know.gags_came.connect(refresh_gags)
+	_know.paid.connect(refresh_jar)
+	_cover.add_child(_know)
+	_pages.append(_know)
 	_cogs = CogGallery.new()
 	_cover.add_child(_cogs)
 	_pages.append(_cogs)
@@ -540,6 +562,7 @@ func _build_book() -> void:
 		tab.mouse_exited.connect(_hide_tab_name)
 		_cover.add_child(tab)
 		_tabs.append(tab)
+	_add_star(_tabs[PAGE_KNOW], Vector2(0.8, 0.24), 0.36)
 	_tab_name = Label.new()
 	_tab_name.mouse_filter = MOUSE_FILTER_IGNORE
 	_tab_name.visible = false
@@ -551,6 +574,15 @@ func _build_book() -> void:
 	_next.pressed.connect(_turn.bind(1))
 	_cover.add_child(_prev)
 	_cover.add_child(_next)
+
+
+## A star on this while there are Know-How points to spend.
+func _add_star(on: Control, corner: Vector2, big: float) -> void:
+	var star := _KNOW_STAR.new()
+	star.tasks = _tasks
+	star.corner = corner
+	star.big = big
+	on.add_child(star)
 
 
 func _build_options() -> Control:
@@ -924,6 +956,8 @@ func _show_page(index: int) -> void:
 		_fill_tasks()
 	elif index == PAGE_TRACKS and _tracks_page != null:
 		_tracks_page.refresh()
+	elif index == PAGE_KNOW:
+		_know.refresh()
 	elif index == PAGE_COGS:
 		_cogs.refresh()
 	elif index == PAGE_FISH and _fish != null:
@@ -1007,7 +1041,7 @@ func _refresh_gags() -> void:
 	var limit := ToonLoadout.CARRY
 	if _loadout != null:
 		carried = _loadout.gag_count()
-		limit = _loadout.max_carry
+		limit = _loadout.pouch_size()
 	if _gag_hover.x < 0:
 		_show_carry(carried, limit)
 	_gag_board.loadout = _loadout
@@ -1050,7 +1084,7 @@ func _clear_gag() -> void:
 	var limit := ToonLoadout.CARRY
 	if _loadout != null:
 		carried = _loadout.gag_count()
-		limit = _loadout.max_carry
+		limit = _loadout.pouch_size()
 	_show_carry(carried, limit)
 
 
@@ -1678,6 +1712,8 @@ func _layout() -> void:
 		_tracks_page.layout(page_size)
 		if _open and _page == PAGE_TRACKS:
 			_tracks_page.refresh()
+	if _know != null:
+		_know.layout(page_size)
 	if _cogs != null:
 		_cogs.layout(page_size)
 	if _fish != null:
@@ -1998,5 +2034,23 @@ func _play(player: AudioStreamPlayer) -> void:
 func _pick_hood(hood: int) -> void:
 	if _guided or _tasks == null:
 		return
+	if posmod(hood, 1000) != 0:
+		_go_to_street(hood)
+		return
 	if _tasks.has_teleport(hood):
 		_travel(hood)
+
+
+## Local Hero. A Toon comes out by the tunnel that leads back to the playground.
+func _go_to_street(zone: int) -> void:
+	var path := _LINKS.scene_for_zone(zone)
+	var hood := _LINKS.hood_of(zone)
+	var scene := get_tree().current_scene
+	var arrival: Node = scene.get_node_or_null("PlaygroundToon") if scene != null else null
+	if path == "" or not _KNOW.hero_hoods(_tasks).has(hood) or arrival == null or not arrival.has_method("teleport_by"):
+		return
+	close()
+	arrival.call("teleport_by", path, hood, func() -> void:
+		_ARRIVAL.portal_in = true
+		_ARRIVAL.teleport_in = true
+	)

@@ -42,6 +42,7 @@ var _bar_on := false
 var _bar_value := 0.0
 var _quest_id: Label
 var _reward_text := ""
+var _know := false
 var _choosing := false
 ## QuestBookPoster shrinks the body type. The choice card and the briefing keep the full poster.
 var _journal := false
@@ -329,7 +330,9 @@ func _draw_card() -> void:
 		_ART.blob(_card, cup.grow(1.5), tall * 0.05, tint, tint.darkened(0.2))
 		_ART.blob(_card, cup, tall * 0.045, Color.WHITE, _ART.PAPER)
 	if not _reward_text.is_empty():
-		_RIBBON.draw(_card, Rect2(size.x * 0.13, tall * 0.825, size.x * 0.75, tall * 0.115), _reward_text, _reward_text.trim_prefix("Reward: "))
+		_RIBBON.draw_both(_card, Rect2(size.x * 0.13, tall * 0.825, size.x * 0.75, tall * 0.115), _reward_text, _reward_text.trim_prefix("Reward: "), _know)
+	elif _know:
+		_RIBBON.draw(_card, Rect2(size.x * 0.3, tall * 0.825, size.x * 0.42, tall * 0.115), _RIBBON.KNOW, "+1 Know-How point")
 	if not _held.is_empty() and _choosing:
 		# The posters to choose from stand close together, so it goes on the lower edge.
 		var tag := Rect2(size.x * 0.06, tall * 0.9, size.x * 0.88, tall * 0.13)
@@ -426,6 +429,7 @@ func show_task(task: Dictionary, choosing := false) -> void:
 	_quest_id.text = str(quest_id) if quest_id > 0 else ""
 	_quest_id.visible = quest_id > 0
 	_reward_text = String(task.get("reward_line", ""))
+	_know = bool(task.get("know", false))
 	var beans := int(task.get("bonus_beans", 0))
 	_beans.text = str(beans)
 	_beans.visible = beans > 0
@@ -1080,7 +1084,7 @@ func _place_bar(card: Vector2) -> void:
 		return
 	var bar_size := Vector2(card.x * 0.6, card.y * 0.085)
 	var center_y := card.y * ((0.29 + 0.195) / 0.58)
-	if not _reward_text.is_empty():
+	if _know or not _reward_text.is_empty():
 		center_y = card.y * 0.805 - bar_size.y * 0.5
 	var center := Vector2(card.x * 0.5, center_y)
 	_bar.position = center - bar_size * 0.5
@@ -1192,7 +1196,7 @@ func _fit_how(card: Vector2) -> void:
 		return
 	var face := _where.get_theme_font("font")
 	var px := _where.get_theme_font_size("font_size")
-	var floor_y := card.y * (0.8 if not _reward_text.is_empty() else 0.95)
+	var floor_y := card.y * (0.8 if _know or not _reward_text.is_empty() else 0.95)
 	if _bar.visible:
 		floor_y = _bar.position.y
 	var room := floor_y - _where.position.y - px * 0.05

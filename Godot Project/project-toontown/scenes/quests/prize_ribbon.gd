@@ -31,12 +31,16 @@ const _PICTURES: Array[Array] = [
 	["EXP for every", preload("res://assets/gui/quests/icons/pie.png")],
 	["Doodle trick", preload("res://assets/gui/quests/icons/doodle.png")],
 ]
+## The prize on the blue ribbon, for a task that gives a Know-How point.
+const KNOW := "Know-How"
 const _TOP := Color(1.0, 0.84, 0.28)
 const _LOW := Color(1.0, 0.55, 0.08)
 const _TAIL := Color(0.86, 0.38, 0.04)
 
 
 static func picture(prize: String) -> Texture2D:
+	if prize == KNOW:
+		return _ICONS.picture("res://assets/gui/know_how/know.png")
 	if prize.contains("Carry"):
 		return _JAR.art()
 	if prize.contains("Badge"):
@@ -90,15 +94,16 @@ static func draw(on: CanvasItem, area: Rect2, prize: String, words: String) -> v
 	if tall < 4.0:
 		return
 	var rim := maxf(tall * 0.075, 1.5)
+	var blue := prize == KNOW
 	for side: float in [-1.0, 1.0]:
 		var near := area.position.x + tall * 0.5 if side < 0.0 else area.end.x - tall * 0.5
 		var far := near + side * tall * 0.95
 		var top := area.position.y + tall * 0.2
 		var tail := PackedVector2Array([Vector2(near, top), Vector2(far, top), Vector2(far - side * tall * 0.26, top + tall * 0.45), Vector2(far, top + tall * 0.9), Vector2(near, top + tall * 0.9)])
-		on.draw_colored_polygon(tail, _TAIL)
+		on.draw_colored_polygon(tail, Color(0.1, 0.34, 0.75) if blue else _TAIL)
 		tail.append(tail[0])
 		on.draw_polyline(tail, _ART.INK, rim, true)
-	_ART.shape(on, area, tall * 0.24, _TOP, _LOW, _ART.INK, rim)
+	_ART.shape(on, area, tall * 0.24, Color(0.5, 0.83, 1.0) if blue else _TOP, Color(0.14, 0.5, 0.95) if blue else _LOW, _ART.INK, rim)
 	var shine := Rect2(area.position + Vector2(tall * 0.2, tall * 0.13), Vector2(area.size.x - tall * 0.4, tall * 0.2))
 	_ART.blob(on, shine, shine.size.y * 0.5, Color(1.0, 1.0, 1.0, 0.55), Color(1.0, 1.0, 1.0, 0.1))
 	var left := area.position.x + tall * 0.25
@@ -109,3 +114,15 @@ static func draw(on: CanvasItem, area: Rect2, prize: String, words: String) -> v
 		left = area.position.x + tall * 1.12
 	var room := area.end.x - tall * 0.25 - left
 	_ART.write(on, words, Vector2(left + room * 0.5, area.get_center().y), int(tall * 0.68), room, Color.WHITE, _ART.INK, maxi(int(tall * 0.24), 3))
+
+
+## The gold ribbon, and the blue one beside it when the task also gives a Know-How point.
+static func draw_both(on: CanvasItem, area: Rect2, prize: String, words: String, know: bool) -> void:
+	if not know:
+		draw(on, area, prize, words)
+		return
+	var tall := area.size.y
+	# Room for the tails and the picture between the two.
+	var side := maxf(area.size.x * 0.2, tall * 2.3)
+	draw(on, Rect2(area.position, Vector2(area.size.x - side - tall * 1.6, tall)), prize, words)
+	draw(on, Rect2(area.end.x - side, area.position.y, side, tall), KNOW, "+1")

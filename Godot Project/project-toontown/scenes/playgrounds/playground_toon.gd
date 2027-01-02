@@ -74,6 +74,7 @@ const _RUN_NOTE := preload("res://scenes/gui/run_note.gd")
 const _TASK_TRACKER := preload("res://scenes/quests/task_tracker.gd")
 const _TRACK_CHOICE := preload("res://scenes/quests/track_choice.gd")
 const _BEANS := preload("res://scenes/toons/jellybeans.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
 const _FISH := preload("res://scenes/fishing/fish_tank.gd")
 const _SELL := preload("res://scenes/fishing/fish_sell_gui.gd")
 const _CAST := preload("res://scenes/fishing/fishing_session.gd")
@@ -3415,6 +3416,8 @@ func _try_officer() -> void:
 			await get_tree().create_timer(1.5).timeout
 	if is_inside_tree() and not fun.is_empty():
 		await _offer_fun(actor, fun, not offers.is_empty())
+	if is_inside_tree():
+		await _teach_know_how(actor)
 	_end_hq_movie()
 
 
@@ -3688,10 +3691,28 @@ func _quest_words(npc_id: int, actor: Node3D, card: Dictionary, spoiled: bool, s
 		_book.refresh_tasks()
 	await _speak_pages(actor, finished)
 	_deliver_hold = false
+	if is_inside_tree():
+		await _teach_know_how(actor)
 	if not is_inside_tree():
 		return
 	if given != 0:
 		await _speak_assign(actor, given)
+
+
+## The first Know-How point comes with a few words about it. The book opens when the talk is over.
+func _teach_know_how(actor: Node3D) -> void:
+	if _book == null or not _KNOW.take_lesson(_tasks):
+		return
+	await _speak_pages(actor, _KNOW.LESSON)
+	_open_know_how()
+
+
+func _open_know_how() -> void:
+	var give_up := Time.get_ticks_msec() + 10000
+	while is_inside_tree() and not can_chat() and Time.get_ticks_msec() < give_up:
+		await get_tree().process_frame
+	if is_inside_tree() and can_chat():
+		_book.open_to_know()
 
 
 ## The ending. The task is handed in after it, so leaving in the middle only means that it
@@ -7178,6 +7199,8 @@ func _walk(delta: float) -> void:
 	speed *= 1.0 if _KEYS.auto_run else lerpf(STICK_CREEP, 1.0, _KEYS.stride())
 	if speed > 0.0 and _UI_SETTINGS.run_on() and not _is_sad():
 		speed *= RUN_BOOST
+	if speed > 0.0 and not _is_sad():
+		speed *= _KNOW.run_speed()
 	speed *= MagicWords.run_scale()
 	var forward := _forward(move_heading)
 	var on_floor := _body.is_on_floor()

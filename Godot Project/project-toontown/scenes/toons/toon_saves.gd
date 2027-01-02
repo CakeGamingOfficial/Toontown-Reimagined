@@ -12,7 +12,7 @@ const _SAFE := preload("res://scenes/net/safe_file.gd")
 const FILES: Array[String] = [
 	"user://toon_loadout.json", "user://toon_tasks.json", "user://jellybeans.json",
 	"user://fish_tank.json", "user://doodle.json", "user://garden.json",
-	"user://slots.json",
+	"user://slots.json", "user://know_how.json",
 ]
 
 

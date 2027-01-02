@@ -1080,7 +1080,7 @@ func _paint_total() -> void:
 	var limit := ToonLoadout.CARRY
 	if _loadout != null:
 		carried = _loadout.gag_count()
-		limit = _loadout.max_carry
+		limit = _loadout.pouch_size()
 	_total.text = "Total gags\n%d / %d" % [carried, limit]
 
 

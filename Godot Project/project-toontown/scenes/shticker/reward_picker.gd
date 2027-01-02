@@ -327,6 +327,6 @@ func _waste(row: Dictionary) -> String:
 		return ""
 	if int(row["menu"]) == 0 and loadout.hp >= loadout.max_hp:
 		return "Your Laff is already full."
-	if int(row["menu"]) == 2 and loadout.gag_count() >= loadout.max_carry:
+	if int(row["menu"]) == 2 and loadout.pouch_full():
 		return "Your gag pouch is already full."
 	return ""

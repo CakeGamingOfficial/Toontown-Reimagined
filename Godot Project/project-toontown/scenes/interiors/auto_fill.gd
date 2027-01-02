@@ -75,7 +75,7 @@ static func plan(loadout: ToonLoadout, beans: int, chosen: Dictionary) -> Array:
 		limits.append(most)
 		buys.append(none)
 		held.append(the_total)
-	var left := mini(loadout.max_carry - loadout.gag_count(), beans)
+	var left := mini(loadout.pouch_size() - loadout.gag_count(), beans)
 	while left > 0:
 		var best := Vector2i(-1, -1)
 		var least := INF

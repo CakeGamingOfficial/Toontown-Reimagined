@@ -154,7 +154,7 @@ func _draw_board() -> void:
 func _summary() -> String:
 	var amount := _FILL.total(_buys)
 	if amount > 0:
-		var after := "%d / %d" % [loadout.gag_count() + amount, loadout.max_carry]
+		var after := "%d / %d" % [loadout.gag_count() + amount, loadout.pouch_size()]
 		return "Buys %d %s for %d %s, for %s in all." % [amount, "gag" if amount == 1 else "gags", amount, "jellybean" if amount == 1 else "jellybeans", after]
 	if loadout.pouch_full():
 		return "Your pouch is full. These choices are kept for next time."

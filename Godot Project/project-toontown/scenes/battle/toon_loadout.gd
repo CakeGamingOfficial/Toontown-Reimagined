@@ -7,6 +7,7 @@ extends RefCounted
 
 const _SAFE := preload("res://scenes/net/safe_file.gd")
 const _SAVES := preload("res://scenes/toons/toon_saves.gd")
+const _KNOW := preload("res://scenes/know_how/know_how.gd")
 const TRACK_COUNT := 7
 const LEVEL_COUNT := 7
 const TOON_UP := 0
@@ -441,7 +442,7 @@ func purchase(track: int, level: int) -> int:
 		return 0
 	if count_of(track, level) >= carry_limit(track, level):
 		return -1
-	if _regular_count() >= max_carry:
+	if pouch_full():
 		return -2
 	var next := count_of(track, level) + 1
 	set_gag(track, level, next, true)
@@ -458,7 +459,12 @@ func toss_gag(track: int, level: int) -> bool:
 
 
 func pouch_full() -> bool:
-	return _regular_count() >= max_carry
+	return _regular_count() >= pouch_size()
+
+
+## How many gags fit. max_carry is what the ToonTasks gave, and the Bigger Bag skill comes on top.
+func pouch_size() -> int:
+	return max_carry + (_KNOW.pouch_room() if _slot >= 0 and _slot == ToonRoster.selected_index() else 0)
 
 
 func _regular_count() -> int:
@@ -806,7 +812,7 @@ func _add_carried(track: int, level: int) -> int:
 		return 0
 	if count_of(track, level) >= carry_limit(track, level):
 		return -1
-	if level <= LAST_REGULAR and _regular_count() >= max_carry:
+	if level <= LAST_REGULAR and pouch_full():
 		return -2
 	var next := count_of(track, level) + 1
 	set_gag(track, level, next, true)
@@ -843,7 +849,7 @@ func grant_one(track: int, level: int) -> String:
 	if count_of(track, level) >= carry_limit(track, level):
 		save()
 		return "You already carry the maximum %s." % the_gag_name
-	if level <= LAST_REGULAR and count_of(track, level) == 0 and _regular_count() >= max_carry:
+	if level <= LAST_REGULAR and count_of(track, level) == 0 and pouch_full():
 		save()
 		return "The pouch is full. %s is trained." % the_gag_name
 	set_gag(track, level, count_of(track, level) + 1, true)
