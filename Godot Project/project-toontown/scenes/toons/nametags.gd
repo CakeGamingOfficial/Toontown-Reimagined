@@ -8,6 +8,7 @@ const _TAG_BODY := ["legs", "hands", "torso", "arms", "node", "drop_shadow", "Co
 const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
 const _TagCard := preload("res://scenes/toons/tag_card.gd")
 const _ScreenSettings := preload("res://scenes/shticker/ui_settings.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
 ## A toon's own name stays this color. putOnSuit is the only time it changes.
@@ -77,6 +78,7 @@ func add(actor: Node3D, text: String, kind: String = "player", text_tint: Color 
 	panel.add_child(label)
 	panel.visible = false
 	if kind == "cog":
+		_TagCard.add_title(panel, label)
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		panel.z_index = 35
@@ -297,6 +299,18 @@ func release(actor: Node3D) -> void:
 ## further up or down than this is on another level, so it is not shown through the floor.
 const _LEVEL := 60.0
 
+## A Cog's name is fully there up to the first distance from the camera, and gone at the second.
+const COG_NEAR := 50.0
+const COG_FAR := 75.0
+
+
+## How much of its name a Cog shows from here. The big bosses fill their own rooms, and keep theirs.
+func _nearness(actor: Node3D, point: Vector3) -> float:
+	if not actor is StreetCog:
+		return 1.0
+	return 1.0 - smoothstep(COG_NEAR, COG_FAR, camera.global_position.distance_to(point))
+
+
 
 func place() -> void:
 	if camera == null:
@@ -354,6 +368,12 @@ func place() -> void:
 				_hide_icon(item)
 				_hide_chat(item)
 				continue
+		var shown := _nearness(actor, point)
+		if shown <= 0.01 and Time.get_ticks_msec() >= int(actor.get_meta("chat_until", 0)):
+			label.visible = false
+			_hide_icon(item)
+			_hide_chat(item)
+			continue
 		if String(item.get("kind", "")) == "cog" and _too_tall(actor, point):
 			_say_from_top(item, label, actor, point)
 			continue
@@ -387,7 +407,7 @@ func place() -> void:
 		var carded := Engine.get_process_frames() - int(actor.get_meta("carded", -9)) < 3
 		if not carded:
 			_fit(label, point, float(actor.get_meta("nametag_scale", 1.0)))
-		label.modulate.a = 0.0 if carded else 1.0
+		label.modulate.a = 0.0 if carded else shown
 		_place(label, point)
 		_place_icon(item, label)
 		_arm_friend(item, label)
@@ -665,6 +685,10 @@ func _fit(panel: Control, point: Vector3, tag_scale := 1.0) -> void:
 		label.add_theme_font_size_override("font_size", px)
 		label.add_theme_constant_override("line_spacing", -maxi(int(px * 0.12), 1))
 		_fit_guild(panel, label, px)
+		var title := panel.get_node_or_null("Title") as Label
+		if title != null:
+			title.add_theme_font_size_override("font_size", px)
+			title.add_theme_constant_override("line_spacing", -maxi(int(px * 0.12), 1))
 	var card := panel.get_theme_stylebox("panel") as _TagCard
 	if card != null and card.px != px:
 		card.fit(px)
@@ -675,6 +699,7 @@ func _suit_card(text: String) -> _TagCard:
 	card.cog = true
 	card.dept = _TagCard.dept_in(text)
 	card.lines = text.count("\n") + 1
+	card.henchman = text.contains(_HENCHMEN.TITLE)
 	card.fit(16)
 	return card
 

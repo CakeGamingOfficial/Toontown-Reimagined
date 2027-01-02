@@ -12,6 +12,7 @@ const _ARROW_TEX := preload("res://assets/gui/nametag/arrow.png")
 const _MOVER := preload("res://scenes/shticker/screen_mover.gd")
 const _SIDE_NOTE := preload("res://scenes/friends/side_note.gd")
 const _TagCard := preload("res://scenes/toons/tag_card.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _LOOKS := preload("res://scenes/toons/tag_looks.gd")
 const _SpeechBox := preload("res://scenes/chat/speech_box.gd")
 const _ChatSettings := preload("res://scenes/shticker/chat_settings.gd")
@@ -32,6 +33,8 @@ const _HOODS: Dictionary = {
 const _TOON_WRAP := 7.5
 const _BUILDING_WRAP := 8.5
 const _COG_WRAP := 11.0
+## Wide enough for "Chairman's Henchman" on one line.
+const _HENCH_WRAP := 13.0
 ## considerVisible keeps a building nametag only while distance squared is under this.
 const _BUILDING_REACH := 1600.0
 ## Forty units, the same as a building.
@@ -227,7 +230,7 @@ func _offer_card(item: Dictionary, camera: Camera3D, view: Rect2, wish: Array[Di
 		ink = _SUIT_INK
 		arrow = _SUIT_ARROW
 		face = ToonGui.suit_font()
-		the_wrap = _COG_WRAP
+		the_wrap = _HENCH_WRAP if plain.contains(_HENCHMEN.TITLE) else _COG_WRAP
 	var dist2 := camera.global_position.distance_squared_to(point)
 	# A boss is so tall that the spot over his head is nearly always off the
 	# screen, and a Cog in a battle is only a camera cut away. Their names do not
@@ -498,6 +501,7 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 		ToonGui.style_label(label, ink, px, Color(0, 0, 0, 0), 0)
 		label.add_theme_font_override("font", font)
 		label.text = wrapped
+		_TagCard.add_title(panel, label)
 		widget["text"] = text
 		widget["font"] = font
 		widget["px"] = px
@@ -506,6 +510,7 @@ func _show_widget(index: int, item: Dictionary, center: Vector2) -> void:
 		arrow.pivot_offset = arrow.size * 0.5
 		card.dept = _TagCard.dept_in(text) if card.cog else ""
 		panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		card.henchman = card.cog and text.contains(_HENCHMEN.TITLE)
 		card.lines = text.count("\n") + 1
 		card.fit(px)
 	else:

@@ -4065,9 +4065,7 @@ func _grant_task_reward(card: Dictionary, paid: int) -> void:
 	if paid >= 100 and paid <= 109:
 		laff = paid - 99
 	if laff > 0 and _loadout != null:
-		var maximum := _loadout.max_hp + laff
-		if _loadout.max_hp < ToonLoadout.MAX_LAFF:
-			maximum = mini(maximum, _loadout.most_laff())
+		var maximum := mini(_loadout.max_hp + laff, maxi(_loadout.max_hp, _loadout.most_laff()))
 		# An Uber Toon who is full gets jellybeans for the Laff they cannot have.
 		if _loadout.laff_cap > 0:
 			_BEANS.add_beans((laff - maxi(maximum - _loadout.max_hp, 0)) * ToonTasks.LAFF_BEANS)

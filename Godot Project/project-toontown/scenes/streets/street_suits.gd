@@ -80,8 +80,7 @@ const HQ_DEPT := {
 const LOOPS: Dictionary[int, Array] = {
 	20400: [[-1, 15], [-1, 19], [-1, 11], [3, 11], [2, 11], [1, 11], [0, 11], [4, 11]],
 }
-## How often a Cog on a loop with an owner is one of the owner's.
-const LOOP_OWN := 0.8
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 ## Out of every hundred Cogs that fly in, how many are Bossbots, Lawbots, Cashbots, Sellbots and
 ## Protobots. Shops are taken over by the same shares, and the map cards and ToonTasks read them
 ## here too. Each row adds up to 100, and every department has at least 5 on every street. A street
@@ -1147,7 +1146,7 @@ func summon_named(query: String, level: int, near: Vector3) -> String:
 	elif not _levels.is_empty():
 		rolled = int(_levels[randi() % _levels.size()])
 	cog["level"] = _COG_LEVELS.fit(cog_type, rolled)
-	dress_summon(cog, parsed)
+	dress_summon(cog, parsed, _zone)
 	var shown := String(cog["name"])
 	if bool(parsed.get("laser", false)):
 		shown = "Laser Skelecog"
@@ -1219,6 +1218,7 @@ static func parse_summon(query: String) -> Dictionary:
 	var third := false
 	var laser := false
 	var waiter := false
+	var henchman := false
 	var names := PackedStringArray()
 	for part in query.split(" ", false):
 		var key := part.to_lower()
@@ -1229,6 +1229,8 @@ static func parse_summon(query: String) -> Dictionary:
 			skeleton = true
 		elif key == "waiter" or key == "waiters":
 			waiter = true
+		elif key == "henchman" or key == "henchmen":
+			henchman = true
 		elif key == "v2" or key == "v2.0" or key == "version2" or key == "revive":
 			revives = true
 		elif key == "v3" or key == "v3.0" or key == "version3":
@@ -1248,6 +1250,7 @@ static func parse_summon(query: String) -> Dictionary:
 		"third": third,
 		"laser": laser,
 		"waiter": waiter,
+		"henchman": henchman,
 		"conflict": conflict,
 	}
 
@@ -1300,9 +1303,13 @@ const DRESS_CHECK := 3.0
 
 ## v2.0 Cogs, Skelecogs and waiters only walk a street while an invasion of them
 ## is on. One called in with ~suit may stay. A v2.0 that fell once is a Skelecog.
-static func overdressed(cog: Dictionary, plan: Dictionary) -> bool:
+static func overdressed(cog: Dictionary, plan: Dictionary, zone: int = 0) -> bool:
 	if bool(cog.get("summoned", false)):
 		return false
+	if _HENCHMEN.at_home(zone):
+		return not bool(cog.get("henchman", false))
+	if bool(cog.get("henchman", false)) and not bool(plan.get("henchmen", false)):
+		return true
 	var twice := bool(plan.get("revives", false))
 	if int(cog.get("version", 0)) == 3 and not bool(plan.get("third", false)):
 		return true
@@ -1313,8 +1320,10 @@ static func overdressed(cog: Dictionary, plan: Dictionary) -> bool:
 	return bool(cog.get("waiter", false)) and not bool(plan.get("waiter", false))
 
 
-static func dress_summon(cog: Dictionary, parsed: Dictionary) -> void:
+static func dress_summon(cog: Dictionary, parsed: Dictionary, zone: int) -> void:
 	cog["summoned"] = true
+	if bool(parsed.get("henchman", false)) or _HENCHMEN.at_home(zone):
+		cog["henchman"] = true
 	if bool(parsed.get("laser", false)):
 		dress_laser(cog)
 	elif bool(parsed.get("skeleton", false)):
@@ -1328,6 +1337,8 @@ static func dress_summon(cog: Dictionary, parsed: Dictionary) -> void:
 
 
 static func dress_plan(cog: Dictionary, plan: Dictionary) -> void:
+	if bool(plan.get("henchmen", false)):
+		cog["henchman"] = true
 	if bool(plan.get("laser", false)):
 		dress_laser(cog)
 	elif bool(plan.get("skeleton", false)):
@@ -1621,14 +1632,14 @@ func _park() -> void:
 const ALL_CROWD := 1.5
 
 
-static func crowd_of(usual: int, district: int) -> int:
-	return ceili(usual * ALL_CROWD) if bool(_HOLIDAYS.plan_for(district).get("all", false)) else usual
+static func crowd_of(usual: int, district: int, zone: int) -> int:
+	return ceili(usual * ALL_CROWD) if bool(_HOLIDAYS.plan_at(district, zone).get("all", false)) else usual
 
 
 func _authorize() -> void:
 	# upkeepSuitPopulation counts the suits from the sky and the suits from cog
 	# buildings apart. A street with buildings is busier, not the same.
-	var crowd := crowd_of(_desired, district_id)
+	var crowd := crowd_of(_desired, district_id, _zone)
 	var target := mini(crowd, TOTAL_MAX_SUITS - _count_building_suits())
 	var burst := int((target - _fly_in_suits() + 3) / 4)
 	var county_take := 1 if _HOLIDAYS.is_county(district_id) else 0
@@ -1986,7 +1997,7 @@ func _open_slot(route: PackedInt32Array, _route_id: int) -> int:
 func _watch_invasion() -> void:
 	if district_id < 0:
 		return
-	var sig := _HOLIDAYS.invasion_sig(district_id)
+	var sig := _HOLIDAYS.invasion_sig(district_id, _zone)
 	# The cogs saved with this street are already walking. Opening the game
 	# is not an invasion starting, so the ordinary ones stay out too.
 	if not _invasion_checked:
@@ -2012,20 +2023,20 @@ func _watch_dress(delta: float) -> void:
 	var plan: Dictionary = _HOLIDAYS.plan_at(district_id, _zone)
 	for index in range(_queue.size() - 1, -1, -1):
 		var waiting: Variant = _queue[index].get("cog", {})
-		if waiting is Dictionary and overdressed(waiting as Dictionary, plan):
+		if waiting is Dictionary and overdressed(waiting as Dictionary, plan, _zone):
 			_queue.remove_at(index)
 	for child in get_children():
 		if not child.has_method("fly_away") or not child.has_method("worn"):
 			continue
 		if bool(child.get_meta("flying", false)) or _cog_in_battle(child):
 			continue
-		if overdressed(child.call("worn"), plan):
+		if overdressed(child.call("worn"), plan, _zone):
 			child.call("fly_away")
 
 
 ## Every Cog of a level and all five departments don't only change who comes next.
 static func always_clears(sig: String) -> bool:
-	return sig.get_slice("|", 7).to_int() > 0 or sig.ends_with("|1")
+	return sig.get_slice("|", 7).to_int() > 0 or sig.get_slice("|", 8) == "1" or sig.ends_with("|1")
 
 
 func _stale_cogs(sig: String) -> bool:
@@ -2087,7 +2098,7 @@ func _cog_in_battle(suit: Node) -> bool:
 
 func _on_departed(suit: Node) -> void:
 	_living = maxi(_living - 1, 0)
-	if _refilling and _fly_in_suits() < crowd_of(_desired, district_id):
+	if _refilling and _fly_in_suits() < crowd_of(_desired, district_id, _zone):
 		_upkeep = 0.0
 	if not is_instance_valid(suit) or bool(suit.get_meta("discard", false)):
 		return
@@ -2200,7 +2211,7 @@ func _record(cogs: Array) -> Dictionary:
 		"cogs": cogs,
 		"waits": [],
 		"district": district_id,
-		"invasion": _HOLIDAYS.invasion_sig(district_id),
+		"invasion": _HOLIDAYS.invasion_sig(district_id, _zone),
 	}
 
 
@@ -2426,6 +2437,10 @@ const ALL_DEPTS: Array[String] = ["c", "l", "m", "s", "p"]
 ## SuitInvasionManager. Every new Cog on a street is one of the invaders. keep is for a Cog on
 ## its way to a shop, who stays with the department the building is for.
 static func invade(cog: Dictionary, district: int, catalog: Array, zone: int = 0, keep := false) -> Dictionary:
+	if _HENCHMEN.at_home(zone) and not cog.is_empty():
+		var one := _HENCHMEN.enlist(cog, catalog)
+		dress_plan(one, _HENCHMEN.pick_look())
+		return one
 	var plan: Dictionary = _HOLIDAYS.plan_at(district, zone)
 	if cog.is_empty() or plan.is_empty():
 		return cog
@@ -2496,6 +2511,6 @@ func _pick_dept(route_id: int) -> int:
 ## The department of a new Cog: mostly the owner of its loop, when that has one.
 static func loop_dept(zone: int, route_id: int, tracks: Array) -> int:
 	var loops: Array = LOOPS.get(zone, [])
-	if route_id < loops.size() and int(loops[route_id][0]) >= 0 and randf() < LOOP_OWN:
+	if route_id < loops.size() and int(loops[route_id][0]) >= 0:
 		return int(loops[route_id][0])
 	return pick_dept(tracks)

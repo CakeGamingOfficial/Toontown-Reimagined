@@ -920,6 +920,8 @@ func _deep_cogs(run: Dictionary) -> Dictionary:
 		if cog.is_empty():
 			continue
 		cog["level"] = int(want["level"])
+		# Everybody in here works for the Chairman, the boss too.
+		cog["henchman"] = true
 		if bool(want["boss"]):
 			cog["level"] = _PARTY.level(int(boss["level"]), party)
 		elif bool(want["bare"]):
@@ -1164,6 +1166,7 @@ func _cog_row(cog: Dictionary, number: int, spot: Vector3) -> Dictionary:
 		"version": int(cog.get("version", 0)),
 		"laser": bool(cog.get("laser", false)),
 		"waiter": bool(cog.get("waiter", false)),
+		"henchman": bool(cog.get("henchman", false)),
 		"pos": [spot.x, spot.y, spot.z],
 	}
 	if String(cog.get("model", "")) != "":

@@ -5,6 +5,9 @@ extends "res://scenes/battle/cog_effects.gd"
 ## coins still in his shield. The gag page fills the middle of the two Classic screens, so
 ## there it is one line under the page.
 
+## The Toon clicked the card about Cogs on their way, and does not want to see it.
+signal waved_off
+
 const _ART := preload("res://scenes/shticker/card_art.gd")
 const _UI := preload("res://scenes/shticker/ui_settings.gd")
 const _CLOCK := preload("res://assets/gui/purchase/alarm_clock.png")
@@ -47,6 +50,7 @@ const _TITLES := {
 	"washed_up": ["All Washed Up!", Color(0.3, 0.68, 0.34)],
 }
 const _POP := 0.22
+const _AMBER := Color(1.0, 0.6, 0.1)
 
 var text := "":
 	set(words):
@@ -66,11 +70,17 @@ var roof := INF
 var _lift := 0.0
 var _under := INF
 var _age := 0.0
+## The way the arrow points on the screen, and the middle of the card it turns around.
+var _toward := 0.0
+var _hub := Vector2.INF
+var _top := 0.0
+var _plate := Rect2()
 
 
 func _init() -> void:
 	name = "BattleNotice"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
@@ -78,8 +88,22 @@ func _input(_event: InputEvent) -> void:
 	pass
 
 
+## Only the card about Cogs on their way takes a click. Everything around it is clicked through.
+func _has_point(at: Vector2) -> bool:
+	return is_coming() and _plate.has_point(at)
+
+
+func _gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and is_coming():
+		accept_event()
+		text = ""
+		waved_off.emit()
+
+
 func _process(delta: float) -> void:
 	size = get_viewport_rect().size
+	mouse_filter = Control.MOUSE_FILTER_STOP if is_coming() else Control.MOUSE_FILTER_IGNORE
 	var lift := maxf(_under + 10.0 * size.y / 720.0 - roof, 0.0) if text != "" and not _low else 0.0
 	if lift != _lift:
 		_lift = lerpf(_lift, lift, 1.0 - exp(-delta * 14.0)) if absf(lift - _lift) > 0.5 and _age >= _POP else lift
@@ -99,8 +123,82 @@ func tell(words: String, look: Dictionary, playing := false) -> void:
 		queue_redraw()
 
 
+## Says that Cogs are on their way, with an arrow that follows them. `spots` is where they are now,
+## and `top` how far down the screen the card starts.
+func say_coming(words: String, spots: PackedVector3Array, top: float) -> void:
+	var fresh := not is_coming()
+	tell(words, {"kind": "coming"})
+	_top = top
+	queue_redraw()
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or spots.is_empty():
+		return
+	var middle := Vector3.ZERO
+	for spot: Vector3 in spots:
+		middle += spot / spots.size()
+	var hub := _hub if _hub != Vector2.INF and not fresh else Vector2(size.x * 0.4, top)
+	var seen := camera.to_local(middle)
+	# Behind the camera the picture is turned around, so there the arrow goes down and to the side.
+	var way := camera.unproject_position(middle) - hub if seen.z < -0.5 else Vector2(seen.x, maxf(seen.z, 0.0) + 1.0)
+	if way.length_squared() < 1.0 and seen.z < -0.5:
+		return
+	var turned := way.angle() if fresh else lerp_angle(_toward, way.angle(), 1.0 - exp(-get_process_delta_time() * 10.0))
+	_toward = turned
+
+
+func is_coming() -> bool:
+	return text != "" and String(_look.get("kind", "")) == "coming"
+
+
+## The card under the Cogs' health: a dark plate with a warning stripe that runs along it, and a
+## round arrow on its end that nudges the way it points.
+func _draw_coming() -> void:
+	var u := size.y / 720.0 * _UI.size_up()
+	var beat := Time.get_ticks_msec() / 1000.0
+	var font := ToonGui.suit_font()
+	var px := int(20.0 * u)
+	var radius := 25.0 * u
+	var words := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var plate := Rect2(0.0, _top + radius - 20.0 * u, words + radius + 40.0 * u, 40.0 * u)
+	plate.position.x = (size.x - plate.size.x + radius) * 0.5
+	_hub = Vector2(plate.position.x, plate.get_center().y)
+	_plate = plate.merge(Rect2(_hub - Vector2.ONE * radius, Vector2.ONE * radius * 2.0))
+	# It drops in from above.
+	var fall := pow(1.0 - clampf(_age / _POP, 0.0, 1.0), 2.0)
+	draw_set_transform(Vector2(0.0, -30.0 * u * fall), 0.0, Vector2.ONE)
+	_ART.shape(self, Rect2(plate.position + Vector2(0.0, 4.0 * u), plate.size), 12.0 * u, Color(0.0, 0.0, 0.0, 0.35), Color(0.0, 0.0, 0.0, 0.35))
+	_ART.shape(self, plate.grow(2.5 * u), 14.0 * u, _ART.INK, _ART.INK)
+	_ART.shape(self, plate, 12.0 * u, Color(0.27, 0.29, 0.38), Color(0.13, 0.14, 0.2), _AMBER, 2.5 * u)
+	var strip := Rect2(plate.position.x + radius + 6.0 * u, plate.end.y - 10.0 * u, plate.size.x - radius - 20.0 * u, 4.5 * u)
+	var gap := 16.0 * u
+	var from := strip.position.x - gap + fposmod(beat * 26.0 * u, gap)
+	while from < strip.end.x:
+		var left := maxf(from, strip.position.x)
+		var right := minf(from + gap * 0.5, strip.end.x)
+		if right - left > 0.5:
+			draw_rect(Rect2(left, strip.position.y, right - left, strip.size.y), _AMBER)
+		from += gap
+	_ART.write(self, text, Vector2(strip.get_center().x, plate.position.y + 16.0 * u), px, words + 4.0 * u, Color.WHITE, _ART.INK, int(4.0 * u), 0.5, font)
+	draw_circle(_hub, radius + 2.5 * u, _ART.INK, true, -1.0, true)
+	draw_circle(_hub, radius, _AMBER, true, -1.0, true)
+	draw_circle(_hub, radius * 0.84, Color(1.0, 0.8, 0.28), true, -1.0, true)
+	var tip := _hub + Vector2(sin(beat * 7.0) * radius * 0.1, 0.0).rotated(_toward)
+	var arrow := PackedVector2Array()
+	for point: Vector2 in [Vector2(0.72, 0.0), Vector2(0.04, 0.64), Vector2(0.04, 0.27), Vector2(-0.6, 0.27), Vector2(-0.6, -0.27), Vector2(0.04, -0.27), Vector2(0.04, -0.64)]:
+		arrow.append(tip + (point * radius).rotated(_toward))
+	draw_colored_polygon(arrow, Color.WHITE)
+	arrow.append(arrow[0])
+	arrow.append(arrow[1])
+	draw_polyline(arrow, _ART.INK, 2.5 * u, true)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw() -> void:
 	if text == "":
+		return
+	if is_coming():
+		_under = 0.0
+		_draw_coming()
 		return
 	var view := size
 	var page := not _low and _UI.battle_look() in [_UI.LOOK_CLASSIC, _UI.LOOK_NEW_CLASSIC]

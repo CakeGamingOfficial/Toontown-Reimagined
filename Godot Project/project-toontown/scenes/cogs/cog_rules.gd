@@ -23,8 +23,8 @@ const SUITS: Array[Dictionary] = [
 
 ## Who a random invasion brings: the key, what it is called, and how often out of 100.
 const WHO: Array[Array] = [
-	["cog", "One Cog", 65], ["dept", "Department", 15],
-	["level", "One level", 15], ["all", "All five", 5],
+	["cog", "One Cog", 64], ["dept", "Department", 15],
+	["level", "One level", 15], ["all", "All five", 5], ["henchmen", "Henchmen", 1],
 ]
 ## The levels a level invasion can be: the lowest, the highest, and how often out of 100.
 const INVASION_LEVELS: Array[Array] = [[5, 7, 50], [8, 10, 35], [11, 12, 15]]
@@ -94,6 +94,9 @@ static func invasion_form() -> Dictionary:
 	var stored := invasion()
 	# One saved before level invasions has other numbers, which mean nothing now.
 	if stored.has("who"):
+		# One saved before the Henchmen came has no chance for them.
+		for row in WHO:
+			(stored["who"] as Dictionary).get_or_add(row[0], row[2])
 		return stored
 	var who := {}
 	for row in WHO:

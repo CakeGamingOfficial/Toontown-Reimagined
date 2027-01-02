@@ -71,6 +71,7 @@ const _FADE_FOR := 0.7
 ## What a v3.0 Cog says when it comes back for the last time.
 const _LASER_LINES: PackedStringArray = ["I've been told I'm very focused.", "You're looking a little light-headed.", "I'm down to the bare beams.", "Third time's the charm. For me."]
 const _OUTFITS := preload("res://scenes/cogs/cog_outfits.gd")
+const _HENCHMEN := preload("res://scenes/cogs/henchmen.gd")
 const _WAITER_BLAZER := "res://assets/cogs/cloth/waiter_blazer.png"
 const _WAITER_SLEEVE := "res://assets/cogs/cloth/waiter_sleeve.png"
 const _WAITER_LEG := "res://assets/cogs/cloth/waiter_leg.png"
@@ -216,6 +217,8 @@ var is_skelecog: bool:
 	get:
 		return bool(_source.get("skeleton", false))
 var _waiter := false
+## One of the Chairman's Henchmen, in a black suit. See henchmen.gd.
+var _henchman := false
 ## What the boss of a facility wears. See cog_outfits.gd.
 var _outfit := ""
 var _lose_bank: Dictionary = {}
@@ -268,7 +271,8 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	var paths := _suit_paths(cog)
 	var want_laser := bool(cog.get("laser", false))
 	var want_waiter := bool(cog.get("waiter", false))
-	var same := get_node_or_null("Suit") != null and cog_code == str(cog["code"]) and _model_path == String(paths["model"]) and _laser == want_laser and _waiter == want_waiter
+	var want_henchman := bool(cog.get("henchman", false))
+	var same := get_node_or_null("Suit") != null and cog_code == str(cog["code"]) and _model_path == String(paths["model"]) and _laser == want_laser and _waiter == want_waiter and _henchman == want_henchman
 	cog_code = str(cog["code"])
 	cog_name = str(cog["name"])
 	dept = str(cog["dept"])
@@ -280,6 +284,7 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 	_version = int(cog.get("version", 0))
 	_laser = want_laser
 	_waiter = want_waiter
+	_henchman = want_henchman
 	name = cog_name
 	_model_path = String(paths["model"])
 	_apply_suit_scale(cog)
@@ -348,6 +353,9 @@ func setup(cog: Dictionary, points: Array[Vector3], route: PackedInt32Array, sta
 		_give_up()
 		return
 	_prepare_landing()
+	# A Cog that flew off comes back as another one. Still marked as leaving, it could never be sent
+	# home again.
+	remove_meta("flying")
 	_read_take(resume)
 	_building_suit = bool(resume.get("building_suit", false))
 	set_meta("building_suit", _building_suit)
@@ -1193,8 +1201,8 @@ func finish_revive() -> void:
 	_paint_hands(actor)
 	_quiet_shadows(actor)
 	_paint_medallion(actor)
+	_dress_look(actor)
 	if last:
-		_dress_look(actor)
 		_draw_in()
 	_release_nametag()
 	_add_nametag()
@@ -1512,6 +1520,7 @@ func present(cog: Dictionary, timing: Dictionary) -> void:
 	_version = int(cog.get("version", 0))
 	_laser = bool(cog.get("laser", false))
 	_waiter = bool(cog.get("waiter", false))
+	_henchman = bool(cog.get("henchman", false))
 	_outfit = String(cog.get("outfit", ""))
 	name = cog_name
 	_source = cog
@@ -2572,7 +2581,8 @@ func _add_nametag() -> void:
 	elif _revives > 0:
 		level_text += " v2.0"
 	# SuitBaseNameWithLevel: name, department, level, on the translucent suit card.
-	board.call("add", self, "%s\n%s\n%s" % [cog_name, dept_name, level_text], "cog")
+	var title := _HENCHMEN.TITLE + "\n" if _henchman else ""
+	board.call("add", self, "%s\n%s%s\n%s" % [cog_name, title, dept_name, level_text], "cog")
 
 
 func _attach_propeller() -> void:
@@ -2741,7 +2751,9 @@ func _paint_hand_node(node: Node, tint: Color) -> void:
 func _dress_look(actor: Node) -> void:
 	if _laser:
 		_paint_laser(actor)
-	elif _waiter or _outfit != "":
+	elif _henchman and bool(_source.get("skeleton", false)):
+		_paint_bones(actor)
+	elif _henchman or _waiter or _outfit != "":
 		_paint_waiter(actor)
 		_OUTFITS.add_pieces(actor as Node3D, _outfit, cog_code)
 
@@ -2778,6 +2790,22 @@ func _paint_laser(node: Node) -> void:
 		_paint_laser(child)
 
 
+## Black metal, and a tie in the department's color, for a Henchman who is a Skelecog.
+func _paint_bones(actor: Node) -> void:
+	for node: Node in actor.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null:
+			continue
+		for index in mesh_node.mesh.get_surface_count():
+			var material := mesh_node.get_surface_override_material(index) as ShaderMaterial
+			if material == null:
+				continue
+			var black := _HENCHMEN.bones(material.get_shader_parameter("albedo_texture") as Texture2D, dept)
+			if black != null:
+				material.set_shader_parameter("albedo_texture", black)
+
+
+## Puts new cloth on the suit: a waiter's, a Henchman's, or a holiday outfit.
 func _paint_waiter(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh_node := node as MeshInstance3D
@@ -2801,6 +2829,8 @@ func _paint_waiter(node: Node) -> void:
 func _waiter_texture(part: String) -> Texture2D:
 	if _outfit != "":
 		return _OUTFITS.cloth(_outfit, part, body)
+	if _henchman:
+		return _HENCHMEN.cloth(part, dept, _waiter)
 	var path := ""
 	match part:
 		"torso":
