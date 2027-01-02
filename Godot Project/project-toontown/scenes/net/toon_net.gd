@@ -115,6 +115,12 @@ var _order_wait := 0.0
 var _heard: Dictionary = {}
 var _silence_wait := 0.0
 const _SILENCE := 10000
+## This game's own Toon as the server last heard of them, and when.
+var _own_card: Dictionary = {}
+var _own_at := 0
+## The trolley's rules and prize screens, its race and the kart races have no walking Toon to
+## report in. This often, the game says for them that they are still here.
+const _STILL_HERE := 2000
 const _SEE_OFF_TIME := 4.2
 ## Already on the way in or out, or riding the trolley, where a Toon says nothing for minutes.
 const _QUIET_ANIMS: Array[String] = ["teleport", "arrival", "sit"]
@@ -423,6 +429,8 @@ static func submit(channel: String, state: Dictionary) -> void:
 		return
 	var packed := net._pack(state) as Dictionary
 	if net._role == "client":
+		net._own_card = packed
+		net._own_at = Time.get_ticks_msec()
 		if not net._states.has(_WIRE.CHANNEL):
 			net._submit_state.rpc_id(1, channel, packed)
 			return
@@ -907,6 +915,7 @@ func _process(delta: float) -> void:
 		_HOLIDAYS.tick_county(delta)
 		_tick_picnic()
 		_tick_silence(delta)
+	_tick_still_here()
 	_tick_clock(delta)
 	_tick_orders(delta)
 	if _stop_file == "" or _shutdown_started:
@@ -3204,7 +3213,37 @@ func _tick_silence(delta: float) -> void:
 		var state: Dictionary = _states.get("toon:%d" % id, {})
 		if String(state.get("anim", "")) in _QUIET_ANIMS:
 			continue
-		_wave_off(id)
+		if not _wave_off(id) and bool(state.get("hidden", false)):
+			# Nobody would see them leave, but nobody can reach them either.
+			var gone := state.duplicate()
+			gone["av"] = 0
+			_wire.unbase(id)
+			_store("toon:%d" % id, gone)
+
+
+## Picking or making a Toon is not being in the game, so those screens stay silent.
+func _tick_still_here() -> void:
+	if _role != "client" or _own_card.is_empty() or Time.get_ticks_msec() - _own_at < _STILL_HERE:
+		return
+	var scene := get_tree().current_scene
+	if scene == null or scene.scene_file_path == "" or int(_own_card.get("av", 0)) != ToonRoster.avatar_id():
+		return
+	if scene.scene_file_path.get_file() in ["pick_a_toon.tscn", "make_a_toon.tscn"]:
+		return
+	var card := _own_card.duplicate()
+	if get_tree().get_first_node_in_group("remote_toons") == null:
+		# They are not standing where they last walked any more.
+		var place := preload("res://scenes/estate/estate_visit.gd").place_key(scene.scene_file_path)
+		card["place"] = place
+		card["spot"] = place.get_slice("?", 0).get_file().get_basename().replace("_", " ")
+		card["district"] = district_id()
+		card["district_name"] = district_name()
+		card["upstairs"] = false
+		card["hidden"] = true
+		card["anim"] = "neutral"
+		card["clip_pose"] = -1.0
+		card["speed"] = 0.0
+	submit("toon:%d" % peer_id(), card)
 
 
 func _drop_toon(id: int) -> void:

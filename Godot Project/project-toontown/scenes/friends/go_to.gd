@@ -5,6 +5,8 @@ extends RefCounted
 const _VISIT := preload("res://scenes/estate/estate_visit.gd")
 const _TRIPS := preload("res://scenes/cog_hq/facility_trips.gd")
 const _WORN_SUIT := preload("res://scenes/cogs/worn_suit.gd")
+## Only the Toons who boarded or lined up together are in these.
+const _GAMES: PackedStringArray = ["trolley_ride.tscn", "kart_race.tscn"]
 
 
 ## Why nobody can drop in on this Toon where they are, or "". The district is not looked at.
@@ -14,7 +16,7 @@ static func closed(av: int, called: String) -> String:
 	if full == "":
 		return "%s went away." % called
 	# SuitInterior.setTeleportAvailable(0). Only the Toons who rode up together are in there.
-	if bool(where.get("upstairs", false)):
+	if bool(where.get("upstairs", false)) or _VISIT.plain(full).get_file() in _GAMES:
 		return "%s is busy right now; try again later." % called
 	var place := _VISIT.plain(full)
 	var owner := _VISIT.owner_in(full)
